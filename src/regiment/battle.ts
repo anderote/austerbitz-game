@@ -1,3 +1,4 @@
+import { Horde, type Call } from './horde';
 import { wheelPlan, advanceWheel, turnToward, rideStep, type Wheel } from './drill-motion';
 import { fieldProfile, marchInContact, enemyBand, rangeAccuracy, volleyInterval } from './exchange';
 import { flagXP, gradeOf, reward, trophyDrill } from './spoils';
@@ -221,6 +222,9 @@ export type Effect = Point & {
   ci?: number;
 };
 export type Mob = Point & {
+  call?: Call;
+  dodge?: number;
+  pressure?: number;
   echo?: Echo;
   lift?: number;
   passage?: Point[];
@@ -791,6 +795,7 @@ export class Battle {
   // allocating a map and thousands of arrays for the moving front.
   private readonly cells = new Uint16Array(512 * 320);
   private readonly following: number[] = [];
+  private readonly horde = new Horde();
   private readonly leaders = new Vicinity<Mob>();
   private readonly defences = new Vicinity<Building>();
   private readonly spawns: Appearance[] = [];
@@ -2632,7 +2637,21 @@ export class Battle {
       const a = w.angle || 0;
       const side = along ? (body.x > 0 ? -Math.PI / 2 : Math.PI / 2) : body.z > 0 ? 0 : Math.PI;
       z.face = a + side;
-      w.life -= 8.2 * dt * strains[z.kind].power * this.damage;
+      // Only the dead actually packed behind this attacker contribute.
+      // Limit the bonus and stagger the counts over the existing grid.
+      if (!z.troop && (z.pressure === undefined || ((this.clock + z.id) & 3) === 0)) {
+        const fx = Math.sin(z.face),
+          fz = -Math.cos(z.face);
+        let weight = 0;
+        for (const other of this.localMobs(z)) {
+          if (other === z || other.troop || other.health <= 0) continue;
+          const x = z.x - other.x,
+            d = z.z - other.z;
+          if (x * fx + d * fz > 0.36 && x * x + d * d < 3.24) weight += strains[other.kind].scale;
+        }
+        z.pressure = Math.min(0.36, weight * 0.09);
+      }
+      w.life -= 8.2 * dt * strains[z.kind].power * this.damage * (1 + (z.pressure ?? 0));
       z.contact = true;
     }
     if (w.life <= 0) {
@@ -2640,6 +2659,7 @@ export class Battle {
       if (isPost(w)) this.vacate(w);
       this.gates.delete(w);
       this.nav = new Navigation(this.c.works, this.map, this.ice?.holes);
+      if (!z.troop && w.kind !== 'wire') this.horde.signal(w, this.time, true);
       this.effects.push({ kind: 'break', x: w.x, z: w.z });
       if (w.kind !== 'wire')
         this.message(w.kind === 'aid' ? 'An aid post has fallen' : 'The dead broke through the works');
@@ -2910,6 +2930,7 @@ export class Battle {
     for (const [w, gate] of this.gates) updateGate(w, gate, dt, men, mobs, this.allies);
     cells.fill(0);
     const { leaders, defences, following: next } = this;
+    if ((this.clock & 3) === 0) this.horde.update(this.time);
     leaders.clear();
     defences.clear();
     for (const w of c.works) if (w.kind !== 'beacon' && w.life > 0) defences.add(w, 15);
@@ -2950,6 +2971,7 @@ export class Battle {
             blocked = true;
             break;
           }
+      if (!blocked && z.pressure) z.pressure = undefined;
       if (!blocked && rear) blocked = strike(this, z, dt * st.power * 8.2 * this.damage);
       if (z.health <= 0) continue;
       z.frenzy = false;
@@ -3004,6 +3026,11 @@ export class Battle {
           }
         }
       }
+      if (!z.troop) {
+        if (target || blocked || z.passage?.length || z.climbing || rear) z.call = undefined;
+        else if (((this.clock + z.id) & 3) === 0) z.call = this.horde.listen(z, this.nav, this.time);
+        if (z.call && (z.call.until <= this.time || dist2(z, z.call) < 1.5)) z.call = undefined;
+      }
       const recover = this.duty?.seek(z);
       const drill = z.troop?.unit.drill;
       const formed = !recover && drill?.joined ? drill : undefined;
@@ -3047,6 +3074,7 @@ export class Battle {
                 !z.troop,
               );
             else this.damageMob(target, 0.97 * st.power, undefined, true, undefined, z.face);
+            if (!z.troop) this.horde.signal(target, this.time);
             z.swipe = 0.48;
             z.attack = 0.94 + this.rng() * 0.41;
           }
@@ -3064,6 +3092,7 @@ export class Battle {
           if (formed && near > 2.3 ** 2 && formed.motion !== 'close') target = undefined;
           const route =
             (!target && rear && !formed && raid(this.base, z)) ||
+            (!target && z.call) ||
             (!target && this.skirt(z, place)) ||
             place ||
             (z.troop ? columnPath(z, this.map) : undefined);
@@ -3094,8 +3123,9 @@ export class Battle {
               : z.troop && !z.troop.unit.cavalry && !formed && !recover && z.z > -43 && !target
                 ? Math.min(v, marchInContact) * slope
                 : v * slope;
-          dx = (tx - z.x) * inv * stride;
-          dz = (tz - z.z) * inv * stride;
+          const surge = z.call ? (z.kind === 'runner' ? 1.22 : 1.12) : 1;
+          dx = (tx - z.x) * inv * stride * surge;
+          dz = (tz - z.z) * inv * stride * surge;
           if (!z.troop?.target)
             z.face =
               formed && (!target || inRank) && !z.passage?.length
@@ -3110,6 +3140,20 @@ export class Battle {
         const id = key(z.x, z.z);
         let sx = 0,
           sz = 0;
+        // Read the lanes one shoulder ahead while doing normal separation.
+        const flow =
+          !z.troop &&
+          z.bridge === undefined &&
+          !z.passage?.length &&
+          !z.contact &&
+          !z.climbing &&
+          (z.kind === 'runner' || z.kind === 'lost' || z.kind === 'hollow') &&
+          (dx !== 0 || dz !== 0);
+        const invSpeed = flow ? 1 / Math.sqrt(dx * dx + dz * dz) : 0;
+        const fx = dx * invSpeed,
+          fz = dz * invSpeed;
+        let ahead = 0,
+          side = 0;
         for (const offset of neighbours) {
           for (let k = cells[id + offset]; k; k = next[k - 1]) {
             const o = mobs[k - 1];
@@ -3117,6 +3161,20 @@ export class Battle {
             const ax = prevX - o.x,
               az = prevZ - o.z;
             const d = ax * ax + az * az;
+            if (o.health <= 0) continue;
+            if (flow && !o.troop && d < 3.61) {
+              const front = -ax * fx - az * fz,
+                lateral = ax * fz - az * fx;
+              if (front > 0.18 && Math.abs(lateral) < 1.33) {
+                const load = (1.95 - front) * (o.contact ? 1.6 : 1);
+                ahead += load * Math.max(0, 1 - Math.abs(lateral));
+                side += load * lateral;
+              }
+            }
+            if (d === 0 && !z.troop && !o.troop) {
+              sx += z.id < o.id ? -1 : 1;
+              continue;
+            }
             if (d > 1.7 || d <= 0) continue;
             const len = Math.sqrt(d);
             const push = ((0.46 * (st.scale + strains[o.kind].scale) - len) * 8) / len;
@@ -3126,6 +3184,17 @@ export class Battle {
             }
           }
         }
+        if (flow) {
+          const bend = Math.min(1, ahead) * (z.kind === 'runner' ? 1.15 : 0.61);
+          const desired =
+            bend * (Math.abs(side) > 0.16 ? Math.sign(side) : Math.sign(z.dodge || Math.sin(z.drift) || 1));
+          const dodge = (z.dodge = (z.dodge ?? 0) * 0.73 + desired * 0.27);
+          const forward = 1 / Math.sqrt(1 + dodge * dodge);
+          const nextX = (dx + dodge * dz) * forward;
+          dz = (dz - dodge * dx) * forward;
+          dx = nextX;
+          z.face = Math.atan2(dx, -dz);
+        } else if (z.dodge) z.dodge = 0;
         const x = clamp(z.x + dt * (dx + clamp(sx, -2.5, 2.5)), bounds.left - 1, bounds.right + 1);
         const nextZ = z.z + dt * (dz + clamp(sz, -v * 0.9, 1.9));
         // A file can move diagonally out of the notch between two holes
