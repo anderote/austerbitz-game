@@ -1,3 +1,4 @@
+import { grip } from './litter';
 import { illumination, BattleLight } from './battle-light';
 import * as T from 'three';
 import { patina } from './pigments';
@@ -206,7 +207,12 @@ void main(){
       p.y+=.254*dead;
       albedo*=1.-.29*dead;
     } else {
-      if(tag==35.) p.y-=shot*p.z;
+      if(tag==35.) {
+        // Rotate patient, canvas and rails as one piece about the grip line.
+        vec2 pivot=vec2(${grip},0.);
+        p.yz=turn(p.yz-pivot,shot)+pivot;
+        n.yz=turn(n.yz,shot);
+      }
       else p.y+=.045*moving-step*step*.113+.012*sin(clock*2.5+pose.x*6.);
     }
     p.xz=turn(p.xz,pose.w);

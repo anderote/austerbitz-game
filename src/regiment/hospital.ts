@@ -5,7 +5,7 @@ import type { Campaign } from './regiment';
 import { carePlan, standing } from './baggage';
 import { bodyCentre } from './surface';
 import { turnToward } from './drill-motion';
-import { clamp, ground, dist2, type Point } from './world';
+import { dist2, type Point } from './world';
 
 type Casualty = { man: Man; body: Corpse };
 export type Litter = Point & {
@@ -22,24 +22,6 @@ export type Litter = Point & {
   nav?: Navigation;
   revision?: number;
 };
-// Both render passes sample the same handles. Keep the bed between the
-// two porters on a slope, with clearance over a crest or a bank of bodies.
-export const handle = 1.36;
-export function litterPose(b: Battle, a: Litter) {
-  const dx = Math.sin(a.face),
-    dz = -Math.cos(a.face);
-  const height = (d: number) => {
-    const x = a.x + dx * d,
-      z = a.z + dz * d;
-    return ground(x, z, b.map) + b.surface.pile(x, z);
-  };
-  const front = height(handle),
-    back = height(-handle);
-  const slope = clamp((front - back) / (handle * 2), -0.44, 0.44);
-  const y = Math.max((front + back) / 2, height(0) - 0.41 * (1 - a.lower));
-  const bed = y - 0.675 * a.lower + (a.walking ? 0.026 * Math.cos(2 * a.step) : 0);
-  return { dx, dz, y, slope, bed };
-}
 type Patient = Casualty & { until: number };
 
 // A stretcher is two porters, one patient and one path. The wounded stay

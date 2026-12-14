@@ -1,3 +1,4 @@
+import { fieldLitters } from './litter';
 import { Paint } from './orchard/pigment';
 import { CompanyCast } from './orchard/cast';
 import { displayField } from './orchard/field';
@@ -425,8 +426,9 @@ export class Table {
     for (const [w, mesh] of this.gates) mesh.position.y = (b.gates.get(w)?.lift ?? 0) * gateTravel;
     this.paint.economy = this.quality < 0.8;
     this.paint.u.sky.value = u.mist.value >= 0.63 ? 2 : 0;
-    displayField(this.cast, b, this.gore);
-    this.people.update(b, selection);
+    const litters = fieldLitters(b);
+    displayField(this.cast, b, this.gore, 0, litters);
+    this.people.update(b, selection, litters);
     this.effects.update(
       b,
       this.set,

@@ -1,4 +1,4 @@
-import { handle, litterPose } from '../hospital';
+import { fieldLitters } from '../litter';
 import { servicePose } from './battery';
 import type { CompanyCast } from './cast';
 import { type Figure, mounted, gun, infantryman, musician } from './figures';
@@ -286,7 +286,7 @@ function lossModel(b: Battle, m: Corpse): Figure {
       : enemyModel(m.enemyRole ?? (m.mounted ? 'horse' : 'line'), m.heavy, m.light);
   return foe(m.kind, m.id, m.remnant);
 }
-export function displayField(c: Stage, b: Battle, gore: boolean, section = 0) {
+export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, litters = fieldLitters(b)) {
   const sub = b.fraction * STEP;
   const now = b.time + sub;
   const companies = b.c.companies.map((co, i) => regiment(b, co, i));
@@ -538,24 +538,11 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0) {
       from.echo ? echoTrim(from.echo) : undefined,
     );
   }
-  if (b.hospital)
-    for (const a of b.hospital.teams) {
-      const { x, z, face, step } = a,
-        { dx, dz, y, slope } = litterPose(b, a);
-      const frame = a.walking ? carryStart + stepFrame(step) : liftStart + a.lower * (footfall - 1);
-      for (const j of [-1, 1])
-        c.put(
-          'medic',
-          x + j * handle * dx,
-          y + j * handle * slope,
-          z + j * handle * dz,
-          face,
-          frame,
-          1,
-          0,
-          1,
-          dressing,
-        );
-    }
+  for (const a of litters) {
+    const { x, z, dx, dz, face, front, back } = a;
+    const frame = a.walking ? carryStart + stepFrame(a.step) : liftStart + a.lower * (footfall - 1);
+    c.put('medic', x + dx, front, z + dz, face, frame, 1, 0, 1, dressing);
+    c.put('medic', x - dx, back, z - dz, face, frame, 1, 0, 1, dressing);
+  }
   c.flush();
 }

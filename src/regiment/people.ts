@@ -1,5 +1,5 @@
 import { Carve } from './orchard/carve';
-import { litterPose } from './hospital';
+import { fieldLitters, grip, handle } from './litter';
 import { coatGeometry, wagonGeometry, chestGeometry } from './transport-art';
 import { blackSilk, burial, lamp, medalPin } from './black-art';
 import { cavalry } from './specialists';
@@ -108,12 +108,12 @@ export function kit(type: Kit, articulated = false) {
   if (type === 'stretcher' || type === 'patient') {
     const s = new Carve();
     s.tag = 35;
-    for (const side of [-1, 1]) s.box(side * 0.345, 0.83, 0, 0.084, 0.085, 3.25, leather);
-    s.box(0, 0.83, 0, 0.69, 0.078, 1.97, linen);
+    for (const side of [-1, 1]) s.box(side * 0.345, grip, 0, 0.084, 0.085, 3.25, leather);
+    s.box(0, grip, 0, 0.69, 0.078, 1.97, linen);
     for (const side of [-1, 1]) {
-      for (const z of [-0.94, -0.53, 0.53, 0.94]) s.box(0.345 * side, 0.83, z, 0.096, 0.098, 0.075, linen);
-      s.box(0.345 * side, 0.83, 1.36, 0.1, 0.1, 0.25, 0x835831);
-      s.box(0.345 * side, 0.83, -1.36, 0.1, 0.1, 0.25, 0x835831);
+      for (const z of [-0.94, -0.53, 0.53, 0.94]) s.box(0.345 * side, grip, z, 0.096, 0.098, 0.075, linen);
+      s.box(0.345 * side, grip, handle, 0.1, 0.1, 0.25, 0x835831);
+      s.box(0.345 * side, grip, -handle, 0.1, 0.1, 0.25, 0x835831);
     }
     if (type === 'patient') {
       s.box(0, 0.91, -0.73, 0.51, 0.118, 0.443, 0xc2b5a0);
@@ -473,7 +473,6 @@ export class People {
       'cache',
       'horse',
       'marcher',
-      'medic',
       'sapper',
       'bearer',
       'drummer',
@@ -671,16 +670,7 @@ export class People {
         this.cart(x, y, z, face, unit.distance, moving);
         continue;
       }
-      if (unit.cargo === 'wounded') {
-        for (const k of [-1, 1]) {
-          const px = x + k * 1.36 * Math.sin(face),
-            pz = z - k * 1.36 * Math.cos(face);
-          this.sets.medic.put(px, y, pz, face, walk, moving, 0, 1, 0xf5e6c3, 0xc13530);
-          this.blob(px, y, pz, 1);
-        }
-        this.sets.patient.put(x, y, z, face, walk, moving, 0, 1, 0xffffff, 0xffffff);
-        continue;
-      }
+      if (unit.cargo === 'wounded') continue;
       const files = unit.number >= 20 ? 5 : 3;
       for (let i = 0; i < unit.survivors; i++) {
         const depth = Math.floor(i / files) * 0.9;
@@ -723,7 +713,7 @@ export class People {
       }
     }
   }
-  update(b: Battle, selection?: Highlight) {
+  update(b: Battle, selection?: Highlight, litters = fieldLitters(b)) {
     this.rings.count = 0;
     for (const g of this.groups) g.geo.instanceCount = 0;
     this.shadow.count = 0;
@@ -771,23 +761,9 @@ export class People {
         }
       }
     }
-    if (b.hospital)
-      for (const team of b.hospital.teams) {
-        const { x, z, face, step, loaded } = team;
-        const { bed, slope } = litterPose(b, team);
-        this.sets[loaded ? 'patient' : 'stretcher'].put(
-          x,
-          bed,
-          z,
-          face,
-          step,
-          0,
-          slope,
-          1,
-          0xffffff,
-          0xffffff,
-        );
-      }
+    for (const { loaded, x, z, bed, face, pitch } of litters) {
+      this.sets[loaded ? 'patient' : 'stretcher'].put(x, bed, z, face, 0, 0, pitch, 1, 0xffffff, 0xffffff);
+    }
     for (const g of this.groups) g.flush();
     this.shadow.instanceMatrix.needsUpdate = true;
     this.rings.visible = this.rings.count > 0;

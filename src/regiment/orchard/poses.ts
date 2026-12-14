@@ -1,3 +1,4 @@
+import { grip, drop, carryBob } from '../litter';
 import { horseStride } from './stride';
 import { Matrix4, Vector3 } from 'three';
 import {
@@ -295,7 +296,7 @@ export function joints(
     const shoulder = at(body, 0.213 * side, 1.364, 0);
     let hand: Vector3;
     const beat = Math.sin(march ? gait * 2 : cycle * 5) * side;
-    if (carrying) hand = v(side * 0.345, 0.83 - 0.675 * lower + (march ? 0.026 * Math.cos(2 * gait) : 0), 0);
+    if (carrying) hand = v(side * 0.345, grip - drop * lower + (march ? carryBob(gait) : 0), 0);
     else if (kettle) hand = v(side * 0.466, 1.91 + 0.096 * beat, -0.308);
     else if (f === 'mountedFifer')
       hand = player
