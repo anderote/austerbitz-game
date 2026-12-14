@@ -29,7 +29,18 @@ export function reducedFigure(f: Figure, detail: Detail) {
   const trim = f === 'light' ? 0x62a13a : scarlet;
   const breeches = dead ? 0x513f35 : 0xe9dfca;
   s.tag = Joint.Coat;
-  s.box(0, 1.174, 0, 0.412, 0.615, 0.295, coat);
+  if (small) s.box(0, 1.174, 0, 0.412, 0.615, 0.295, coat);
+  else
+    s.profile(
+      coat,
+      [
+        [0.87, 0.21, 0.155],
+        [1.04, 0.19, 0.15],
+        [1.39, 0.247, 0.171],
+        [1.47, 0.168, 0.114],
+      ],
+      8,
+    );
   if (!small) {
     s.box(0, 0.895, 0.08, 0.37, 0.401, 0.186, coat);
     s.box(0, 1.026, 0, 0.388, 0.072, 0.321, dead ? 0x623b22 : ivory);
@@ -45,11 +56,30 @@ export function reducedFigure(f: Figure, detail: Detail) {
     if (!small) s.box(0, 1.411, 0.199, 0.438, 0.131, 0.174, 0xa19986);
   }
   s.tag = Joint.Head;
-  s.box(0, 0.118, 0, 0.219, 0.254, 0.225, face);
+  if (small) s.box(0, 0.118, 0, 0.219, 0.254, 0.225, face);
+  else
+    s.profile(
+      face,
+      [
+        [0.001, 0.085, 0.108, -0.022],
+        [0.1, 0.127, 0.138],
+        [0.225, 0.113, 0.129],
+      ],
+      7,
+    );
   if (ragged) {
     s.box(0, 0.198, 0.058, 0.234, 0.139, 0.211, f === 'widow' ? ivory : 0x402820);
   } else {
-    s.box(0, 0.279, -0.009, 0.292, f === 'guard' ? 0.463 : 0.283, 0.307, ink);
+    if (small) s.box(0, 0.279, -0.009, 0.292, f === 'guard' ? 0.463 : 0.283, 0.307, ink);
+    else
+      s.profile(
+        ink,
+        [
+          [0.15, 0.138, 0.15],
+          [f === 'guard' ? 0.522 : 0.406, 0.164, 0.175],
+        ],
+        8,
+      );
     s.box(-0.082, f === 'guard' ? 0.521 : 0.465, -0.129, 0.098, 0.171, 0.092, trim);
     if (!small) {
       s.box(0, 0.167, -0.167, 0.278, 0.034, 0.094, ink);
@@ -79,7 +109,11 @@ export function reducedFigure(f: Figure, detail: Detail) {
   }
   if (horse) {
     s.tag = Joint.Root;
-    s.box(0, 1.18, 0.01, 0.665, 0.671, 1.658, 0x75452a);
+    if (small) s.box(0, 1.18, 0.01, 0.665, 0.671, 1.658, 0x75452a);
+    else {
+      s.rod([0, 1.18, -0.59], [0, 1.18, 0.603], 0.351, 0.365, 0x75452a, 8);
+      for (const side of sides) s.oval(0, 1.17, side * 0.557, 0.356, 0.372, 0.354, 0x75452a, 7);
+    }
     s.box(0, 1.319, 0.08, 0.757, 0.431, 0.842, blue);
     s.box(0, 1.114, 0.08, 0.78, 0.079, 0.84, 0xf9bc46);
     s.tag = Joint.Neck;
@@ -118,6 +152,11 @@ export function reducedFigure(f: Figure, detail: Detail) {
       ],
       6,
     );
+  } else if (f === 'medic') {
+    s.tag = Joint.Coat;
+    s.box(0.16, 1.128, -0.2, 0.265, 0.24, 0.145, ivory);
+    s.box(0.16, 1.128, -0.28, 0.165, 0.052, 0.022, scarlet);
+    s.box(0.16, 1.128, -0.28, 0.052, 0.165, 0.022, scarlet);
   } else if (f === 'fanion') {
     s.tag = Joint.Prop;
     s.box(0, 0.478, 0, 0.056, 2.914, 0.052, 0x442a1c);

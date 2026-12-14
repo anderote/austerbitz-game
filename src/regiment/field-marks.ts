@@ -7,21 +7,36 @@ import type { Battle } from './battle';
 // camera. The same quad describes a torn patch of earth or a darkening stain.
 export function marks(light: Light, capacity: number, blood: boolean) {
   const material = new T.ShaderMaterial({
-    uniforms: light.uniforms,
+    uniforms: blood ? { ...light.uniforms, stainClock: { value: 0 } } : light.uniforms,
     defines: blood ? { BLOOD: 1 } : {},
     vertexShader: `
     varying vec2 point;
     varying float seed;
     varying vec4 shadowCoord;
+    #ifdef BLOOD
+      attribute vec2 stainTime;
+      uniform float stainClock;
+      varying vec2 ageing;
+    #endif
     uniform mat4 regimentMatrix;
     void main(){
-      vec4 p=instanceMatrix*vec4(position,1.);
+      vec3 pos=position;
+      #ifdef BLOOD
+        float age=max(0.,stainClock-stainTime.x);
+        float spread=clamp(age/stainTime.y,0.,1.);
+        ageing=vec2(smoothstep(2.,35.,age),spread);
+        pos.xz*=vec2(.16,.12)+vec2(.84,.88)*(1.-pow(vec2(1.-spread),vec2(2.6,1.75)));
+      #endif
+      vec4 p=instanceMatrix*vec4(pos,1.);
       seed=fract(dot(instanceMatrix[3].xz,vec2(.81912,.3879)));
       point=position.xz;
       shadowCoord=regimentMatrix*p;
       gl_Position=projectionMatrix*viewMatrix*p;
     }`,
     fragmentShader: `
+    #ifdef BLOOD
+      varying vec2 ageing;
+    #endif
     uniform float night;
     uniform sampler2D regimentShadows;
     varying vec2 point;
@@ -42,14 +57,17 @@ export function marks(light: Light, capacity: number, blood: boolean) {
         p.y+=.11;
         float radius=length(p*vec2(1.1+.26*seed,.86));
         float outline=.31+n*.242;
-        float rim=radius-outline;
+        float vein=abs(p.x+.078*sin(7.*p.y+seed*51.)) + abs(p.y+.51)*.13;
+        float rim=min(radius-outline, max(vein-.081-.047*n,-p.y-.34-.71*ageing.y));
         float trail=-p.y;
         float splash=abs(p.x+.125*sin(8.*trail+seed*33.));
         float chance=1.-smoothstep(.01,.69,rim);
         if(rim>0.&&grain>.098*chance&&!(trail>0.&&splash<.35*trail+.093&&grain<.26*(1.-trail*.74))) discard;
         color=mix(vec3(.285,.056,.089),vec3(.535,.078,.102),smoothstep(-.22,.09,rim));
         color+=vec3(.123,.022,.01)*(n-.4);
-        if(grain>.957&&large>.52)color+=vec3(.19,.097,.081);
+        color+=vec3(.081,.006,.004)*(1.-ageing.x);
+        if(grain>.924&&large>.48)color+=vec3(.21,.112,.098)*(1.-ageing.x);
+        color=mix(color,color*vec3(.49,.65,.56)+vec3(.037,.021,.007),ageing.x);
       #else
         float r=length(p)+n*.34;
         if(r>1.02||r>.83&&grain>.19)discard;

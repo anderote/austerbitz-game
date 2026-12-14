@@ -1,3 +1,4 @@
+import { wheelPlan, advanceWheel, turnToward, rideStep, type Wheel } from './drill-motion';
 import { fieldProfile, marchInContact, enemyBand, rangeAccuracy, volleyInterval } from './exchange';
 import { flagXP, gradeOf, reward, trophyDrill } from './spoils';
 import { infantryPrecision } from './flight';
@@ -66,7 +67,7 @@ import {
 import { convoyLine, medicalTent, clinicGate } from './camp';
 import { country, obstruction } from './geography';
 import { Ice, type IceHole } from './ice';
-import { occupiedBy, underCanvas, strength, freePlaces, markPrice, mobilise } from './regiment';
+import { colours, occupiedBy, underCanvas, strength, freePlaces, markPrice, mobilise } from './regiment';
 import {
   columnPath,
   flankColumn,
@@ -238,6 +239,7 @@ export type Mob = Point & {
   step: number;
   goalX: number;
   attack: number;
+  swipe?: number;
   hit: number;
   stun: number;
   contact: boolean;
@@ -269,6 +271,8 @@ export type Man = Point & {
   target?: Mob;
   pursuit?: Mob;
   bearing?: number;
+  stroke?: number;
+  rideSpeed?: number;
   gallop?: number;
   press?: number;
   runout?: Point & { until: number };
@@ -286,6 +290,7 @@ export type Man = Point & {
 export const fireModes = { free: 'At will', volley: 'Volley', hold: 'Hold fire' };
 export type FireMode = keyof typeof fireModes;
 export type Squad = {
+  wheel?: Wheel;
   kit: FieldKit;
   fireMode: FireMode;
   priority: Priority;
@@ -366,6 +371,11 @@ export type Corpse = Point & {
   aide?: boolean;
   echo?: Echo;
   stirring?: boolean;
+  permanent?: boolean;
+  transient?: boolean;
+  restAngle?: number;
+  fallLift?: number;
+  slope?: number;
   coat?: number;
   lift?: number;
   russian?: boolean;
@@ -906,7 +916,7 @@ export class Battle {
     }
     this.nav = new Navigation(c.works, this.map);
     for (const w of c.works) if (w.kind === 'gate' && w.life > 0) this.gates.set(w, { lift: 0, linger: 0 });
-    this.cover = new Cover(this.map, c.works, this.gates, c.route ? this.surface : undefined);
+    this.cover = new Cover(this.map, c.works, this.gates, this.c.route ? this.surface : undefined);
     const occupied = new Reservations();
     this.squads = c.companies.map((_, i) => setup(c, i, this.nav, occupied, !this.onField(i)));
     this.men = this.squads.flatMap((s) => s.men);
@@ -2082,13 +2092,15 @@ export class Battle {
     // A queued order leaves the current destination occupied. Plan swaps
     // together and commit only once every route is known. If a gate is
     // blocked, keep those men in place and replan around their old slots.
-    const paths = new Map<Squad, { goals: Point[]; routes: Point[][] }>();
+    const paths = new Map<Squad, { goals: Point[]; routes: Point[][]; wheel?: Wheel }>();
     while (live && paths.size < pending.size) {
       paths.clear();
       const reserved = new Reservations();
       for (const s of this.squads) if (!pending.has(s)) for (const p of s.men) reserved.push(p.goal);
       for (const [s, to] of pending) {
-        const way = this.marchPaths(s, to, reserved);
+        const arm = this.c.companies[s.id].arm;
+        const wheel = !mounted(arm) && !battery(arm) ? wheelPlan(s, to, this.nav, reserved) : undefined;
+        const way = wheel ?? this.marchPaths(s, to, reserved);
         if (!way) {
           pending.delete(s);
           accepted.delete(s.id);
@@ -2108,10 +2120,12 @@ export class Battle {
     for (const [s, to] of pending) {
       if (!live) this.c.companies[s.id].order = { ...to };
       const way = paths.get(s);
+      s.wheel = way?.wheel;
       s.men.forEach((p, k) => {
         p.pursuit = undefined;
         p.runout = undefined;
         if (way) {
+          if (way.wheel) p.walk = (s.id % 4) * 0.51 + (p.man.id % 5) * 0.034;
           p.goal = way.goals[k];
           p.path = way.routes[k];
         }
@@ -2442,6 +2456,7 @@ export class Battle {
       lift: p.lift,
       mounted: mounted(co.arm),
       job: man.role,
+      coat: colours[c.livery].coat,
       aide: man.aide,
       id: man.id,
       angle: p.face,
@@ -2455,7 +2470,11 @@ export class Battle {
       this.rise(this.corpses[this.corpses.length - 1]);
     }
     if (alive && cursed) this.blight?.wound(p);
-    if (alive) this.hospital?.admit(p, this.corpses[this.corpses.length - 1]);
+    if (alive && this.hospital) {
+      const body = this.corpses.at(-1)!;
+      body.transient = true;
+      this.hospital.admit(p, body);
+    }
     (alive ? this.hurt : this.lost).push(man.id);
     if (man.role === 'officer' || p.xp >= 2)
       this.message(man.name + (alive ? ' was wounded' : ' fell at the colours'), true);
@@ -2494,9 +2513,9 @@ export class Battle {
         impact,
         mounted: z.troop?.role === 'horse' || z.echo?.role === 'horse',
         coat: z.echo?.coat ?? (z.troop?.unit.rival ? uniforms[z.troop.unit.rival].coat : undefined),
-        echo: this.blight && z.troop ? formerEnemy(this, z.troop) : undefined,
+        echo: this.blight && z.troop ? formerEnemy(this, z.troop) : z.echo,
       });
-      if (this.c.route && !z.troop) {
+      if (!z.troop) {
         const body = this.corpses.at(-1)!;
         this.surface.deposit(body, strains[z.kind].scale);
         this.blight?.deposit(body);
@@ -2802,9 +2821,15 @@ export class Battle {
   }
   private rise(from: Corpse) {
     const day = phase(this.c);
-    if (!this.c.route || day < 4) return;
+    // Only irreversible losses become ground. The wounded and sleepers
+    // can later leave this spot without leaving an invisible mound.
+    if (!this.c.route || day < 4 || (from.ci < 0 && (!from.russian || from.id % 3 !== 1))) {
+      from.permanent = true;
+      this.surface.deposit(from, 1);
+      return;
+    }
+    from.transient = true;
     const first = day === 4 && this.wave === 1;
-    if (from.ci < 0 && (!from.russian || from.id % 3 !== 1)) return;
     if (first) this.sleepers.push(from);
     else this.restless.push({ from, due: this.time + 3.4 + (from.id % 7) * 0.23 });
   }
@@ -2818,6 +2843,7 @@ export class Battle {
         this.restless[n++] = rising;
         continue;
       }
+      this.surface.pending.delete(from);
       const i = this.corpses.indexOf(from);
       if (i >= 0) this.corpses.splice(i, 1);
       this.spawn({
@@ -2897,7 +2923,9 @@ export class Battle {
     }
     for (const z of mobs) {
       z.hit = Math.max(0, z.hit - dt);
+      const oldFace = z.face;
       z.attack -= dt;
+      if (z.swipe) z.swipe = Math.max(0, z.swipe - dt);
       z.stun -= dt;
       z.contact = false;
       if (z.health <= 0) continue;
@@ -3019,6 +3047,7 @@ export class Battle {
                 !z.troop,
               );
             else this.damageMob(target, 0.97 * st.power, undefined, true, undefined, z.face);
+            z.swipe = 0.48;
             z.attack = 0.94 + this.rng() * 0.41;
           }
         } else {
@@ -3165,7 +3194,10 @@ export class Battle {
       }
       z.vx = (z.x - prevX) / dt;
       z.vz = (z.z - prevZ) / dt;
-      z.step += dt * (z.contact ? 4.9 : aiming || rest ? 0 : v * 2.9);
+      const cavalry = z.troop?.role === 'horse' || z.echo?.role === 'horse';
+      if (!aiming && !z.troop?.target) z.face = turnToward(oldFace, z.face, (cavalry ? 5.2 : 9) * dt);
+      const travel = Math.hypot(z.x - prevX, z.z - prevZ);
+      z.step += travel * (cavalry ? (travel > 5 * dt ? 1.39 : 2.48) : z.troop ? 3.72 : 2.9);
       if (z.z >= convoyLine(this.map)) {
         this.escaped++;
         const convoyLost = this.resolve > 0 && this.resolve <= st.weight * 3;
@@ -3326,8 +3358,10 @@ export class Battle {
     // Clearing the path alone lets a nearby target pull riders straight
     // back out of line. Hold only for this battle, until ordered to pursue.
     if (mounted(this.c.companies[i].arm)) this.setFire(i, 'hold');
+    const haltedAngle = s.wheel?.angle ?? s.order.angle;
+    s.wheel = undefined;
     if (s.order.station && s.men.every((p) => dist2(p, p.goal) < 0.1)) return true;
-    s.order = { ...s.order, x: s.at.x, z: s.at.z, station: undefined };
+    s.order = { ...s.order, x: s.at.x, z: s.at.z, angle: haltedAngle, station: undefined };
     s.marching = s.forming = 0;
     for (const p of s.men) {
       if (p.hp > 0 && p.settle > 0) s.forming++;
@@ -3395,6 +3429,7 @@ export class Battle {
     if (!mounted(co.arm) || !p.moving) p.face = Math.atan2(z.x - p.x, p.z - z.z);
     p.shot = close ? 0.26 : co.arm === 'gatling' ? 0.15 : 0.37;
     p.combat = close;
+    p.stroke = close ? 0.44 : 0;
     const drill = 1 + p.xp * 0.069 + s.support * 0.04 + (s.surge > 0 ? 0.22 : 0);
     const power =
       (p.man.aide ? 1 : arm.power) *
@@ -3934,8 +3969,36 @@ export class Battle {
     const contactPace = foot && s.advancing && rifle ? marchInContact / 4.15 : 1;
     const speed =
       movement(c, s) * this.issue.pace * s.kit.pace * contactPace * (s.fightingMarch ? march.pace : 1);
+    let wheel = s.wheel;
+    const segments = wheel?.lengths.length ?? 0;
+    if (
+      wheel &&
+      (!foot ||
+        wheel.count !== s.men.length ||
+        wheel.nav !== this.nav ||
+        wheel.revision !== this.nav.revision ||
+        s.men.some((p) => p.path.length !== segments - 1))
+    ) {
+      wheel = s.wheel = undefined;
+    }
+    let fraction = 0;
+    if (wheel) {
+      // Pace the rank together, including slope and surface penalties.
+      let rate = 1.3;
+      for (const p of s.men) {
+        const dest = p.path[0] ?? p.goal;
+        const terrain =
+          pace(p.x, p.z, this.map) *
+          (air?.stride(p, false) ?? 1) *
+          (c.route ? this.surface.stride(p, dest.x - p.x, dest.z - p.z) : 1);
+        rate = Math.min(rate, terrain * (scar(p.man, 'limp') ? 0.93 : 1));
+      }
+      fraction = advanceWheel(wheel, speed * rate * dt);
+      if (!wheel.lengths.length) s.wheel = undefined;
+    }
     for (const p of s.men) {
       p.shot = Math.max(0, p.shot - dt);
+      if (p.stroke) p.stroke = Math.max(0, p.stroke - dt);
       p.hit = Math.max(0, p.hit - dt);
       p.safeFor += dt;
       if (
@@ -3960,13 +4023,14 @@ export class Battle {
           p.max,
           p.hp + dt * (0.16 + (standing(c, 'ward') ? 0.045 * c.hospital : 0) + 0.035 * s.medics),
         );
-      while (p.path.length && dist2(p, p.path[0]) < 0.012) p.path.shift();
+      while (!wheel && p.path.length && dist2(p, p.path[0]) < 0.012) p.path.shift();
       const next = rider ? this.ride(p, s, s.reach + (s.surge ? 3 : 0)) : (p.path[0] ?? p.goal);
       const wasMoving = p.moving;
       if (rider) p.press = encirclement(p, this.localMobs(p), this.nav);
       const dx = next.x - p.x,
         dz = next.z - p.z;
-      p.moving = dx * dx + dz * dz > 0.006 && (!routing || !!p.path.length);
+      if (wheel && fraction === 1) p.path.shift();
+      p.moving = wheel ? true : dx * dx + dz * dz > 0.006 && (!routing || !!p.path.length);
       if (p.moving) {
         // A step spoils a settled aim. The same moving file may then
         // acquire a fresh target at the slower pace without resetting it.
@@ -3974,22 +4038,26 @@ export class Battle {
         if (p.target && (!mobile || !wasMoving || p.recovery > 0)) this.release(p);
         p.settle = haltTime;
         s.marching++;
-        const step = Math.min(
-          1,
-          (speed *
-            dt *
-            Math.max(s.order.station && !routing ? 0.31 : 0, this.interval(p, dx, dz)) *
-            pace(p.x, p.z, this.map) *
-            (air?.stride(p, mounted(co.arm)) ?? 1) *
-            (this.c.route ? this.surface.stride(p, dx, dz) : 1) *
-            (rider ? 1 - 0.88 * (p.press ?? 0) : 1) *
-            (p.pursuit?.troop?.unit.retreat ? 1.25 : rider && (s.charge || p.pursuit) ? 1.13 : 1) *
-            (p.pursuit && hasPerk(co, 'pursuit') ? 1 + (benefit.ride * intensity(co, 'pursuit')) / 100 : 1) *
-            (p.man.trait === 'swift' ? 1.18 : 1) *
-            (scar(p.man, 'limp') ? 0.93 : 1) *
-            (routing ? 1.45 : 1)) /
-            Math.hypot(dx, dz),
-        );
+        const step = wheel
+          ? fraction
+          : Math.min(
+              1,
+              (speed *
+                dt *
+                Math.max(s.order.station && !routing ? 0.31 : 0, this.interval(p, dx, dz)) *
+                pace(p.x, p.z, this.map) *
+                (air?.stride(p, mounted(co.arm)) ?? 1) *
+                (c.route ? this.surface.stride(p, dx, dz) : 1) *
+                (rider ? 1 - 0.88 * (p.press ?? 0) : 1) *
+                (p.pursuit?.troop?.unit.retreat ? 1.25 : rider && (s.charge || p.pursuit) ? 1.13 : 1) *
+                (p.pursuit && hasPerk(co, 'pursuit')
+                  ? 1 + (benefit.ride * intensity(co, 'pursuit')) / 100
+                  : 1) *
+                (p.man.trait === 'swift' ? 1.18 : 1) *
+                (scar(p.man, 'limp') ? 0.93 : 1) *
+                (routing ? 1.45 : 1)) /
+                Math.hypot(dx, dz),
+            );
         const length = Math.hypot(dx, dz) * step;
         const deflect =
           routing || (rider && p.pursuit)
@@ -4004,30 +4072,40 @@ export class Battle {
                 aliveMan,
               )
             : undefined;
-        const sx = deflect ? deflect.x - p.x : dx * step;
-        const sz = deflect ? deflect.z - p.z : dz * step;
+        let sx = deflect ? deflect.x - p.x : dx * step;
+        let sz = deflect ? deflect.z - p.z : dz * step;
+        if (rider) {
+          const move = rideStep(p, sx, sz, dt, this.nav);
+          if (move) {
+            sx = move.x;
+            sz = move.z;
+          }
+        }
         p.x += sx;
         p.z += sz;
-        p.bearing = Math.atan2(sx, -sz);
-        if (!p.target && !p.shot) {
-          if (rider && !routing) {
-            const turn = p.bearing - p.face;
-            p.face += clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -dt * 7.3, dt * 7.3);
-          } else p.face = p.bearing;
-        }
+        p.bearing = rider ? p.face : Math.atan2(sx, -sz);
+        if (!rider && !p.target && !p.shot)
+          p.face = turnToward(p.face, wheel?.turn ? wheel.angle : p.bearing, dt * 8);
         // A footfall follows travelled distance even on slopes or in a queue.
-        p.walk += Math.hypot(sx, sz) * (rider ? 1.91 : 3.72);
+        p.walk += Math.hypot(sx, sz) * (rider ? 2.48 - 1.09 * (p.gallop ?? 0) : 3.72);
         if (rider) p.gallop = gallop(p.gallop ?? 0, Math.hypot(sx, sz) / dt, p.press ?? 0, dt);
       } else {
-        if (rider) p.gallop = gallop(p.gallop ?? 0, 0, p.press ?? 0, dt);
+        if (rider) {
+          p.gallop = gallop(p.gallop ?? 0, 0, p.press ?? 0, dt);
+          p.rideSpeed = 0;
+        }
         p.settle = Math.max(0, p.settle - dt);
         if (p.settle) s.forming++;
         if (!p.shot && !p.target && s.iceTarget?.crew !== p)
-          p.face = routing
-            ? Math.PI
-            : p.pursuit
-              ? Math.atan2(p.pursuit.x - p.x, p.z - p.pursuit.z)
-              : (p.goal.look ?? s.order.angle);
+          p.face = turnToward(
+            p.face,
+            routing
+              ? Math.PI
+              : p.pursuit
+                ? Math.atan2(p.pursuit.x - p.x, p.z - p.pursuit.z)
+                : (p.goal.look ?? s.order.angle),
+            dt * (rider ? 4.9 : 8),
+          );
       }
       const level = Math.max(
         !routing && s.order.station ? stepHeight(p, p.goal) : 0,
@@ -4252,7 +4330,7 @@ export class Battle {
       this.mobs.length = k;
       if (this.corpses.length > corpseLimit)
         for (const body of this.corpses.splice(0, this.corpses.length - corpseLimit))
-          if (this.c.route) this.surface.archive(body);
+          this.surface.archive(body);
       this.orders?.update(STEP);
       this.duty?.update(STEP);
       this.sortie.update(STEP);

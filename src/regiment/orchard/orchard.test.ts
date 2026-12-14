@@ -4,7 +4,7 @@ import { STEP } from '../battle';
 import { arms } from '../regiment';
 import { commitReserves } from '../opposition';
 import { FieldExercise, battalions, companies, station, waveSizes } from './trial';
-import { Joint, makeFigure, gun, infantryman } from './figures';
+import { Joint, makeFigure, gun, infantryman, mounted } from './figures';
 import { figures } from './parade';
 import { batteryLead, troopModel } from './field';
 import { fallCount, fallFrames } from '../falls';
@@ -119,7 +119,12 @@ describe('Orchard study', () => {
       expect(tag.array.every((v) => Number.isInteger(v) && v >= 0 && v < Joint.Count)).toBe(true);
       const poses = poseTable(id);
       expect(poses.count).toBe(
-        gun(id) ? period + footfall : fallStart + fallCount * fallFrames + (infantryman(id) ? period : 0),
+        gun(id)
+          ? period + footfall
+          : fallStart +
+              fallCount * fallFrames +
+              footfall +
+              (infantryman(id) ? period : mounted(id) ? footfall : id === 'medic' ? 2 * footfall : 0),
       );
       expect(poses.data.length).toBe(poses.count * Joint.Count * 16);
       expect(poses.data.every(Number.isFinite)).toBe(true);

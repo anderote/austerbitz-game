@@ -71,6 +71,7 @@ void main(){
       }
     #endif
     float down=state.z;
+    if(down<0.) p.y+=travel.y*(p.z+.84);
     if(down>0.){
       float a=down*1.568;
       p.yz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.yz;

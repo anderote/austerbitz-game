@@ -1,12 +1,23 @@
+import { handle, litterPose } from '../hospital';
 import { servicePose } from './battery';
 import type { CompanyCast } from './cast';
 import { type Figure, mounted, gun, infantryman, musician } from './figures';
-import { clash, fallFrame, footfall, hitStart, period } from './poses';
+import {
+  alternateStart,
+  gallopStart,
+  carryStart,
+  liftStart,
+  clash,
+  fallFrame,
+  footfall,
+  hitStart,
+  period,
+} from './poses';
 import { braid, coloursOf, darkLegs, enemyFlag, type Uniform } from './wardrobe';
 import { guardGroup } from '../guard';
 import { uniforms, type Rival } from '../career';
 import { wingBlue, wingTrim } from '../wings';
-import { bodyAngle } from '../surface';
+import { bodyAngle, bodyCentre } from '../surface';
 import {
   STEP,
   fallDuration,
@@ -40,7 +51,10 @@ function gait(
 ) {
   let turn = 0,
     stride = 0;
-  if (p.moving && (frame < period || frame >= clash)) {
+  if (
+    p.moving &&
+    (infantryman(f) || frame < period || (frame >= clash && !(mounted(f) && runningFrame(frame))))
+  ) {
     let k = stepFrame(p.walk);
     if (infantryman(f)) {
       const dx = (p.bearing ?? p.face) - p.face;
@@ -51,7 +65,7 @@ function gait(
       }
       turn = clamp(d, -0.74, 0.74);
     }
-    stride = period + k;
+    stride = (mounted(f) && (p.gallop ?? 0) > 0.48 ? gallopStart : period) + k;
   }
   field.put(
     f,
@@ -71,7 +85,9 @@ function gait(
 }
 const idle = (time: number, id: number) => Math.floor(time * 15 + Math.abs(id) * 7) % period;
 import { sizeOf, scalePiece } from './sockets';
-const strike = (progress: number) => clash + Math.round((footfall - 1) * clamp(progress, 0, 1));
+const runningFrame = (k: number) => k >= gallopStart && k < gallopStart + footfall;
+const strike = (f: Figure, progress: number, variant: number) =>
+  (variant % 2 ? alternateStart(f) : clash) + (footfall - 1) * clamp(progress, 0, 1);
 const stagger = (progress: number) => hitStart + Math.round(11 * clamp(progress, 0, 1));
 const gold = 0xffcd53;
 const rivals: Record<string, Uniform> = {};
@@ -175,13 +191,14 @@ function drillFrame(
   return aim > 0 ? 1 + 13 * clamp(aim, 0, 1) : 0;
 }
 export function actionFrame(p: Man, time: number, f: Figure, sub = 0, playing = true) {
-  if (p.combat && p.shot > 0) return strike(1 - p.shot / 0.26);
+  if (p.combat && (p.stroke || p.shot > 0))
+    return strike(f, 1 - (p.stroke ? (p.stroke - sub) / 0.44 : (p.shot - sub) / 0.26), p.attacks + p.man.id);
   if (playing && !p.hit && musician(f))
     return ((time * (112 / 60) * period) / 10 + (p.man.id % 3) * 0.22) % period;
   if (p.moving) {
     if (p.ranged && infantryman(f) && (p.aim || p.shot || (p.recovery && p.reloadSpan)))
       return drillFrame(p.shot, 0.37, p.recovery, p.reloadSpan, p.aim, sub * 0.25);
-    return period + stepFrame(p.walk);
+    return (mounted(f) && (p.gallop ?? 0) > 0.48 ? gallopStart : period) + stepFrame(p.walk);
   }
   if (p.hit > 0 && !p.shot) return stagger(1 - p.hit / 0.32);
   if (
@@ -356,6 +373,15 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0) {
     const { x, z, id, kind, face, troop: t, echo: e } = m;
     const y = h(x, z) + (m.lift ?? 0);
     if (!c.inside(x, y, z)) continue;
+    const moving = Math.abs(m.vx) + Math.abs(m.vz) > 0.09;
+    const charge = m.vx * m.vx + m.vz * m.vz > 25;
+    // A strike follows the simulated exchange, independent of distance walked.
+    // Continuous contact with a structure has no individual attack clock.
+    const swing = m.swipe
+      ? 1 - (m.swipe - sub) / 0.48
+      : m.contact && m.attack <= 0
+        ? (now * 1.5 + id * 0.37) % 1
+        : -1;
     if (t) {
       const f =
         t.guidon && t.unit.colours
@@ -364,7 +390,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0) {
             ? 'fusilier'
             : enemyModel(t.role, t.unit.cavalry ? t.unit.number % 2 === 0 : t.unit.guard, t.unit.flankGuard);
       const uniform = foreign(t.unit.rival);
-      const moving = Math.abs(m.vx) + Math.abs(m.vz) > 0.09;
+
       if (gun(f)) {
         companyPiece(
           c,
@@ -382,15 +408,17 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0) {
         );
         continue;
       }
-      const frame = m.contact
-        ? strike((m.step % TAU) / TAU)
-        : moving && !t.shot && !(infantryman(f) && (t.aim || (t.delay && t.reloadSpan)))
-          ? period + stepFrame(m.step)
-          : m.hit && !t.shot
-            ? stagger(1 - m.hit / 0.2)
-            : mounted(f) || f === 'officer' || f === 'colour'
-              ? idle(now, id)
-              : drillFrame(t.shot, 0.28, t.delay, t.reloadSpan, t.aim, sub);
+      const stride = (mounted(f) && charge ? gallopStart : period) + stepFrame(m.step);
+      const frame =
+        swing >= 0
+          ? strike(f, swing, id)
+          : moving && !t.shot && !(infantryman(f) && (t.aim || (t.delay && t.reloadSpan)))
+            ? stride
+            : m.hit && !t.shot
+              ? stagger(1 - m.hit / 0.2)
+              : mounted(f) || f === 'officer' || f === 'colour'
+                ? idle(now, id)
+                : drillFrame(t.shot, 0.28, t.delay, t.reloadSpan, t.aim, sub);
       c.put(
         f,
         x,
@@ -403,17 +431,20 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0) {
         1 + 0.91 * m.hit,
         uniform,
         undefined,
-        moving && (frame < period || frame >= clash) ? period + stepFrame(m.step) : 0,
+        moving && frame !== stride ? stride : 0,
       );
     } else {
       const f = foe(kind, id, e?.role);
+      const stride = (mounted(f) && charge ? gallopStart : period) + stepFrame(m.step);
       const frame = m.hit
         ? stagger(1 - m.hit / 0.2)
-        : m.contact
-          ? strike((m.step % TAU) / TAU)
-          : mounted(f) || f === 'drum' || f === 'colour'
-            ? period + stepFrame(m.step)
-            : stepFrame(m.step);
+        : swing >= 0
+          ? strike(f, swing, id)
+          : moving
+            ? stride
+            : mounted(f)
+              ? idle(now, id)
+              : stepFrame(m.step + now * 0.69);
       c.put(
         f,
         x,
@@ -425,29 +456,45 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0) {
         0,
         (m.frenzy ? 1.11 : 0.865) + (id % 5) * 0.03 + m.hit,
         e ? echoTrim(e) : undefined,
+        undefined,
+        moving && frame !== stride ? stride : 0,
       );
     }
   }
-  for (const m of b.corpses) {
-    if (m.stirring) continue;
+  const fallen = (m: Corpse, archived: boolean) => {
+    if (m.stirring) return;
     const { x, z } = m,
       y = h(x, z) + (m.lift ?? 0);
-    if (!c.inside(x, y, z)) continue;
+    if (!c.inside(x, y, z)) return;
     const progress = clamp((now - m.time) / fallDuration(m), 0, 1);
     const f = inSection(lossModel(b, m), m.ci, section);
     const size = sizeOf(m.id) * (m.russian || m.kind === 'man' ? 1 : strains[m.kind].scale);
     const style = fallStyle(m, gore);
+    const settle = Math.min(1, progress * 1.25);
+    const centre = bodyCentre(m, size);
+    // Skip the buried layers. Their mass still affects the walkable surface.
+    if (
+      progress === 1 &&
+      !m.transient &&
+      b.surface.pile(centre.x, centre.z) > (m.lift ?? 0) + (m.mounted ? 1.24 : 0.82) * size
+    )
+      return;
+    const restingY = h(centre.x, centre.z) + (m.lift ?? 0);
+    const startY = y + (m.fallLift ?? m.lift ?? 0) - (m.lift ?? 0);
     const tint = m.russian
       ? foreign(m.colours)
       : m.kind === 'man'
-        ? (companies[m.ci]?.uniform ?? (m.coat === truce.coat ? truce : allied))
-        : undefined;
+        ? ((m.job === 'sergeant' ? companies[m.ci]?.nco : companies[m.ci]?.uniform) ??
+          (m.coat === truce.coat ? truce : allied))
+        : m.echo
+          ? echoTrim(m.echo)
+          : undefined;
     const turn = -bodyAngle(m) - m.angle;
     const face = m.angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * progress;
     c.put(
       f,
       x,
-      y,
+      startY + (restingY - startY) * settle,
       z,
       face,
       fallFrame(style, progress),
@@ -455,7 +502,17 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0) {
       -0.001 - progress,
       0.948 - 0.168 * progress,
       tint,
+      // Keep the pose, equipment and colours when retiring the full mesh.
+      archived && progress === 1 && c.detail === 'near' ? 'middle' : c.detail,
+      0,
+      (m.slope ?? 0) * settle,
     );
+  };
+  for (const m of b.corpses) fallen(m, false);
+  for (const m of b.surface.pending) fallen(m, true);
+  for (const patch of b.surface.patches.values()) {
+    if (!c.inside(patch.x, patch.y, patch.z, 13)) continue;
+    for (const m of patch.bodies) fallen(m, true);
   }
   for (const { from, due } of b.restless) {
     if (!from.stirring) continue;
@@ -484,17 +541,17 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0) {
   if (b.hospital)
     for (const a of b.hospital.teams) {
       const { x, z, face, step } = a,
-        y = h(x, z) + b.surface.pile(x, z);
-      const frame = a.path.length && a.pause <= b.time ? period + stepFrame(step) : 0;
+        { dx, dz, y, slope } = litterPose(b, a);
+      const frame = a.walking ? carryStart + stepFrame(step) : liftStart + a.lower * (footfall - 1);
       for (const j of [-1, 1])
         c.put(
           'medic',
-          x + j * 1.36 * Math.sin(face),
-          y,
-          z - j * 1.36 * Math.cos(face),
+          x + j * handle * dx,
+          y + j * handle * slope,
+          z + j * handle * dz,
           face,
           frame,
-          0.987,
+          1,
           0,
           1,
           dressing,

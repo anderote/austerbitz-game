@@ -45,11 +45,11 @@ export class CompanyCast {
     this.w = 1 + 3.2 / cam.right;
     this.h = 1 + 3.4 / cam.top;
   }
-  inside(x: number, y: number, z: number) {
+  inside(x: number, y: number, z: number, radius = 0) {
     const a = this.matrix.elements;
     return (
-      Math.abs(x * a[0] + y * a[4] + z * a[8] + a[12]) <= this.w &&
-      Math.abs(x * a[1] + y * a[5] + z * a[9] + a[13]) <= this.h
+      Math.abs(x * a[0] + y * a[4] + z * a[8] + a[12]) <= this.w + radius / this.paint.camera.right &&
+      Math.abs(x * a[1] + y * a[5] + z * a[9] + a[13]) <= this.h + radius / this.paint.camera.top
     );
   }
   put(

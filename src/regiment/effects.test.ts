@@ -23,6 +23,20 @@ function session() {
   return { b, effects, frame };
 }
 describe('Battlefield effects', () => {
+  it('leaves a single stain after pickup and respects the gore switch', () => {
+    const { b, effects, frame } = session();
+    const mesh = effects['remains']['pools'].mesh;
+    b.corpses.push({ x: 3, z: -13, angle: 0.77, id: 26, kind: 'man', ci: 1, time: -2, transient: true });
+    frame();
+    frame();
+    expect(mesh.count).toBe(1);
+    b.corpses.length = 0;
+    frame(false);
+    expect(mesh.visible).toBe(false);
+    frame();
+    expect(mesh.visible).toBe(true);
+    expect(mesh.count).toBe(1);
+  });
   it('follows game time during pause and fast forward', () => {
     const { b, effects, frame } = session();
     b.effects.push({ kind: 'shot', x: 1, z: 2, angle: Math.PI / 2 });

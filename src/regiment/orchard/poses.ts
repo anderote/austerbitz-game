@@ -1,3 +1,4 @@
+import { horseStride } from './stride';
 import { Matrix4, Vector3 } from 'three';
 import {
   Joint,
@@ -28,12 +29,26 @@ export const wheelStart = period;
 export const lateStart = fallStart + fallFrames * fallCount;
 // The additional pose strip is only baked for foot soldiers. Gear is an
 // instance attribute, so one draw can mix early and late uniforms and actions.
+// Each figure only allocates the extra strips it can actually play.
+export const gallopStart = lateStart;
+export const carryStart = lateStart;
+export const liftStart = carryStart + footfall;
+export const alternateStart = (f: Figure) =>
+  lateStart + (infantryman(f) ? period : mounted(f) ? footfall : f === 'medic' ? 2 * footfall : 0);
 export const animationLength = (f: Figure) =>
-  f === 'old' ? 1 : gun(f) ? period + footfall : lateStart + (infantryman(f) ? period : 0);
+  f === 'old' ? 1 : gun(f) ? period + footfall : alternateStart(f) + footfall;
 export const forKit = (frame: number, grade: number) =>
   grade >= 4 && frame >= 0 && frame < period ? frame + lateStart : frame;
 
-export function joints(f: Figure, i: number, march = false, blow = 0, flinch = 0, late = false) {
+export function joints(
+  f: Figure,
+  i: number,
+  march = false,
+  blow = 0,
+  flinch = 0,
+  late = false,
+  { fast = false, attack = 0, alternate = false, carry = -1 } = {},
+) {
   const m = Array.from({ length: Joint.Count }, () => new Matrix4());
   if (f === 'old') return m;
   if (gun(f)) {
@@ -68,22 +83,30 @@ export function joints(f: Figure, i: number, march = false, blow = 0, flinch = 0
     forward = service && !march ? smooth(15, 25, i) - smooth(32, 41, i) : 0,
     player = (f === 'fifer' || f === 'mountedFifer') && !march;
 
+  const carrying = carry >= 0;
+  const lower = Math.max(0, carry);
+  const wind = smooth(0, 0.16, attack) * (1 - smooth(0.16, 0.34, attack));
+  const sweep = smooth(0.18, 0.48, attack) * (1 - smooth(0.55, 1, attack));
+  const sideCut = alternate ? -1 : 1;
+  const guard = smooth(0, 0.14, attack) * (1 - smooth(0.66, 1, attack));
   const armed = !(horse || officer || dead || music || flag || crew);
   const gait = dead || march ? (i * Math.PI * 2) / footfall : 0;
   const cycle = (i * Math.PI * 2) / period;
   const step = Math.sin(gait);
   const sway = Math.sin(march || dead ? gait : cycle);
-  const aim = armed && !march ? (blow ? 0.73 : smooth(3, 12, i) * (1 - smooth(19, 29, i))) : 0;
+  const aim = armed && !march ? (attack ? 0.84 * guard : smooth(3, 12, i) * (1 - smooth(19, 29, i))) : 0;
   const kick = armed && !march ? smooth(17, 19, i) * (1 - smooth(19, 23, i)) : 0;
   const work = armed && !march ? smooth(22, 29, i) * (1 - smooth(51, 61, i)) : 0;
   const heave =
     work * (smooth(34, 40, i) - smooth(41, 45, i) + 0.77 * (smooth(45, 48, i) - smooth(48, 52, i)));
   const gather = work * (smooth(22, 26, i) - smooth(28, 32, i));
   const settle = work * (smooth(29, 33, i) - smooth(34, 39, i));
-  const brace = armed && !march ? (blow ? 1 : smooth(1, 9, i) * (1 - smooth(53, 62, i))) : 0;
-  const present = armed && !march ? (blow ? 1 : smooth(0, 6, i) * (1 - smooth(56, 63, i))) : 0;
+  const brace = armed && !march ? (attack ? guard : smooth(1, 9, i) * (1 - smooth(53, 62, i))) : 0;
+  const present = armed && !march ? (attack ? guard : smooth(0, 6, i) * (1 - smooth(56, 63, i))) : 0;
   const rock = horse
-    ? 0.019 * Math.sin(2 * cycle)
+    ? march
+      ? horseStride(m, gait, fast)
+      : 0.019 * Math.sin(2 * cycle)
     : dead
       ? 0.019 * Math.cos(gait * 2)
       : march
@@ -93,6 +116,7 @@ export function joints(f: Figure, i: number, march = false, blow = 0, flinch = 0
   const up =
     rise +
     rock -
+    lower * 0.47 -
     (service ? 0.128 * lean + 0.061 * flinchCrew : 0) -
     0.079 * blow -
     0.04 * flinch -
@@ -103,13 +127,17 @@ export function joints(f: Figure, i: number, march = false, blow = 0, flinch = 0
     0.195 * flinchCrew -
     0.15 * forward -
     0.292 * blow +
+    sideCut * (0.41 * wind - 0.36 * sweep) +
     (dead
       ? 0.171 * step
       : horse
         ? -0.167
         : 0.055 + 0.457 * aim - 0.187 * work - 0.319 * gather + 0.028 * sway);
   const tilt =
-    flinch * 0.245 -
+    flinch * 0.245 +
+    0.14 * wind -
+    0.64 * lower -
+    (fast ? 0.34 : 0) -
     blow * 0.257 -
     (service ? 0.518 * lean - 0.296 * flinchCrew : 0) +
     (dead
@@ -119,7 +147,11 @@ export function joints(f: Figure, i: number, march = false, blow = 0, flinch = 0
         : -0.156 * aim - 0.121 * work + 0.163 * kick - 0.071 * settle - (march ? 0.08 : 0));
   m[Joint.Coat] = pivot(
     v(0, 0.938, 0),
-    v(dead ? 0.056 * step : 0, 0.938 + up, horse ? 0.03 : kick * 0.039),
+    v(
+      dead ? 0.056 * step : 0,
+      0.938 + up,
+      horse ? 0.03 : kick * 0.039 - 0.18 * blow + 0.09 * wind + 0.13 * lower,
+    ),
     tilt,
     yaw,
     dead ? 0.098 * step : 0.014 * sway,
@@ -142,26 +174,16 @@ export function joints(f: Figure, i: number, march = false, blow = 0, flinch = 0
     horse ? -0.471 + 0.09 * sway : dead ? 0.287 * sway : 0.068 * sway - 0.15 * work + 0.297 * gather,
     dead ? 0.149 : 0.14 * aim,
   );
-  m[Joint.Neck] = pivot(v(0, 1.414, -0.469), v(0, 1.414, -0.469), 0.043 * Math.sin(cycle * 2), 0.053 * sway);
-  m[Joint.Tail] = pivot(v(0, 1.492, 0.729), v(0, 1.492, 0.729), 0.08 * sway, 0, 0.204 * sway);
-  if (horse)
-    for (let k = 0; k < 4; k++) {
-      const a = gait + (k === 0 || k === 3 ? 0 : pi);
-      const side = k % 2 === 0 ? -1 : 1;
-      const anchor = v(0, 1.212, side * 0.537);
-      const swing = march ? -0.46 * Math.cos(a) : 0.025 * sway * side;
-      const lift = march ? Math.max(0, Math.sin(a)) : 0;
-      const thigh = (m[Joint.NearFore + k] = pivot(anchor, anchor, swing + 0.194 * lift * side));
-      const knee = v(0, 0.638, side * 0.676);
-      const ankle = at(thigh, knee.x, knee.y, knee.z);
-      const shin = swing + 0.711 * lift;
-      const toe = at(pivot(knee, ankle, shin), 0, 0.013, side * 0.594 - 0.056);
-      const liftY = 0.013 + 0.253 * lift - toe.y;
-      thigh.elements[13] += liftY * 0.51;
-      ankle.y += liftY * 0.51;
-      m[Joint.NearForeShin + k] = pivot(knee, ankle, shin);
-      m[Joint.NearForeShin + k].elements[13] += liftY * 0.49;
-    }
+  if (horse && !march) {
+    // Shift weight when a stationary rider reaches out, without moving the hooves.
+    m[Joint.Neck] = pivot(
+      v(0, 1.414, -0.469),
+      v(0, 1.414, -0.469),
+      0.043 * Math.sin(cycle * 2) + 0.14 * wind - 0.092 * blow,
+      0.053 * sway + 0.1 * sweep,
+    );
+    m[Joint.Tail] = pivot(v(0, 1.492, 0.729), v(0, 1.492, 0.729), 0.08 * sway, 0, 0.204 * sway);
+  }
   let prop: Matrix4;
   if (flag) {
     prop = pivot(v(), v(-0.253, 1.003 + up, -0.255), -0.044 + 0.024 * sway, 0.21, 0.034);
@@ -203,17 +225,30 @@ export function joints(f: Figure, i: number, march = false, blow = 0, flinch = 0
       (incline + 0.139) * work -
       0.109 * kick +
       0.041 * step -
-      0.356 * blow;
+      0.24 * blow +
+      (alternate ? -0.19 : 0.14) * sweep +
+      wind * 0.32;
     const dip = 0.05 * present * (1 - aim - work);
     prop = pivot(
       v(),
       v(
-        -0.255 + 0.108 * aim + (late ? 0.182 : 0.234) * work - 0.061 * gather,
-        1.027 + up + 0.488 * aim - (late ? 0.046 : 0.488) * work + 0.054 * kick - dip + 0.029 * heave,
+        -0.255 +
+          0.145 * sideCut * (sweep - wind) +
+          0.108 * aim +
+          (late ? 0.182 : 0.234) * work -
+          0.061 * gather,
+        1.027 +
+          up +
+          0.488 * aim -
+          (alternate ? 0.27 : 0.11) * sweep -
+          (late ? 0.046 : 0.488) * work +
+          0.054 * kick -
+          dip +
+          0.029 * heave,
         -0.198 - 0.139 * aim - 0.152 * work + 0.093 * kick + 0.076 * step - 0.279 * blow - dip,
       ),
       pitch,
-      late ? -0.698 * work : 0,
+      late ? -0.698 * work : sideCut * (0.51 * wind - 0.36 * sweep),
       0.033 * (1 - aim - work) + (late ? 0 : 0.057) * work,
     );
   }
@@ -238,14 +273,19 @@ export function joints(f: Figure, i: number, march = false, blow = 0, flinch = 0
     const hip = at(body, side * 0.091, 0.935, 0);
     let foot: Vector3, knee: Vector3;
     if (horse) {
-      foot = v(0.457 * side, 0.902, -0.112);
+      foot = v(0.457 * side, 0.902 + rock, -0.112);
       knee = v(0.434 * side, 1.264 + rock, -0.254);
     } else {
       foot = v(
-        side * (0.142 + 0.057 * brace + 0.075 * working),
+        side * (0.142 + 0.057 * brace + 0.075 * working + 0.085 * lower),
         0.096 + (dead ? 0.119 : 0.162) * lift + (right ? 0 : 0.056 * Math.sin(pi * brace)),
         side *
-          (-0.016 - brace * 0.31 - 0.181 * working - blow * 0.111 - (march ? 0.3 : dead ? 0.232 : 0) * step),
+          (-0.016 -
+            brace * 0.31 -
+            0.181 * working -
+            blow * 0.111 -
+            lower * 0.14 -
+            (march ? 0.38 : dead ? 0.232 : 0) * step),
       );
       knee = bend(hip, foot, v(0.091 * side, 0, -1), 0.428, 0.41);
     }
@@ -255,7 +295,8 @@ export function joints(f: Figure, i: number, march = false, blow = 0, flinch = 0
     const shoulder = at(body, 0.213 * side, 1.364, 0);
     let hand: Vector3;
     const beat = Math.sin(march ? gait * 2 : cycle * 5) * side;
-    if (kettle) hand = v(side * 0.466, 1.91 + 0.096 * beat, -0.308);
+    if (carrying) hand = v(side * 0.345, 0.83 - 0.675 * lower + (march ? 0.026 * Math.cos(2 * gait) : 0), 0);
+    else if (kettle) hand = v(side * 0.466, 1.91 + 0.096 * beat, -0.308);
     else if (f === 'mountedFifer')
       hand = player
         ? at(prop, right ? -0.234 : -0.051, 0, 0)
@@ -267,10 +308,22 @@ export function joints(f: Figure, i: number, march = false, blow = 0, flinch = 0
       hand = right
         ? officer || dead || f === 'mountedMedic' || f === 'mountedSapper'
           ? at(body, -0.103, 1.222, -0.343)
-          : at(body, -0.385 - 0.124 * blow, 1.557 + 0.19 * sway - 0.196 * blow, -0.4 - 0.222 * blow)
+          : at(
+              body,
+              -0.385 - 0.14 * guard - 0.14 * sideCut * (wind - sweep),
+              1.557 + 0.088 * sway + 0.31 * wind - 0.35 * sweep,
+              -0.4 - 0.18 * blow,
+            )
         : at(body, 0.147, 1.303, -0.491);
     else if (officer)
-      hand = right ? at(body, -0.392, 1.431 + 0.081 * sway, -0.471) : at(body, 0.233, 0.949, 0.051);
+      hand = right
+        ? at(
+            body,
+            -0.392 + 0.22 * sideCut * (sweep - wind),
+            1.431 + 0.081 * sway + 0.36 * wind - 0.22 * sweep,
+            -0.471 - 0.18 * blow,
+          )
+        : at(body, 0.233, 0.949, 0.051);
     else if (f === 'crew') hand = at(prop, 0, right ? -0.041 : 0.279, 0.019);
     else if (f === 'porter') hand = at(prop, side * 0.176, -0.077, 0);
     else if (f === 'fifer')
@@ -283,8 +336,11 @@ export function joints(f: Figure, i: number, march = false, blow = 0, flinch = 0
       hand = at(
         body,
         side * (0.233 + 0.045 * Math.cos(gait)),
-        1.191 + 0.143 * stride + 0.058 * side,
-        -0.512 + (f === 'runner' ? 0.355 : 0.084) * stride - 0.161 * blow,
+        1.191 + 0.143 * stride + 0.058 * side + side * sideCut * (0.36 * wind - 0.24 * sweep),
+        -0.512 +
+          (f === 'runner' ? 0.355 : 0.084) * stride -
+          0.161 * blow -
+          (side === sideCut ? 0.15 : -0.11) * sweep,
       );
     else if (music) hand = at(body, side * 0.183, 1.285 + 0.089 * beat, -0.236);
     else if (flag) hand = at(prop, 0, right ? 0.443 : 0.116, 0);
@@ -330,10 +386,10 @@ export function joints(f: Figure, i: number, march = false, blow = 0, flinch = 0
         : music
           ? 0.26 * beat + 0.09
           : (officer || horse) && right
-            ? -blow * 1.381
+            ? 0.47 * wind - 1.55 * blow - 0.47 * sweep
             : 0,
-      0,
-      blow * 0.147 * side,
+      right ? sideCut * 0.62 * sweep : 0,
+      blow * 0.147 * side + (right ? sideCut * (0.94 * sweep - 0.57 * wind) : 0),
     );
   }
   return m;
@@ -355,12 +411,21 @@ export function poseTable(f: Figure) {
     let frame;
     if (i < period) frame = joints(f, i);
     else if (i < clash) frame = joints(f, i - period, true);
-    else if (i < hitStart) {
-      const t = (i - clash) / (footfall - 1);
-      frame = joints(f, 0, false, Math.sin(t * pi) ** 2);
+    else if (i < hitStart || i >= alternateStart(f)) {
+      const alternate = i >= alternateStart(f);
+      const t = (i - (alternate ? alternateStart(f) : clash)) / (footfall - 1);
+      const reach = smooth(0.15, 0.34, t) * (1 - smooth(0.37, 0.84, t));
+      frame = joints(f, 0, false, reach, 0, false, { attack: t, alternate });
     } else if (i < fallStart) {
       const t = (i - hitStart) / (fallStart - hitStart - 1);
       frame = joints(f, 0, false, 0, Math.sin(t * pi));
+    } else if (i >= lateStart && mounted(f))
+      frame = joints(f, i - gallopStart, true, 0, 0, false, { fast: true });
+    else if (i >= carryStart && f === 'medic') {
+      const lift = i >= liftStart;
+      frame = joints(f, lift ? 0 : i - carryStart, !lift, 0, 0, false, {
+        carry: lift ? (i - liftStart) / (footfall - 1) : 0,
+      });
     } else if (i >= lateStart) frame = joints(f, i - lateStart, false, 0, 0, true);
     else {
       const k = i - fallStart;

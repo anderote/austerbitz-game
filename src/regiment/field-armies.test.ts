@@ -390,8 +390,18 @@ describe('Banks of fallen dead', () => {
     expect(s.level(0, 0) - before).toBeCloseTo(moundLimit, 4);
     expect(s.pile(0, 0)).toBe(moundLimit);
     expect(s.pile(5, 0)).toBe(0);
-    for (let i = 0; i < restingLimit + 1; i++) s.archive(body());
+    const first = body(-15),
+      last = body(15);
+    s.archive(first);
+    for (let i = 1; i < restingLimit; i++) s.archive(body());
+    s.archive(last);
+    const visible = () => Array.from(s.patches.values()).flatMap((p) => [...p.bodies]);
+    expect(visible().includes(first)).toBe(false);
+    expect(visible().includes(last)).toBe(true);
     expect(s.remains).toHaveLength(restingLimit);
+    s.submerge(last, 1);
+    expect(visible()).toHaveLength(restingLimit - 1);
+    expect(visible().includes(last)).toBe(false);
     expect(new Surface(3).pile(0, 0)).toBe(0);
   });
   it('does not turn casualties who may rise or recover into solid ground', () => {

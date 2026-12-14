@@ -8,7 +8,7 @@ const unit = 0.02;
 const offset = 40;
 export const moundLimit = 3.6;
 export const restingLimit = 32768;
-export const bodyAngle = (body: Corpse) => -body.angle + ((body.id % 5) - 2) * 0.17;
+export const bodyAngle = (body: Corpse) => body.restAngle ?? -body.angle + ((body.id % 5) - 2) * 0.17;
 export const bodyCentre = (body: Corpse, size: number) => {
   const angle = bodyAngle(body);
   return { x: body.x - Math.sin(angle) * 0.84 * size, z: body.z - Math.cos(angle) * 0.84 * size };
@@ -21,7 +21,28 @@ export class Surface {
   private height?: Float32Array;
   private heaps?: Uint8Array;
   readonly remains: Corpse[] = [];
-  dirtyFrom = Infinity;
+  // Keep the original casualty and pose, not a second proxy mesh. Group
+  // by patch so a close camera never traverses the entire archive.
+  readonly patches = new Map<number, Point & { y: number; bodies: Set<Corpse> }>();
+  readonly pending = new Set<Corpse>();
+  private oldest = 0;
+  private index(body: Corpse, remove = false) {
+    const i = Math.floor(body.x / 12),
+      j = Math.floor(body.z / 12);
+    const key = i + j * 4096;
+    let patch = this.patches.get(key);
+    if (remove) {
+      patch?.bodies.delete(body);
+      if (!patch?.bodies.size) this.patches.delete(key);
+      return;
+    }
+    if (!patch) {
+      const x = i * 12 + 6,
+        z = j * 12 + 6;
+      this.patches.set(key, (patch = { x, z, y: ground(x, z, this.map), bodies: new Set() }));
+    }
+    patch.bodies.add(body);
+  }
   // A small patch of ice can carry a mound. Restore just its cells and
   // retire bodies into the water without resampling the whole landscape.
   submerge({ x, z }: Point, r: number) {
@@ -34,16 +55,32 @@ export class Surface {
           this.height[k] = 0;
         }
     }
-    for (let i = this.remains.length - 1; i >= 0; i--) {
-      const m = this.remains[i];
-      if ((m.x - x) ** 2 + (m.z - z) ** 2 > r * r) continue;
-      const last = this.remains.pop()!;
-      if (i < this.remains.length) this.remains[i] = last;
-      this.dirtyFrom = Math.min(this.dirtyFrom, i);
+    for (const m of this.pending) if ((m.x - x) ** 2 + (m.z - z) ** 2 <= r * r) this.pending.delete(m);
+    // Preserve chronological order across a wrap of the resting-body ring.
+    const kept: Corpse[] = [];
+    for (let i = 0; i < this.remains.length; i++) {
+      const m = this.remains[(this.oldest + i) % this.remains.length];
+      if ((m.x - x) ** 2 + (m.z - z) ** 2 > r * r) kept.push(m);
+      else this.index(m, true);
+    }
+    if (kept.length !== this.remains.length) {
+      this.oldest = 0;
+      this.remains.length = 0;
+      for (const m of kept) this.remains.push(m);
     }
   }
   archive(body: Corpse) {
-    if (body.kind !== 'man' && !body.russian && this.remains.length < restingLimit) this.remains.push(body);
+    if (body.transient) {
+      this.pending.add(body);
+    } else if (this.remains.length === restingLimit) {
+      this.index(this.remains[this.oldest], true);
+      this.remains[this.oldest] = body;
+      this.oldest = (this.oldest + 1) % restingLimit;
+      this.index(body);
+    } else {
+      this.remains.push(body);
+      this.index(body);
+    }
   }
   peak = 0;
   count = 0;
@@ -90,10 +127,37 @@ export class Surface {
     return unit * this.interpolate(this.heaps, j * w + i, u - i, v - j);
   }
   deposit(body: Corpse, size: number) {
-    if (body.kind === 'man' || body.russian || water(body.x, body.z, this.map)) return;
-    const p = bodyCentre(body, size),
+    if ((!body.permanent && (body.kind === 'man' || body.russian)) || water(body.x, body.z, this.map)) return;
+    let p = bodyCentre(body, size),
       h = this.pile(p.x, p.z);
-    body.lift = h;
+    // A crowded crest spills to either side. Try two nearby resting
+    // orientations once, without making the live crowd scan corpses.
+    const axis = bodyAngle(body);
+    if (h > 2.25) {
+      for (const sign of [-1, 1]) {
+        const a = axis + sign * 0.78;
+        const q = { x: body.x - Math.sin(a) * 0.84 * size, z: body.z - Math.cos(a) * 0.84 * size };
+        const height = this.pile(q.x, q.z);
+        if (height + 0.54 >= h || water(q.x, q.z, this.map)) continue;
+        p = q;
+        h = height;
+        body.restAngle = a;
+      }
+    }
+    body.fallLift = body.lift ?? this.pile(body.x, body.z);
+    const floor = ground(body.x, body.z, this.map);
+    const centre = ground(p.x, p.z, this.map);
+    const far = this.level(2 * p.x - body.x, 2 * p.z - body.z);
+    const near = this.level(body.x, body.z);
+    // Freeze the supporting surface before adding this body to the grid.
+    body.slope = clamp((near - far) / (1.68 * size), -0.42, 0.42);
+    body.lift = Math.max(h, (near + far) * 0.5 - centre - 0.11);
+    if (body.fallLift > this.pile(body.x, body.z) + 0.65) {
+      // A raised post supports its own casualties above the ground.
+      body.lift = body.fallLift + floor - centre;
+      body.slope = 0;
+      return;
+    }
     const sizeOfGrid = this.width * this.depth;
     const a = (this.heaps ??= new Uint8Array(sizeOfGrid));
     const level = (this.height ??= new Float32Array(sizeOfGrid));
@@ -102,9 +166,11 @@ export class Surface {
     const angle = bodyAngle(body),
       c = Math.cos(angle),
       s = Math.sin(angle);
-    const width = (0.92 + h * 0.14) * size,
-      length = (1.39 + h * 0.13) * size;
-    const mass = ((body.impact === undefined ? 0.36 : 0.23) * size) / (unit * (1 + h * 0.13));
+    const width = (body.mounted ? 1.32 : 0.92 + h * 0.14) * size,
+      length = (body.mounted ? 1.72 : 1.39 + h * 0.13) * size;
+    const mass =
+      ((body.mounted ? 0.53 : body.permanent ? 0.24 : body.impact === undefined ? 0.36 : 0.23) * size) /
+      (unit * (1 + h * 0.13));
     for (let j = Math.ceil(v - length); j <= v + length; j++)
       for (let i = Math.ceil(u - length); i <= u + length; i++) {
         if (i < 0 || j < 0 || i >= this.width || j >= this.depth) continue;

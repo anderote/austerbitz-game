@@ -425,6 +425,7 @@ export class Effects {
       this.battle = b;
       this.previousTime = b.time;
     }
+    this.remains.begin(b);
     this.tracks.update(b);
     const now = b.time + b.fraction * STEP;
     // Follow simulation time through pause, slow motion and fast forward.
@@ -560,8 +561,7 @@ export class Effects {
           break;
         }
         case 'blood': {
-          const air = (p.dy + Math.sqrt(p.dy * p.dy + 4 * 7.9 * 1.23)) / 15.8;
-          if (a < air) {
+          if (y - a * a * 7.9 > b.surface.level(x, z) + 0.035) {
             const prev = Math.max(0, a - 0.079);
             this.dust.streak(
               x,
@@ -576,8 +576,10 @@ export class Effects {
               true,
             );
           } else {
-            const w = p.size * 1.74;
-            this.dust.put(p.x + p.dx * air, p.y - 1.23, p.z + p.dz * air, w, w * 0.54, p.color, 1 - f * f, 1);
+            // Convert each landed particle once. The smallest flecks fade
+            // in the air instead of spending a ground instance.
+            if (p.size >= 0.115) this.remains.splash(b, x, z, p.size, Math.atan2(p.dx, -p.dz));
+            keep--;
           }
           break;
         }

@@ -206,7 +206,8 @@ void main(){
       p.y+=.254*dead;
       albedo*=1.-.29*dead;
     } else {
-      p.y+=.045*moving-step*step*.113+.012*sin(clock*2.5+pose.x*6.);
+      if(tag==35.) p.y-=shot*p.z;
+      else p.y+=.045*moving-step*step*.113+.012*sin(clock*2.5+pose.x*6.);
     }
     p.xz=turn(p.xz,pose.w);
     n.xz=turn(n.xz,pose.w);

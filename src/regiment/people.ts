@@ -1,3 +1,5 @@
+import { Carve } from './orchard/carve';
+import { litterPose } from './hospital';
 import { coatGeometry, wagonGeometry, chestGeometry } from './transport-art';
 import { blackSilk, burial, lamp, medalPin } from './black-art';
 import { cavalry } from './specialists';
@@ -104,16 +106,39 @@ export function kit(type: Kit, articulated = false) {
   if (type === 'marcher') return coatGeometry();
   if (type === 'horse') return cavalry(false, true);
   if (type === 'stretcher' || type === 'patient') {
-    const s = new Sculpt();
+    const s = new Carve();
+    s.tag = 35;
     for (const side of [-1, 1]) s.box(side * 0.345, 0.83, 0, 0.084, 0.085, 3.25, leather);
     s.box(0, 0.83, 0, 0.69, 0.078, 1.97, linen);
+    for (const side of [-1, 1]) {
+      for (const z of [-0.94, -0.53, 0.53, 0.94]) s.box(0.345 * side, 0.83, z, 0.096, 0.098, 0.075, linen);
+      s.box(0.345 * side, 0.83, 1.36, 0.1, 0.1, 0.25, 0x835831);
+      s.box(0.345 * side, 0.83, -1.36, 0.1, 0.1, 0.25, 0x835831);
+    }
     if (type === 'patient') {
-      s.box(0, 1, -0.7, 0.38, 0.29, 0.41, skin);
-      s.box(0, 1.08, -0.82, 0.413, 0.22, 0.159, linen);
-      s.box(0, 1.01, -0.25, 0.59, 0.32, 0.65, 0x173e68);
-      s.box(0, 1.14, -0.24, 0.61, 0.086, 0.13, linen);
-      s.box(0, 1.015, 0.29, 0.625, 0.28, 0.82, 0xc3b08d);
-      for (const side of [-1, 1]) s.box(side * 0.145, 0.98, 0.78, 0.235, 0.26, 0.372, boots);
+      s.box(0, 0.91, -0.73, 0.51, 0.118, 0.443, 0xc2b5a0);
+      s.oval(0, 1.015, -0.728, 0.149, 0.105, 0.18, 0x532e23);
+      s.oval(0, 1.068, -0.68, 0.128, 0.114, 0.153, skin, 10);
+      s.box(0, 1.18, -0.676, 0.042, 0.039, 0.048, 0xe39561);
+      s.rod([0, 1.055, -0.843], [0, 1.064, -0.741], 0.112, 0.139, linen, 10, 1.08);
+      s.rod([0, 1.03, -0.49], [0, 1.016, 0.02], 0.222, 0.188, 0x1c3657, 10, 0.7);
+      s.rod([0, 1.03, -0.527], [0, 1.03, -0.48], 0.131, 0.154, 0xac2f29);
+      s.rod([0, 1.03, -0.306], [0, 1.03, -0.21], 0.227, 0.22, linen, 10, 0.71);
+      for (const side of [-1, 1]) {
+        const x = side * 0.118;
+        s.box(0.049 * side, 1.173, -0.711, 0.044, 0.012, 0.015, ink);
+        s.rod([side * 0.2, 1.055, -0.437], [side * 0.24, 1.04, -0.097], 0.085, 0.067, 0x1c3657);
+        s.rod([side * 0.24, 1.04, -0.097], [x, 1.197, -0.139], 0.07, 0.061, 0x213f67);
+        s.rod([x, 1.197, -0.139], [x * 0.66, 1.21, -0.146], 0.067, 0.064, 0xac2f29);
+        s.oval(x * 0.4, 1.206, -0.14, 0.059, 0.042, 0.053, skin);
+        s.rod([x, 0.983, 0.49], [x, 0.97, 0.87], 0.102, 0.069, boots);
+        s.oval(x, 1.035, 0.861, 0.082, 0.145, 0.079, boots);
+      }
+      // Folded blanket over bent knees.
+      s.rod([0, 1.012, -0.065], [0, 1.072, 0.378], 0.254, 0.269, 0xc3b08d, 10, 0.61);
+      s.rod([0, 1.072, 0.378], [0, 0.994, 0.675], 0.269, 0.24, 0xbba380, 10, 0.61);
+      for (const z of [0.02, 0.103])
+        s.rod([0, 1.026, z], [0, 1.034, z + 0.043], 0.267, 0.269, 0x907859, 10, 0.63);
     } else {
       s.box(0, 0.875, 0, 0.54, 0.04, 0.18, 0xb12728);
       s.box(0, 0.878, 0, 0.18, 0.044, 0.59, 0xb12728);
@@ -749,16 +774,15 @@ export class People {
     if (b.hospital)
       for (const team of b.hospital.teams) {
         const { x, z, face, step, loaded } = team;
-        const y = height(x, z) + b.surface.pile(x, z);
-        const moving = team.path.length && team.pause <= b.time ? 1 : 0;
+        const { bed, slope } = litterPose(b, team);
         this.sets[loaded ? 'patient' : 'stretcher'].put(
           x,
-          y,
+          bed,
           z,
           face,
           step,
-          moving,
           0,
+          slope,
           1,
           0xffffff,
           0xffffff,
