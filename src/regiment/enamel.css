@@ -1,0 +1,342 @@
+/* Coloured metal castings. The bright upper rim and the dark lower rim are
+   swapped when a control is pressed. All widths are whole screen pixels. */
+:root {
+  --steel: #688fb0;
+  --steel-light: #a6c4de;
+  --outer: #122035;
+  --brass: #ffd36d;
+  --pale: #fff8c9;
+  --raised:
+    inset 1px 1px #fffff2b8, inset -1px -1px #101c338a, inset 2px 2px #faffee4f, inset -2px -2px #1d253e46;
+  --pressed:
+    inset 1px 1px #111632b8, inset -1px -1px #ffffdf82, inset 2px 2px #1e273e5c, inset -2px -2px #ffffff40;
+  --cut: inset 1px 1px #172231ad, inset -1px -1px #fff9cf99;
+  --undercut: var(--raised), 2px 3px #1010218c;
+  --outline: 1px 1px #0c1833, 0 1px #0c1833, 1px 0 #0c1833;
+  --grip: repeating-linear-gradient(to bottom, #121d344d 0 1px, #fffce258 1px 2px, transparent 2px 4px);
+  --bar-light: #446da0;
+  --bar: #275480;
+  --bar-dark: #203d62;
+  --skin: #809dc0;
+  --key: #bad0e2;
+  --paper-bg: #efdfb9;
+}
+
+:is(.folio, .camp-office, .grand-desk, .road-book, .atelier, #training, #station, .title-bar, .folio-bar) {
+  --metal: linear-gradient(
+    to bottom,
+    var(--bar-light) 0 2px,
+    var(--bar) 2px 54%,
+    color-mix(in srgb, var(--bar-dark), var(--bar) 44%) 54% calc(100% - 2px),
+    var(--bar-dark) calc(100% - 2px)
+  );
+}
+
+/* Button extensions, packed with the same bounds as the painted names.
+   Keep the lettering sharp when a player moves between nearby counters. */
+.landings :is(.campaign-pin, .dot) .map-target {
+  position: absolute;
+  display: block;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.landings :is(.campaign-pin, .dot):focus-visible {
+  outline: 2px dashed #122439;
+  outline-offset: 3px;
+}
+.landings :is(.campaign-pin, .dot):is(:hover, :focus-visible) .map-target.map-name {
+  border-bottom: 2px solid #9d3822;
+}
+.landings :is(.campaign-pin, .dot) {
+  overflow: visible;
+  border: 1px solid #2a1e1c;
+  box-shadow:
+    var(--raised),
+    2px 2px #3f2c2477;
+  border-radius: 0;
+  font-weight: 700;
+}
+.landings :is(.campaign-pin, .dot):active {
+  box-shadow: var(--pressed);
+}
+
+/* Retain native input semantics and keyboard behaviour. */
+:is(#workshop, #shade, .picker, .tools)
+  :is(input:not([type='radio'], [type='range'], [type='checkbox'], [type='file']), textarea, select) {
+  border: 1px solid #2d3032;
+  box-shadow: var(--pressed);
+  background-color: #fff6d6;
+  color: #192739;
+  border-radius: 0;
+  font-family: Marche, sans-serif;
+  font-weight: 700;
+}
+:is(#workshop, #shade, .picker, .tools) select {
+  appearance: none;
+  padding-right: 29px;
+  cursor: pointer;
+  background-image:
+    linear-gradient(45deg, transparent 50%, #172136 50%),
+    linear-gradient(135deg, #172136 50%, transparent 50%),
+    linear-gradient(to bottom, #e9f0dd 0 2px, var(--key) 2px calc(100% - 2px), #5a6c74 calc(100% - 2px)),
+    linear-gradient(#35343a, #35343a);
+  background-position:
+    right 11px center,
+    right 6px center,
+    right center,
+    right center;
+  background-repeat: no-repeat;
+  background-size:
+    5px 5px,
+    5px 5px,
+    22px 100%,
+    23px 100%;
+}
+:is(#workshop, #shade, .picker, .tools) :is(input, textarea, select):focus-visible {
+  outline: 2px solid #d2751a;
+  outline-offset: 1px;
+}
+:is(.bandstand, .trace-bar) input[type='range'] {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  height: 24px;
+  border-radius: 0;
+}
+:is(.bandstand, .trace-bar) input[type='range']::-webkit-slider-runnable-track {
+  height: 9px;
+  border: 1px solid #222237;
+  background: #625745;
+  box-shadow: var(--cut);
+}
+:is(.bandstand, .trace-bar) input[type='range']::-moz-range-track {
+  height: 9px;
+  border: 1px solid #222237;
+  background: #625745;
+  box-shadow: var(--cut);
+}
+:is(.bandstand, .trace-bar) input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  margin-top: -7px;
+  height: 21px;
+  width: 15px;
+  border: 1px solid #1b162a;
+  border-radius: 0;
+  background:
+    var(--grip) center/7px 11px no-repeat,
+    var(--brass);
+  box-shadow: var(--raised);
+  cursor: ew-resize;
+}
+:is(.bandstand, .trace-bar) input[type='range']::-moz-range-thumb {
+  height: 19px;
+  width: 13px;
+  border: 1px solid #1b162a;
+  border-radius: 0;
+  background:
+    var(--grip) center/7px 11px no-repeat,
+    var(--brass);
+  box-shadow: var(--raised);
+  cursor: ew-resize;
+}
+:is(.bandstand, .trace-bar) input[type='range']:focus-visible {
+  outline: 1px dashed #ffd369;
+  outline-offset: 1px;
+}
+@media (forced-colors: active) {
+  :is(#workshop, #shade, .picker, .tools) select,
+  :is(.bandstand, .trace-bar) input[type='range'] {
+    appearance: auto;
+  }
+}
+
+/* The world chart and the atlas share the very same numbered tabs. */
+:is(#shade, .world) .landings .country-pin {
+  position: absolute;
+  display: flex;
+  transform: none;
+  align-items: stretch;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid #17182d;
+  border-radius: 0;
+  box-shadow:
+    var(--raised),
+    2px 2px #30211a80;
+  font:
+    700 var(--size)/1 Marche,
+    sans-serif;
+  color: #fff3cb;
+  background: #1c374f;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-transform: none;
+  text-shadow: var(--outline);
+  gap: 0;
+  overflow: visible;
+  cursor: pointer;
+}
+:is(#shade, .world) .landings .country-pin::before,
+:is(#shade, .world) .landings .country-pin::after {
+  content: none;
+}
+.country-pin > span,
+.country-pin > b {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  flex: 1;
+}
+.country-pin > b {
+  background: #ffe2a2;
+  width: calc(var(--number) - 2px);
+  flex: none;
+  color: #281e24;
+  font-size: calc(var(--size) + 1px);
+  text-shadow: none;
+  box-shadow: var(--raised);
+}
+.country-pin > b:not(:only-child) {
+  border-right: 1px solid #152531;
+}
+:is(#shade, .world) .landings .country-pin.taken {
+  background: #315844;
+}
+.country-pin.taken > b {
+  background: #a4d585;
+  color: #0d2d26;
+}
+:is(#shade, .world) .landings .country-pin.here {
+  background: #982f24;
+}
+.country-pin.here > b {
+  background: #ffe051;
+  color: #371818;
+}
+:is(#shade, .world) .landings .country-pin.focus {
+  outline: 2px solid #ffca44;
+  outline-offset: 0;
+  z-index: 2;
+}
+:is(#shade, .world) .landings .country-pin:is(:hover, :focus-visible) {
+  outline: 2px solid #411e18;
+  outline-offset: 1px;
+  z-index: 4;
+  background: #a94322;
+}
+:is(#shade, .world) .landings .country-pin:is(:hover, :focus-visible) b {
+  background: #ffd25d;
+}
+:is(#shade, .world) .landings .country-pin:active {
+  transform: none;
+  box-shadow: var(--pressed);
+}
+
+.war-eras {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 0.83fr);
+  align-items: stretch;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+}
+:is(.grand-desk, .atlas) .war-eras :is(button, a) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 42px;
+  height: auto;
+  text-align: left;
+  padding: 4px 2px;
+  font:
+    700 16px/1.04 Marche,
+    sans-serif;
+  letter-spacing: 0;
+  color: #1a2231;
+  background: #b7cce0;
+  border: 1px solid var(--outer);
+  box-shadow: var(--raised);
+  clip-path: none;
+  white-space: normal;
+}
+.war-eras .icon {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.war-eras i {
+  font-style: normal;
+}
+:is(.grand-desk, .atlas) .war-eras small {
+  display: block;
+  font:
+    400 15px/1 Marche,
+    sans-serif;
+  color: inherit;
+  letter-spacing: 0;
+}
+.war-eras em {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: #66a453;
+}
+:is(.grand-desk, .atlas) .war-eras [aria-pressed='true'] {
+  background: #ffe09b;
+  color: #392323;
+  box-shadow: var(--pressed);
+}
+:is(.grand-desk, .atlas) .war-eras :is(button, a):hover {
+  background: #fff1bc;
+  color: #41221c;
+}
+:is(.grand-desk, .atlas) .war-eras :is(button, a):active {
+  box-shadow: var(--pressed);
+}
+@container (max-width:840px) {
+  :is(.grand-desk, .atlas) .war-eras :is(button, a) {
+    font-size: 15px;
+    gap: 3px;
+    text-align: center;
+  }
+  .war-eras .icon {
+    width: 21px;
+    height: 21px;
+  }
+  .war-eras i {
+    display: none;
+  }
+}
+@container (max-width:660px) {
+  .war-eras .icon {
+    display: none;
+  }
+  :is(.grand-desk, .atlas) .war-eras :is(button, a) {
+    line-height: 1.03;
+    min-height: 35px;
+  }
+}
+@container (max-width:555px) {
+  .war-eras {
+    gap: 1px;
+  }
+  :is(.grand-desk, .atlas) .war-eras :is(button, a) {
+    font-size: 14px;
+    padding: 2px 1px;
+  }
+  :is(.grand-desk, .atlas) .war-eras small {
+    display: none;
+  }
+}
+@container (max-width:352px) {
+  :is(.grand-desk, .atlas) .war-eras :is(button, a) {
+    font-size: 12px;
+  }
+}

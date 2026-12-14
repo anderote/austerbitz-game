@@ -1,0 +1,442 @@
+#hud #dispatch-orders {
+  --trim: #dfb76b;
+  --light: #f9e8b5;
+  position: absolute;
+  top: calc(var(--room) + 60px);
+  right: var(--room);
+  width: 288px;
+  z-index: 4;
+  pointer-events: auto;
+  color: var(--light);
+  background: #172839;
+  border: 2px solid #101823;
+  box-shadow:
+    inset 0 0 0 1px #a38c62,
+    2px 3px 0 #101b267a;
+  padding: 2px;
+  font: 600 16px/1.08 var(--sans);
+}
+#hud #dispatch-orders.urgent {
+  --trim: #fe835d;
+}
+#hud #dispatch-orders.decision {
+  --trim: #fadb72;
+  box-shadow:
+    0 0 0 2px var(--trim),
+    3px 5px 1px #0006;
+}
+#dispatch-orders .duty-head {
+  display: flex;
+  min-height: 46px;
+  align-items: stretch;
+}
+#hud #dispatch-orders button {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 0;
+  letter-spacing: 0;
+  text-shadow: none;
+}
+#hud #dispatch-orders .duty-head button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: #203449;
+  box-shadow:
+    inset 1px 1px #405675,
+    inset -1px -2px #111f2e;
+  color: #fff2cb;
+  padding: 5px 8px;
+  gap: 7px;
+  line-height: 1.07;
+}
+#hud #dispatch-orders .duty-head button:hover {
+  background: #304965;
+}
+#hud #dispatch-orders .pin {
+  width: 36px;
+  justify-content: center;
+}
+#hud #dispatch-orders .pin .icon {
+  width: 22px;
+  height: 22px;
+}
+#hud #dispatch-orders .details {
+  flex: 1;
+  text-align: left;
+  justify-content: flex-start;
+}
+#dispatch-orders .details b,
+#dispatch-orders .details i {
+  color: var(--trim);
+  font: normal 12px/1 var(--letter);
+  white-space: nowrap;
+}
+#dispatch-orders .details i {
+  margin-left: auto;
+  font: 700 18px/1 var(--sans);
+}
+#hud #dispatch-orders .details span {
+  white-space: normal;
+  letter-spacing: 0;
+  font: 700 17px/1.02 var(--sans);
+  min-width: 0;
+}
+#hud #dispatch-orders .details small {
+  letter-spacing: 0;
+  white-space: normal;
+  display: block;
+  text-transform: none;
+  font: 600 14px/1 var(--sans);
+  color: #d0dfea;
+  margin-top: 4px;
+}
+#dispatch-orders .duty-meter {
+  height: 4px;
+  background: #101824;
+}
+#dispatch-orders .duty-meter i {
+  display: block;
+  background: var(--trim);
+  height: 100%;
+  box-shadow: inset 0 -1px #0004;
+}
+#dispatch-orders .posting,
+#dispatch-orders .reply,
+#dispatch-orders .duty-line {
+  display: flex;
+  gap: 2px;
+  margin-top: 2px;
+}
+#hud #dispatch-orders :is(.posting, .reply, .duty-line) button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 1;
+  color: #162b40;
+  min-height: 29px;
+  padding: 4px 5px;
+  font: 700 15px/0.98 var(--sans);
+  background: #e4d4ae;
+  box-shadow:
+    inset 1px 1px #fff6d9,
+    inset -2px -2px #9a815b;
+}
+#hud #dispatch-orders .posting button {
+  font-size: 14px;
+}
+#hud #dispatch-orders :is(.posting, .reply, .duty-line) button:hover {
+  background: #fff0bc;
+}
+#hud #dispatch-orders :is(.posting, .reply) button.chosen,
+#hud #dispatch-orders button.send {
+  background: #edbd67;
+  box-shadow:
+    inset 1px 1px #ffeaad,
+    inset -2px -2px #ae7544;
+}
+#hud #dispatch-orders .duty-line .focus {
+  flex: 1.5;
+  justify-content: start;
+}
+#hud #dispatch-orders .duty-line button span {
+  color: #714633;
+  padding: 2px 3px;
+  font: 12px/1 var(--letter);
+}
+#dispatch-orders .duty-sheet {
+  padding: 8px 7px 7px;
+  max-height: calc(100vh - 350px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#dispatch-orders .duty-sheet p {
+  font: 600 16px/1.18 var(--sans);
+  margin: 6px 2px 8px;
+  color: #fff1cb;
+}
+#dispatch-orders .duty-sheet small {
+  letter-spacing: 0;
+  text-transform: none;
+  display: block;
+  color: #cfdeeb;
+  margin: 8px 2px 0;
+  font: 600 14px/1.1 var(--sans);
+}
+#dispatch-orders ol {
+  padding: 0 2px 7px;
+  margin: 0;
+  list-style: none;
+  border-bottom: 1px solid #807459;
+}
+#dispatch-orders li {
+  display: flex;
+  align-items: center;
+  padding: 3px 0;
+  color: #b0bfd1;
+  gap: 8px;
+}
+#dispatch-orders li span {
+  font: 600 15px/17px var(--sans);
+  width: 17px;
+  text-align: center;
+  background: #112032;
+  box-shadow: 0 0 0 1px #50677c;
+}
+#dispatch-orders li.live {
+  color: #ffce73;
+}
+#dispatch-orders li.met {
+  color: #91d6ae;
+}
+@media (max-width: 1100px) {
+  #hud #dispatch-orders {
+    top: calc(var(--room) + 51px);
+    width: 264px;
+  }
+}
+@media (max-width: 880px), (max-height: 620px) {
+  #hud #dispatch-orders {
+    top: calc(var(--room) + 46px);
+    width: 245px;
+  }
+  #hud #dispatch-orders .details span {
+    white-space: normal;
+    letter-spacing: 0;
+    font-size: 15px;
+  }
+  #hud #dispatch-orders .duty-head button {
+    padding: 4px 5px;
+    gap: 4px;
+  }
+  #dispatch-orders .duty-sheet {
+    max-height: calc(100vh - 217px);
+  }
+}
+@media (max-width: 720px) {
+  #hud #dispatch-orders {
+    top: 88px;
+    width: min(238px, calc(100vw - 14px));
+  }
+  #hud #dispatch-orders:not(.detail) .pin {
+    width: 30px;
+  }
+  #dispatch-orders .duty-sheet {
+    max-height: calc(100vh - 240px);
+  }
+}
+
+#dispatch-orders .opponent {
+  display: grid;
+  gap: 3px;
+  margin-top: 7px;
+  border-top: 1px solid #7a705b;
+  color: #eacda4;
+  padding: 7px 1px;
+}
+#dispatch-orders .opponent b {
+  color: #ffcf79;
+}
+#dispatch-orders .opponent small {
+  color: #87e0ca;
+}
+#hud #dispatch-orders .neighbour {
+  border-top: 2px solid #4eb999;
+  margin-top: 4px;
+  background: #194041;
+}
+#hud #dispatch-orders .neighbour > button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  font: 600 16px/1 var(--sans);
+  color: #99f8d8;
+  background: #164144;
+  padding: 5px;
+}
+#hud #dispatch-orders .neighbour > button:hover {
+  color: white;
+  background: #235353;
+}
+#hud #dispatch-orders .neighbour > button .icon {
+  width: 17px;
+  height: 17px;
+}
+#dispatch-orders .neighbour b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+#hud #dispatch-orders .neighbour .reply button:last-child {
+  flex: 0.58;
+}
+#hud #dispatch-orders .neighbour .reply button {
+  font-size: 14px;
+}
+#hud #dispatch-orders.needy .duty-sheet {
+  max-height: max(76px, calc(100vh - 390px));
+}
+@media (max-width: 880px), (max-height: 620px) {
+  #hud #dispatch-orders.needy .duty-sheet {
+    max-height: max(64px, calc(100vh - 308px));
+  }
+}
+#hud #dispatch-orders .phantom button.focus {
+  background: #46264b;
+  color: #f7c7ff;
+  box-shadow:
+    inset 1px 1px #af89b9,
+    inset -2px -2px #2a1631;
+  font-size: 15px;
+  flex: 1.92;
+  white-space: normal;
+}
+#hud #dispatch-orders .phantom button.focus:hover {
+  background: #653567;
+}
+#hud #dispatch-orders .phantom button.send {
+  background: #f2c3ec;
+  box-shadow:
+    inset 1px 1px #ffe1ff,
+    inset -2px -2px #a07093;
+}
+#hud #dispatch-orders:has(.phantom) .duty-sheet {
+  max-height: max(76px, calc(100vh - 386px));
+}
+#hud #dispatch-orders.needy:has(.phantom) .duty-sheet {
+  max-height: max(76px, calc(100vh - 436px));
+}
+@media (max-width: 880px), (max-height: 620px) {
+  #hud #dispatch-orders:has(.phantom) .duty-sheet {
+    max-height: max(64px, calc(100vh - 290px));
+  }
+  #hud #dispatch-orders.needy:has(.phantom) .duty-sheet {
+    max-height: max(64px, calc(100vh - 343px));
+  }
+  #hud #dispatch-orders .phantom button.focus {
+    font-size: 14px;
+  }
+}
+
+/* Keep both totals visible while the column moves. No expanded orders panel needed. */
+#dispatch-orders .bridge-counts {
+  display: grid;
+  grid-template-columns: 1.07fr 1fr;
+  gap: 2px;
+  margin-top: 2px;
+}
+#hud #dispatch-orders .bridge-counts button {
+  --level: #dab775;
+  background:
+    linear-gradient(90deg, var(--level) var(--progress, 0%), #5f6563 var(--progress, 0%)) bottom left/100% 3px
+      no-repeat,
+    #293e4c;
+  color: #fae7b8;
+  font: 600 15px/1 var(--sans);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 2px 7px;
+}
+#hud #dispatch-orders .bridge-counts button:hover {
+  background-color: #42596a;
+}
+#hud #dispatch-orders .bridge-counts .met {
+  --level: #69d9aa;
+  color: #a4f6d7;
+}
+#hud #dispatch-orders .bridge-counts .danger {
+  background-color: #6c2c1f;
+  color: #ffce9c;
+}
+#hud #dispatch-orders .bridge-counts .icon {
+  width: 16px;
+  height: 16px;
+}
+#hud #dispatch-orders .bridge-counts b {
+  font-variant-numeric: tabular-nums;
+}
+#hud #dispatch-orders:has(.bridge-counts) .duty-sheet {
+  max-height: max(74px, calc(100dvh - 467px));
+}
+@media (max-height: 640px) {
+  #hud #dispatch-orders:has(.bridge-counts) .duty-sheet {
+    max-height: max(60px, calc(100dvh - 385px));
+  }
+}
+
+#hud #dispatch-orders .duty-line .paired {
+  flex: 1;
+}
+#hud #dispatch-orders .duty-line .paired:disabled {
+  color: #a4f6d7;
+  background: #164144;
+  opacity: 1;
+}
+@media (max-width: 720px) {
+  #hud:has(#dispatch-orders:not([hidden])) #event {
+    left: var(--room);
+    top: 91px;
+    translate: none;
+    white-space: normal;
+    max-width: calc(100vw - 248px - var(--room) * 2);
+    padding: 5px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  #hud #dispatch-orders:has(.bridge-counts) .duty-sheet {
+    max-height: max(72px, calc(100dvh - 515px));
+  }
+}
+
+#dispatch-orders .guard-order {
+  background: #572429;
+  border-top: 1px solid #daa53a;
+  color: #ffebae;
+  font: 700 16px/1 var(--pixels);
+  text-align: center;
+}
+#dispatch-orders .guard-order strong,
+#hud #dispatch-orders .guard-order > button {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  align-items: center;
+  min-height: 24px;
+  color: #ffebae;
+}
+#dispatch-orders .guard-order > span {
+  display: block;
+  font-size: 14px;
+  padding-bottom: 4px;
+  color: #f9e6c6;
+}
+#dispatch-orders .guard-order .icon {
+  width: 16px;
+  height: 16px;
+}
+#hud #dispatch-orders .guard-order > button {
+  width: 100%;
+  background: #572429;
+  padding: 4px;
+}
+#hud #dispatch-orders .guard-order > button:hover {
+  background: #813f36;
+}
+#hud #dispatch-orders .guard-order .posting button {
+  background: #e8b85f;
+  color: #331b14;
+}
+#hud #dispatch-orders .guard-order .posting button:hover {
+  background: #fff0a2;
+}
+
+#hud #dispatch-orders .duty-line .focus.occupied {
+  background: #872c24;
+  color: #fff0ad;
+}

@@ -1,0 +1,1129 @@
+/* A common painted-metal window and two-pixel bevel across the campaign.
+   Paper is reserved for text, drill trees and the underlying campaign charts. */
+:root {
+  --outer: #182531;
+  --slate-blue: #34516b;
+  --timber: #9d7856;
+  --steel-light: #a3b9c3;
+  --sand-light: #e3c993;
+  --glass: var(--steel);
+  --stripe: repeating-linear-gradient(to bottom, #051f3200 0 2px, #9db5c222 2px 3px);
+  --raised: inset 2px 2px #fcfbe16e, inset -2px -2px #131e2d73;
+  --pressed: inset 2px 2px #0513229c, inset -2px -2px #ffe69254;
+}
+:is(#hud, #shade, #training, #station, #quick-skills) button {
+  border-radius: 0;
+  transition: none;
+}
+:is(#hud, #shade, #training, #station) button:focus-visible {
+  outline: 1px dashed #f29d22;
+  outline-offset: -4px;
+}
+:is(#hud, #shade, #training, #station) :is(img.icon, .pixel-icon) {
+  image-rendering: pixelated;
+  flex: none;
+  opacity: 1;
+}
+:is(#hud, #shade, #training, #station) button:active:not(:disabled, .campaign-pin) {
+  transform: none;
+  box-shadow: var(--pressed);
+}
+:is(#hud, #shade, #training, #station, #quick-skills) * {
+  scrollbar-color: #8c6742 #ccb98b;
+}
+#tip,
+#notice,
+#event,
+#hint {
+  border: 1px solid #241a16;
+  border-radius: 0;
+  box-shadow: 2px 2px #0c151d70;
+  background: #ffedaf;
+  color: #221d1b;
+  font: 700 16px/1.04 var(--pixels);
+  text-shadow: none;
+  letter-spacing: 0;
+  padding: 6px 9px;
+}
+#tip {
+  max-width: 315px;
+  white-space: pre-line;
+}
+#event,
+#notice {
+  color: #fff2cd;
+  background: #18334b;
+  box-shadow: var(--undercut);
+}
+#event.paused {
+  background: #8c3128;
+  color: var(--pale);
+}
+#shade:not(:has(.road-book, .grand-desk)) {
+  background: #14253857;
+  backdrop-filter: none;
+}
+#hud :is(header, #supplies, #actions, #viewtools, #orders, #phase, #cards, .tray, .atlas),
+#training,
+#station,
+.folio,
+.road-book {
+  background: var(--steel);
+  border: 1px solid var(--outer);
+  border-radius: 0;
+  box-shadow: var(--undercut);
+  animation: none;
+}
+#hud :is(#actions, #orders, #tools, #phase, #supplies, #viewtools) button,
+#shade .folio button:not(.text-link),
+#quick-skills button,
+:is(#station, #training) button {
+  background: var(--steel-light);
+  color: #142636;
+  box-shadow: var(--raised);
+  border: 1px solid #273441;
+  font-family: var(--pixels);
+  font-weight: 700;
+  text-shadow: none;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#hud :is(#actions, #orders, #tools, #phase, #supplies, #viewtools) button:not(:disabled):hover,
+#shade .folio button:not(:disabled):hover,
+#quick-skills button:not(:disabled):hover,
+:is(#station, #training) button:not(:disabled):hover {
+  background: #ffdb86;
+  filter: none;
+  color: #1d2535;
+  border-color: #172537;
+}
+#hud :is(#actions, #orders, #tools, #phase, #viewtools) button.active,
+#shade .folio button.active,
+:is(#station, #training) button.active {
+  color: #ffe397;
+  background: #2c4962;
+  box-shadow: var(--pressed);
+}
+#hud :is(#actions, #orders, #tools, #phase, #viewtools) button:disabled,
+#shade .folio button:disabled,
+:is(#station, #training) button:disabled {
+  opacity: 1;
+  color: #56534a;
+  background: #c4b797;
+  box-shadow:
+    inset 1px 1px #fff5cc80,
+    inset -1px -1px #71654e9e;
+  border: 1px solid #746c56;
+}
+#hud #brand {
+  background: #26445c;
+  box-shadow: var(--pressed);
+  margin-right: 2px;
+}
+#hud header {
+  padding-inline: 4px;
+  background: #68869d;
+}
+#hud #chapter {
+  border: 0;
+  background: #233e5b;
+  box-shadow: var(--cut);
+}
+#hud #chapter .place {
+  gap: 2px;
+  padding: 2px 10px 3px;
+}
+#hud #chapter .date {
+  font: 700 16px/1 var(--pixels);
+  text-transform: none;
+  color: #f7d585;
+  letter-spacing: 0.01em;
+}
+#hud #supplies {
+  gap: 1px;
+  padding-inline: 4px;
+}
+#hud .stock {
+  padding: 4px 10px;
+  background: #243d54;
+  box-shadow: var(--pressed);
+  border: 0;
+  gap: 10px;
+}
+#hud .stock .stat {
+  gap: 4px;
+}
+#hud #supplies .stat b {
+  font-weight: 700;
+}
+#hud #actions {
+  padding: 3px;
+  gap: 1px;
+}
+#hud #actions button {
+  padding-inline: 8px;
+  gap: 5px;
+}
+#hud #actions .icon {
+  width: 21px;
+  height: 21px;
+}
+#hud
+  #actions
+  :is([data-action='camp'], [data-action='road'], [data-action='campaign']):not(.active):not(:hover) {
+  background: #e3ca96;
+}
+#hud #actions :is([data-action='build'], [data-action='defences']):not(.active):not(:hover) {
+  background: #bbcbac;
+}
+#hud #actions #readyCount {
+  color: #271c17;
+  background: #ffd059;
+  box-shadow: var(--raised);
+  border: 1px solid #643526;
+}
+#hud #actions .signal {
+  white-space: normal;
+}
+#hud #tools .tray {
+  gap: 2px;
+  padding: 4px;
+  box-shadow: var(--undercut);
+}
+#hud #tools .tray button {
+  background: #c7c8b2;
+  box-shadow: var(--raised);
+  gap: 6px;
+}
+#hud #tools .tray button:hover:not(:disabled) {
+  background: #ffdc86;
+}
+#hud #tools .tray button.active {
+  background: #264257;
+  box-shadow: var(--pressed);
+}
+#hud #tools .tray button small {
+  color: #623d1c;
+  font-family: var(--pixels);
+}
+#hud #tools .tray button.active small {
+  color: #ffdc8d;
+}
+#hud #tools .tray .capacity-line {
+  padding: 4px 9px;
+  margin: 0;
+  background: #243e58;
+  box-shadow: var(--cut);
+  font: 700 16px var(--pixels);
+  color: #ffdec2;
+}
+#hud #tools .tray .icon {
+  width: 19px;
+  height: 19px;
+}
+#hud #tools .tray small .icon {
+  width: 15px;
+  height: 15px;
+}
+#hud #orders {
+  gap: 1px;
+}
+#hud #orders .unit-title {
+  background: #203951;
+  color: #fff0c5;
+  box-shadow: var(--pressed);
+}
+#orders .unit-title b {
+  font: 700 16px/1 var(--pixels);
+}
+#orders .unit-title span {
+  font: 700 15px/1 var(--pixels);
+  color: #cddde1;
+}
+#hud #orders .fire-order,
+#hud #orders #focus,
+#hud #phase .forecast {
+  font: 700 16px/1 var(--pixels);
+}
+#hud #orders #focus {
+  background: #f5c361;
+  color: var(--ink);
+}
+#hud #orders .shapes {
+  gap: 1px;
+  padding: 0;
+  border: 0;
+}
+#hud #phase,
+#hud #cards {
+  padding: 4px;
+}
+#hud #phase button.forecast {
+  min-height: 23px;
+  white-space: normal;
+  padding: 2px 4px;
+}
+#hud #phase button.forecast:not(:hover) {
+  background: #273e53;
+  color: #fff0cb;
+  box-shadow: var(--pressed);
+}
+#hud #phase .primary:not(:disabled),
+#shade .folio .primary:not(:disabled),
+#station button.primary:not(:disabled) {
+  box-shadow: var(--raised);
+  color: #201c21;
+  background: #ffcb68;
+}
+#hud #phase .primary:hover:not(:disabled),
+#shade .folio .primary:hover:not(:disabled) {
+  background: #ffe398;
+}
+#hud #phase .speedset {
+  gap: 1px;
+  box-shadow: none;
+}
+#hud #phase .speedset .active {
+  background: #2e614f;
+}
+#hud .atlas .mapframe {
+  box-shadow: 0 0 0 1px var(--outer);
+}
+#hud #cards .unit {
+  border: 1px solid #152333;
+  background: linear-gradient(to bottom, var(--rim) 0 3px, var(--back) 3px 54%, #223448 54%);
+  box-shadow: var(--raised);
+  overflow: hidden;
+}
+#hud #cards .unit::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 3px 2px var(--band);
+  background: repeating-conic-gradient(#fff1be17 0 25%, transparent 0 50%) 0 0/4px 4px;
+  opacity: 0.75;
+}
+#hud #cards .unit:hover {
+  border-color: #fff3b6;
+  box-shadow: var(--raised);
+}
+#hud #cards .unit.chosen {
+  border: 1px solid #172332;
+  box-shadow: inset 0 0 0 3px #ffd356;
+  background: linear-gradient(to bottom, #bc812f 0 55%, #724424 55%);
+}
+#hud #cards .unit .arm-label {
+  left: 2px;
+  right: 2px;
+  background: #203246;
+}
+#hud #cards .unit.chosen .arm-label {
+  background: #ffce60;
+}
+#hud #cards .unit .roman {
+  left: 2px;
+  background: #172538;
+}
+#hud #cards .unit .count {
+  right: 3px;
+}
+#hud #cards .rankup {
+  background: #ffd661;
+  color: #252330;
+  border: 1px solid #6b4524;
+  box-shadow: var(--raised);
+}
+#hud .unit .chevrons.stripe-2 i {
+  border-color: #8ddfff;
+}
+#hud .unit .chevrons.stripe-3 i {
+  border-color: #ffc26d;
+}
+#hud button.field-flag {
+  background: #283f58;
+  border: 1px solid var(--outer);
+  box-shadow:
+    inset 1px 1px #fff7d261,
+    1px 1px #131c2b57;
+  font: 700 16px/1 var(--pixels);
+  color: #fff2c3;
+}
+#hud button.field-flag.selected {
+  color: #231719;
+  background: #f5bd53;
+}
+#hud button.field-flag.routing {
+  background: #ab3227;
+  color: white;
+}
+
+/* Floating management windows. The same colours signal pressable, selected,
+   unavailable and completed orders inside each window. */
+#shade .folio,
+#station,
+#training {
+  padding: 4px;
+  color: #1c2a35;
+}
+#shade .folio > .binding,
+#training header,
+#station header {
+  background: var(--stripe), #243f5c;
+  box-shadow: var(--cut);
+  color: #fff0c0;
+  border: 1px solid var(--outer);
+  padding: 5px 7px 5px 9px;
+  min-height: 33px;
+  gap: 5px;
+  text-shadow: 1px 1px #10192b;
+  cursor: move;
+  touch-action: none;
+}
+#shade .binding > div {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+}
+#shade .binding {
+  padding-inline: 39px;
+}
+#shade .binding .square-btn {
+  left: 3px;
+  min-height: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+#shade .binding button[data-action='close'] {
+  right: 3px;
+  left: auto;
+}
+#shade .binding button[data-action='close'],
+#station header button[data-action='post-close'],
+#training header [data-action='dismiss-train'],
+.road-book .chart-head [data-action='close'] {
+  background: #b74739;
+  color: white;
+  box-shadow: var(--raised);
+}
+#shade .binding h1 {
+  font: 700 20px/1.1 var(--pixel-title);
+  color: #fff3d6;
+  letter-spacing: 0;
+  margin: 0;
+}
+#shade .binding .eyebrow {
+  font: 700 16px/1 var(--pixels);
+  letter-spacing: 0.035em;
+  text-transform: none;
+  color: #ffcf78;
+}
+#shade .binding .icon {
+  width: 16px;
+  height: 16px;
+}
+#shade .paper,
+#station .post-body,
+#training .course {
+  background: #e9d7ac;
+  box-shadow: var(--cut);
+  color: #302729;
+  border: 1px solid #403529;
+}
+#shade .paper {
+  padding: 12px 14px;
+  font-size: 17px;
+  line-height: 1.2;
+}
+#shade .paper h3,
+.paper .choice strong {
+  font: 700 19px/1.05 var(--pixels);
+  color: #17283b;
+  letter-spacing: 0;
+}
+#shade .paper :is(.caption, .lead) {
+  font: 700 16px/1.14 var(--pixels);
+  color: #543b2a;
+  margin: 5px 1px 8px;
+}
+#shade .paper .lead {
+  font-size: 20px;
+}
+#shade .paper h4 {
+  font: 700 19px/1.05 var(--pixels);
+  color: #712b26;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+#shade .paper .choice {
+  border-bottom: 1px solid #9974428f;
+  box-shadow: 0 1px #f9eabe;
+  padding-block: 8px;
+}
+#shade .paper .choice p {
+  font-size: 16px;
+  line-height: 1.12;
+}
+#shade .paper :is(.choice, .menu-list) button:not(.text-link) {
+  font-size: 18px;
+}
+#shade .menu-list {
+  gap: 3px;
+}
+#shade .menu-list button {
+  min-height: 40px;
+  padding: 5px 4px;
+}
+#shade .menu-list button[data-action='grand'],
+#shade .menu-list button[data-action='russia'],
+#shade .menu-list button[data-action='classic'] {
+  background: #e6c184;
+}
+#shade .paper button:is(.minor, .square-btn):not(:disabled) {
+  background: #e3be7a;
+  color: #30231d;
+}
+#shade .paper button:is(.minor, .square-btn):not(:disabled):hover {
+  background: #ffdc87;
+}
+#shade .paper .switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+#shade .paper .switcher button {
+  font: 700 16px/1 var(--pixels);
+}
+#shade .paper .switcher button small {
+  color: inherit;
+}
+#shade .paper .switcher button.active {
+  color: #fff3bc;
+}
+#shade .ledger-title {
+  background: #f6e3b6;
+  border: 1px solid #967755;
+  box-shadow: var(--cut);
+  padding: 5px 10px;
+  margin: 6px 0;
+}
+#shade .ledger-title h3 {
+  font-size: 24px;
+}
+#shade .ledger-title p {
+  font: 700 16px/1 var(--pixels);
+  margin: 2px 0;
+}
+#shade :is(.ledger-tabs, .ledger-units, .skill-scopes),
+#training .skill-scopes {
+  gap: 2px;
+}
+#shade .ledger-tabs button {
+  background: #becccb;
+  border-bottom: 2px solid #233549;
+  font-size: 20px;
+  padding: 4px;
+}
+#shade .ledger-tabs button .icon {
+  width: 21px;
+  height: 21px;
+}
+#shade .ledger-tabs button.active {
+  background: #294763;
+  color: #ffeaad;
+}
+#shade .ledger-tabs button strong {
+  font: 700 16px/1 var(--pixels);
+  color: #202334;
+  background: #ffcb5e;
+  padding: 0 3px;
+}
+#shade .ledger-units button {
+  min-width: 29px;
+  min-height: 28px;
+  font-size: 18px;
+  color: #1f2a34;
+  background: #babea8;
+  border-color: #5c503f;
+}
+#shade .ledger-units button.active {
+  background: #2c4962;
+  color: #ffe599;
+}
+#shade .ledger-units i {
+  border: 1px solid #976014;
+  box-shadow: none;
+  background: #ffd757;
+}
+#shade .ledger-facts {
+  font: 700 16px/1 var(--pixels);
+  margin: 6px 0;
+  gap: 5px;
+  color: #684027;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#shade .ledger-facts span {
+  line-height: 1.15;
+}
+:is(#shade, #training) .skill-scopes button {
+  font: 700 16px/1 var(--pixels);
+  background: #c5c6ac;
+  color: #182d38;
+}
+:is(#shade, #training) .skill-scopes button.active {
+  background: #385249;
+  color: #fff0b9;
+  box-shadow: var(--cut);
+}
+:is(#training, #shade) .course h5 {
+  font: 700 19px/1 var(--pixels);
+  color: #182d46;
+  letter-spacing: 0;
+  text-transform: none;
+}
+:is(#training, #shade) .course h5 b {
+  background: #324c66;
+  color: #ffdf83;
+  box-shadow: var(--cut);
+}
+:is(#training, #shade) .course h5 small {
+  background: transparent;
+  font-size: 16px;
+  letter-spacing: 0;
+  color: #623f22;
+  white-space: nowrap;
+}
+:is(#training, #shade) .course .skill-branches section > b {
+  font: 700 16px/1 var(--pixels);
+  color: #70352d;
+  box-shadow: 0 1px #95724f7a;
+  border: 0;
+}
+:is(#training, #shade) .course .skill-branches .skill-node.locked {
+  background: #d5c5a3;
+  color: #6a5840;
+  border: 1px solid #a48d67;
+  box-shadow: none;
+}
+:is(#training, #shade) .course button.course-stat:not(:disabled) {
+  background: #274259;
+  color: #fff2c9;
+}
+:is(#training, #shade) .course button.course-stat b {
+  box-shadow: var(--raised);
+  color: #24201b;
+}
+:is(#training, #shade) .course button.course-stat:disabled b {
+  background: #b8ad94;
+  color: #716552;
+}
+:is(#training, #shade) .course .skill-node.earnable {
+  color: #251b1b;
+  background: #f5c161;
+}
+:is(#training, #shade) .course .skill-node.learned,
+:is(#training, #shade) .course .staff-strip .filled {
+  background: #466b4f;
+  color: #fff0bb;
+  box-shadow: var(--pressed);
+}
+:is(#training, #shade) .course button:is(.skill-node, .course-stat):hover:enabled {
+  background: #ffdf88;
+  color: #261d13;
+}
+:is(#training, #shade) .course .node-grade {
+  position: absolute;
+  top: -5px;
+  right: -2px;
+  background: #1c4450;
+  color: #ffe3a5;
+  padding: 2px;
+  box-shadow: 1px 1px #59412e;
+  line-height: 1;
+  letter-spacing: 0;
+  font-size: 12px;
+}
+:is(#training, #shade) .course .staff-strip button:not(:disabled) {
+  background: #345065;
+  color: #fff1c9;
+}
+:is(#training, #shade) .course .staff-strip button:not(:disabled):hover {
+  background: #624631;
+}
+:is(#training, #shade) .course .staff-strip .staff-flags {
+  background: #844024;
+}
+:is(#training, #shade) .course .staff-strip button:disabled small {
+  color: inherit;
+}
+#training .course {
+  padding: 4px 8px 8px;
+}
+#training .skill-scopes {
+  margin: 3px 0;
+}
+#shade .paper .stock-row {
+  background: #f4e3ba;
+  border: 1px solid #aa875b;
+  box-shadow: var(--cut);
+}
+#shade .paper .stock-book :is(.stock-step, .kit-now, .kit-gain) small {
+  font-weight: 700;
+  font-family: var(--pixels);
+  font-size: 16px;
+  letter-spacing: 0;
+}
+#shade .paper .stock-step.wearing {
+  background: #23455b;
+  color: #ffefae;
+  box-shadow: var(--pressed);
+}
+#shade .paper .stock-step small {
+  color: inherit;
+}
+#shade .paper .stock-step.owned {
+  background: #98b18b;
+  color: #153326;
+}
+#shade .paper .stock-step:not(.wearing, .owned) {
+  background: #c8b792;
+  color: #402f22;
+}
+#shade .paper .stock-step:enabled:hover {
+  background: #f6ce72;
+}
+#shade .paper .talent.recruit-card {
+  background: #283e55;
+  color: #f8efdb;
+}
+#shade .paper .talent.recruit-card:disabled {
+  background: #afa287;
+  color: #42382d;
+}
+#shade .paper .talent.recruit-card:disabled strong {
+  color: inherit;
+}
+#shade .paper .talent.recruit-card:enabled:hover {
+  background: #41647c;
+}
+#shade .paper .experience .ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+#shade .paper .experience .ribbon span {
+  font: 700 16px/1 var(--pixels);
+}
+#station .post-banner strong {
+  font: 700 22px/1 var(--pixels);
+}
+#station .post-body button {
+  font: 700 16px/1 var(--pixels);
+}
+#station .post-body nav button:disabled {
+  font-size: 17px;
+}
+#station .post-body .post-paths button {
+  background: #e6c284;
+  color: #1b2632;
+}
+#station .post-body .post-paths button:hover {
+  background: #ffdb84;
+}
+#station .post-body .post-paths button:disabled {
+  background: #bfa988;
+}
+#station .post-body .post-paths button small {
+  color: #40271c;
+}
+#station .post-body .joint-stat {
+  box-shadow: var(--cut);
+  border: none;
+}
+#quick-skills {
+  background: #344e68;
+  box-shadow: var(--undercut);
+}
+#quick-skills button:hover {
+  background: #ffdb86;
+}
+#shade:has(.road-book) {
+  backdrop-filter: none;
+  background: #18283477;
+}
+#shade .road-book {
+  background: var(--steel);
+  color: var(--pale);
+}
+#shade .road-book :is(.chart-head, .chart-foot) {
+  background: #243f5b;
+  box-shadow: var(--cut);
+  border: 1px solid #142230;
+}
+#shade .road-book .chart-head {
+  padding: 4px 10px;
+  min-height: 48px;
+}
+#shade .road-book .chart-head h1 {
+  font: 700 21px/1 var(--pixel-title);
+}
+#shade .road-book .chart-head small {
+  font: 700 16px var(--pixels);
+  letter-spacing: 0;
+  text-transform: none;
+}
+#shade .road-book .chart-head .road-eagle {
+  width: 40px;
+}
+#shade .road-book .road-east {
+  background: #e7d4ac;
+  box-shadow: var(--cut);
+}
+#shade .road-book .letter-sheet {
+  background: #ecdcb7;
+}
+#shade .road-book button:not(.waypoint, .primary, [data-action='close']) {
+  border: 1px solid #16253c;
+  background: #b2c2c4;
+  color: #19293b;
+  box-shadow: var(--raised);
+  font: 700 16px/1 var(--pixels);
+  letter-spacing: 0;
+  text-transform: none;
+}
+#shade .road-book .level-switch button.active {
+  background: #263e57;
+  color: #ffe69f;
+  box-shadow: var(--pressed);
+}
+#shade .road-book .level-switch button:disabled {
+  background: #c8b88e;
+  color: #685842;
+  opacity: 1;
+}
+#shade .road-book .primary {
+  background: #ffcd67;
+  color: #16233a;
+  font-family: var(--pixel-title);
+  box-shadow: var(--raised);
+  letter-spacing: 0;
+}
+
+@media (max-width: 1080px), (max-height: 640px) {
+  #hud #actions .icon {
+    width: 18px;
+    height: 18px;
+  }
+  #hud #orders .unit-title b,
+  #hud #orders .fire-order,
+  #hud #orders #focus,
+  #hud #phase .forecast {
+    font-size: 16px;
+  }
+  #hud #orders .unit-title span {
+    font-size: 14px;
+  }
+  #hud #chapter .date {
+    font-size: 14px;
+  }
+  #hud #actions button {
+    gap: 3px;
+    padding-inline: 6px;
+  }
+  #hud #tools .tray button {
+    gap: 3px;
+  }
+  #hud #orders .fire-order {
+    min-width: 62px;
+  }
+  #hud #supplies .stock {
+    gap: 6px;
+    padding: 3px 6px;
+  }
+  #hud #supplies .stat {
+    gap: 2px;
+  }
+  #shade .ledger-title h3 {
+    font-size: 20px;
+  }
+}
+@media (max-width: 860px), (max-height: 530px) {
+  #hud #chapter .place {
+    gap: 1px;
+    padding-inline: 6px;
+  }
+  #hud #actions {
+    padding: 2px;
+  }
+  #hud #actions button {
+    gap: 2px;
+    padding-inline: 4px;
+  }
+  #hud #phase,
+  #hud #cards {
+    padding: 2px;
+  }
+  #hud #phase button.forecast {
+    font-size: 15px;
+  }
+  #hud #orders .fire-order,
+  #hud #orders #focus {
+    font-size: 15px;
+  }
+  #hud #orders .unit-title span {
+    font-size: 13px;
+  }
+  #shade .binding h1 {
+    font-size: 17px;
+  }
+  #shade .binding .eyebrow {
+    font-size: 15px;
+  }
+  #shade .folio > .binding {
+    padding-block: 4px;
+  }
+  #shade .paper {
+    padding: 7px;
+  }
+  #shade .paper .choice button:not(.text-link) {
+    font-size: 16px;
+  }
+  #shade .ledger-tabs button {
+    font-size: 18px;
+    gap: 2px;
+  }
+  #shade .ledger-tabs button .icon {
+    height: 16px;
+    width: 16px;
+  }
+  #shade .ledger-title p {
+    font-size: 16px;
+  }
+  #shade .ledger-units button {
+    min-width: 22px;
+    font-size: 16px;
+    min-height: 25px;
+  }
+}
+@media (max-width: 650px) {
+  #hud #chapter .place {
+    padding-inline: 5px;
+  }
+  #hud header {
+    padding-inline: 2px;
+  }
+  #hud #supplies .stock {
+    padding: 2px 4px;
+    gap: 4px;
+  }
+  #hud #chapter .date {
+    font-size: 13px;
+  }
+  #hud #actions button {
+    padding-inline: 5px;
+  }
+  #hud #orders .fire-order,
+  #hud #orders #focus {
+    font-size: 14px;
+    min-width: 0;
+  }
+  #hud #phase button.forecast {
+    min-height: 0;
+  }
+  #hud #orders .unit-title b {
+    font-size: 15px;
+  }
+  #hud #actions .icon {
+    width: 16px;
+    height: 16px;
+  }
+  #shade .folio > .binding {
+    padding-inline: 31px;
+  }
+  #shade .ledger-title {
+    padding: 3px 6px;
+  }
+  #shade .ledger-title h3 {
+    font-size: 18px;
+  }
+  #shade .ledger-title p {
+    font-size: 14px;
+  }
+  #shade .ledger-facts {
+    font-size: 14px;
+  }
+  #shade .ledger-tabs button {
+    font-size: 16px;
+  }
+  #shade .ledger-tabs button .icon {
+    display: none;
+  }
+  #shade .paper .stock-book .stock-step small {
+    font-size: 14px;
+  }
+  :is(#training, #shade) .course h5 {
+    font-size: 17px;
+  }
+  :is(#training, #shade) .course h5 small {
+    font-size: 13px;
+    padding: 0;
+  }
+  :is(#training, #shade) .course .skill-branches section > b {
+    font-size: 16px;
+  }
+  :is(#training, #shade) .skill-scopes button {
+    font-size: 15px;
+  }
+  #shade .road-book .chart-head h1 {
+    font-size: 16px;
+  }
+  #shade .road-book .chart-head small {
+    font-size: 13px;
+  }
+  #shade .road-book button:not(.waypoint, .primary, [data-action='close']) {
+    font-size: 16px;
+  }
+  #shade .road-book .chart-head {
+    padding: 3px;
+  }
+}
+@media (max-width: 450px) {
+  :is(#training, #shade) .course > div:nth-child(2) h5 small {
+    display: none;
+  }
+  #shade .binding .eyebrow {
+    font-size: 14px;
+  }
+  #hud #supplies .stock {
+    gap: 3px;
+    padding: 2px 3px;
+  }
+  #hud #actions button {
+    padding-inline: 3px;
+  }
+  #hud #phase button.forecast {
+    font-size: 14px;
+  }
+}
+
+#shade .folio > .binding > div {
+  min-width: 0;
+  flex-wrap: wrap;
+  max-width: 100%;
+  column-gap: 10px;
+}
+#shade .binding .eyebrow {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#shade .binding h1 {
+  overflow-wrap: anywhere;
+}
+#shade .menu > .binding > div,
+#shade .folio.person > .binding > div {
+  flex-direction: column-reverse;
+}
+#hud #cards .unit .level-tab {
+  position: absolute;
+  bottom: var(--band);
+  left: 3px;
+  font: 400 16px/1 var(--digits);
+  color: #ffe3a2;
+  background: #172538;
+  padding: 1px 3px;
+}
+#hud #cards .unit .chevrons {
+  bottom: calc(var(--band) + 21px);
+  left: 6px;
+}
+#hud #cards .unit .chevrons.stripe-2 i {
+  background: #a1e9ff;
+}
+#hud #cards .unit .chevrons.stripe-3 i {
+  background: #ffb546;
+}
+#hud #phase button.forecast {
+  font-size: 17px;
+}
+:is(#shade, #training) .course button.course-stat:disabled small {
+  color: #533826;
+}
+#hud #actions .action-label {
+  pointer-events: none;
+}
+@media (max-width: 1180px), (max-height: 680px) {
+  #hud #cards .unit .level-tab {
+    font-size: 14px;
+    padding-inline: 2px;
+  }
+  #hud #cards .unit .chevrons {
+    display: none;
+  }
+  #hud #phase button.forecast {
+    font-size: 15px;
+  }
+}
+@media (max-width: 460px) {
+  #shade .menu > .binding > div {
+    gap: 1px;
+  }
+  #hud #phase button.forecast {
+    font-size: 14px;
+  }
+  .course h5 small {
+    display: none;
+  }
+}
+
+#hud #flags.compact button.field-flag {
+  width: 24px;
+  height: 18px;
+  min-height: 0;
+  font-size: 13px;
+}
+
+#hud #flags.distant button.field-flag {
+  width: 18px;
+  min-height: 0;
+  height: 12px;
+  padding: 0;
+  font: 700 10px/10px var(--sans);
+  letter-spacing: -0.5px;
+}
+#flags.distant .meter {
+  display: none;
+}
+@media (max-height: 550px) and (min-width: 640px) {
+  #hud.tactical #event.paused {
+    top: var(--room);
+    left: 38%;
+    max-width: 120px;
+    padding: 5px 8px;
+  }
+}
+
+#shade .paper .switcher:has(> button:nth-child(13)) {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+#shade .paper .switcher:has(> button:nth-child(13)) button {
+  min-width: 0;
+  gap: 3px;
+  padding-inline: 1px;
+  font-size: 15px;
+}
+@media (max-width: 790px) {
+  #shade .paper .switcher:has(> button:nth-child(13)) {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+@media (max-width: 530px) {
+  #shade .paper .switcher:has(> button:nth-child(13)) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}

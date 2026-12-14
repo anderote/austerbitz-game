@@ -1,0 +1,369 @@
+/* Stable card numbers are shared with flags and F-key selection. */
+:root {
+  --token: clamp(101px, 7.8vw, 122px);
+  --card-width: clamp(88px, calc((100vw - 476px) / 9), 110px);
+  --band: 22px;
+}
+#hud #cards {
+  overflow-x: auto;
+  scroll-padding-inline: 5px;
+  scroll-snap-type: x proximity;
+  scrollbar-color: #d2a350 #142030;
+  gap: 4px;
+  padding: 4px;
+}
+#hud #cards .unit {
+  width: var(--card-width);
+  height: calc(var(--token) * 0.9);
+  scroll-snap-align: center;
+  isolation: isolate;
+  container-type: inline-size;
+
+  background: linear-gradient(155deg, var(--back), #142235 82%);
+  border: 1px solid #c2d4de54;
+  border-top: 3px solid var(--rim);
+  box-shadow: inset 0 0 0 1px #0c1423;
+}
+:is(#hud #cards .unit, #shade .ledger-units button)[data-arm] {
+  --back: #3d6086;
+  --rim: #94bbe6;
+}
+:is(#hud #cards .unit, #shade .ledger-units button)[data-arm='light'] {
+  --back: #33604b;
+  --rim: #91bc72;
+}
+:is(#hud #cards .unit, #shade .ledger-units button)[data-arm='grenadier'] {
+  --back: #7b362f;
+  --rim: #f27b57;
+}
+:is(#hud #cards .unit, #shade .ledger-units button)[data-arm='guard'] {
+  --back: #875b2c;
+  --rim: #ffd273;
+}
+:is(#hud #cards .unit, #shade .ledger-units button)[data-arm='hussar'] {
+  --back: #773c51;
+  --rim: #f5a1ad;
+}
+:is(#hud #cards .unit, #shade .ledger-units button)[data-arm='cuirassier'] {
+  --back: #48416e;
+  --rim: #b8b6ff;
+}
+:is(#hud #cards .unit, #shade .ledger-units button):is(
+  [data-arm='six'],
+  [data-arm='twelve'],
+  [data-arm='twentyFour'],
+  [data-arm='gatling']
+) {
+  --back: #705a36;
+  --rim: #f8c77c;
+}
+#hud #cards .first-corps {
+  margin-left: 6px;
+}
+#hud #cards .unit:hover {
+  border-color: #fff1bf;
+}
+#hud #cards .unit.chosen {
+  border-color: #ffdf86;
+  box-shadow:
+    inset 0 0 0 2px #fbca58,
+    0 0 0 1px #130e0a;
+  background: linear-gradient(155deg, var(--back), #6f451c);
+}
+#hud #cards .unit img {
+  bottom: var(--band);
+  height: calc(100% - var(--band) - 3px);
+  width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(2px 2px #0d1520aa);
+}
+#hud #cards .unit .miniature {
+  width: 96%;
+  height: calc(100% - var(--band) - 5px);
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+#hud #cards .unit .arm-label {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 3px;
+  font: 700 16px/1 var(--pixels);
+  letter-spacing: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffefd2;
+  background: #0e1828f2;
+  height: calc(var(--band) - 3px);
+  white-space: nowrap;
+}
+#hud #cards .unit.chosen .arm-label {
+  color: #181a24;
+  background: #f2c975;
+}
+#hud #cards .unit .count,
+#hud #cards .unit .roman {
+  font: 700 20px/0.95 var(--pixels);
+  background: #0a1424eb;
+  color: #fff2d6;
+  padding: 1px 4px;
+  letter-spacing: 0.02em;
+}
+#hud #cards .unit .count {
+  right: 1px;
+  bottom: var(--band);
+}
+#hud #cards .unit .roman {
+  font-size: 18px;
+  color: #ffdd98;
+  top: 2px;
+}
+#hud #cards .unit.routing .count {
+  background: #9d2c21;
+  color: #fff;
+}
+#hud #cards .unit .chevrons {
+  bottom: calc(var(--band) + 3px);
+}
+#hud #cards .rankup {
+  width: 20px;
+  height: 20px;
+  font: 700 20px/1 var(--letter);
+  top: 2px;
+  right: 2px;
+}
+#hud #orders {
+  bottom: calc(var(--room) + var(--token) * 0.9 + 20px);
+}
+#hud #hint,
+#hud #watch {
+  bottom: calc(var(--room) + var(--token) + 69px);
+}
+@media (max-width: 1180px), (max-height: 680px) {
+  :root {
+    --token: 96px;
+    --card-width: 86px;
+    --band: 21px;
+  }
+  #hud #cards .unit .arm-label {
+    font-size: 17px;
+  }
+}
+@media (max-width: 860px), (max-height: 530px) {
+  :root {
+    --token: 84px;
+    --card-width: 82px;
+    --band: 19px;
+  }
+  #hud #cards .unit .arm-label {
+    font-size: 16px;
+  }
+  #hud #cards .unit .roman {
+    font-size: 16px;
+  }
+  #hud #cards .unit .count {
+    font-size: 19px;
+  }
+  #hud #cards .unit-card .rankup {
+    font-size: 16px;
+    width: 17px;
+    height: 17px;
+  }
+}
+@media (max-width: 650px) {
+  #hud #orders {
+    bottom: calc(var(--room) + var(--token) * 0.9 + 15px);
+  }
+  #hud #cards {
+    gap: 3px;
+    padding: 3px;
+  }
+  #hud #cards .first-corps {
+    margin-left: 3px;
+  }
+}
+@media (max-height: 430px) {
+  :root {
+    --token: 72px;
+    --card-width: 82px;
+  }
+}
+
+/* Pan horizontally on smaller screens once two rows are full. */
+#hud.double-rank {
+  --token: clamp(78px, 10dvh, 101px);
+  --band: 20px;
+}
+#hud.double-rank #cards {
+  --card-width: clamp(78px, calc((100vw - 488px) / var(--columns)), 110px);
+  display: grid;
+  grid-template-columns: repeat(var(--columns), var(--card-width));
+  grid-auto-flow: row;
+  gap: 4px;
+}
+#hud.double-rank #cards .first-corps {
+  margin: 0;
+}
+#hud.double-rank #cards .unit .arm-label {
+  font-size: 16px;
+}
+#hud.double-rank #cards .unit .roman {
+  font-size: 16px;
+}
+#hud.double-rank #cards .unit .count {
+  font-size: 19px;
+}
+#hud.double-rank #orders {
+  bottom: calc(var(--room) + var(--token) * 1.8 + 24px);
+}
+#hud.double-rank :is(#watch, #hint) {
+  bottom: calc(var(--room) + var(--token) * 1.8 + 76px);
+}
+@media (max-height: 540px) {
+  #hud.double-rank {
+    --token: 64px;
+    --band: 17px;
+  }
+  #hud.double-rank #cards .unit .arm-label {
+    font-size: 15px;
+  }
+}
+
+@media (min-width: 1220px) and (max-width: 1440px) {
+  #hud.double-rank #cards {
+    --card-width: clamp(60px, calc((100vw - 484px) / var(--columns)), 95px);
+  }
+  #hud.double-rank #cards .unit .arm-label {
+    font-size: 14px;
+  }
+  #hud.double-rank #cards .unit .count {
+    font-size: 17px;
+  }
+  #hud.double-rank #cards .unit .roman {
+    font-size: 15px;
+  }
+}
+@media (max-width: 650px) {
+  #hud.double-rank :is(#phase, #viewtools, .atlas) {
+    bottom: calc(var(--room) + var(--token) * 1.8 + 72px);
+  }
+  #hud:not(.double-rank) :is(#phase, #viewtools, .atlas) {
+    bottom: calc(var(--room) + var(--token) * 0.9 + 62px);
+  }
+}
+
+/* Show the changing rout threshold on the existing morale track.
+   The moving and forming states temporarily occupy the level tab. */
+#hud #cards.in-action .unit .meter::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: var(--break-at, 10%);
+  width: 2px;
+  height: 4px;
+  background: #ffeed2;
+  box-shadow:
+    -1px 0 #51211b,
+    1px 0 #51211b;
+}
+#hud #cards .unit:is([data-motion='Move'], [data-motion='Ride']) .level-tab {
+  background: #ffd376;
+  color: #2e190c;
+}
+#hud #cards .unit[data-motion='Form'] .level-tab {
+  background: #a0d5f3;
+  color: #142235;
+}
+#hud #cards .unit[data-motion='Wait'] .level-tab {
+  background: #e6d4af;
+  color: #472f17;
+}
+#hud #cards .unit[data-motion='Heal'] .level-tab {
+  background: #a5e6ab;
+  color: #112d19;
+}
+#hud #cards .unit.routing .level-tab {
+  background: #a13221;
+  color: white;
+}
+
+#hud #cards .unit[data-motion=''] .level-tab::before {
+  content: 'Lv ';
+}
+@container (max-width:86px) {
+  #hud #cards .unit .arm-label span {
+    display: none;
+  }
+}
+@container (max-width:76px) {
+  #hud #cards .unit[data-motion=''] .level-tab::before {
+    content: 'L';
+  }
+  #hud #cards .unit .level-tab {
+    font-size: 14px;
+    padding: 1px 2px;
+    left: 2px;
+  }
+  #hud #cards .unit .count {
+    font-size: 16px;
+    right: 2px;
+    padding: 1px 2px;
+  }
+  #hud #cards .unit .roman {
+    font-size: 14px;
+    padding: 1px 2px;
+  }
+  #hud #cards .unit-card .rankup {
+    width: 17px;
+    height: 17px;
+    font-size: 16px;
+  }
+}
+
+#hud #cards .unit.imperial {
+  border-top-color: #ffd24c;
+  border-bottom-color: #cb9a2e;
+}
+#hud #cards .unit.imperial:not(.chosen) .arm-label {
+  color: #ffe59c;
+  background: #591e26;
+}
+#hud #cards .unit.imperial:not(.chosen) .roman {
+  color: #ffd24c;
+}
+
+#hud #cards .unit-card {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: stretch;
+}
+#hud #cards .unit-card .rankup:not([hidden]) {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  z-index: 2;
+  top: 2px;
+  right: 2px;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid #422516;
+  background: #ffcc53;
+  color: #271b11;
+  box-shadow:
+    inset 1px 1px #fff2a2,
+    inset -1px -1px #b66a22;
+  font: 700 22px/18px var(--pixels);
+  pointer-events: auto;
+}
+#hud #cards .unit-card .rankup:is(:hover, :focus-visible) {
+  background: #fff5b0;
+}
+#hud #cards .unit-card .rankup[hidden] {
+  display: none;
+}

@@ -1,0 +1,383 @@
+import { progress } from './growth';
+import { reviewBooks } from './review-books';
+import { marchingCamp } from './march-book';
+import { closing, lastLeg, onMarch, treatmentLeft } from './column';
+import { campPosts, posts, postFor, stationFor } from './camp-model';
+import { quarantine } from './blight-book';
+import { cardOrder } from './units';
+import { maps, ranks } from './world';
+import './camp-office.css';
+import { type Session, el, safe } from './state';
+import { button } from './hud';
+import { eagle, icon } from './insignia';
+import { paintCamp } from './camp-paint';
+import { arms, available, troopCap, workCap, enlisted, type Campaign } from './regiment';
+import { bivouac } from './camp';
+import {
+  carePlan,
+  improvements,
+  projectCost,
+  funded,
+  stations,
+  depots,
+  standing,
+  repairCost,
+  convoyReturn,
+  carrying,
+  rations,
+  issuePlan,
+  type Project,
+  type Station,
+  type Ration,
+} from './baggage';
+
+export const chest =
+  '<svg class="camp-chest" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#312332" d="M0 3h2V2h12v1h2v11H0z"/><path fill="#a7582b" d="M1 4h14v9H1z"/><path fill="#6f3922" d="M1 7h14v1H1zm0 3h14v1H1z"/><path fill="#e8963a" d="M1 4h14v2H1zm0 8h14v1H1z"/><path fill="#ffd776" d="M1 4h14v1H1zm1 1h2v8H2zm10 0h2v8h-2z"/><path fill="#312332" d="M6 6h4v4H6z"/><path fill="#ffe684" d="M7 7h2v2H7z"/></svg>';
+const tabs = {
+  train: {
+    title: 'Train',
+    icon: 'tent',
+    goods: ['wagons', 'billets', 'school', 'reserve', 'kitchen', 'forge'],
+  },
+  hospital: { title: 'Hospital', icon: 'medic', goods: ['ward', 'beds', 'bearers', 'surgeons'] },
+  defences: { title: 'Defences', icon: 'fort', goods: ['walls', 'guard'] },
+  march: { title: 'March', icon: 'flag', goods: [] },
+  repairs: { title: 'Repairs', icon: 'hammer', goods: [] },
+} as const;
+export type CampTab = keyof typeof tabs;
+export const validTab = (s: string): s is CampTab => Object.hasOwn(tabs, s);
+export const damages = (c: Campaign) => depots.filter((k) => repairCost(c, k) > 0);
+function project(c: Campaign, k: Project) {
+  const a = improvements[k],
+    rank = c.baggage!.rank[k],
+    cost = projectCost(c, k);
+  const broken = !standing(c, a.site) || (k === 'walls' && !standing(c, 'east'));
+  const status = broken ? 'Repair first' : !cost ? 'Max' : chest + cost;
+  const tip = broken
+    ? 'Restore the facility in Repairs'
+    : !cost
+      ? 'Fully equipped'
+      : a.name + ' · ' + cost + ' supplies';
+  return `<div class="camp-item"><canvas data-project="${k}" aria-hidden="true"></canvas><div><strong>${a.name}</strong> <span class="camp-level">${rank}/${a.cost.length}</span><p>${k === 'reserve' && closing(c) ? '+5 immediate treatments at the hospital.' : a.effect}</p></div>${button(broken ? 'camp-tab:repairs' : 'camp-buy:' + k, '', status, tip, broken ? 'damaged' : 'camp-buy', !broken && !funded(c, k))}</div>`;
+}
+function repair(c: Campaign, k: Station) {
+  const price = repairCost(c, k),
+    health = c.baggage!.condition[k],
+    site = (
+      {
+        east: 'walls',
+        west: 'walls',
+        ward: 'ward',
+        wagons: 'wagons',
+        billets: 'billets',
+        forge: 'forge',
+        guard: 'guard',
+      } as const
+    )[k];
+  return `<div class="camp-item"><canvas aria-hidden="true" data-project="${site}"></canvas><div><strong>${stations[k]}</strong><p class="camp-state">${health ? health + '% intact' : 'Destroyed · Out of service'}</p><meter min="0" max="100" value="${health}"></meter></div>${button('camp-fix:' + k, '', chest + price, 'Restore ' + stations[k] + ' to full health', 'camp-buy', price > c.baggage!.supplies)}</div>`;
+}
+function goods(g: Session) {
+  const { c, b, campTab: tab } = g,
+    t = c.baggage!,
+    h = carePlan(c),
+    r = t.rank;
+  const items = tabs[tab].goods
+    .filter((k) => k !== 'school' || !c.route?.custom)
+    .map((k) => project(c, k))
+    .join('');
+  const small = (msg: string) => '<div class="camp-detail">' + msg + '</div>';
+  if (tab === 'march' && onMarch(c)) return marchingCamp(c, chest);
+  if (tab === 'repairs') {
+    const list = damages(c);
+    const train =
+      c.refugees < 100
+        ? '<div class="camp-item">' +
+          chest +
+          '<div><strong>Convoy</strong><p class="camp-state">' +
+          (c.refugees ? c.refugees + '% intact' : 'Lost · No rally point') +
+          '</p><meter min="0" max="100" value="' +
+          c.refugees +
+          '"></meter></div>' +
+          button(
+            'bolster',
+            'coin',
+            c.refugees ? 'Repair 10% · 12' : 'Rebuild · 12',
+            'Restore 10% integrity for 12 crowns',
+            'camp-buy',
+            c.stores < 12,
+          ) +
+          '</div>'
+        : '';
+    return list.length || train
+      ? small(
+          'Keep the convoy and at least one of the hospital, barracks and baggage train intact so troops can rally.',
+        ) +
+          train +
+          list.map((s) => repair(c, s)).join('')
+      : small('The camp is in good order. Damaged facilities can be repaired here after battle.');
+  }
+  if (tab === 'hospital')
+    return (
+      small(
+        standing(c, 'ward')
+          ? h.beds + ' beds · ' + h.bearers + ' teams · ' + h.seconds + 's per patient'
+          : 'Hospital destroyed · Repairs needed',
+      ) +
+      items +
+      quarantine(c, chest) +
+      '<div class="camp-row">' +
+      button('hospital', 'medic', 'Triage · ' + b.issue.wounded, 'Treat the wounded on the muster roll') +
+      '<span>' +
+      h.discharge +
+      ' free discharges at dawn</span></div>'
+    );
+  if (tab === 'defences')
+    return (
+      small('These defences travel with the camp and deploy on the rear road.') +
+      items +
+      '<div class="camp-garrison"><b>' +
+      icon('fort') +
+      ' Rear guard</b><p>' +
+      (r.walls ? 'Two works · ' + (200 + r.walls * 130) + ' HP each' : 'No breastworks') +
+      '</p><p>' +
+      (r.guard ? r.guard + ' sentries · ' + (24 + 3 * r.guard) + 'm range' : 'No guardhouse') +
+      '</p></div>' +
+      '<div class="camp-row">' +
+      button('camp-view', 'eye', 'Inspect camp', 'See your camp on the battlefield') +
+      '</div>'
+    );
+  return (
+    small(
+      (closing(c) ? treatmentLeft(c) + ' treatments · ' : b.reserves + ' reserves · ') +
+        workCap(c) +
+        ' field works · ' +
+        convoyReturn(c) +
+        ' supplies per victory',
+    ) + items
+  );
+}
+export function showCamp(g: Session, keep: boolean) {
+  const { c, b } = g,
+    t = c.baggage!,
+    n = issuePlan(c),
+    damaged = damages(c).length + Number(c.refugees < 100),
+    holder = el('shade');
+  const scroll = keep ? el('camp-orders')?.scrollTop : 0,
+    top = keep ? el('camp-body')?.scrollTop : 0;
+  const focus = (document.activeElement as HTMLElement)?.dataset.action;
+  const scene = bivouac(b.map);
+  const pins = posts
+    .map((k) => {
+      const [, , , , , title, mark] = campPosts[k],
+        site = stationFor(k);
+      const hurt = site && !standing(c, site);
+      return button(
+        'inspect:' + k,
+        mark,
+        '<span>' + title + '</span>',
+        hurt ? 'Rebuild ' + title : 'Visit ' + title,
+        'camp-place' + (k === g.campPost ? ' chosen' : '') + (hurt ? ' damaged' : ''),
+      );
+    })
+    .join('');
+  const look = (key: string, mark: string, label: string, tip: string) =>
+    button(
+      'tour:' + key,
+      mark,
+      label,
+      tip,
+      (key === 'night' && g.lampLight) || (key === 'walk' && g.onFoot) ? 'chosen' : '',
+    );
+  const inspector = () => {
+    const post = g.campPost;
+    if (!post) return '';
+    const [, , , , , title] = campPosts[post];
+    const action =
+      post === 'fire'
+        ? button('service', 'award', 'Service records')
+        : post === 'horses'
+          ? button('muster', 'horse', 'Muster roll')
+          : post === 'headquarters'
+            ? button('staff', 'flag', 'Staff')
+            : post === 'ward'
+              ? button('hospital', 'medic', 'Triage')
+              : post === 'billets'
+                ? button('hire', 'people', 'Hire')
+                : '';
+    return (
+      '<div class="visiting-post"><b>' +
+      title +
+      '</b>' +
+      action +
+      look('home', 'reset', '', 'Return to overview') +
+      '</div>'
+    );
+  };
+
+  const report = c.history.at(-1)?.supply;
+  const march = lastLeg(c);
+  const subtitle = march
+    ? 'On the march · ' +
+      march.died +
+      ' died · ' +
+      march.left +
+      ' missing · ' +
+      march.recovered +
+      ' returned to duty'
+    : report
+      ? 'Last battle · ' + report.returned + ' returned to duty · +' + report.earned + ' supplies'
+      : (scene?.title ?? 'Army camp');
+  const tabsHtml = (Object.keys(tabs) as CampTab[])
+    .filter((k) => k !== 'march' || onMarch(c))
+    .map((k) =>
+      button(
+        'camp-tab:' + k,
+        tabs[k].icon,
+        tabs[k].title + (k === 'repairs' && damaged ? ' ' + damaged : ''),
+        '',
+        k === g.campTab ? 'chosen' : k === 'repairs' && damaged ? 'damaged' : '',
+      ),
+    )
+    .join('');
+  const rationHtml = (Object.keys(rations) as Ration[])
+    .map((k) => {
+      const price = Math.ceil(n.need * (k === 'lean' ? 0.5 : k === 'hearty' ? 2 : 1));
+      return button(
+        'ration:' + k,
+        '',
+        rations[k].name + ' ' + chest + price,
+        rations[k].text,
+        k === n.selected ? 'chosen' : '',
+      );
+    })
+    .join('');
+  const message =
+    n.issued < n.cost
+      ? 'Short of supplies · ' + rations[n.ration].name.toLowerCase() + ' rations today.'
+      : rations[n.ration].text;
+  const count = (mark: string, label: string, num: number | string) =>
+    '<div>' + icon(mark) + '<span>' + label + '</span><b>' + num + '</b></div>';
+  holder.innerHTML = `<section class="camp-office ${g.tour ? 'tour' : ''} ${g.onFoot ? 'on-foot' : ''}" role="dialog" aria-modal="true" aria-label="Army camp">
+ ${campTitle(g)}
+ <div class="camp-body" id="camp-body"><div class="camp-picture">
+ <div class="camp-paint" id="camp-art" role="region" aria-label="Camp of ${safe(c.name)}">${pins}
+ ${button('review-ground', 'line', '<span>Parade</span>', 'Review the army on the parade ground', 'camp-place parade-pin')}
+ <div class="project-marker" hidden></div>
+ <nav class="camp-camera">${look('map', 'eye', g.tour ? 'Manage' : 'Explore', 'Show the whole camp')}${look('walk', 'people', g.onFoot ? 'Overhead' : 'Walk', 'Walk through camp with WASD · Drag to look')}${look('night', 'sun', '', 'Change the time of day')}</nav>
+ <nav class="camp-lens">${look('left', 'reset', '', 'Turn left · Q')}${look('right', 'reset', '', 'Turn right · E')}${look('out', 'minus', '', 'Zoom out')}${look('in', 'plus', '', 'Zoom in')}${look('home', 'scout', '', 'Return to overview · Home')}</nav>
+ <div class="camp-hint"></div></div>
+ <div class="camp-caption">${c.guard ? button('guard-roll', 'crown', march?.guard ? (march.guard > 0 ? march.guard + ' veterans return · Inspect the Guard' : -march.guard + ' veterans enter the Guard · Inspect roll') : c.guard.returnDay ? 'Imperial Guard · View veterans' : 'Veterans on Guard service · View roll', 'Open the Guard roll and inspect individual service', 'guard-link') : safe(subtitle)}</div>
+ <div class="camp-roll">${count('people', 'Fit', n.personnel)}${count('medic', 'In care', n.wounded)}${count('grave', 'Dead', n.dead)}
+ ${count('tent', 'Roll', enlisted(c) + '/' + troopCap(c))}${count('horse', 'Horses', n.horses)}${count('fort', 'Guns', n.guns)}</div>
+ <div class="camp-food"><div><strong>March rations</strong><span>After issue &nbsp; ${chest} ${t.supplies - n.issued}</span></div><div class="camp-choices">${rationHtml}</div>
+ <p class="${n.cost > t.supplies ? 'camp-state' : ''}">${message}</p></div>
+ </div>
+ <div class="camp-ledger"><nav>${tabsHtml}</nav>${inspector()}<div id="camp-orders">${goods(g)}</div>
+ <div class="camp-note">${damaged ? button('camp-tab:repairs', 'hammer', damaged + ' damaged · View repairs', '', 'damaged') : closing(c) ? 'No replacements · See March for winter kit and the return.' : 'Facilities can fall in battle. Rebuild here between marches.'}</div></div></div>
+ ${reviewBooks(g, true)}
+ ${campFooter(g)}
+ </section>`;
+
+  for (const canvas of holder.querySelectorAll<HTMLCanvasElement>('[data-project]')) {
+    const k = canvas.dataset.project as Project;
+    paintCamp(canvas, c, b.map, k);
+    if (g.campPost === postFor(k)) canvas.closest('.camp-item')?.classList.add('visiting');
+  }
+  el('camp-orders').scrollTop = scroll ?? 0;
+  el('camp-body').scrollTop = top ?? 0;
+  const candidates = Array.from(holder.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+  const selected = keep && focus ? candidates.find((it) => it.dataset.action === focus) : undefined;
+  (selected ?? holder.querySelector<HTMLButtonElement>('.camp-deploy'))?.focus({ preventScroll: true });
+}
+export function campTitle(g: Session, review = false) {
+  const c = g.c,
+    t = c.baggage!,
+    title = safe(maps[g.b.map].name);
+  return `<header class="camp-title"><span>${eagle}</span>
+ <div class="camp-switch" role="navigation" aria-label="Army headquarters">
+ ${button('quarters', 'tent', 'Camp', 'Manage facilities and rations', review ? '' : 'chosen')}
+ ${button('review', 'book', 'Review<span> army</span>', 'Inspect the regiment', review ? 'chosen' : '')}</div>
+ <small>${c.night} · ${title}</small>
+ <div class="camp-purse"><span data-tip="Crowns for regiments and field works">${icon('coin')}${c.stores}</span><span data-tip="Renown for traditions">${icon('award')}${c.glory}</span><b data-tip="Supplies for the march and camp upgrades">${chest}<i>Supplies</i> ${t.supplies}/${carrying(c)}</b></div>
+ ${button('leave-camp', 'close', '', g.picking ? 'Return to the field with the confirmed companies' : 'Return to the field', 'square-btn')}</header>`;
+}
+function campFooter(g: Session) {
+  const b = g.b;
+  const choosing = g.panel === 'posting' && b.party;
+  const deploy = choosing
+    ? button(
+        'pick-apply',
+        'flag',
+        'Deploy ' + g.picks.length,
+        'Confirm companies and arrange the line · Enter',
+        'camp-deploy',
+        !choosing.valid(g.picks),
+      )
+    : button(
+        'camp-deploy',
+        'flag',
+        b.party
+          ? g.picking
+            ? 'Choose companies · ' + g.lineCompanies?.length
+            : 'Choose companies'
+          : 'Deploy at ' + safe(maps[b.map].name),
+        b.party ? b.party.order.name : 'Arrange your companies before battle',
+        'camp-deploy',
+      );
+  return `<footer>${button('road', 'scout', 'Campaign map')}<span>${b.plan.total.toLocaleString()} attackers · ${b.plan.waveCounts.length} waves</span>${deploy}</footer>`;
+}
+export function reviewGround(g: Session, book: string) {
+  const c = g.c,
+    i = g.reviewCompany,
+    co = c.companies[i],
+    men = available(c, i);
+  const armsAtCamp = cardOrder(c.companies);
+  const handle = (diff: number) =>
+    'review-focus:' + armsAtCamp[(armsAtCamp.indexOf(i) + diff + armsAtCamp.length) % armsAtCamp.length];
+  const selected = g.panel === 'person';
+  const skills = (j: number) => {
+    const q = progress(c.companies[j], g.b.squads[j].merit);
+    return q.stats + q.perks;
+  };
+  const points = g.panel === 'growth' ? g.memberIds.reduce((sum, j) => sum + skills(j), 0) : skills(i);
+  const links = [
+    ['growth', 'award', 'Skills'],
+    ['equipment', 'shield', 'Gear'],
+    ['banners', 'flag', 'Banners'],
+    ['hire', 'people', 'Hire'],
+  ]
+    .map(([key, mark, title]) =>
+      button(
+        'review-ledger:' + key,
+        mark,
+        title + (key === 'growth' && points ? ' <strong>' + points + '</strong>' : ''),
+        title,
+        g.panel === key ? 'chosen' : '',
+      ),
+    )
+    .join('');
+  const picker = armsAtCamp
+    .map((j) => {
+      const n = skills(j);
+      return button(
+        'review-focus:' + j,
+        '',
+        ranks[j] + (n ? '<i class="point-pip"></i>' : ''),
+        safe(c.companies[j].name) + (n ? ' · ' + n + ' points available' : ''),
+        j === i ? 'chosen' : '',
+      );
+    })
+    .join('');
+  return `<div class="army-desk"><div class="camp-office review-trim">${campTitle(g, true)}
+ <aside class="parade-view">
+ <div id="review-art" role="region" aria-label="On parade · ${safe(co.name)}" data-tip="Drag to turn · Wheel to zoom · Double-click to reset">
+ <div class="parade-head">${icon('flag')}${safe(c.name)}</div>
+ <div class="parade-controls">${button('parade-turn:left', 'back', '', 'Turn left')}${button('parade-turn:out', 'minus', '', 'Zoom out')}${button('parade-turn:reset', 'reset', '', 'Reset view')}${button('parade-turn:in', 'plus', '', 'Zoom in')}${button('parade-turn:right', 'right', '', 'Turn right')}</div>
+ </div>
+ <div class="parade-ledger"><div class="parade-name">${button(handle(-1), 'back', '', 'Previous company', '', selected)}
+ <div><strong>${ranks[i]} · ${safe(co.name)}</strong><small>${arms[co.arm].name} · ${men.length} fit${g.picking && g.b.party ? (g.lineCompanies!.includes(i) ? ' · Field' : ' · Reserve') : !g.b.onField(i) ? ' · Reserve' : ''}</small></div>
+ ${button(handle(1), 'right', '', 'Next company', '', selected)}</div>
+ ${selected ? '' : '<nav class="parade-list">' + picker + '</nav>'}
+ <nav class="parade-links" aria-label="Company books">${links}</nav></div></aside>
+ ${reviewBooks(g, true)}${campFooter(g)}</div>${book}</div>`;
+}

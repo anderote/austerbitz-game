@@ -1,0 +1,438 @@
+.miniature {
+  width: 62px;
+  max-height: 55px;
+  image-rendering: pixelated;
+  object-fit: contain;
+  filter: drop-shadow(1px 2px 0 #06152a72);
+  pointer-events: none;
+  flex: none;
+}
+.capacity-line,
+.aid-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.capacity-line {
+  font: 600 17px/1 var(--sans);
+  margin-block: 8px;
+}
+.capacity-line :is(button, strong) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.capacity-line button.minor {
+  font: 600 16px/1 var(--sans);
+  letter-spacing: 0;
+  padding: 2px 8px;
+}
+.capacity-line .miniature {
+  width: 45px;
+}
+.aid-preview p {
+  flex: 1;
+}
+.aid-preview .miniature {
+  width: 95px;
+  max-height: 75px;
+}
+#hud .works {
+  width: min(325px, calc(100vw - 2 * var(--room)));
+}
+#hud .works .capacity-line {
+  grid-column: 1/-1;
+  color: var(--brass);
+  margin: 4px 10px;
+}
+#hud .works button:has(img) {
+  gap: 4px;
+  min-height: 56px;
+  padding: 3px 5px;
+}
+#hud .works button span {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+#hud .works small {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+#hud .works small .icon {
+  width: 14px;
+  height: 14px;
+}
+#hud #capacity {
+  color: var(--brass);
+  font-size: 14px;
+  margin-left: -5px;
+}
+.paper .talent.recruit-card {
+  display: grid;
+  grid-template-columns: 57px 1fr;
+  gap: 5px;
+  align-items: center;
+  position: relative;
+  padding: 8px;
+}
+.paper .talent.recruit-card img {
+  width: 60px;
+  align-self: center;
+  margin-bottom: 17px;
+}
+.paper .talent.recruit-card strong {
+  position: absolute;
+  left: 6px;
+  right: auto;
+  top: auto;
+  bottom: 5px;
+}
+.paper .talent.recruit-card :is(b, em) {
+  display: block;
+}
+.paper .talent.recruit-card small {
+  line-height: 1.08;
+}
+.paper .talent.recruit-card:disabled .miniature {
+  opacity: 0.8;
+}
+.postscript {
+  max-width: 410px;
+  margin: 6px auto;
+}
+.postscript .distinctions {
+  border-block: 1px solid #aa8b55;
+  padding-block: 8px;
+}
+.binding .eyebrow .icon {
+  width: 15px;
+  height: 15px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.field-flag.routing::before {
+  content: 'ROUT';
+  position: absolute;
+  top: -16px;
+  background: #ac251a;
+  left: 50%;
+  transform: translateX(-50%);
+  color: white;
+  font: 600 14px/1 var(--sans);
+  padding: 1px 4px;
+}
+@media (max-width: 710px) {
+  #hud .works {
+    width: min(272px, calc(100vw - 2 * var(--room)));
+  }
+  #hud .works .miniature {
+    width: 46px;
+  }
+  #hud #capacity {
+    display: none;
+  }
+  #hud .works button:has(img) {
+    min-height: 40px;
+  }
+  .paper .talent.recruit-card {
+    grid-template-columns: 46px 1fr;
+    min-height: 88px;
+  }
+  .paper .talent.recruit-card img {
+    width: 45px;
+  }
+}
+
+.pips {
+  gap: 1px;
+}
+.pips i {
+  min-width: 1px;
+  height: 6px;
+}
+.pips i:nth-child(5n) {
+  margin-right: 2px;
+}
+:root {
+  --slate: linear-gradient(
+    #334659 0 3px,
+    #1b2b3b 3px 52%,
+    #152433 52% calc(100% - 3px),
+    #0d1825 calc(100% - 3px)
+  );
+  --hair: #ac9061;
+}
+svg.icon.pixel-icon {
+  stroke: none;
+  filter: drop-shadow(0 1px 0 #0b111e77);
+}
+svg.icon:not(.pixel-icon) {
+  stroke-width: 2.25px;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+#hud .stat .pixel-icon {
+  height: 24px;
+  width: 24px;
+}
+#hud .stat b,
+#hud #capacity,
+.capacity-line,
+#hud .speedset button,
+#hud .unit .count,
+#hud #actions button,
+#hud .tray button,
+.ledger-tabs button,
+.ledger-units button,
+.skill-scopes button,
+.paper .talent b,
+.paper .attribute b,
+.paper .talent strong,
+#quick-skills button,
+.paper .choice button,
+.march-status span,
+.chart-subtitle,
+.weather-line b,
+.waypoint strong {
+  font-family: var(--pixels);
+  font-weight: 700;
+  letter-spacing: 0.015em;
+}
+#hud .stat b {
+  font-size: 23px;
+}
+#hud #capacity {
+  font-size: 18px;
+}
+#hud .unit .count {
+  font-size: 18px;
+}
+#hud .speedset button {
+  font-size: 20px;
+  padding-inline: 5px;
+}
+#hud .place b,
+.binding h1,
+.road-book h1,
+.road-book h2,
+.ledger-title h3,
+.paper h4,
+#hud #phase .primary {
+  font-family: var(--pixel-title);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.ledger-tabs button,
+.ledger-units button,
+.skill-scopes button,
+.paper .talent b,
+.paper .attribute b,
+.paper .talent strong,
+.paper .choice button {
+  font-size: 19px;
+}
+.ledger-tabs button,
+.ledger-units button,
+.skill-scopes button {
+  border-radius: 0;
+}
+#quick-skills button {
+  font-size: 20px;
+}
+#quick-skills small {
+  font: 600 14px/1 var(--sans);
+}
+#hud .place b {
+  font-size: 19px;
+}
+#hud #actions button,
+#hud .tray button {
+  font-size: 18px;
+}
+#hud .tray small {
+  font: 700 16px/1 var(--pixels);
+}
+#hud
+  :is(
+    .stock,
+    .tray,
+    #command,
+    #orders,
+    #actions,
+    #phase .primary,
+    #cards .unit,
+    #viewtools,
+    .speedset,
+    .field-flag
+  ),
+.folio,
+button,
+.paper .talent,
+.paper .attribute,
+.road-book {
+  border-radius: 0;
+}
+#hud :is(.tray, #command, #orders, #actions, #viewtools, .speedset),
+.road-book,
+.folio {
+  box-shadow:
+    0 0 0 2px #080f1d,
+    0 4px 0 1px #080f1d80,
+    inset 0 1px 0 #ffefbe4b;
+}
+#hud #cards .unit {
+  border-bottom: 3px solid #081422;
+}
+#hud #cards .chosen {
+  border-bottom: 3px solid #f9cc69;
+}
+.paper h4 {
+  font-size: 17px;
+}
+#hud .rankup,
+#hud .field-flag.can-improve::after {
+  border-radius: 0;
+  box-shadow: 0 1px 0 #37281d;
+}
+#hud .primary,
+.paper .primary {
+  box-shadow:
+    inset 0 2px 0 #fff09f9c,
+    inset 0 -3px 0 #86531c88,
+    0 2px 0 #151924;
+}
+.paper .attribute-grid .attribute:not(:disabled),
+.paper .talent:not(:disabled) {
+  box-shadow: 0 2px 0 #090e18;
+  border: 1px solid #46556b;
+}
+.paper button:disabled .pixel-icon {
+  filter: grayscale(0.5);
+}
+.paper .talent.recruit-card strong {
+  font-size: 18px;
+  justify-content: center;
+  width: 61px;
+}
+.paper .talent.recruit-card b {
+  line-height: 0.98;
+}
+.paper .talent.recruit-card em {
+  font-size: 13px;
+}
+.paper .talent.recruit-card small {
+  font-size: 15px;
+}
+.waypoint strong {
+  font-size: clamp(16px, 1.43vw, 22px);
+}
+.march-status span {
+  font-size: 22px;
+}
+.march-status span .icon {
+  width: 23px;
+  height: 23px;
+}
+.chart-subtitle,
+.weather-line b {
+  font-size: 17px;
+}
+#hud #phase .primary {
+  font-size: 16px;
+}
+@media (max-width: 1000px) {
+  #hud .stat b {
+    font-size: 19px;
+  }
+  #hud .stat .pixel-icon {
+    width: 20px;
+    height: 20px;
+  }
+  #hud #capacity {
+    font-size: 15px;
+  }
+  #hud #actions button,
+  #hud .tray button {
+    font-size: 16px;
+  }
+  #hud .place b {
+    font-size: 16px;
+  }
+  #hud #phase .primary {
+    font-size: 14px;
+  }
+  .paper .talent.recruit-card strong {
+    width: 49px;
+    font-size: 17px;
+  }
+}
+@media (max-width: 720px) {
+  #hud .stat b {
+    font-size: 17px;
+  }
+  #hud .stat .pixel-icon {
+    width: 17px;
+    height: 17px;
+  }
+  #hud .speedset button {
+    font-size: 17px;
+    padding-inline: 2px;
+  }
+  #hud .place b {
+    font-size: 14px;
+  }
+  .ledger-tabs button,
+  .ledger-units button,
+  .skill-scopes button,
+  .paper .talent b,
+  .paper .attribute b {
+    font-size: 16px;
+  }
+  .march-status span {
+    font-size: 17px;
+  }
+  #hud #phase .primary {
+    font-size: 13px;
+  }
+  .waypoint strong {
+    font-size: 16px;
+  }
+  #hud .unit .count {
+    font-size: 15px;
+  }
+  .binding h1 {
+    font-size: 21px;
+  }
+}
+
+@media (max-width: 640px) {
+  .paper .choice.draft {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 7px;
+  }
+  .choice.draft .miniature {
+    width: 52px;
+  }
+  .paper .choice.draft button {
+    grid-column: 1/-1;
+    width: 100%;
+    justify-content: center;
+  }
+  .road-book .letter-sheet p {
+    font-size: 16px;
+  }
+  .road-book .letter-sheet p.conditions {
+    font-size: 15px;
+  }
+  .road-book .distinctions {
+    margin-bottom: 5px;
+    gap: 6px;
+  }
+}

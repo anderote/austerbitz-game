@@ -1,0 +1,372 @@
+#front .start-window.chapter-choice {
+  width: min(965px, 78vw);
+  height: min(758px, 88dvh);
+  max-height: calc(100dvh - 46px);
+}
+#front .chapter-choice #front-links {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  flex: 1;
+  padding: 4px;
+  gap: 4px;
+  overflow: hidden;
+}
+#front.selecting #mast {
+  display: none;
+}
+#front .book-parts {
+  display: flex;
+  gap: 2px;
+}
+#front .book-parts button {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 6px;
+  text-align: left;
+  font-size: 17px;
+}
+#front .book-parts small {
+  display: block;
+  font-size: 15px;
+  font-weight: 400;
+  margin-top: 2px;
+}
+#front .book-parts .icon {
+  width: 31px;
+  height: 31px;
+}
+.chapter-leaf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(212px, 28%);
+  gap: 4px;
+  min-height: 0;
+}
+.entry-map {
+  position: relative;
+  overflow: hidden;
+  background: #e7d6ae;
+  box-shadow: var(--cut);
+  border: 1px solid var(--outer);
+}
+.entry-map canvas,
+.entry-map .landings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#front .entry-map .number {
+  position: absolute;
+  width: 31px;
+  height: 28px;
+  min-height: 0;
+  transform: translate(-50%, -50%);
+  background: #14304c;
+  color: #ffedc6;
+  box-shadow:
+    var(--raised),
+    2px 2px #321e1e6e;
+  overflow: visible;
+}
+#front .entry-map .number:where(:focus-visible, :hover, .focus) {
+  background: var(--brass);
+  color: #1c2632;
+}
+#front .entry-map .landings .country-pin {
+  position: absolute;
+  display: flex;
+  justify-content: start;
+  align-items: stretch;
+  padding: 0;
+  gap: 0;
+  font-size: var(--size);
+  color: var(--pale);
+  background: #203449;
+  text-shadow: var(--outline);
+  white-space: nowrap;
+}
+#front .entry-map .landings .country-pin:is(.focus, :hover, :focus-visible) {
+  background: #9f3523;
+}
+#front .chapter-leaf aside {
+  position: static;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper-bg);
+  box-shadow: var(--cut);
+  border: 1px solid var(--outer);
+  overflow: auto;
+}
+#front .chapter-leaf aside > header {
+  background: #69462a;
+  padding: 7px;
+  color: var(--pale);
+  font:
+    700 17px/1 Marche,
+    sans-serif;
+}
+.entry-index {
+  position: relative;
+  min-height: 94px;
+  flex: 1;
+  overflow: auto;
+}
+#front .entry-index button {
+  width: 100%;
+  min-height: 34px;
+  justify-content: flex-start;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #ab926a8f;
+  box-shadow: none;
+  gap: 7px;
+  text-align: left;
+}
+#front .entry-index button:nth-child(odd) {
+  background: #e4cc9d;
+}
+#front .entry-index button b {
+  width: 25px;
+  flex: none;
+  text-align: center;
+  color: #874c27;
+}
+#front .entry-index button:hover {
+  background: var(--pale);
+}
+#front .entry-index button[aria-pressed='true'] {
+  background: #1c3b58;
+  color: var(--pale);
+  box-shadow: var(--cut);
+}
+#front .entry-index button[aria-pressed='true'] b {
+  color: var(--brass);
+}
+#front .chapter-leaf article {
+  border-top: 1px solid #997449;
+  padding: 9px;
+  background: #fff1cf;
+  min-height: 136px;
+  color: #1e2c3d;
+}
+#front .chapter-leaf article strong {
+  font:
+    700 20px/1.04 Marche,
+    sans-serif;
+}
+#front .chapter-leaf article small {
+  display: block;
+  color: #9b3626;
+  font-size: 16px;
+  margin-top: 4px;
+}
+#front .chapter-leaf article p {
+  margin: 7px 0 0;
+  font:
+    400 17px/1.06 Marche,
+    sans-serif;
+}
+#front .entry-status {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #fff0c6;
+}
+#front .entry-status span {
+  font-size: 17px;
+  text-shadow: var(--outline);
+  padding-left: 7px;
+}
+#front .entry-status #enter-country {
+  margin-left: auto;
+  flex: auto;
+  max-width: 58%;
+  justify-content: center;
+  background: var(--brass);
+  padding: 4px;
+  font-size: 18px;
+  min-height: 38px;
+  text-align: center;
+}
+#front .entry-status #enter-country:hover {
+  background: #ffeb9a;
+}
+#front .entry-status #enter-country .icon {
+  width: 26px;
+  height: 26px;
+}
+#front .chapter-choice #front-note {
+  padding: 0;
+  display: block;
+}
+#front .chapter-choice #front-note a {
+  padding: 4px;
+  font-size: 16px;
+}
+#front nav:has(button:nth-child(4)) button {
+  font-size: 15px;
+}
+#front nav:has(button:nth-child(4)) .icon {
+  display: none;
+}
+@media (max-width: 1100px) {
+  #front .chapter-choice {
+    width: 88vw;
+  }
+  #front .book-parts .icon {
+    width: 21px;
+    height: 21px;
+  }
+}
+@media (max-width: 975px), (max-height: 585px) {
+  #front.selecting {
+    padding: 6px 6px 54px;
+  }
+  #front.selecting .chapter-choice {
+    height: 100%;
+    width: 100%;
+    max-height: 100%;
+  }
+  #front .book-parts .icon,
+  #front .book-parts b {
+    display: none;
+  }
+  #front .book-parts button {
+    text-align: center;
+    justify-content: center;
+    padding: 4px 2px;
+    font-size: 16px;
+  }
+  #front .chapter-leaf article {
+    min-height: 92px;
+    padding: 6px;
+  }
+  #front .chapter-leaf article p {
+    font-size: 15px;
+  }
+  #front .entry-index button {
+    min-height: 29px;
+  }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  #front .chapter-leaf {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(154px, 1.65fr) minmax(85px, 1fr);
+  }
+  #front .chapter-leaf aside {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  #front .chapter-leaf aside > header {
+    display: none;
+  }
+  #front .chapter-leaf article {
+    min-height: 0;
+    overflow: auto;
+    border-top: 0;
+    border-left: 1px solid #956232;
+  }
+  #front .chapter-leaf article strong {
+    font-size: 17px;
+  }
+  #front .chapter-leaf article small {
+    font-size: 14px;
+  }
+  #front .entry-index {
+    min-height: 0;
+  }
+  #front .entry-index button {
+    font-size: 15px;
+    gap: 1px;
+  }
+  #front .entry-index button b {
+    width: 21px;
+  }
+  #front .entry-status span,
+  #front .book-parts small {
+    display: none;
+  }
+  #front .entry-status #enter-country {
+    max-width: none;
+    width: 100%;
+  }
+  #front .chapter-choice #front-note a {
+    font-size: 14px;
+  }
+}
+@media (max-height: 535px) and (orientation: landscape) {
+  #front.selecting {
+    padding: 4px;
+  }
+  #front.selecting .start-window {
+    margin-left: 50px;
+    width: calc(100% - 50px);
+  }
+  #front.selecting #reel {
+    left: 3px;
+    flex-direction: column;
+  }
+  #front.selecting #reel #change-view {
+    min-width: 0;
+    width: 36px;
+  }
+  #front.selecting #reel #change-view span,
+  #front.selecting #reel #change-view b {
+    display: none;
+  }
+  #front .chapter-leaf article,
+  #front .chapter-choice #front-note,
+  #front .book-parts small,
+  #front .chapter-leaf aside > header {
+    display: none;
+  }
+  #front .chapter-leaf {
+    grid-template-columns: minmax(0, 1fr) 31%;
+  }
+  #front .chapter-choice nav button {
+    min-height: 25px;
+    padding: 2px;
+  }
+  #front .entry-status span {
+    display: none;
+  }
+  #front .entry-status #enter-country {
+    max-width: none;
+    min-height: 27px;
+    padding: 0;
+    font-size: 16px;
+  }
+}
+
+#front .chapter-choice .book-parts button {
+  white-space: normal;
+}
+#front .chapter-choice .entry-index button b {
+  font-size: 16px;
+}
+#front .chapter-choice .book-parts b {
+  font-size: 16px;
+}
+#front .start-window:not(.chapter-choice) nav button {
+  font-size: 16px;
+}
+#front .start-window:not(.chapter-choice) nav:has(button:nth-child(4)) button {
+  font-size: 15px;
+}
+@media (max-width: 400px) {
+  #front .start-window:not(.chapter-choice) nav .icon {
+    display: none;
+  }
+  #front .chapter-choice nav button {
+    font-size: 15px;
+  }
+  #front nav:has(button:nth-child(4)) button {
+    white-space: normal;
+  }
+}

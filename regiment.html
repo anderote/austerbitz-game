@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="/regiment.svg" />
+    <title>Austerbitz</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#131c29" />
+    <style>
+      body {
+        margin: 0;
+        background: #111a29;
+        color: #f4db9b;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        z-index: 9;
+        background: radial-gradient(ellipse, #233040, #101723);
+        text-align: center;
+        letter-spacing: 0.13em;
+        font:
+          700 25px Marche,
+          monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="boot">
+      <div>
+        Austerbitz<br /><small
+          style="
+            font:
+              16px Marche,
+              monospace;
+            color: #ffd76a;
+            letter-spacing: 0;
+          "
+          >Calling the roll…</small
+        >
+      </div>
+    </div>
+    <canvas id="world" aria-label="Three-dimensional battlefield"></canvas>
+    <canvas id="overlay" aria-hidden="true"></canvas>
+    <main id="hud">
+      <header>
+        <button
+          id="brand"
+          data-action="identity"
+          class="plain"
+          aria-label="Edit the regimental colours"
+        ></button>
+        <div id="chapter"></div>
+        <div id="supplies"></div>
+      </header>
+      <div id="actions"></div>
+      <section id="dispatch-orders" aria-label="Headquarters" hidden></section>
+      <div id="event" role="status"></div>
+      <div id="flags"></div>
+      <div id="hint"></div>
+      <div id="watch"></div>
+      <div id="tools"></div>
+      <div id="viewtools"></div>
+      <footer>
+        <div class="atlas">
+          <div class="mapframe">
+            <canvas id="map" width="420" height="420" aria-label="Tactical map"></canvas><b>N</b>
+          </div>
+        </div>
+        <div id="cards"></div>
+        <div id="orders"></div>
+        <div id="phase"></div>
+      </footer>
+    </main>
+    <div id="restore"></div>
+    <div id="shade" hidden></div>
+    <aside id="station" hidden aria-label="Garrison and upgrades"></aside>
+    <aside id="training" hidden aria-label="Train selected company"></aside>
+    <aside id="quick-skills" hidden aria-label="Company upgrades"></aside>
+    <div id="tip" hidden></div>
+    <div id="notice" role="status"></div>
+    <script type="module" src="/src/regiment/main.ts"></script>
+  </body>
+</html>

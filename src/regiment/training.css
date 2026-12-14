@@ -1,0 +1,445 @@
+.course {
+  --skill-size: 18px;
+  --stat-size: 20px;
+  --token-h: 37px;
+  --skill-icon: 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 29%) minmax(0, 1fr);
+  gap: 18px;
+  font: 400 var(--skill-size)/1 var(--pixels);
+  color: #152537;
+}
+.course h5,
+.course .skill-branches section > b {
+  font: inherit;
+  letter-spacing: 0.02em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 5px 0;
+  height: 24px;
+}
+.course h5 {
+  font-size: 22px;
+}
+.course h5 b,
+.course h5 small {
+  display: grid;
+  place-items: center;
+  padding: 1px 6px;
+  background: #603526;
+  color: #fff0af;
+  font: inherit;
+}
+.course .skill-branches section > b {
+  justify-content: center;
+  margin: 0 0 5px;
+  border-bottom: 1px solid #a3815b75;
+}
+.course button:is(.course-stat, .skill-node) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--token-h);
+  font: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+  width: 100%;
+  padding: 4px;
+  gap: 4px;
+  border: 1px solid #806444;
+  background: #213247;
+  color: #fff0c8;
+  box-shadow: 0 2px #100e1c56;
+  position: relative;
+  pointer-events: auto;
+  border-radius: 0;
+  white-space: normal;
+}
+.course .course-stat span {
+  margin-right: auto;
+  text-align: left;
+  font-size: var(--stat-size);
+}
+.course .course-stat b,
+.course .course-stat small {
+  font: inherit;
+  letter-spacing: 0;
+  color: inherit;
+}
+.course button.course-stat b {
+  font-size: 21px;
+  color: #142339;
+  background: #ffc854;
+  min-width: 19px;
+  text-align: center;
+}
+.course .course-stat i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(to right, #f4b951 var(--learned), #0f1f2c33 var(--learned));
+}
+.course .skill-art,
+.course .icon {
+  width: var(--skill-icon);
+  height: var(--skill-icon);
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex: none;
+}
+.course .stat-list {
+  display: grid;
+  gap: 5px;
+}
+.course .hero-row,
+.course .skill-branches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.course .hero-row button,
+.course .skill-pair button {
+  flex-direction: column;
+  font-size: calc(var(--skill-size) - 1px);
+  gap: 2px;
+  min-height: 62px;
+}
+.course .skill-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 11px 0;
+  position: relative;
+}
+.course .skill-pair:before,
+.course .skill-pair:after {
+  position: absolute;
+  content: '';
+  height: 6px;
+  left: 24%;
+  width: 52%;
+  border: 1px solid #98764e;
+  border-bottom: 0;
+  top: -6px;
+}
+.course .skill-pair:after {
+  top: auto;
+  bottom: -8px;
+  transform: rotate(180deg);
+}
+.course .skill-pair button:first-child:before,
+.course .skill-pair button:first-child:after {
+  position: absolute;
+  content: '';
+  height: 5px;
+  border-left: 1px solid #98764e;
+  left: calc(100% + 3px);
+  top: -12px;
+}
+.course .skill-pair button:first-child:after {
+  top: auto;
+  bottom: -12px;
+}
+.course button:disabled {
+  opacity: 1;
+  color: #fff2d8;
+  background: #415162;
+  border-color: #2b364b;
+}
+.course button:disabled b {
+  opacity: 0.53;
+}
+.course button.learned:disabled {
+  color: #f2ffcb;
+  background: #25513f;
+  border-color: #1d331f;
+}
+.course button.learned:after {
+  content: '✓';
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  color: #b2eb91;
+  font:
+    700 11px Marche,
+    sans-serif;
+}
+.course .skill-pair button.learned:first-child:after {
+  content: '';
+  right: auto;
+  top: auto;
+}
+.course button.locked:disabled {
+  background: #cfc1a5;
+  border-color: #a78d64;
+  color: #504439;
+  box-shadow: none;
+}
+.course .locked :is(img, .icon) {
+  filter: brightness(0.48) saturate(0.82);
+}
+.course .earnable {
+  outline: 1px solid #dc9d22;
+}
+.course button:enabled:hover {
+  border-color: #ffcd61;
+  background: #564430;
+  color: #ffedb3;
+}
+#training {
+  position: fixed;
+  z-index: 7;
+  width: min(620px, 100vw - 18px);
+  right: max(9px, env(safe-area-inset-right));
+  bottom: var(--clearance, 9px);
+  max-height: calc(100dvh - var(--clearance, 9px) - 8px);
+  overscroll-behavior: contain;
+  overflow-y: auto;
+  background: #f6e8c8;
+  box-shadow:
+    0 0 0 2px #12202d,
+    0 7px 22px #0b121f66;
+  border: 1px solid #d3a960;
+  color: #142133;
+  pointer-events: auto;
+}
+#training header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  background: #142336;
+  color: #ffe5ac;
+  font: 700 19px/1 var(--pixels);
+  padding: 3px 6px 3px 11px;
+}
+#training header strong {
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+  overflow: hidden;
+}
+#training header span {
+  margin-right: auto;
+  white-space: nowrap;
+  color: #ffc96b;
+}
+#training header button {
+  padding: 2px 5px;
+  min-height: 25px;
+  font: 700 16px/1 var(--pixels);
+  gap: 3px;
+}
+#training header .icon {
+  width: 16px;
+  height: 16px;
+}
+#training .course {
+  padding: 4px 9px 10px;
+  gap: 10px;
+  --skill-size: 16px;
+  --stat-size: 17px;
+  --skill-icon: 18px;
+  --token-h: 32px;
+}
+#training .course .skill-pair {
+  margin: 10px 0;
+}
+#training .course .hero-row button,
+#training .course .skill-pair button {
+  min-height: 56px;
+}
+@media (max-width: 700px), (max-height: 550px) {
+  :is(#training, .paper) .course {
+    --skill-size: 15px;
+    --stat-size: 16px;
+    --skill-icon: 16px;
+    --token-h: 30px;
+    gap: 6px;
+  }
+  .course .hero-row,
+  .course .skill-branches {
+    gap: 3px;
+  }
+  .course .skill-pair {
+    gap: 2px;
+  }
+}
+@media (max-width: 550px) {
+  :is(#training, .paper) .course {
+    grid-template-columns: 31% minmax(0, 1fr);
+    padding: 4px;
+    --skill-size: 14px;
+    --stat-size: 15px;
+    --skill-icon: 15px;
+  }
+  .course .course-stat :is(img, .icon) {
+    display: none;
+  }
+  .course button:is(.course-stat, .skill-node) {
+    padding: 2px;
+    gap: 2px;
+    line-height: 0.98;
+    overflow-wrap: normal;
+  }
+  .course button.course-stat {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    min-height: 38px;
+  }
+  .course button.course-stat b {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .course button.course-stat small {
+    text-align: left;
+    color: #f8daa1;
+  }
+  .course .hero-row,
+  .course .skill-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .course .skill-pair {
+    margin: 5px 0 !important;
+    gap: 4px;
+  }
+  .course .hero-row button,
+  .course .skill-pair button {
+    flex-direction: row;
+    font-size: var(--skill-size);
+    min-height: 35px !important;
+  }
+  .course .skill-pair:before,
+  .course .skill-pair:after,
+  .course .skill-pair button:before,
+  .course .skill-pair button:after {
+    display: none;
+  }
+  .course .skill-branches .skill-node {
+    flex-direction: column;
+    min-height: 43px !important;
+    line-height: 0.96;
+    gap: 1px;
+    font-size: clamp(12px, 3.6vw, 15px);
+  }
+  .course .skill-node span {
+    overflow-wrap: normal;
+  }
+  #training header {
+    font-size: 18px;
+  }
+}
+
+.course .staff-strip {
+  grid-column: 1/-1;
+  margin-top: -0.4em;
+}
+.course .staff-strip h5 small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #253447;
+}
+.course .staff-strip h5 .icon {
+  width: 15px;
+  height: 15px;
+}
+.course .staff-strip h5 > span {
+  margin-left: auto;
+  color: #80502d;
+  font: 700 16px/1 var(--pixels);
+}
+.course .staff-strip > div {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+}
+.course .staff-strip button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  font: inherit;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 1px;
+  white-space: normal;
+  text-transform: none;
+  line-height: 1;
+}
+.course .staff-strip button span,
+.course .staff-strip button small {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.course .staff-strip button em {
+  font: inherit;
+  font-size: 0.92em;
+  color: #f8e5c4;
+}
+.course .staff-strip button .icon {
+  width: 18px;
+  height: 18px;
+}
+.course .staff-strip button small {
+  color: #ffcb62;
+  font: inherit;
+  font-size: 0.95em;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.course .staff-strip button small .icon {
+  width: 13px;
+  height: 13px;
+}
+.course .staff-strip button.filled {
+  background: #25513f;
+  color: #dcf0c7;
+}
+.course .staff-strip button.filled small {
+  color: #c4dfb5;
+}
+.course .staff-strip button.staff-flags {
+  background: #754121;
+  color: #fff5ca;
+}
+@media (max-width: 740px) {
+  .course .staff-strip > div {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.point-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  background: #524434;
+  color: #fff1c9;
+  padding: 4px 7px;
+  align-items: center;
+  font: 15px/1 var(--pixels);
+}
+.point-summary span {
+  margin-left: auto;
+  color: #fcdb8d;
+}
+:is(#training, #shade) .course .skill-node .node-grade.recipients {
+  color: #fff9c4;
+  background: #225838;
+  padding: 2px 3px;
+  font-size: 13px;
+}
+@media (max-width: 570px) {
+  .point-summary span,
+  .point-summary + .course h5 small {
+    display: none;
+  }
+  .point-summary + .course h5 {
+    font-size: 15px;
+  }
+}

@@ -1,0 +1,208 @@
+body.filming :is(#restore, #notice, #tip, #quick-skills, #training) {
+  display: none !important;
+}
+body.filming #world {
+  cursor: grab;
+  touch-action: none;
+}
+body.filming #world:active {
+  cursor: grabbing;
+}
+#mill-show {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  pointer-events: none;
+  color: #fff2ce;
+  font:
+    400 17px/1 Marche,
+    sans-serif;
+  text-shadow: 1px 1px #08101c;
+  --brass: #f6c359;
+}
+#mill-show.clean > *,
+#mill-show[hidden] {
+  display: none;
+}
+#mill-show .brass-rim {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 3px;
+  pointer-events: auto;
+  background: #152234;
+  border: 1px solid #121826;
+  box-shadow:
+    inset 1px 1px #9cabb2,
+    inset -1px -1px #48525a,
+    2px 3px 0 #291b1554;
+}
+#mill-show :is(button, a) {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 2px 9px;
+  font: inherit;
+  letter-spacing: 0;
+  color: inherit;
+  cursor: pointer;
+  text-transform: none;
+  text-decoration: none;
+  text-shadow: inherit;
+  border: 1px solid #0e1723;
+  border-radius: 0;
+  background: #3b526a;
+  box-shadow:
+    inset 1px 1px #aec0c5,
+    inset -2px -2px #233549;
+}
+#mill-show :is(button, a):hover {
+  filter: brightness(1.22);
+}
+#mill-show :is(button, a):active,
+#mill-show [aria-pressed='true'] {
+  background: #624528;
+  color: #ffe79b;
+  box-shadow:
+    inset 2px 2px #3b2b1c,
+    inset -1px -1px #bf9653;
+}
+#mill-show .icon {
+  display: block;
+  width: 21px;
+  height: 21px;
+  image-rendering: pixelated;
+  color: var(--brass);
+}
+#mill-show header,
+#mill-show aside {
+  position: absolute;
+  top: 12px;
+}
+#mill-show header {
+  left: 12px;
+}
+#mill-show header div {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  padding: 3px 13px;
+  min-width: 148px;
+}
+#mill-show header b {
+  font-size: 21px;
+  font-weight: 400;
+  color: #ffe589;
+}
+#mill-show header small {
+  display: block;
+  font-size: 15px;
+  color: #fff4df;
+}
+#mill-show header .mill-numbers {
+  text-align: center;
+  min-width: 82px;
+  border-left: 1px solid #53687a;
+}
+#mill-show header strong {
+  font-weight: 400;
+  color: #efc56e;
+}
+#mill-show aside {
+  right: 12px;
+}
+#mill-show footer,
+#mill-show p {
+  position: absolute;
+  bottom: 15px;
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+}
+#mill-show p {
+  bottom: 65px;
+  margin: 0 auto;
+  width: fit-content;
+  font-size: 16px;
+  background: #132235cc;
+  padding: 4px 10px;
+}
+#mill-show p[hidden] {
+  display: none;
+}
+#mill-show .mill-take button {
+  padding: 2px 15px;
+  font-size: 19px;
+  color: #241908;
+  text-shadow: 0 1px #ffdb8a;
+  background: #efb445;
+  box-shadow:
+    inset 2px 2px #ffe298,
+    inset -2px -2px #98531d;
+}
+#mill-show .clock-row button {
+  min-width: 39px;
+}
+@media (max-width: 1030px) {
+  #mill-show nav button {
+    padding: 0 6px;
+  }
+  #mill-show nav button[aria-pressed='false'] span {
+    display: none;
+  }
+}
+@media (max-width: 718px) {
+  #mill-show footer {
+    flex-wrap: wrap;
+    gap: 5px;
+    bottom: 8px;
+  }
+  #mill-show footer nav {
+    order: 3;
+  }
+  #mill-show p {
+    display: none;
+  }
+  #mill-show header {
+    top: 6px;
+    left: 6px;
+  }
+  #mill-show aside {
+    top: 6px;
+    right: 6px;
+  }
+  #mill-show aside span,
+  #mill-show header .mill-numbers {
+    display: none;
+  }
+  #mill-show header div {
+    min-width: 121px;
+    padding: 2px 7px;
+  }
+  #mill-show :is(button, a) {
+    padding: 2px 6px;
+  }
+}
+@media (max-width: 680px) and (min-height: 451px) {
+  #mill-show nav {
+    margin: 0 22%;
+  }
+}
+@media (max-height: 450px) {
+  #mill-show .clock-row button:nth-child(2),
+  #mill-show nav button span,
+  #mill-show p {
+    display: none;
+  }
+  #mill-show footer {
+    bottom: 6px;
+  }
+  #mill-show header div {
+    padding: 0 7px;
+  }
+}

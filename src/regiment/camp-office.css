@@ -1,0 +1,1100 @@
+#shade:has(.camp-office) {
+  padding: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+.camp-office {
+  width: 100%;
+  height: 100%;
+  color: #252431;
+  font: 700 18px/1 var(--pixels);
+  background: transparent;
+  box-shadow: inset 0 0 0 7px #617d96;
+  padding: 5px;
+  border: 1px solid #112133;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+}
+.camp-office :is(h1, p, strong, b, small, i) {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.camp-office button,
+#shade button.camp-link {
+  font: 700 18px/1 var(--pixels);
+  color: #192535;
+  background: #c5c8bb;
+  border: 1px solid #1c2736;
+  box-shadow: var(--raised);
+  min-height: 33px;
+  padding: 5px 8px;
+  gap: 5px;
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: normal;
+}
+.camp-office button:hover:not(:disabled),
+#shade button.camp-link:hover {
+  background: #ffe396;
+  color: #162334;
+}
+.camp-office button:disabled {
+  background: #c2b99c;
+  opacity: 1;
+  color: #78684d;
+  cursor: default;
+  box-shadow: var(--pressed);
+  border-color: #a08a61;
+}
+.camp-office button:disabled .camp-chest {
+  opacity: 0.64;
+}
+.camp-office button.chosen {
+  background: #ffd584;
+  box-shadow: var(--pressed);
+}
+.camp-office .icon,
+.camp-chest {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  flex: none;
+  vertical-align: middle;
+}
+.camp-title,
+.camp-office footer,
+.camp-caption,
+.camp-detail,
+.camp-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: #213e59;
+  color: #fff2cc;
+  border: 1px solid #172536;
+  box-shadow: var(--pressed);
+}
+.camp-title {
+  padding: 3px 4px 3px 8px;
+}
+.camp-title > span svg {
+  width: 32px;
+  height: 30px;
+  display: block;
+}
+.camp-title h1 {
+  font: 700 21px/1 var(--pixel-title);
+  text-shadow: 2px 2px #192535;
+  white-space: nowrap;
+}
+.camp-title small {
+  color: #ffd06e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.camp-title .square-btn {
+  background: #b54b38;
+  min-height: 26px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: #fff6db;
+}
+.camp-purse,
+.camp-purse span,
+.camp-purse b,
+.camp-roll > div,
+.camp-food span,
+.camp-choices,
+.camp-row,
+.camp-services,
+.camp-ledger nav {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.camp-purse {
+  margin-left: auto;
+  gap: 16px;
+  font-size: 22px;
+}
+.camp-purse b {
+  background: #112a3c;
+  box-shadow: var(--pressed);
+  height: 29px;
+  padding: 0 9px;
+  color: #ffda84;
+}
+.camp-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(395px, 32vw, 542px);
+  gap: 5px;
+  min-height: 0;
+  overflow: auto;
+  align-content: stretch;
+}
+.camp-ledger,
+.camp-picture {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.camp-picture,
+.camp-ledger {
+  min-height: 0;
+}
+.camp-paint {
+  position: relative;
+  overflow: hidden;
+  flex: 1 1 277px;
+  min-height: 170px;
+  background: transparent;
+  touch-action: none;
+  cursor: grab;
+  border: 1px solid #0e1b28;
+}
+.camp-paint:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: var(--pressed);
+  pointer-events: none;
+}
+.camp-paint canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.camp-office button.camp-place {
+  position: absolute;
+  visibility: hidden;
+  translate: -50% -100%;
+  white-space: nowrap;
+  z-index: 1;
+  padding: 2px 8px;
+  min-height: 22px;
+  font-size: 18px;
+  border: 1px solid #231e2d;
+  background: #17334c;
+  color: #fff0be;
+  box-shadow:
+    inset 1px 1px #fff8,
+    2px 2px #1d1e2980;
+}
+.camp-office .camp-place.chosen {
+  background: #ffcd69;
+  color: #162638;
+}
+
+.camp-caption {
+  min-height: 30px;
+  justify-content: center;
+  font-size: 18px;
+}
+.camp-roll,
+.camp-food,
+#camp-orders {
+  border: 1px solid #172536;
+  box-shadow: var(--pressed);
+  background: #ebd8a8;
+}
+.camp-roll {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 4px 6px;
+  column-gap: 7px;
+  row-gap: 1px;
+}
+.camp-roll > div {
+  min-width: 0;
+  padding: 3px 4px;
+  background: #e1c88f;
+  color: #55402d;
+  font-size: 18px;
+  gap: 4px;
+}
+.camp-roll b {
+  margin-left: auto;
+  font-size: 20px;
+  color: #182534;
+}
+.camp-food {
+  padding: 7px 10px 9px;
+  line-height: 1.05;
+}
+.camp-food > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+.camp-food span {
+  font-size: 18px;
+  color: #61422b;
+}
+.camp-choices button,
+.camp-services button,
+.camp-ledger nav button {
+  flex: 1;
+  min-width: 0;
+}
+.camp-food p,
+.camp-item p,
+.camp-row span,
+.camp-garrison p {
+  font:
+    600 16px/1.12 Marche,
+    sans-serif;
+  color: #62402b;
+  margin: 3px 0 0;
+  text-wrap: pretty;
+}
+.camp-food p {
+  margin-top: 6px;
+}
+.camp-office .camp-state {
+  color: #963123;
+}
+.camp-services,
+.camp-ledger nav {
+  gap: 2px;
+}
+.camp-office .ready {
+  background: #ffda87;
+}
+.camp-ledger nav button {
+  min-height: 36px;
+  padding: 5px;
+}
+.camp-office button.damaged {
+  background: #ab422e;
+  color: #fff5d8;
+}
+#camp-orders {
+  flex: 1;
+  min-height: 190px;
+  overflow: auto;
+}
+.camp-detail {
+  justify-content: center;
+  background: #664833;
+  color: #fff0ca;
+  min-height: 34px;
+  font-size: 18px;
+  text-align: center;
+}
+.camp-item {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 74px;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 11px;
+  min-height: 84px;
+  border-bottom: 1px solid #b69661;
+  border-top: 1px solid #fff1c5;
+}
+.camp-item:nth-child(even) {
+  background: #f6e4bb;
+}
+.camp-item canvas {
+  width: 100%;
+  image-rendering: pixelated;
+  border: 2px solid #3d3942;
+  box-shadow: 1px 1px #fff4c5;
+}
+.camp-item strong {
+  color: #162b41;
+  font-size: 21px;
+}
+.camp-level {
+  font: 700 16px/1 var(--pixels);
+  color: #885329;
+  white-space: nowrap;
+}
+.camp-item meter {
+  width: 90%;
+  height: 11px;
+}
+.camp-office button.camp-buy {
+  min-height: 39px;
+  background: #ffda7f;
+  font-size: 22px;
+}
+.camp-office button.camp-buy:disabled {
+  background: #cbb993;
+}
+.camp-row,
+.camp-garrison {
+  padding: 10px;
+  gap: 10px;
+}
+.camp-garrison b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.camp-row button {
+  background: #f7cf7c;
+}
+.camp-note {
+  font-size: 17px;
+  justify-content: center;
+  text-align: center;
+  min-height: 32px;
+}
+.camp-note button.damaged {
+  min-height: 24px;
+  padding: 2px 8px;
+  font-size: 18px;
+}
+.camp-office footer {
+  padding: 4px 5px;
+  justify-content: space-between;
+}
+.camp-office footer span {
+  font-size: 19px;
+}
+.camp-office button.camp-deploy {
+  background: #f6eb9d;
+  padding-inline: 20px;
+  min-height: 38px;
+  font-size: 22px;
+}
+#shade button.camp-link {
+  background: #ffe299;
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 18px;
+}
+@media (max-height: 670px) and (min-width: 821px) {
+  .camp-body {
+    grid-template-columns: minmax(0, 1fr) 388px;
+  }
+  .camp-paint {
+    min-height: 134px;
+  }
+  .camp-item {
+    min-height: 66px;
+    padding: 6px 9px;
+    grid-template-columns: 58px minmax(0, 1fr) 69px;
+    gap: 8px;
+  }
+  .camp-roll > div {
+    font-size: 16px;
+    padding: 2px;
+  }
+  .camp-roll b {
+    font-size: 18px;
+  }
+  .camp-food {
+    padding: 5px;
+  }
+}
+@media (max-width: 950px) {
+  .camp-item {
+    grid-template-columns: 58px minmax(0, 1fr) 60px;
+    padding: 8px;
+    gap: 7px;
+  }
+  .camp-services button,
+  .camp-ledger nav button {
+    font-size: 17px;
+    padding: 4px 2px;
+  }
+  .camp-roll > div {
+    font-size: 16px;
+  }
+  .camp-roll b {
+    font-size: 17px;
+  }
+}
+@media (max-width: 820px), (max-height: 510px) {
+  .camp-office {
+    padding: 3px;
+    gap: 3px;
+  }
+  .camp-body {
+    display: block;
+  }
+  .camp-picture,
+  .camp-ledger {
+    display: block;
+  }
+  .camp-paint {
+    aspect-ratio: 272/140;
+    min-height: 0;
+  }
+  .camp-roll,
+  .camp-caption,
+  .camp-food,
+  .camp-ledger {
+    margin-top: 3px;
+  }
+  .camp-body:has(.camp-ledger) #camp-orders {
+    max-height: none;
+  }
+  .camp-title small,
+  .camp-office footer span {
+    display: none;
+  }
+  .camp-services {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+  }
+  .camp-services button {
+    min-height: 26px;
+    padding: 2px;
+  }
+  .camp-services button:last-child {
+    grid-column: span 1;
+  }
+  .camp-purse {
+    gap: 8px;
+    font-size: 19px;
+  }
+  .camp-office footer button,
+  .camp-office button.camp-deploy {
+    min-height: 32px;
+    font-size: 18px;
+    padding: 4px 9px;
+  }
+  .camp-ledger nav {
+    position: sticky;
+    top: 0;
+    background: #617d96;
+    z-index: 1;
+  }
+}
+@media (max-width: 520px) {
+  .camp-title > span,
+  .camp-purse i,
+  .camp-roll .icon,
+  .camp-services .icon {
+    display: none;
+  }
+  .camp-title h1 {
+    font-size: 16px;
+  }
+  .camp-title {
+    padding: 2px 3px;
+    gap: 3px;
+  }
+  .camp-purse {
+    font-size: 17px;
+    gap: 6px;
+  }
+  .camp-roll {
+    grid-template-columns: 1.1fr 1fr 0.9fr;
+    padding: 3px;
+    gap: 2px;
+  }
+  .camp-roll > div {
+    padding: 2px;
+    font-size: 15px;
+  }
+  .camp-roll b {
+    font-size: 16px;
+  }
+  .camp-item {
+    grid-template-columns: 55px minmax(0, 1fr) 54px;
+    padding: 6px;
+    gap: 6px;
+    min-height: 67px;
+  }
+  .camp-item strong {
+    font-size: 18px;
+  }
+  .camp-ledger nav .icon {
+    display: none;
+  }
+  .camp-caption,
+  .camp-detail,
+  .camp-note {
+    font-size: 16px;
+  }
+  .camp-office .camp-choices button {
+    font-size: 17px;
+    padding: 3px;
+    gap: 3px;
+  }
+  .camp-office button.camp-buy {
+    font-size: 18px;
+    padding: 4px;
+  }
+  #shade button.camp-link {
+    font-size: 16px;
+    padding: 1px 4px;
+  }
+  .camp-office .camp-item .camp-chest {
+    width: 16px;
+  }
+  .camp-office .camp-services button {
+    font-size: 16px;
+  }
+}
+
+#hud #supplies .bed-count {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 5px;
+  min-height: 22px;
+  background: #25465d;
+  color: #fff6d9;
+  box-shadow: var(--raised);
+  font: 700 18px/1 var(--pixels);
+}
+#hud #supplies .bed-count:hover {
+  background: #416d80;
+}
+#hud #supplies .bed-count.danger {
+  background: #944229;
+}
+#hud #supplies .bed-count b {
+  font: inherit;
+}
+@media (max-width: 750px) {
+  #hud #supplies .bed-count {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .camp-office {
+    height: 100%;
+  }
+}
+
+body:has(.camp-office) :is(#overlay, #hud, #restore, #station, #training, #quick-skills) {
+  visibility: hidden;
+}
+.camp-office :is(header, footer, .camp-ledger, .camp-services, .camp-caption, .camp-food, .camp-roll) {
+  outline: 5px solid #617d96;
+}
+.camp-ledger,
+.camp-services {
+  background: #617d96;
+}
+.camp-office .camp-picture,
+.camp-office .camp-ledger {
+  isolation: isolate;
+}
+.camp-office .camp-place .icon {
+  width: 16px;
+  height: 16px;
+}
+.camp-office button.camp-place.near {
+  background: #ffc559;
+  color: #1b273b;
+}
+.camp-office button.camp-place::after {
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  left: calc(50% - 4px);
+  border-top: 5px solid #10223a;
+  border-inline: 4px solid transparent;
+}
+.camp-camera,
+.camp-lens,
+.camp-hint {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  z-index: 2;
+}
+.camp-lens {
+  top: 6px;
+  right: 6px;
+}
+.camp-camera {
+  top: 6px;
+  left: 6px;
+}
+.camp-lens button:nth-child(2) .icon {
+  transform: scaleX(-1);
+}
+.camp-office :is(.camp-camera, .camp-lens) button,
+.camp-office .visiting-post button {
+  padding: 3px 6px;
+  font-size: 18px;
+  min-height: 28px;
+  min-width: 28px;
+  gap: 4px;
+}
+.camp-office :is(.camp-camera, .camp-lens) button:not(.chosen):not(:hover) {
+  color: #fff0bc;
+  background: #19334cf2;
+}
+.camp-office :is(.camp-camera, .camp-lens) .icon {
+  width: 16px;
+  height: 16px;
+}
+.camp-hint {
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 16px;
+  color: #fff2c8;
+  text-shadow: 1px 1px #0b1528;
+  background: #101b2aca;
+  pointer-events: none;
+  padding: 4px 9px;
+}
+.camp-office .camp-item.visiting {
+  background: #f9d68d;
+  box-shadow: inset 4px 0 #9c462a;
+}
+.visiting-post {
+  min-height: 32px;
+  background: #2d4a61;
+  padding: 1px 3px 1px 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #fff0bc;
+  border: 1px solid #101e2b;
+}
+.visiting-post b {
+  flex: 1;
+}
+.camp-office.tour .camp-body {
+  display: flex;
+}
+.camp-office.tour .camp-picture {
+  display: flex;
+  flex: 1;
+}
+.camp-office.tour .camp-picture > :not(.camp-paint),
+.camp-office.tour :is(.camp-ledger, .camp-services) {
+  display: none;
+}
+.camp-office.tour {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.camp-office.tour .camp-paint {
+  aspect-ratio: auto;
+  flex: 1;
+}
+.camp-paint {
+  container-type: inline-size;
+}
+@container (width<640px) {
+  .camp-office .camp-place span {
+    display: none;
+  }
+  .camp-office button.camp-place {
+    min-width: 26px;
+    min-height: 24px;
+    padding: 3px;
+  }
+  .camp-hint {
+    font-size: 14px;
+  }
+}
+@container (width<425px) {
+  .camp-office :is(.camp-lens, .camp-camera) button {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 1px 4px;
+    font-size: 16px;
+  }
+  .camp-camera button:not(:last-child) .icon {
+    display: none;
+  }
+  .camp-hint {
+    max-width: 96%;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+}
+@media (max-width: 820px), (max-height: 510px) {
+  .camp-office:not(.tour) .camp-paint {
+    height: clamp(245px, 45vh, 460px);
+    width: 100%;
+    aspect-ratio: auto;
+  }
+  .camp-body {
+    overscroll-behavior: contain;
+  }
+  .camp-office :is(header, footer, .camp-ledger, .camp-services, .camp-caption, .camp-food, .camp-roll) {
+    outline: 3px solid #617d96;
+  }
+}
+@media (min-width: 821px) and (max-height: 710px) {
+  .camp-caption {
+    display: none;
+  }
+  .camp-office .camp-roll {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    column-gap: 2px;
+  }
+  .camp-roll :is(.icon, span) {
+    display: none;
+  }
+  .camp-roll b {
+    font: 400 17px/1 var(--digits);
+    margin: auto;
+  }
+  .camp-roll > div .icon {
+    display: block;
+    width: 14px;
+    height: 14px;
+  }
+  .camp-office .camp-roll > div {
+    gap: 0;
+    padding: 1px 2px;
+  }
+}
+
+.camp-switch {
+  display: flex;
+  gap: 2px;
+}
+#shade .camp-office .camp-switch button {
+  min-height: 29px;
+  font-size: 19px;
+  padding: 2px 12px;
+}
+#shade .camp-office .camp-switch .chosen,
+#shade .camp-services .current {
+  background: #ffce68;
+  color: #331c11;
+  box-shadow: var(--pressed);
+}
+#shade > .army-desk {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(260px, 1fr) clamp(650px, 60vw, 978px);
+  gap: 5px;
+  overflow: hidden;
+  padding: 6px;
+  box-shadow: inset 0 0 0 6px #617d96;
+}
+#shade .army-desk .camp-office {
+  display: contents;
+}
+.army-desk .camp-title,
+.army-desk .camp-services,
+.army-desk .camp-office > footer {
+  grid-column: 1/-1;
+}
+.army-desk .camp-title {
+  grid-row: 1;
+}
+.army-desk .camp-services {
+  grid-row: 3;
+}
+.army-desk .camp-office > footer {
+  grid-row: 4;
+}
+#shade > .army-desk > .folio[role='dialog'] {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  max-width: 100%;
+  position: relative;
+  inset: auto;
+  animation: none;
+  translate: none;
+  isolation: isolate;
+  outline: 5px solid #617d96;
+  box-shadow: none;
+}
+#shade .army-desk > .folio > .binding {
+  cursor: default;
+}
+#shade .army-desk > .folio > .paper {
+  flex: 1;
+  min-height: 0;
+}
+.parade-view {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  display: grid;
+  min-height: 0;
+  grid-template-rows: 1fr auto;
+  gap: 5px;
+  outline: 5px solid #617d96;
+  color: #fff0c4;
+  isolation: isolate;
+}
+#review-art {
+  position: relative;
+  min-height: 0;
+  box-shadow: var(--pressed);
+  border: 1px solid #201a1e;
+}
+.parade-head {
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  max-width: 95%;
+  gap: 7px;
+  white-space: nowrap;
+  font: 19px/1.1 var(--pixels);
+  padding: 5px 9px;
+  background: #20374df0;
+  border: 1px solid #162533;
+  box-shadow: var(--raised);
+}
+.parade-controls {
+  display: flex;
+  position: absolute;
+  gap: 2px;
+  right: 7px;
+  bottom: 7px;
+}
+#shade .parade-controls button {
+  background: #244460;
+  min-height: 28px;
+  padding: 3px 7px;
+}
+.parade-ledger {
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  background: #213c57;
+  outline: 5px solid #617d96;
+  box-shadow: var(--pressed);
+}
+.parade-name,
+.parade-links,
+.parade-list {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.parade-list {
+  flex-wrap: wrap;
+}
+.parade-name {
+  justify-content: space-between;
+  text-align: center;
+  padding: 2px;
+}
+.parade-name strong {
+  display: block;
+  color: #ffe5a1;
+  font-size: 22px;
+}
+.parade-name small {
+  font-size: 16px;
+  color: #f1e3c6;
+}
+#shade .parade-list button {
+  flex: 1 0 29px;
+  font-size: 15px;
+  min-height: 24px;
+  padding: 1px 2px;
+}
+#shade .parade-links button {
+  flex: 1;
+  font-size: 16px;
+  padding: 2px;
+  min-height: 29px;
+}
+#shade .army-desk .camp-services button {
+  padding-inline: 1px;
+  white-space: nowrap;
+}
+@media (min-width: 940px) and (max-width: 1120px) {
+  #shade .parade-links button .icon {
+    display: none;
+  }
+}
+@media (max-width: 939px) {
+  #shade > .army-desk {
+    grid-template-columns: 100%;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  }
+  .army-desk .camp-services {
+    grid-row: 4;
+  }
+  .army-desk .camp-office > footer {
+    grid-row: 5;
+  }
+  #shade > .army-desk > .folio[role='dialog'] {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .parade-view {
+    display: flex;
+    gap: 4px;
+  }
+  .parade-view #review-art {
+    flex: 1;
+  }
+  .parade-head,
+  .parade-controls,
+  .parade-list {
+    display: none;
+  }
+  .parade-ledger {
+    flex: 2;
+    padding: 2px;
+  }
+  .parade-name {
+    padding: 0;
+  }
+  .parade-name strong {
+    font-size: 18px;
+  }
+  .parade-name small {
+    font-size: 14px;
+  }
+  .parade-links button .icon {
+    display: none;
+  }
+  #shade .parade-links button {
+    font-size: 14px;
+    min-height: 22px;
+    padding: 2px 3px;
+  }
+}
+@media (max-width: 725px) {
+  #shade .camp-office .camp-switch button {
+    padding: 1px 6px;
+    font-size: 15px;
+    min-height: 24px;
+  }
+  .camp-switch button .icon,
+  .camp-title > span,
+  .camp-title > small,
+  .camp-purse b i {
+    display: none;
+  }
+  #shade .camp-office .camp-purse {
+    font-size: 15px;
+    gap: 4px;
+  }
+  #shade .camp-purse b {
+    height: 23px;
+    padding: 2px;
+  }
+  #shade .camp-office .camp-title {
+    padding: 2px 3px;
+    gap: 3px;
+  }
+  #shade .camp-office .camp-services {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+  }
+  #shade .camp-office .camp-services button {
+    min-height: 23px;
+    font-size: 14px;
+    padding: 1px 0;
+    white-space: nowrap;
+  }
+  #shade .camp-office .camp-services .icon {
+    display: none;
+  }
+}
+@media (max-height: 510px) and (max-width: 939px) {
+  .parade-view {
+    display: none;
+  }
+}
+
+.project-marker {
+  position: absolute;
+  translate: -50% -100%;
+  font: 17px/1 var(--pixels);
+  padding: 4px 7px;
+  background: #ffd975;
+  color: #472816;
+  border: 2px solid #55362b;
+  box-shadow: 1px 2px #151a2566;
+  pointer-events: none;
+}
+.project-marker::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 6px);
+  border: 6px solid transparent;
+  border-top-color: #ffd975;
+}
+@media (min-width: 940px) {
+  #shade .army-desk .folio :is(.switcher) {
+    display: none;
+  }
+}
+#shade .army-desk .folio .paper .staff-table .staff-cell.filled button:disabled {
+  background: #bacb8a;
+  color: #203917;
+}
+#shade .army-desk .folio .paper .staff-table .staff-cell.away button:disabled {
+  background: #debba1;
+  color: #722822;
+}
+
+@media (max-width: 725px) {
+  .camp-switch [data-action='review'] span {
+    display: none;
+  }
+}
+
+/* Company books stay put as their pages change. Keep the page-local
+   controls for short landscape screens where the parade is hidden. */
+#shade .parade-links button.chosen {
+  background: #ffcb65;
+  color: #301914;
+  box-shadow: var(--pressed);
+}
+.parade-list button {
+  position: relative;
+}
+.point-pip {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 6px;
+  height: 6px;
+  background: #fff286;
+  outline: 1px solid #54331b;
+  transform: rotate(45deg);
+}
+#review-art {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+#review-art.turning {
+  cursor: grabbing;
+}
+@media (min-width: 940px), (min-height: 511px) {
+  #shade .army-desk .ledger-tabs {
+    display: none;
+  }
+}
+@media (min-width: 940px) {
+  #shade .army-desk .parade-links button {
+    min-width: 0;
+    white-space: nowrap;
+  }
+}

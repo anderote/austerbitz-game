@@ -1,0 +1,333 @@
+/* Keep every name under the pointer while appointments appear. */
+.roll-entry {
+  position: relative;
+}
+#shade .roll-entry:nth-child(even) button.roster-row {
+  background: #e7cd9d;
+}
+#shade .roll-entry.eligible button.roster-row {
+  padding-right: 35px;
+}
+#shade .roll-entry:is(:hover, :focus-within) button.roster-row {
+  background: #ffdb75;
+  color: #522214;
+}
+#shade .roll-entry button.quick-open {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  translate: 0 -50%;
+  min-height: 0;
+  min-width: 0;
+  width: 24px;
+  height: 25px;
+  padding: 2px;
+  background-color: #b9ce84;
+}
+#shade .roll-entry .quick-open .icon {
+  width: 16px;
+  height: 16px;
+}
+.quick-posts {
+  display: none;
+  align-items: stretch;
+  gap: 2px;
+}
+#shade .roll-entry button.quick-post {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 47px;
+  min-height: 35px;
+  padding: 1px 4px;
+  line-height: 1;
+  background: #b3cbdf;
+}
+#shade .roll-entry .quick-post i {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font: 700 13px/1 var(--pixels);
+}
+#shade .roll-entry .quick-post i .icon {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+#shade .roll-entry .quick-post i .icon:last-child:not(:first-child) {
+  width: 12px;
+  height: 12px;
+}
+#shade .roll-entry .quick-post span {
+  font: 700 13px/1.03 var(--pixels);
+}
+#shade .quick-posts .quick-post:hover,
+#shade .quick-posts .quick-post:focus-visible {
+  background: #ffefaa;
+}
+@media (min-width: 730px) and (hover: hover) and (pointer: fine) {
+  .quick-posts {
+    position: absolute;
+    top: 1px;
+    bottom: 2px;
+    right: 31px;
+    padding: 0 2px 0 5px;
+    background: #ffdb75;
+  }
+  .roll-entry.eligible:is(:hover, :focus-within) .quick-posts,
+  .quick-open[aria-expanded='true'] + .quick-posts {
+    display: flex;
+  }
+  #shade .roll-entry.eligible:is(:hover, :focus-within) button.roster-row span,
+  #shade .roll-entry.eligible:is(:hover, :focus-within) button.roster-row .icon {
+    visibility: hidden;
+  }
+  #shade .roll-entry.eligible:is(:hover, :focus-within) .roster-row b:after {
+    content: attr(data-xp);
+    margin-left: 7px;
+    font-weight: 400;
+    font-size: 14px;
+  }
+  #shade .roll-entry.eligible:is(:hover, :focus-within) button.roster-row {
+    background: #ffdb75;
+  }
+}
+@media (max-width: 729px), (hover: none), (pointer: coarse) {
+  .quick-open[aria-expanded='true'] + .quick-posts,
+  .quick-posts:focus-within {
+    display: flex;
+    flex-wrap: wrap;
+    background: #ffdb75;
+    padding: 4px;
+  }
+  .roll-entry:has(.quick-open[aria-expanded='true']) .quick-open {
+    top: 19px !important;
+  }
+  #shade .roll-entry button.quick-post {
+    min-height: 41px;
+  }
+}
+#shade .folio.staff {
+  width: min(904px, 100%);
+}
+.staff-mode {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#shade .staff-mode button {
+  flex: 1 0 auto;
+  background: #abc5df;
+  min-height: 33px;
+  padding: 4px 8px;
+}
+#shade .staff-mode button.active {
+  background: #335474;
+  color: #ffed9a;
+  box-shadow:
+    inset 1px 2px #182636,
+    inset -1px -1px #97b6cd;
+}
+#shade .staff-mode strong {
+  margin-left: auto;
+  padding: 0 6px;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font: 700 19px/1 var(--pixels);
+}
+#shade .staff-guide {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font: 400 16px/1.1 var(--pixels);
+  margin: 7px 0 9px;
+  flex-wrap: wrap;
+}
+#shade .staff-guide .icon {
+  width: 15px;
+  height: 15px;
+}
+.staff-table {
+  overflow-x: auto;
+  border: 2px solid #725636;
+  background: #8b6848;
+  scrollbar-color: #917451 #d5b17d;
+  scrollbar-width: thin;
+}
+.staff-line {
+  display: grid;
+  min-width: 705px;
+  grid-template-columns: minmax(174px, 2.18fr) repeat(7, 1fr);
+  gap: 1px;
+}
+.staff-line + .staff-line {
+  margin-top: 1px;
+}
+.staff-line > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.staff-head > div,
+.staff-total > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 4px;
+  background: #343f50;
+  color: #ffeabc;
+  text-shadow: 1px 1px #161f2d;
+  font: 700 16px/1 var(--pixels);
+}
+#shade .staff-head span,
+#shade .staff-head small,
+#shade .staff-total small {
+  font: 400 15px/1 var(--pixels);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: #fff6de;
+}
+#shade .staff-head span .icon,
+#shade .staff-total small .icon {
+  width: 13px;
+  height: 13px;
+}
+#shade .staff-head .icon {
+  width: 20px;
+  height: 20px;
+}
+#shade .staff-table .company-name {
+  background: #ddc08b;
+  display: flex;
+  justify-content: start;
+  gap: 4px;
+  text-align: left;
+  padding: 2px 5px;
+  overflow: hidden;
+  font: 700 16px/1 var(--pixels);
+  min-height: 39px;
+}
+#shade .staff-table .current .company-name {
+  background: #a5c5df;
+}
+#shade .staff-table .company-name img {
+  height: 32px;
+  image-rendering: pixelated;
+}
+#shade .staff-table .company-name b {
+  min-width: 24px;
+  text-align: center;
+}
+#shade .staff-table .company-name span {
+  font: 700 16px/1 var(--pixels);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#shade .staff-table .company-name small {
+  display: block;
+  font: 400 14px/1 var(--pixels);
+  color: #48392d;
+}
+#shade .staff-cell button,
+#shade .staff-total .staff-batch {
+  width: 100%;
+  height: 100%;
+  gap: 3px;
+  padding: 2px;
+  min-height: 36px;
+  font: 700 18px/1 var(--pixels);
+}
+#shade .staff-cell .icon {
+  width: 15px;
+  height: 15px;
+}
+#shade .staff-cell em {
+  font: 400 15px/1 var(--pixels);
+}
+#shade .staff-table .staff-cell button:disabled {
+  opacity: 1;
+  filter: none;
+  pointer-events: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+#shade .staff-table .filled button {
+  background: #c2cc98;
+  color: #233914;
+}
+#shade .staff-table .waiting button {
+  background: #decca8;
+  color: #7e6343;
+}
+#shade .staff-table .absent button {
+  background: #f1b18a;
+  color: #852c20;
+}
+#shade .staff-table .available button {
+  background: #abc9de;
+  color: #21344c;
+}
+#shade .staff-total .staff-batch {
+  min-height: 42px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: #d9ae61;
+}
+#shade .staff-total .staff-batch small {
+  font-size: 14px;
+  color: #3c230f;
+}
+#shade .staff-table button:enabled:is(:hover, :focus-visible),
+#shade .staff-mode button:enabled:hover {
+  background: #ffda7a;
+  color: #40291a;
+}
+@media (max-width: 700px) {
+  .staff-line {
+    min-width: 574px;
+    grid-template-columns: 85px repeat(7, 1fr);
+  }
+  #shade .staff-table .company-name span {
+    display: none;
+  }
+  #shade .staff-head div,
+  #shade .staff-total div {
+    font-size: 14px;
+    text-align: center;
+    padding: 3px 1px;
+  }
+  #shade .staff-total small {
+    font-size: 13px;
+  }
+  #shade .staff-mode button {
+    font-size: 15px;
+    min-width: 0;
+    padding: 3px;
+  }
+  #shade .staff-mode button .icon {
+    width: 15px;
+    height: 15px;
+  }
+  #shade .staff-mode strong {
+    font-size: 15px;
+    padding: 0 1px;
+  }
+  #shade .staff-guide {
+    font-size: 15px;
+    gap: 2px;
+  }
+}
+@media (max-width: 360px) {
+  #shade .staff-mode button .icon {
+    display: none;
+  }
+}

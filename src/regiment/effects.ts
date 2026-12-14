@@ -1,0 +1,715 @@
+import { Scars } from './field-marks';
+import { Plumes } from './plumes';
+import { flashPoint } from './orchard/sockets';
+import { lakeLevel } from './ice';
+import { cellSize } from './conditions';
+import { Weather } from './weather';
+import { Tracks } from './tracks';
+import * as T from 'three';
+import { Battle, Effect, STEP } from './battle';
+import { Setting } from './terrain';
+import { clamp, ground, randomStream } from './world';
+import { Aftermath } from './aftermath';
+import { heightAt } from './flight';
+import { Light } from './light';
+
+// One instanced billboard draw per blending mode. Coordinates stay in world space.
+class Cloud {
+  private geo = new T.InstancedBufferGeometry();
+  private centers: T.InstancedBufferAttribute;
+  private tails: T.InstancedBufferAttribute;
+  private styles: T.InstancedBufferAttribute;
+  private colors: T.InstancedBufferAttribute;
+  readonly mesh: T.Mesh;
+  constructor(scene: T.Scene, add: boolean, n: number) {
+    const quad = new T.PlaneGeometry(1, 1);
+    this.geo.setIndex(quad.index);
+    this.geo.setAttribute('position', quad.getAttribute('position'));
+    const addAttr = (name: string, dim: number) => {
+      const a = new T.InstancedBufferAttribute(new Float32Array(n * dim), dim);
+      this.geo.setAttribute(name, a);
+      return a.setUsage(T.DynamicDrawUsage) as T.InstancedBufferAttribute;
+    };
+    this.centers = addAttr('centerPos', 3);
+    this.tails = addAttr('tailPos', 3);
+    this.styles = addAttr('style', 4);
+    this.colors = addAttr('tint', 3);
+    const mat = new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: add ? T.AdditiveBlending : T.NormalBlending,
+      vertexShader: `
+        attribute vec3 centerPos, tailPos;
+        attribute vec4 style;
+        attribute vec3 tint;
+        varying vec2 vLocal;
+        varying vec4 vTint;
+        varying float shape;
+        void main(){
+          vLocal=position.xy*2.;
+          vTint=vec4(tint,style.z);
+          shape=style.w;
+          vec4 p=viewMatrix*vec4(centerPos,1.);
+          if(shape<0.){
+            vec3 q=centerPos+vec3(position.x*style.x,0.,-position.y*style.y);
+            p=viewMatrix*vec4(q,1.);
+          }else if(shape>=4. && shape<6.){
+            // Widen each world-space segment across its projection. Travel
+            // towards the camera naturally foreshortens this strip.
+            vec3 dir=mat3(viewMatrix)*(centerPos-tailPos);
+            vec2 across=vec2(-dir.y,dir.x)/max(length(dir.xy),.0001);
+            p.xyz+=(position.x-.5)*dir;
+            p.xy+=across*(position.y*style.x);
+          }else{
+            vec2 q=position.xy*style.xy;
+            if(shape>=6.){
+              float a=shape-6.;
+              q=mat2(cos(a),sin(a),-sin(a),cos(a))*q;
+            }
+            p.xy+=q;
+          }
+          gl_Position=projectionMatrix*p;
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vLocal;
+        varying vec4 vTint;
+        varying float shape;
+        void main(){
+          if(shape<0.){
+            // A faceted dark opening with a ring of broken plates. Ground
+            // aligned so the rim stays flat at a low viewing angle.
+            float angle=atan(vLocal.y,vLocal.x+.0001)+shape;
+            float edge=length(vLocal)*1.55+.045*sin(7.*angle)+.033*sin(13.*angle+.4);
+            float vein=abs(sin(8.*angle+.4*sin(22.*edge)));
+            float ridge=sin(10.*angle)+.47*sin(24.*angle);
+            if(edge>1.09 && (vein>.056 || edge>1.28+.17*ridge))discard;
+            vec3 col=mix(vec3(.078,.184,.287),vec3(.13,.335,.43),floor(edge*6.)/6.);
+            if(edge>.8)col=mix(vec3(.24,.56,.66),vec3(.87,.972,1.),step(.957+.073*ridge,edge));
+            if(edge>1.09)col=vec3(.243,.468,.6);
+            if(edge>.83 && edge<1.08 && vein<.099)col*=.61;
+            gl_FragColor=vec4(col*vTint.rgb,1.);
+            return;
+          }
+          float alpha=1.;
+          if(shape>=4. && shape<6.){
+            float l=vLocal.x*.5+.5;
+            if(shape<4.5)alpha=(1.-smoothstep(.18,1.,abs(vLocal.y)))*l*l;
+            else alpha=step(abs(vLocal.y),.13+.87*l)*(.25+.75*l);
+          }else{
+            float r=dot(vLocal,vLocal);
+            if(r>1.)discard;
+            if(shape<.5)alpha=(1.-r)*(1.-r);
+            else if(shape<1.5)alpha=1.-smoothstep(.66,1.,r);
+            else if(shape>=6.){
+              // Scalloped, stepped smoke. One quad per curl.
+              vec2 w=vLocal;
+              float lobe=w.x*(w.x*w.x-3.*w.y*w.y);
+              float edge=.87-r+lobe*.22+w.x*w.y*.18;
+              alpha=floor(6.*smoothstep(0.,.98,edge))/6.;
+            }else if(shape>2.5)alpha=floor((1.-r)*5.)*.2;
+          }
+          gl_FragColor=vec4(vTint.rgb,alpha*vTint.a);
+        }
+      `,
+    });
+    this.mesh = new T.Mesh(this.geo, mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = add ? 3 : 2;
+    scene.add(this.mesh);
+    this.clear();
+  }
+  clear() {
+    this.geo.instanceCount = 0;
+  }
+  put(
+    x: number,
+    y: number,
+    z: number,
+    width: number,
+    height: number,
+    color: number,
+    alpha: number,
+    shape = 0,
+  ) {
+    if (alpha < 0.003 || this.geo.instanceCount >= this.centers.count) return;
+    const i = this.geo.instanceCount++;
+    this.centers.setXYZ(i, x, y, z);
+    this.styles.setXYZW(i, width, height, alpha, shape);
+    this.colors.setXYZ(i, (color >> 16) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255);
+  }
+  streak(
+    x: number,
+    y: number,
+    z: number,
+    tx: number,
+    ty: number,
+    tz: number,
+    width: number,
+    color: number,
+    alpha: number,
+    solid = false,
+  ) {
+    const i = this.geo.instanceCount;
+    this.put(x, y, z, width, 0, color, alpha, solid ? 5 : 4);
+    if (i < this.geo.instanceCount) this.tails.setXYZ(i, tx, ty, tz);
+  }
+  flush() {
+    this.mesh.visible = this.geo.instanceCount > 0;
+    for (const attr of [this.centers, this.styles, this.colors, this.tails]) {
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0, this.geo.instanceCount * attr.itemSize);
+      attr.needsUpdate = true;
+    }
+  }
+}
+type Puff = {
+  x: number;
+  y: number;
+  z: number;
+  dx: number;
+  dy: number;
+  dz: number;
+  life: number;
+  start: number;
+  type: 'blast' | 'flash' | 'blood' | 'smoke' | 'ember' | 'debris' | 'dirt' | 'brass';
+  size: number;
+  color: number;
+};
+const frac = (x: number) => x - Math.floor(x);
+export class Effects {
+  private plumes: Plumes;
+  private scars: Scars;
+  private tracks: Tracks;
+  private glow: Cloud;
+  private dust: Cloud;
+  private rng = randomStream(2828);
+  private weather: Weather;
+  private particles: Puff[] = [];
+  private remains: Aftermath;
+  private gore = true;
+  private battle?: Battle;
+  private eventClock = 0;
+  private previousTime = 0;
+  private target: T.Vector3;
+  constructor(
+    scene: T.Scene,
+    private light: Light,
+  ) {
+    this.plumes = new Plumes(scene, light);
+    this.scars = new Scars(scene, light);
+    this.target = light.uniforms.cameraTarget.value;
+    this.weather = new Weather(scene, light);
+    this.tracks = new Tracks(scene);
+    this.glow = new Cloud(scene, true, 2800);
+    this.dust = new Cloud(scene, false, 8100);
+    this.remains = new Aftermath(scene, light);
+  }
+  private emit(b: Battle, e: Effect) {
+    const r = this.rng;
+    const y = ground(e.x, e.z, b.map) + (e.lift ?? 0);
+    const t = this.eventClock;
+    if (e.kind === 'shot') {
+      const dx = Math.sin(e.angle!),
+        dz = -Math.cos(e.angle!);
+      const heavy = !!e.size;
+      const start = flashPoint(b, e);
+      const { x, z } = start;
+      const height = y + start.height;
+      this.particles.push({
+        type: 'flash',
+        x,
+        z,
+        y: height,
+        dx,
+        dz,
+        dy: 0,
+        start: t,
+        life: heavy ? 0.155 : 0.08 + r() * 0.044,
+        size: heavy ? 1.26 + e.size! * 0.143 : 0.535 + r() * 0.264,
+        color: 0xff9a2a,
+      });
+      for (let i = 0; i < (heavy ? 9 : 3); i++) {
+        const plume = (heavy ? 1.48 : 1) * (0.24 + (i % 3) * 0.85 + r() * 0.74);
+        const curl = (r() - 0.5) * (heavy ? 2.9 : 1.21);
+        this.particles.push({
+          type: 'smoke',
+          x,
+          z,
+          y: height,
+          dx: dx * plume - dz * curl,
+          dy: 0.494 + r() * 0.698,
+          dz: dz * plume + dx * curl,
+          start: t,
+          life: (heavy ? 2.32 : 1.31) + r() * 1.42,
+          size: (heavy ? 2.163 : 0.892) + r() * 0.73,
+          color: i % 3 === 0 ? 0xb0aca9 : i % 3 === 1 ? 0xfff6e8 : 0xe2ddce,
+        });
+        if (!heavy && i === 2) continue;
+        const spark = 3.9 + r() * 5;
+        this.particles.push({
+          type: 'ember',
+          x,
+          z,
+          y: height,
+          dx: dx * spark + (r() - 0.5) * 4,
+          dy: r() * 3 - 0.7,
+          dz: dz * spark + (r() - 0.5) * 4,
+          start: t,
+          life: 0.105 + r() * (heavy ? 0.39 : 0.24),
+          size: 0.042 + r() * 0.06,
+          color: i % 2 ? 0xff8f21 : 0xffda7c,
+        });
+      }
+    }
+    if (e.kind === 'splash' || e.kind === 'bounce' || e.kind === 'burst') {
+      const wet = e.kind === 'splash';
+      if (!wet) this.scars.add(b, e.x, e.z, e.angle ?? 0, e.size ?? 1, e.kind === 'bounce');
+      for (let i = 0; i < (e.kind === 'burst' ? 16 : 9); i++) {
+        const angle = (e.angle ?? 0) + (r() - 0.5) * 3.6,
+          run = 1 + r() * 5;
+        this.particles.push({
+          type: 'debris',
+          x: e.x,
+          z: e.z,
+          y: y + 0.21,
+          dx: Math.sin(angle) * run,
+          dz: -Math.cos(angle) * run,
+          dy: r() * 4 + 1.6,
+          start: t,
+          life: 0.28 + r() * 0.48,
+          size: 0.1 + r() * 0.19,
+          color: wet ? (i % 2 ? 0xeaf8ff : 0x7db1d7) : i % 2 ? 0x76543e : 0x51393b,
+        });
+      }
+    }
+    if (e.kind === 'burst') {
+      this.particles.push({
+        type: 'blast',
+        x: e.x,
+        z: e.z,
+        y: y + 0.83,
+        dx: 0,
+        dy: 0,
+        dz: 0,
+        start: t,
+        life: 0.49,
+        size: Math.min(3.93, 1.61 + (e.size ?? 1) * 0.833),
+        color: 0xffbb52,
+      });
+      for (let i = 0; i < 19; i++) {
+        const a = i * 2.399 + e.x,
+          speed = 3 + r() * 6;
+        this.particles.push({
+          type: 'ember',
+          x: e.x,
+          z: e.z,
+          y: y + 0.31,
+          dx: Math.cos(a) * speed,
+          dz: Math.sin(a) * speed,
+          dy: 2 + r() * 5,
+          start: t,
+          life: 0.216 + r() * 0.653,
+          size: 0.042 + r() * 0.07,
+          color: i % 2 ? 0xffd374 : 0xf48d2d,
+        });
+      }
+      for (let i = 0; i < 12; i++) {
+        const a = i * 2.399;
+        this.particles.push({
+          type: 'smoke',
+          x: e.x,
+          z: e.z,
+          y: y + 0.54,
+          dx: Math.sin(a) * 3,
+          dy: 1 + r() * 2,
+          dz: Math.cos(a) * 3,
+          start: t,
+          life: 1.45 + r() * 1.73,
+          size: 1.2 + r() * 1.5,
+          color: i % 2 ? 0xa69482 : 0x514847,
+        });
+      }
+    }
+    if (e.kind === 'miss') {
+      const hard = e.obstacleY !== undefined;
+      for (let i = 0; i < 4; i++)
+        this.particles.push({
+          type: hard ? 'ember' : 'dirt',
+          x: e.x,
+          z: e.z,
+          y: e.obstacleY ?? y + 0.12,
+          dx: (r() - 0.5) * 3,
+          dy: 1.7 + r() * 1.7,
+          dz: (r() - 0.5) * 3,
+          start: t,
+          life: 0.24 + r() * 0.22,
+          size: 0.09 + r() * 0.14,
+          color: hard ? (i % 2 ? 0xffdc83 : 0xf49036) : i === 0 ? 0x705545 : 0xe4dccc,
+        });
+    }
+    if (e.kind === 'hit' || e.kind === 'break' || e.kind === 'fall' || e.kind === 'crush') {
+      const broken = e.kind === 'break',
+        splatter = this.gore && !broken;
+      const crush = e.kind === 'crush';
+      const angle = e.angle ?? r() * Math.PI * 2;
+      for (let i = 0; i < (broken ? 19 : crush ? 13 : splatter ? 5 : 2); i++) {
+        const spread = angle + (r() - 0.5) * (broken ? 6.28 : i === 0 ? 0.35 : 2.72);
+        const run = (0.3 + r() * 0.83) * (crush ? 7 : 3.84);
+        this.particles.push({
+          type: broken ? 'debris' : splatter ? 'blood' : 'dirt',
+          x: e.x,
+          z: e.z,
+          y: y + (broken ? 0.69 : 1.27),
+          dx: Math.sin(spread) * run,
+          dz: -Math.cos(spread) * run,
+          dy: r() * (crush ? 5.26 : 3.43) - 0.6,
+          start: t,
+          life: broken || !splatter ? 0.39 + r() * 0.43 : 0.77 + r() * 0.47,
+          size: 0.063 + r() * (broken ? 0.34 : crush ? 0.21 : 0.118),
+          color: !splatter ? 0x92644b : i % 3 === 0 ? 0xa21b27 : i % 3 === 1 ? 0x75101c : 0x4e1521,
+        });
+      }
+    }
+    if (e.kind === 'rally') {
+      for (let i = 0; i < 28; i++)
+        this.particles.push({
+          type: 'brass',
+          x: e.x + Math.sin((i * 6.28) / 28) * 4,
+          y: y + 0.5,
+          z: e.z + Math.cos((i * 6.28) / 28) * 3,
+          dx: 0,
+          dy: r() + 1.5,
+          dz: 0,
+          start: t,
+          life: 0.7 + r(),
+          size: 0.15 + r() * 0.15,
+          color: 0xffc360,
+        });
+    }
+  }
+  private fire(x: number, y: number, z: number, size: number, t: number, night: number) {
+    const flame = this.glow;
+    flame.put(x, y, z, size * 1.71, size * 1.41, 0xff6b15, 0.17 + 0.11 * night);
+    flame.put(x, y - 0.19, z, size * 0.72, size * 0.65, 0xff781c, 0.39);
+    for (let i = 0; i < 10; i++) {
+      const p = frac(t * (0.87 + 0.1 * (i % 3)) + i * 0.168 + z);
+      const h = 0.17 + Math.sin(7.41 * i + t * 0.35) * 0.24;
+      const u = x + Math.sin(4 * i + t * 0.9) * 0.47 * (1 - p) + 0.23 * p;
+      const v = z + Math.cos(i * 5.2) * 0.49 * (1 - p);
+      const w = 0.14 + 0.55 * (1 - p);
+      const yy = y - 0.52 + p * (1.25 + h);
+      flame.put(u, yy, v, w, w * 1.92, i % 2 === 0 ? 0xff9a22 : 0xf77519, 0.77 * (1 - p), 3);
+      if (p < 0.46) flame.put(u, yy + 0.1, v, w * 0.55, w * 1.44, 0xffdc45, 0.88, 1);
+      const ash = frac(i * 0.17 + t * 0.44 + x);
+      flame.put(u + ash * ash * 1.98, y + 0.23 + ash * 3.52, v, 0.08, 0.13, 0xffb427, 1 - ash, 2);
+    }
+    for (let i = 0; i < 7; i++) {
+      const p = frac(i / 7 + t * 0.24 + 0.23 * x);
+      this.dust.put(
+        x + p * p * 3.87,
+        y + 0.95 + p * 3.6,
+        z + Math.sin(i * 4.72 + t) * 0.39,
+        1.2 + p * 1.9,
+        1.27 + p * 1.92,
+        0x596279,
+        0.25 * (1 - p),
+      );
+    }
+  }
+  update(b: Battle, setting: Setting, t: number, night: number, dt: number, gore: boolean, pixel: number) {
+    this.gore = gore;
+    if (this.battle !== b) {
+      this.particles = [];
+      this.scars.reset();
+      this.battle = b;
+      this.previousTime = b.time;
+    }
+    this.tracks.update(b);
+    const now = b.time + b.fraction * STEP;
+    // Follow simulation time through pause, slow motion and fast forward.
+    this.eventClock += b.state === 'fight' ? Math.max(0, now - this.previousTime) : dt;
+    this.previousTime = now;
+    this.light.flares.reset(this.target, this.light.uniforms.viewWidth.value);
+    this.plumes.clear();
+    const wind = b.duty?.air.wind ?? 0.68;
+    const close = pixel < 0.091;
+    this.glow.clear();
+    this.dust.clear();
+    if (b.ice) {
+      for (const h of b.ice.holes) {
+        const d = h.radius * 3.1;
+        this.dust.put(
+          h.x,
+          lakeLevel + 0.054,
+          h.z,
+          d,
+          d,
+          night > 0.5 ? 0x8397bd : 0xffffff,
+          1,
+          -1 - frac(h.x + h.z) * 6.28,
+        );
+      }
+    }
+    for (const e of b.effects) this.emit(b, e);
+    // Bound live particles even for several simultaneous volleys. New
+    // flashes take priority over lingering smoke in an overloaded frame.
+    if (this.particles.length > 8192) this.particles.splice(0, this.particles.length - 8192);
+    // Short, foreshortened trails in world space. All points depth-test against
+    // the scenery and share the existing two instanced draws with smoke.
+    for (const shots of [b.projectiles, b.incoming])
+      for (const shot of shots) {
+        const dx = shot.end.x - shot.from.x,
+          dz = shot.end.z - shot.from.z;
+        const length = Math.max(1, Math.hypot(dx, dz));
+        const head = Math.min(1, shot.t + (b.fraction * STEP) / shot.duration);
+        const u = head - Math.min((shot.size ? 3.1 : 1.743) / length, 0.29, head);
+        const x = shot.from.x + dx * head,
+          z = shot.from.z + dz * head,
+          y = heightAt(shot, head);
+        const tx = shot.from.x + dx * u,
+          tz = shot.from.z + dz * u,
+          ty = heightAt(shot, u);
+        if (shot.size) {
+          const width = clamp(pixel * 2.77, 0.161, 0.435);
+          this.dust.streak(x, y, z, tx, ty, tz, width * 0.86, 0xa29e95, 0.5);
+          this.plumes.chips.put(x, y, z, width * 0.667, width * 0.667, width * 0.667, head * 19, 0x27252a);
+          this.dust.put(x, y + width * 0.36, z, width * 0.313, width * 0.19, 0x898482, 0.86, 2);
+        } else {
+          const width = clamp(pixel * 1.38, 0.029, 0.166);
+          const curse = 'cursed' in shot && shot.cursed;
+          this.glow.streak(
+            x,
+            y,
+            z,
+            tx,
+            ty,
+            tz,
+            curse ? width * 1.6 : width,
+            curse ? 0xde60ff : 0xffd694,
+            0.51,
+          );
+          this.dust.put(x, y, z, width * 1.4, width * 1.4, curse ? 0xf2b2ff : 0xffebad, 0.96, 1);
+        }
+      }
+    for (const { from, due } of b.restless) {
+      const remaining = due - b.time;
+      const y = ground(from.x, from.z, b.map) + 0.29;
+      const growth = clamp(1 - remaining / 3, 0, 1);
+      this.glow.put(from.x, y, from.z, 2.3, 2.3, 0x70ec9a, growth * 0.44);
+      for (let i = 0; i < 3; i++) {
+        const angle = i * 2.094 + from.id + t * 2.9;
+        this.dust.put(
+          from.x + 0.38 * Math.sin(angle),
+          y + growth * (0.7 + 0.48 * Math.sin(t * 3 + from.id + i)),
+          from.z + Math.cos(angle) * 0.35,
+          0.13,
+          0.16,
+          0xa3ffab,
+          0.86,
+          2,
+        );
+      }
+    }
+    let keep = 0;
+    for (const p of this.particles) {
+      const a = this.eventClock - p.start;
+      const f = a / p.life;
+      if (f >= 1 || (!gore && p.type === 'blood')) continue;
+      this.particles[keep++] = p;
+      const x = p.x + p.dx * a,
+        y = p.y + p.dy * a,
+        z = p.z + p.dz * a;
+      switch (p.type) {
+        case 'flash': {
+          const w = p.size * (1 - f * 0.56),
+            strength = (1 - f) * (1 - f);
+          this.light.flares.add(x, y, z, strength * p.size * 1.21);
+          this.glow.put(x, y, z, 2.25 * w, 1.67 * w, p.color, 0.203 * strength);
+          if (close)
+            for (let k = 0; k < (w > 1 ? 7 : 4); k++) {
+              const u = k * 2.399 + p.x;
+              const j = w * (0.26 + 0.292 * Math.sin(u * 3.37) ** 2);
+              const side = Math.cos(u) * w * 0.161;
+              this.glow.streak(
+                x + p.dx * j - side * p.dz,
+                y + Math.sin(u) * w * 0.176,
+                z + p.dz * j + side * p.dx,
+                x,
+                y,
+                z,
+                w * 0.11,
+                k % 2 ? 0xff8f16 : 0xffdd88,
+                1 - f,
+                true,
+              );
+            }
+          this.glow.streak(
+            p.x,
+            p.y,
+            p.z,
+            x + p.dx * w * 1.13,
+            y + 0.051,
+            z + p.dz * w * 1.13,
+            w * 0.368,
+            0xffab3d,
+            0.76 * (1 - f),
+            true,
+          );
+          this.glow.put(p.x, p.y, p.z, w * 0.419, w * 0.33, 0xffe9b0, 0.81 * (1 - f), 1);
+          break;
+        }
+        case 'blood': {
+          const air = (p.dy + Math.sqrt(p.dy * p.dy + 4 * 7.9 * 1.23)) / 15.8;
+          if (a < air) {
+            const prev = Math.max(0, a - 0.079);
+            this.dust.streak(
+              x,
+              y - a * a * 7.9,
+              z,
+              p.x + p.dx * prev,
+              p.y + p.dy * prev - prev * prev * 7.9,
+              p.z + p.dz * prev,
+              p.size,
+              p.color,
+              0.96,
+              true,
+            );
+          } else {
+            const w = p.size * 1.74;
+            this.dust.put(p.x + p.dx * air, p.y - 1.23, p.z + p.dz * air, w, w * 0.54, p.color, 1 - f * f, 1);
+          }
+          break;
+        }
+        case 'blast':
+          this.light.flares.add(x, y, z, p.size * 1.078 * (1 - f) ** 3);
+          this.plumes.explosion(x, y, z, a, p.size);
+          this.glow.put(x, y, z, p.size * 2.24, p.size * 2.24, 0xff7519, 0.52 * (1 - f) ** 2);
+          this.glow.put(x, y, z, p.size * 0.73, p.size * 0.73, 0xffd16d, 1 - f);
+          this.glow.put(x, y, z, p.size * 0.37, p.size * 0.37, 0xffeede, 0.98 * (1 - f), 1);
+          break;
+        case 'smoke': {
+          const jet = 1 - 1 / (1 + 3.24 * a);
+          const size = p.size * (0.147 + jet * 0.814 + f * 0.94);
+          const twist = p.size * 7.12 + f * 1.27;
+          const px = p.x + p.dx * jet + wind * a * jet * 0.75,
+            pz = p.z + p.dz * jet + 0.162 * a + 0.121 * Math.sin(twist);
+          const opacity = (0.538 - night * 0.14) * (1 - f) ** 1.42;
+          if (close) this.plumes.curl(px, y, pz, size, opacity, twist, p.color);
+          this.dust.put(px, y, pz, size * 1.31, size, p.color, opacity * (close ? 0.376 : 1), 6 + twist);
+          break;
+        }
+        case 'ember': {
+          const prev = Math.max(0, a - 0.044);
+          this.glow.streak(
+            x,
+            y - 7 * a * a,
+            z,
+            p.x + p.dx * prev,
+            p.y + p.dy * prev - 7 * prev * prev,
+            p.z + p.dz * prev,
+            p.size,
+            p.color,
+            0.83 * (1 - f),
+            true,
+          );
+          break;
+        }
+        case 'brass':
+          this.glow.put(x, y, z, p.size, p.size * 1.32, p.color, 1 - f, 2);
+          break;
+        case 'debris':
+          if (close) {
+            const w = p.size * (1 - f * 0.53);
+            this.plumes.chips.put(
+              x,
+              y - a * a * 7.2,
+              z,
+              w * 0.68,
+              w * 0.88,
+              w * 0.52,
+              p.x + f * 7.26,
+              p.color,
+            );
+            break;
+          }
+        // Fall through to the cheaper flecks in the overhead view.
+        case 'dirt':
+          this.dust.put(x, y - a * a * 7.2, z, p.size, p.size * 0.81, p.color, 1 - f * 0.66, 2);
+      }
+    }
+    this.particles.length = keep;
+    for (const g of setting.windows) {
+      if (g.fire) this.fire(g.x, g.y, g.z, g.size, t, night);
+      else this.glow.put(g.x, g.y, g.z, g.size * 1.52, g.size * 1.4, 0xff8f28, 0.11 + night * 0.26);
+    }
+    if (b.sortie.marked) {
+      const { x, z } = b.sortie.target;
+      this.glow.put(
+        x - 0.3,
+        ground(x, z, b.map) + 2.12,
+        z + 0.33,
+        5.1,
+        5.1,
+        0xffbe41,
+        0.42 + 0.06 * Math.sin(t * 4),
+      );
+    }
+    for (const w of b.c.works)
+      if (w.kind === 'beacon') this.fire(w.x, ground(w.x, w.z, b.map) + 1.92, w.z, 6.6, t, night);
+    for (const [x, y, z] of setting.smoke) {
+      for (let j = 0; j < 16; j++) {
+        const p = frac(t * 0.125 + j * 0.0625 + x);
+        this.dust.put(
+          x + p * p * 9,
+          y + p * 7,
+          z + Math.sin(t * 0.71 + j * 2.84) * 0.34,
+          1.32 + p * 3.5,
+          1.5 + p * 3.2,
+          0x9d989b,
+          0.37 * (1 - p),
+        );
+      }
+    }
+    const fog = b.plan.weather === 'Freezing fog' || b.plan.weather === 'Morning mist';
+    const storm = b.plan.weather === 'Whiteout';
+    this.weather.update(b.plan.weather, pixel);
+    const air = b.duty?.air;
+    if (air) {
+      for (const k of air.haze) {
+        const x = air.left + ((k % air.width) + 0.5) * cellSize,
+          z = air.front + (Math.floor(k / air.width) + 0.5) * cellSize;
+        const d = Math.min(1, air.smoke[k]);
+        const wave = 0.44 * Math.sin(t * 1.65 + k);
+        this.dust.put(
+          x + wave,
+          b.surface.level(x, z) + 1.86 + wave,
+          z - wave,
+          3.85 + d,
+          2.18 + d,
+          0xdadcd6,
+          d * 0.26,
+        );
+      }
+    }
+    // Wrap sparse moving cloud banks in world space over the entire front.
+    const wrap = (u: number, target: number) => target + (frac((u - target) / 440 + 0.5) - 0.5) * 440;
+    for (let i = 0; i < (fog || storm ? 575 : 285); i++) {
+      const x = wrap(i * 271.87 + t * (storm ? 7.1 : 1.58) + (i % 9) * 0.14 * t, this.target.x);
+      const z = wrap(i * 191.17 + t * 0.25 + Math.sin(i + t * 0.45) * 1.5, this.target.z);
+      this.dust.put(
+        x,
+        ground(x, z, b.map) + 1 + (i % 4) * 0.78,
+        z,
+        18 + (i % 10),
+        3 + (i % 5),
+        0xe4e8e6,
+        0.025 + night * 0.036 + (fog ? 0.098 : storm ? 0.064 : 0),
+      );
+    }
+    this.plumes.submit();
+    this.dust.flush();
+    this.glow.flush();
+    this.remains.update(b, gore);
+  }
+}

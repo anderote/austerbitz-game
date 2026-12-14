@@ -1,0 +1,753 @@
+import { mounted, impactRadius } from './units';
+import { fitMoves, offLimits } from './deployment';
+import { isPost, positions, admits } from './defences';
+import { hoverSkills } from './hover';
+import { touches } from './engineering';
+import { closestBuilding } from './regiment';
+import { Session, el } from './state';
+import { Table } from './view';
+import { Sound } from './sound';
+import { strains, Mob, Man } from './battle';
+import { chartFor, arena, Point, clamp, dist2 } from './world';
+import { orders } from './formation';
+
+type XY = { x: number; y: number };
+export function controls(
+  g: Session,
+  view: Table,
+  sound: Sound,
+  action: (key: string, shift?: boolean) => void,
+  select: (ids: number[], shift?: boolean) => void,
+  render: () => void,
+) {
+  const canvas = view.canvas,
+    tip = el('tip');
+  const keys = new Set<string>();
+  const map = el('map');
+  const down = new Map<number, XY>();
+  let two = false;
+  let returnAngle: { from: number; delta: number; pitch: number; t: number } | undefined;
+  let displaced = false;
+  const resetAngle = () => {
+    const diff = Math.PI / 4 - view.yaw;
+    returnAngle = {
+      from: view.yaw,
+      delta: Math.atan2(Math.sin(diff), Math.cos(diff)),
+      pitch: view.pitch,
+      t: 0,
+    };
+  };
+  let cursor: XY | undefined;
+  let lastNumber = -1,
+    numberTime = 0;
+  let drag:
+    | {
+        x: number;
+        y: number;
+        lastX: number;
+        lastY: number;
+        origin: Point;
+        mode: string;
+        unit: number;
+        mark?: Mob;
+        shift: boolean;
+      }
+    | undefined;
+  let hoverTimer = 0;
+
+  let lastTip = '';
+  const clearTip = () => {
+    clearTimeout(hoverTimer);
+    tip.hidden = true;
+    lastTip = '';
+  };
+  const skillHover = hoverSkills(g, clearTip);
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (g.training >= 0 && e.target instanceof Element && !e.target.closest('#training'))
+        action('dismiss-train');
+    },
+    true,
+  );
+  function at(x: number, y: number) {
+    let nearest: Man | undefined;
+    let range = clamp((view.w / view.width) * 0.97, 10, 44) ** 2;
+    for (const s of g.b.squads)
+      for (const p of s.men) {
+        const a = view.screen(p.x, p.z, 1.13 + (p.lift ?? 0));
+        const d = (a.x - x) ** 2 + (a.y - y) ** 2;
+        if (d < range) {
+          range = d;
+          nearest = p;
+        }
+      }
+    return nearest;
+  }
+  function enemy(x: number, y: number) {
+    if (!g.fighting) return;
+    let nearest: Mob | undefined,
+      score = 1;
+    const reach = clamp((view.w / view.width) * 0.74, 9, 49);
+    for (const m of g.b.mobs) {
+      if (m.health <= 0) continue;
+      const size = strains[m.kind].scale * (m.troop?.unit.retreat ? 1.26 : 1);
+      const a = view.screen(m.x, m.z, 1.05 * size + (m.lift ?? 0));
+      const d = ((a.x - x) ** 2 + (a.y - y) ** 2) / (reach * size) ** 2;
+      if (d < score) {
+        score = d;
+        nearest = m;
+      }
+    }
+    return nearest;
+  }
+  const pan = (dx: number, dy: number) => {
+    if (g.watch) action('detach');
+    view.pan(dx, dy);
+  };
+  function gateAt(x: number, y: number) {
+    if (!g.fighting || g.watch || !g.b.gates.size || g.tool) return;
+    // Hit the vertical face as well as the threshold.
+    for (const height of [1.7, 0, 3.25]) {
+      const aim = view.pick(x, y, height);
+      for (const w of g.b.gates.keys()) if (touches(w, aim, 0.28)) return w;
+    }
+  }
+  function updateHover(x: number, y: number) {
+    const man = g.tool || g.watch ? undefined : at(x, y);
+    if (man !== g.hoverMan) g.hoverAt = performance.now();
+    g.hoverMan = man;
+    g.hover = man?.man.company ?? -1;
+    g.hoverEnemy = enemy(x, y);
+    g.hoverGate = man || g.hoverEnemy ? undefined : gateAt(x, y);
+    const next = g.tool
+      ? 'crosshair'
+      : g.hover >= 0 || g.hoverGate
+        ? 'pointer'
+        : g.hoverEnemy
+          ? 'crosshair'
+          : 'default';
+    if (canvas.style.cursor !== next) canvas.style.cursor = next;
+  }
+  const marchingGroup = (queue: boolean) =>
+    g.group.map((s) => ({
+      id: s.id,
+      men: s.men,
+      order: queue ? (s.queue.at(-1) ?? s.order) : s.order,
+    }));
+  function issue(point: Point, queue = false, end?: Point, mob?: Mob) {
+    if (!g.group.length) return g.toast('Select a company first');
+    let count = 0;
+    if (mob) {
+      let charging = 0;
+      for (const s of g.group)
+        if (g.b.mark(s.id, mob)) {
+          count++;
+          if (s.charge) charging++;
+        }
+      if (charging) {
+        g.ping = { x: mob.x, z: mob.z, time: performance.now() };
+        g.toast(
+          mob.troop?.unit.retreat
+            ? 'Pursuing the rout · Backspace to halt'
+            : 'Cavalry charging · Backspace to halt',
+        );
+      } else if (g.group.some((s) => mounted(g.c.companies[s.id].arm)) && offLimits(g.b.map, true, mob)) {
+        g.toast('Enemy arrival zone · Cavalry will hold at the boundary');
+        if (!count) return;
+      } else if (count && !g.group.some((s) => s.men.some((p) => p.ranged && dist2(p, mob) < s.reach ** 2)))
+        g.toast('Target marked · Waiting for range');
+    } else {
+      if (
+        g.fighting &&
+        !end &&
+        !queue &&
+        g.b.ice?.intact(point.x, point.z) &&
+        g.group.every((s) => impactRadius(g.c.companies[s.id].arm) > 0)
+      ) {
+        for (const s of g.group) if (g.b.breakIce(s.id, point)) count++;
+        if (!count) return g.toast('Need a stationary gun with clear range to the ice');
+        g.ping = { ...point, time: performance.now() };
+        g.toast(count === 1 ? 'One round at the ice' : count + ' batteries targeting the ice');
+        g.camp = false;
+        render();
+        return;
+      }
+      if (g.fighting && !end && dist2(point, g.b.ward) < 36) {
+        action('refit', queue);
+        return;
+      }
+      const fort = !end && g.group.length === 1 ? closestBuilding(g.c, point) : undefined;
+      if (fort && isPost(fort)) {
+        const arm = g.c.companies[g.id].arm;
+        if (!admits(fort.kind, arm))
+          return g.toast('This position needs ' + positions[fort.kind].arm.toLowerCase());
+        const fail = g.b.occupy(g.id, fort, queue);
+        if (fail) return g.toast(fail);
+        g.post = fort;
+        g.camp = false;
+        g.hint = false;
+        g.save();
+        render();
+        return;
+      }
+      g.post = undefined;
+      const group = marchingGroup(queue);
+      const moves = orders(group, point, end, g.b.map);
+      const limited = !fort && fitMoves(g.b.map, g.fighting, moves, g.b.squads);
+      if (limited)
+        g.toast(g.fighting ? 'Enemy arrival zone · Holding at its edge' : 'Deploy behind the blue line');
+      const visiting = !queue && group.filter(({ id }) => g.b.squads[id].refit || g.b.wardQueue.has(id));
+      count += g.b.moveGroup(moves, queue);
+      if (count) {
+        if (
+          !limited &&
+          visiting &&
+          visiting.some(({ id }) => !g.b.squads[id].refit && !g.b.wardQueue.has(id))
+        )
+          g.toast('New orders · Refit cancelled');
+        const bounds = arena(g.b.map);
+        g.ping = {
+          x: clamp(point.x, bounds.left, bounds.right),
+          z: limited ? moves[0].to.z : clamp(point.z, bounds.front, bounds.rear),
+          time: performance.now(),
+        };
+        if (!g.fighting) g.save();
+      }
+    }
+    if (!count) g.toast('No company can take that order');
+    g.hint = false;
+    g.camp = false;
+    render();
+  }
+  function cancel() {
+    g.reviewing = false;
+    drag = undefined;
+    returnAngle = undefined;
+    down.clear();
+    g.placing = undefined;
+    g.hoverEnemy = g.hoverGate = undefined;
+    g.hoverMan = undefined;
+    cursor = undefined;
+    g.hover = -1;
+    g.pointer = undefined;
+    g.preview = [];
+    g.marquee = undefined;
+    keys.clear();
+    two = false;
+    canvas.style.cursor = '';
+  }
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      sound.wake();
+      clearTip();
+    },
+    { capture: true },
+  );
+  document.addEventListener('pointerover', (e) => {
+    const target = (e.target as Element).closest<HTMLElement>('[data-tip]');
+    if (!target) {
+      clearTip();
+      return;
+    }
+    const text = target.dataset.tip!;
+    if (text === lastTip || e.pointerType === 'touch') return;
+    clearTip();
+    lastTip = text;
+    hoverTimer = window.setTimeout(() => {
+      if (!target.isConnected) return;
+      tip.textContent = text;
+      tip.hidden = false;
+      const r = target.getBoundingClientRect();
+      tip.style.left =
+        clamp(r.left + r.width / 2 - tip.offsetWidth / 2, 8, view.w - tip.offsetWidth - 8) + 'px';
+      tip.style.top = (r.top > tip.offsetHeight + 18 ? r.top - tip.offsetHeight - 10 : r.bottom + 10) + 'px';
+    }, 435);
+  });
+  document.addEventListener('click', (e) => {
+    const openPosts = (e.target as Element).closest<HTMLButtonElement>('.quick-open');
+    if (openPosts) {
+      const was = openPosts.getAttribute('aria-expanded') === 'true';
+      for (const other of document.querySelectorAll('.quick-open[aria-expanded="true"]'))
+        other.setAttribute('aria-expanded', 'false');
+      openPosts.setAttribute('aria-expanded', String(!was));
+      return;
+    }
+    const target = (e.target as Element).closest<HTMLElement>('[data-action]');
+    if (!target) {
+      if (e.target === el('shade')) action('close');
+      return;
+    }
+    const a = target.dataset.action!;
+    clearTip();
+    sound.select();
+    action(a, e.shiftKey);
+  });
+  const commands: Record<string, string> = {
+    enter: 'begin',
+    escape: 'escape',
+    x: 'square',
+    l: 'line',
+    g: 'rally',
+    f: 'focus',
+    b: 'build',
+    y: 'defences',
+    r: 'muster',
+    v: 'scout',
+    t: 'traditions',
+    k: 'equipment',
+    j: 'hospital',
+    p: 'command',
+    ',': 'duty',
+    n: 'staff',
+    u: 'support',
+    h: 'camera',
+    m: 'audio',
+    home: 'home',
+    c: 'center',
+    '?': 'manual',
+    '/': 'manual',
+    '+': 'in',
+    '=': 'in',
+    '-': 'out',
+    o: 'restore-line',
+    tab: 'map',
+    i: 'fire',
+    backspace: 'halt',
+  };
+  window.addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement) {
+      if (e.key === 'Escape') action('close');
+      return;
+    }
+    const k = e.key.toLowerCase();
+    if (k === 'home' || k === 'tab' || k === 'escape') returnAngle = undefined;
+    if (e.code === 'Space' && !g.panel && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      if (!e.repeat) g.reviewing = true;
+      return;
+    }
+    const digit = e.code.match(/^(?:Digit|Numpad)([0-9])$/)?.[1] ?? k;
+    const times: Record<string, string> = { '1': 'pause', '2': 'speed:0.5', '3': 'speed:1', '4': 'speed:2' };
+    if (g.fighting && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && Object.hasOwn(times, digit)) {
+      e.preventDefault();
+      if (!e.repeat) action(times[digit] ?? 'pause');
+      return;
+    }
+    if (g.panel) {
+      if (
+        g.panel === 'command' &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !e.shiftKey &&
+        (k === 'p' || (g.fighting && ['backspace', 'i', 'g', 'f'].includes(k)))
+      ) {
+        e.preventDefault();
+        if (!e.repeat) action(k === 'p' ? 'close' : commands[k]);
+        return;
+      }
+      if (k === 'escape') action('escape');
+      if (g.panel === 'posting' && k === 'enter' && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault();
+        if (!e.repeat) action('pick-apply');
+      }
+      if (g.panel === 'road') {
+        if (k === 'arrowleft' || k === 'arrowright') {
+          e.preventDefault();
+          action('road-stage:' + (g.roadDay + (k === 'arrowleft' ? -1 : 1)));
+        } else if (
+          k === 'enter' &&
+          (!(e.target instanceof HTMLButtonElement) || e.target.classList.contains('waypoint'))
+        ) {
+          e.preventDefault();
+          action('road-go');
+        }
+      }
+      return;
+    }
+    const fn = /^f[1-9]$/.test(k);
+    if (fn || /^[0-9]$/.test(digit)) {
+      e.preventDefault();
+      if (e.repeat) return;
+      const n = Number(fn ? k.slice(1) : digit);
+      if (e.ctrlKey || e.metaKey) {
+        if (g.group.length) {
+          g.groups.set(
+            n,
+            g.group.map((s) => s.id),
+          );
+          g.toast('Group ' + n + ' · ' + g.group.map((s) => g.c.companies[s.id].name).join(' / '));
+        } else {
+          g.groups.delete(n);
+          g.toast('Group ' + n + ' reset');
+        }
+      } else {
+        const ids = (fn ? undefined : g.groups.get(n)) ?? (n >= 1 && n <= g.b.squads.length ? [n - 1] : []);
+        if (!ids.length) return;
+        select(ids, e.shiftKey);
+        const now = performance.now();
+        if (!e.shiftKey && n === lastNumber && now - numberTime < 355) {
+          action('center');
+          lastNumber = -1;
+        } else {
+          numberTime = now;
+          lastNumber = n;
+        }
+      }
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && k === 'a') {
+      e.preventDefault();
+      action('all');
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === 'escape') cancel();
+    if (e.shiftKey && (k === 'l' || (k === 'r' && !g.tool))) {
+      e.preventDefault();
+      if (!e.repeat) action(k === 'l' ? 'growth' : 'hire');
+      return;
+    }
+    if (g.tool && ['r', 'q', 'e'].includes(k)) {
+      e.preventDefault();
+      if (!e.repeat) action('rotate', k === 'q' || (k === 'r' && e.shiftKey));
+      return;
+    }
+    if (g.fighting && k === 'o' && e.shiftKey) {
+      e.preventDefault();
+      if (!e.repeat) action('mission');
+      return;
+    }
+    if (g.fighting && k === 'j' && e.shiftKey) {
+      e.preventDefault();
+      if (!e.repeat) action('refit');
+      return;
+    }
+    if (g.fighting && (k === 'v' || k === 'j')) {
+      e.preventDefault();
+      if (!e.repeat) {
+        const mode = k === 'j' ? 'hold' : 'volley';
+        action('fire:' + (g.squad.fireMode === mode ? 'free' : mode));
+      }
+      return;
+    }
+    if (k === 'm' && e.shiftKey) {
+      e.preventDefault();
+      if (!e.repeat) {
+        sound.wake();
+        action('settings');
+      }
+      return;
+    }
+    if (k in commands) {
+      e.preventDefault();
+      if (!e.repeat) {
+        sound.wake();
+        action(k === 'i' && e.shiftKey ? 'priority' : commands[k]);
+      }
+    } else keys.add(k);
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') g.reviewing = false;
+    keys.delete(e.key.toLowerCase());
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) g.reviewing = false;
+  });
+  window.addEventListener('blur', cancel);
+  const cards = el('cards');
+  cards.addEventListener(
+    'wheel',
+    (e) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || cards.scrollWidth <= cards.clientWidth) return;
+      cards.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 14 : 1);
+      e.preventDefault();
+    },
+    { passive: false },
+  );
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('auxclick', (e) => e.preventDefault());
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      if (g.panel) return;
+      const unit = e.deltaMode === 1 ? 14 : 1;
+      view.magnify(
+        Math.exp(-clamp(e.deltaY * unit * (e.ctrlKey ? 0.012 : 0.00165), -0.36, 0.36)),
+        e.clientX,
+        e.clientY,
+      );
+    },
+    { passive: false },
+  );
+  const chart = (e: PointerEvent) => {
+    const atlas = chartFor(g.b.map);
+    const r = map.getBoundingClientRect();
+    return {
+      x: (((e.clientX - r.left) / r.width) * 420 - atlas.cx) / atlas.scale,
+      z: (((e.clientY - r.top) / r.height) * 420 - atlas.cz) / atlas.scale,
+    };
+  };
+  map.addEventListener('contextmenu', (e) => e.preventDefault());
+  map.addEventListener('pointerdown', (e) => {
+    if (g.panel) return;
+    e.preventDefault();
+    if (e.button === 2) {
+      if (g.tool) action(g.defences ? 'defences' : 'build');
+      else issue(chart(e), e.shiftKey);
+      return;
+    }
+    if (g.watch) action('detach');
+    map.setPointerCapture(e.pointerId);
+    if (g.tactical) action('map');
+    view.focus(chart(e));
+  });
+  map.addEventListener('pointermove', (e) => {
+    if (map.hasPointerCapture(e.pointerId)) view.focus(chart(e));
+  });
+  canvas.addEventListener('dblclick', (e) => {
+    if (g.panel || g.tool || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const p = at(e.clientX, e.clientY);
+    if (p) action('watch:' + p.man.id);
+  });
+  // Overlay affordances must never swallow an order or middle-button orbit.
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (
+        g.panel ||
+        e.button === 0 ||
+        !(e.target instanceof Element) ||
+        !e.target.closest('#quick-skills,#training,.field-flag')
+      )
+        return;
+      e.preventDefault();
+      beginGesture(e);
+    },
+    true,
+  );
+  document.addEventListener('contextmenu', (e) => {
+    if (e.target instanceof Element && e.target.closest('#quick-skills,#training,.field-flag'))
+      e.preventDefault();
+  });
+  canvas.addEventListener('pointerdown', beginGesture);
+  function beginGesture(e: PointerEvent) {
+    if (g.panel) return;
+    const x = e.clientX,
+      y = e.clientY;
+    returnAngle = undefined;
+    displaced = false;
+    if (e.button === 1) e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    down.set(e.pointerId, { x, y });
+    if (down.size > 1) {
+      two = true;
+      drag = undefined;
+      g.marquee = undefined;
+      g.placing = undefined;
+      g.preview = [];
+      return;
+    }
+    const unit = at(x, y)?.man.company ?? -1;
+    const mode =
+      e.button === 1
+        ? e.shiftKey
+          ? 'pan'
+          : 'turn'
+        : e.altKey
+          ? 'orbit'
+          : g.tool
+            ? 'work'
+            : e.button === 2
+              ? 'order'
+              : e.pointerType === 'touch'
+                ? unit >= 0
+                  ? 'soldier'
+                  : 'touch'
+                : 'box';
+    g.pointer = view.pick(x, y);
+    drag = {
+      x,
+      y,
+      lastX: x,
+      lastY: y,
+      origin: g.pointer,
+      mode,
+      unit,
+      shift: e.shiftKey,
+      mark: mode === 'order' || mode === 'touch' ? enemy(x, y) : undefined,
+    };
+    if (mode === 'work' && e.button === 0) g.placing = g.pointer;
+    if (mode === 'soldier' && !g.selected.includes(unit)) select([unit]);
+    if (g.camp) action('camp');
+  }
+  canvas.addEventListener('pointermove', (e) => {
+    const x = e.clientX,
+      y = e.clientY;
+    if (two && down.size === 2) {
+      const old = down.get(e.pointerId)!;
+      const other = Array.from(down.entries()).find(([id]) => id !== e.pointerId)?.[1];
+      if (!old || !other) return;
+      const before = Math.hypot(old.x - other.x, old.y - other.y);
+      const after = Math.hypot(x - other.x, y - other.y);
+      if (before > 8 && after > 8) {
+        view.orbit(Math.atan2(y - other.y, x - other.x) - Math.atan2(old.y - other.y, old.x - other.x));
+        view.magnify(after / before, (x + other.x) / 2, (y + other.y) / 2);
+        if (!g.watch) view.pan((old.x - x) / 2, (old.y - y) / 2);
+      }
+      down.set(e.pointerId, { x, y });
+      return;
+    }
+    g.pointer = view.pick(x, y);
+    if (!drag) {
+      if (e.pointerType !== 'touch') cursor = { x, y };
+      updateHover(x, y);
+      return;
+    }
+    const dx = drag.lastX - x,
+      dy = drag.lastY - y;
+    drag.lastX = x;
+    drag.lastY = y;
+    if (drag.mode === 'turn') {
+      if (!displaced && Math.hypot(x - drag.x, y - drag.y) < 5) return;
+      view.orbit((displaced ? dx : drag.x - x) * 0.006, (displaced ? dy : drag.y - y) * 0.005);
+      displaced = true;
+    } else if (drag.mode === 'orbit') view.orbit(dx * 0.006, dy * 0.005);
+    else if (drag.mode === 'pan' || drag.mode === 'touch') pan(dx, dy);
+    else if (Math.hypot(x - drag.x, y - drag.y) >= 6) {
+      if (drag.mode === 'box') g.marquee = { x: drag.x, y: drag.y, w: x - drag.x, h: y - drag.y };
+      if (drag.mode === 'order' || drag.mode === 'soldier') {
+        g.preview = orders(
+          marchingGroup(drag.shift),
+          drag.mode === 'soldier' ? g.pointer : drag.origin,
+          drag.mode === 'soldier' ? undefined : g.pointer,
+          g.b.map,
+        );
+        fitMoves(g.b.map, g.fighting, g.preview, g.b.squads);
+      }
+    } else if (drag.mode === 'order') g.preview = [];
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    down.delete(e.pointerId);
+    if (two) {
+      if (!down.size) two = false;
+      return;
+    }
+    if (!drag || g.panel) {
+      cancel();
+      return;
+    }
+    const d = drag,
+      x = e.clientX,
+      y = e.clientY;
+    drag = undefined;
+    const simple = Math.hypot(x - d.x, y - d.y) < 6;
+    const aim = (g.pointer = view.pick(x, y));
+    const gate =
+      simple && (d.mode === 'box' || d.mode === 'touch') && d.unit < 0 && !d.shift && !enemy(x, y)
+        ? gateAt(x, y)
+        : undefined;
+    const post =
+      simple && (d.mode === 'box' || d.mode === 'touch' || d.mode === 'soldier') && !d.shift && !g.watch
+        ? closestBuilding(g.c, aim)
+        : undefined;
+    if (post && isPost(post)) {
+      if (d.unit >= 0) select([d.unit]);
+      g.post = post;
+      render();
+      return;
+    }
+    if (d.mode === 'turn') {
+      if (!displaced && simple) resetAngle();
+    } else if (gate) g.b.toggleGate(gate);
+    else if (d.mode === 'work') {
+      if (simple) g.placing = undefined;
+      action(e.button === 2 ? (g.defences ? 'defences' : 'build') : 'place');
+      g.placing = undefined;
+    } else if (simple && (d.mode === 'soldier' || d.mode === 'box')) {
+      if (d.unit >= 0) {
+        const same = g.c.companies[d.unit].arm;
+        if (e.metaKey || e.ctrlKey)
+          select(
+            g.b.squads.filter((s) => g.c.companies[s.id].arm === same && s.men.length).map((s) => s.id),
+            d.shift,
+          );
+        else {
+          select([d.unit], d.shift);
+        }
+      } else if (!d.shift) select([]);
+    } else if (d.mode === 'box' && !simple) {
+      const ids = g.b.squads
+        .filter((s) =>
+          s.men.some((m) => {
+            const p = view.screen(m.x, m.z, 1 + (m.lift ?? 0));
+            return (
+              p.x >= Math.min(x, d.x) &&
+              p.x <= Math.max(x, d.x) &&
+              p.y >= Math.min(y, d.y) &&
+              p.y <= Math.max(y, d.y)
+            );
+          }),
+        )
+        .map((s) => s.id);
+      select(ids, d.shift);
+    } else if (d.mode === 'order' || d.mode === 'soldier' || (d.mode === 'touch' && simple)) {
+      const begin = d.origin;
+      const draw = d.mode === 'order' && !simple;
+      issue(
+        draw ? begin : aim,
+        d.shift,
+        draw ? aim : undefined,
+        simple ? (d.mark && d.mark.health > 0 ? d.mark : enemy(x, y)) : undefined,
+      );
+    }
+    g.preview = [];
+    g.marquee = undefined;
+  });
+  canvas.addEventListener('pointerleave', () => {
+    g.hover = -1;
+    g.pointer = undefined;
+    g.hoverMan = undefined;
+    g.hoverEnemy = g.hoverGate = undefined;
+    cursor = undefined;
+  });
+  canvas.addEventListener('pointercancel', cancel);
+  return (dt: number) => {
+    const key = (...names: string[]) => Number(names.some((k) => keys.has(k)));
+    const d = dt * view.w * 0.55;
+    const dx = key('d', 'arrowright') - key('a', 'arrowleft');
+    const dy = key('s', 'arrowdown') - key('w', 'arrowup');
+    if (dx || dy) pan(dx * d, dy * d);
+    if (cursor && !drag && g.prefs.edge && !g.tactical && document.hasFocus()) {
+      const edge = (v: number, span: number) =>
+        clamp(Math.min(0, v - 16) / 16 + Math.max(0, v - span + 16) / 16, -1, 1);
+      const side = edge(cursor.x, view.w),
+        top = edge(cursor.y, view.h);
+      if (side || top) pan(side * d, top * d);
+    }
+    if (cursor && !drag) {
+      g.pointer = view.pick(cursor.x, cursor.y);
+      updateHover(cursor.x, cursor.y);
+    }
+    const rot = g.tool ? 0 : key('e') - key('q'),
+      tilt = key('z') - key('y');
+    if (rot || tilt) {
+      returnAngle = undefined;
+      view.orbit(rot * dt * 1.25, tilt * dt);
+    }
+    if (returnAngle) {
+      const a = returnAngle;
+      a.t = Math.min(1, a.t + dt / 0.42);
+      const t = a.t * a.t * (3 - 2 * a.t);
+      view.orbit(
+        a.from + a.delta * t - view.yaw,
+        a.pitch + (Math.atan(1 / Math.SQRT2) - a.pitch) * t - view.pitch,
+      );
+      if (a.t === 1) returnAngle = undefined;
+    }
+    skillHover();
+  };
+}

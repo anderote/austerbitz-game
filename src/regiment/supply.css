@@ -1,0 +1,256 @@
+.stock-book {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.stock-row {
+  display: grid;
+  grid-template-columns: minmax(0, 32%) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #ac8a59a1;
+}
+.stock-row:last-child {
+  border-bottom: none;
+}
+.kit-now,
+.kit-gain {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-width: 0;
+}
+.kit-now > div,
+.kit-gain > div {
+  min-width: 0;
+}
+.gear-art {
+  image-rendering: pixelated;
+  width: 62px;
+  height: auto;
+  display: block;
+  flex: none;
+  filter: drop-shadow(0 2px 0 #180c1550);
+}
+.kit-now .gear-art {
+  background: #1b2c3a;
+  border: 2px solid #a87f41;
+  box-shadow: 0 0 0 1px #352518;
+  padding: 1px;
+}
+.kit-now small,
+.kit-path,
+.kit-gain strong,
+.paper .stock-row button.minor {
+  font: 700 16px/1 var(--pixels);
+  letter-spacing: 0.01em;
+}
+.kit-now small {
+  text-transform: uppercase;
+  font-size: 15px;
+  color: #80552a;
+}
+.paper .kit-now h3 {
+  font:
+    700 18px/1.03 Marche,
+    sans-serif;
+  margin: 2px 0 0;
+  color: #17243a;
+  overflow-wrap: normal;
+}
+.kit-gain strong {
+  color: #743324;
+  font-size: 19px;
+}
+.kit-gain .gear-art {
+  width: 45px;
+}
+.paper .kit-gain p {
+  font:
+    400 16px/1.08 Marche,
+    sans-serif;
+  margin: 1px 0 0;
+  max-width: 37ch;
+}
+.paper .stock-row button.minor {
+  padding: 6px 10px;
+  min-width: 96px;
+  white-space: nowrap;
+  justify-content: center;
+}
+.kit-path {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1/-1;
+  gap: 4px;
+  align-items: stretch;
+}
+.stock-step {
+  display: flex;
+  gap: 3px;
+  padding: 2px 4px;
+  min-height: 23px;
+  align-items: center;
+  color: #5c4935;
+  background: #8e704313;
+  border: 1px solid #92724051;
+}
+.stock-step small {
+  font: 600 13px/1 var(--sans);
+  overflow-wrap: normal;
+  white-space: normal;
+}
+.paper .stock-step.owned small {
+  color: inherit;
+  letter-spacing: 0.02em;
+}
+.paper .stock-step.wearing small {
+  color: #fff4bc;
+}
+.stock-step.owned {
+  background: #3764431c;
+  color: #214936;
+}
+.stock-step.wearing {
+  background: #264f40;
+  border-color: #183d29;
+  color: #ffefa3;
+}
+.stock-step .gear-art {
+  width: 21px;
+}
+.stock-step:hover {
+  outline: 1px solid #705329;
+}
+@media (max-width: 860px) {
+  .kit-now .gear-art {
+    width: 49px;
+  }
+  .kit-gain .gear-art {
+    width: 35px;
+  }
+  .stock-step small {
+    font-size: 12px;
+  }
+  .stock-row {
+    column-gap: 8px;
+  }
+}
+@media (max-width: 700px) {
+  .stock-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .kit-now {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .kit-gain {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .stock-row > button {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .kit-now .gear-art,
+  .kit-gain .gear-art {
+    width: 45px;
+  }
+  .paper .stock-row button.minor {
+    font-size: 16px;
+    min-width: 82px;
+    padding: 5px 4px;
+  }
+  .stock-step small {
+    display: none;
+  }
+  .stock-step {
+    justify-content: center;
+  }
+  .stock-step .gear-art {
+    width: 28px;
+  }
+  .kit-path {
+    gap: 3px;
+  }
+  .paper .kit-now h3 {
+    font-size: 17px;
+  }
+}
+
+.kit-batch {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(114px, 1fr));
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0 8px;
+}
+
+.paper button.kit-unit {
+  font: 600 15px/1 var(--sans);
+  min-height: 29px;
+  padding: 4px 7px;
+  flex: 1 0 auto;
+  text-transform: none;
+  gap: 4px;
+}
+.paper button.kit-unit[aria-pressed='true'] {
+  background: #264f40;
+  color: #fff4c6;
+  border-color: #19382c;
+}
+.kit-unit svg {
+  width: 14px;
+  height: 14px;
+}
+.paper .kit-path button.stock-step {
+  min-height: 25px;
+  padding: 2px 4px;
+  background: #fff6e0;
+  border: 1px solid #a47c4f;
+  box-shadow: none;
+  text-transform: none;
+  gap: 3px;
+}
+.paper .kit-path button.stock-step.wearing {
+  background: #533328;
+  box-shadow: inset 0 0 0 1px #efc17a;
+}
+.paper .kit-path button.stock-step:hover {
+  outline: 2px solid #a76719;
+}
+.paper .kit-path button.stock-step small {
+  letter-spacing: 0.02em;
+}
+.kit-total {
+  display: grid;
+  text-align: center;
+  min-width: 119px;
+  gap: 2px;
+}
+.paper .kit-total small {
+  font: 600 14px/1 var(--sans);
+  letter-spacing: 0.02em;
+  color: #8f3224;
+}
+@media (max-width: 700px) {
+  .kit-batch {
+    grid-template-columns: repeat(auto-fit, minmax(42px, 1fr));
+  }
+  .kit-total {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 100px;
+  }
+  .paper button.kit-unit span {
+    display: none;
+  }
+  .paper .kit-batch button.kit-unit {
+    min-height: 33px;
+    padding: 4px;
+  }
+  .paper .kit-path button.stock-step {
+    min-height: 35px;
+  }
+}

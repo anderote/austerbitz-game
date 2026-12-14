@@ -1,0 +1,188 @@
+.honour-guard {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  grid-template-columns: minmax(74px, 18%) 1fr auto;
+  background: #e4cb9f;
+  color: #3a231d;
+  border: 1px solid #987146;
+  padding: 7px;
+  margin: 6px 0;
+  font: 17px/1.04 var(--pixels);
+}
+.honour-guard > svg {
+  width: 100%;
+  filter: drop-shadow(2px 3px #59321d5c);
+}
+.honour-guard strong {
+  font-size: 22px;
+  color: #551c18;
+}
+.honour-guard p {
+  font: 16px/1.04 var(--pixels);
+  margin: 4px 0;
+}
+.honour-guard small {
+  font: 15px/1 var(--pixels);
+  display: block;
+  text-align: center;
+  margin-top: 4px;
+}
+.honour-steps {
+  display: flex;
+  gap: 3px;
+}
+.honour-steps span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 23px;
+  background: #ccae78;
+  border: 1px solid #99683f;
+  filter: grayscale(0.9);
+  opacity: 0.62;
+}
+.honour-steps .owned {
+  opacity: 1;
+  filter: none;
+  background: #35532b;
+  border-color: #16271a;
+}
+#shade .identity .colour-help {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 17px/1.1 var(--pixels);
+  margin: 6px 0;
+}
+#shade .identity .colour-help .icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+#shade .identity .silk-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  margin-bottom: 4px;
+}
+#shade .identity .silk-tabs button {
+  font: 17px/1 var(--pixels);
+  padding: 3px;
+  min-height: 28px;
+}
+.colour-list {
+  border: 1px solid #583826;
+  background: #654832;
+  display: grid;
+  gap: 1px;
+}
+.colour-line {
+  display: grid;
+  grid-template-columns: 24% 22% repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  text-align: center;
+}
+#shade .folio.identity .paper .colour-line button,
+.colour-head > span {
+  display: flex;
+  align-items: center;
+  flex-flow: column;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  min-height: 48px;
+  background: #eac78b;
+  color: #3d2519;
+  font: 17px/1 var(--pixels);
+  padding: 3px 2px;
+  white-space: normal;
+}
+#shade .folio.identity .colour-line :is(small, b) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font: inherit;
+}
+#shade .folio.identity .colour-line small {
+  font-size: 15px;
+}
+#shade .folio.identity .colour-line button.flying:disabled {
+  background: #476544;
+  color: #fff3b6;
+  opacity: 1;
+}
+#shade .folio.identity .colour-line.colour-head button,
+.colour-head > span {
+  background: #91b8d3;
+  color: #1c2b40;
+}
+#shade .folio.identity .colour-line button:enabled:hover {
+  background: #ffde7c;
+}
+#shade .folio.identity .colour-line :is(.small-silk, .pennant) {
+  display: block;
+  width: 36px;
+  height: 22px;
+  filter: drop-shadow(1px 1px #55371250);
+}
+#shade .folio.identity .colour-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.pennon.horse {
+  background:
+    linear-gradient(to bottom, transparent 37%, var(--facing) 37% 64%, transparent 64%), var(--cloth);
+  clip-path: polygon(0 0, 100% 0, 80% 50%, 100% 100%, 0 100%);
+}
+.pennon.gun {
+  width: 42px;
+  background:
+    linear-gradient(90deg, transparent 40%, var(--facing) 40% 60%, transparent 60%),
+    linear-gradient(0deg, transparent 40%, var(--facing) 40% 60%, transparent 60%), var(--cloth);
+}
+.pennon.gun i {
+  border-radius: 50%;
+  background: radial-gradient(var(--centre) 32%, var(--cloth) 32%);
+}
+.pennon.quality-2 {
+  border-color: #ffe299;
+}
+.pennon.quality-3 {
+  border: 3px double #ffdf60;
+  outline: 1px solid #522116;
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .honour-guard {
+    grid-template-columns: 80px 1fr;
+    gap: 4px;
+  }
+  .honour-guard > div:last-child {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  #shade .identity .colour-list {
+    overflow: auto;
+  }
+  .colour-line {
+    min-width: 488px;
+  }
+  .honour-guard strong {
+    font-size: 18px;
+  }
+  #shade .folio.identity .colour-line button,
+  #shade .identity .silk-tabs button {
+    font-size: 14px;
+  }
+}
+
+#shade .folio.identity .paper .colour-line .flying:disabled small,
+#shade .folio.identity .paper .colour-line .flying:disabled b {
+  color: #fff3b6;
+}

@@ -1,0 +1,142 @@
+import { longarm } from './equipment';
+import { Carve, sides } from './carve';
+import { Joint, risen, dressedDead, mounted, gun, carriage, additions, type Figure } from './figures';
+export type Detail = 'near' | 'middle' | 'far';
+
+// The camera is orthographic. Every soldier shares the same pixel density,
+// so one decision is enough for a whole frame, with hysteresis at the seams.
+export function level(last: Detail, pixelsPerUnit: number): Detail {
+  if (pixelsPerUnit > (last === 'near' ? 18 : 21)) return 'near';
+  if (pixelsPerUnit > (last === 'far' ? 10.5 : 9)) return 'middle';
+  return 'far';
+}
+export function reducedFigure(f: Figure, detail: Detail) {
+  const s = new Carve(),
+    small = detail === 'far',
+    dead = risen(f);
+  if (gun(f)) {
+    carriage(s, f === 'rotary', true);
+    return s.geometry();
+  }
+  const horse = mounted(f);
+  const ink = 0x201e23,
+    ivory = 0xfff3d5,
+    scarlet = 0xed4024,
+    blue = 0x162b5a;
+  const face = dead ? 0xb49878 : 0xe2a06d;
+  const ragged = dead && !dressedDead(f);
+  const coat = ragged ? (f === 'widow' ? 0xb39579 : f === 'miller' ? 0x71645a : 0xc1ac8c) : blue;
+  const trim = f === 'light' ? 0x62a13a : scarlet;
+  const breeches = dead ? 0x513f35 : 0xe9dfca;
+  s.tag = Joint.Coat;
+  s.box(0, 1.174, 0, 0.412, 0.615, 0.295, coat);
+  if (!small) {
+    s.box(0, 0.895, 0.08, 0.37, 0.401, 0.186, coat);
+    s.box(0, 1.026, 0, 0.388, 0.072, 0.321, dead ? 0x623b22 : ivory);
+  }
+  if (!ragged) {
+    if (!small)
+      for (const j of sides) {
+        s.box(0.215 * j, 1.392, 0, 0.118, 0.071, 0.192, trim);
+        s.box(0, 1.217, -0.155, 0.061, 0.51, 0.015, ivory, 0.65 * j);
+      }
+    else s.box(0, 1.217, -0.155, 0.16, 0.445, 0.029, ivory, 0.531);
+    s.box(0, 1.214, 0.208, 0.385, 0.327, 0.196, 0x613617);
+    if (!small) s.box(0, 1.411, 0.199, 0.438, 0.131, 0.174, 0xa19986);
+  }
+  s.tag = Joint.Head;
+  s.box(0, 0.118, 0, 0.219, 0.254, 0.225, face);
+  if (ragged) {
+    s.box(0, 0.198, 0.058, 0.234, 0.139, 0.211, f === 'widow' ? ivory : 0x402820);
+  } else {
+    s.box(0, 0.279, -0.009, 0.292, f === 'guard' ? 0.463 : 0.283, 0.307, ink);
+    s.box(-0.082, f === 'guard' ? 0.521 : 0.465, -0.129, 0.098, 0.171, 0.092, trim);
+    if (!small) {
+      s.box(0, 0.167, -0.167, 0.278, 0.034, 0.094, ink);
+      s.box(0, 0.252, -0.161, 0.09, 0.09, 0.024, 0xfcc349, 0.77);
+    }
+  }
+  for (let i = 0; i < 2; i++) {
+    if (f !== 'widow') {
+      s.tag = Joint.LeftThigh + i;
+      s.box(0, 0.48, 0, 0.17, 1.16, 0.197, breeches);
+    }
+    s.tag = Joint.LeftShin + i;
+    s.box(0, 0.446, 0, 0.14, 1.142, 0.174, dead ? breeches : ink);
+    if (!small) {
+      s.tag = Joint.LeftFoot + i;
+      s.box(0, -0.019, -0.06, 0.142, 0.139, 0.273, ink);
+    }
+    s.tag = Joint.LeftSleeve + i;
+    s.box(0, 0.431, 0, 0.145, 1.195, 0.151, coat);
+    s.tag = Joint.LeftCuff + i;
+    s.box(0, 0.472, 0, 0.114, 1.114, 0.122, dead ? face : coat);
+    if (!small && !dead) {
+      s.box(0, 0.773, 0, 0.121, 0.29, 0.132, trim);
+      s.tag = Joint.LeftHand + i;
+      s.box(0, 0, 0, 0.107, 0.103, 0.104, face);
+    }
+  }
+  if (horse) {
+    s.tag = Joint.Root;
+    s.box(0, 1.18, 0.01, 0.665, 0.671, 1.658, 0x75452a);
+    s.box(0, 1.319, 0.08, 0.757, 0.431, 0.842, blue);
+    s.box(0, 1.114, 0.08, 0.78, 0.079, 0.84, 0xf9bc46);
+    s.tag = Joint.Neck;
+    s.beam(0, 1.214, -0.526, 0, 2.002, -0.892, 0.453, 0x89462a, 0.42);
+    s.beam(0, 2.023, -0.9, 0, 1.703, -1.329, 0.294, 0x925938, 0.269);
+    s.beam(0, 2.085, -0.749, 0, 1.486, -0.21, 0.233, ink);
+    s.tag = Joint.Tail;
+    s.beam(0, 1.45, 0.788, 0, 0.43, 1.038, 0.174, ink);
+    for (let i = 0; i < 4; i++) {
+      const x = i < 2 ? -0.21 : 0.21,
+        z = i % 2 ? 0.537 : -0.537;
+      s.tag = Joint.NearFore + i;
+      s.box(x, 0.94, z * 1.11, 0.21, 0.654, 0.251, 0x734025);
+      s.tag = Joint.NearForeShin + i;
+      s.box(x, 0.371, z * 1.14, 0.115, 0.558, 0.145, 0x513329);
+      s.box(x, 0.088, z * 1.08, 0.146, 0.139, 0.21, ink);
+    }
+    if (f === 'cuirassier' || f === 'revenant') {
+      s.tag = Joint.Coat;
+      s.box(0, 1.244, -0.053, 0.386, 0.394, 0.312, 0xa5abb6);
+      s.tag = Joint.Head;
+      s.box(0, 0.248, 0, 0.331, 0.211, 0.312, 0xf6b94c);
+      s.box(0, 0.421, 0, 0.129, 0.19, 0.44, 0xed4024);
+    }
+    if (!dead) {
+      s.tag = Joint.LeftHand;
+      s.beam(0, 0, 0, 0, 0.97, -0.24, 0.044, 0xd2dae6);
+    }
+  } else if (f === 'widow') {
+    s.tag = Joint.Coat;
+    s.profile(
+      0x634943,
+      [
+        [0.222, 0.331, 0.334, 0.074],
+        [0.974, 0.205, 0.191],
+      ],
+      6,
+    );
+  } else if (f === 'fanion') {
+    s.tag = Joint.Prop;
+    s.box(0, 0.478, 0, 0.056, 2.914, 0.052, 0x442a1c);
+    s.tag = Joint.Cloth;
+    s.box(0.373, 1.597, 0, 0.744, 0.61, 0.022, scarlet);
+  } else if (f === 'colour') {
+    s.tag = Joint.Prop;
+    s.box(0, 0.697, 0, 0.065, 3.367, 0.067, 0x442a1c);
+    s.box(0, 2.531, 0, 0.208, 0.173, 0.145, 0xffc54a);
+    s.tag = Joint.Cloth;
+    for (let i = 0; i < 9; i++)
+      s.box(i * 0.183 + 0.093, 1.756, 0, 0.185, 1.18, 0.037, i < 3 ? 0x1e4e9c : i < 6 ? ivory : 0xd42e24);
+  } else if (f === 'drum') {
+    s.tag = Joint.Prop;
+    s.box(0, 0, 0, 0.41, 0.402, 0.41, 0xd38623);
+  } else if (f === 'fallen') {
+    s.tag = Joint.Prop;
+    s.box(0, 0.201, 0, 0.071, 1.14, 0.072, 0x51301b);
+  } else if (!ragged) longarm(s, detail);
+  if (!small) additions(s, f, true);
+  return s.geometry();
+}

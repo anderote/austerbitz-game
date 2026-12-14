@@ -1,0 +1,107 @@
+#shade .folio .review-books {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  background: #51687a;
+  border-top: 1px solid #27343f;
+  border-bottom: 1px solid #241f19;
+}
+#shade .folio .review-books button {
+  display: flex;
+  flex-flow: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 41px;
+  font: 700 15px/1 var(--pixels);
+  gap: 3px;
+  color: #18252e;
+  background: #a5c2da;
+  padding: 3px 0;
+  white-space: nowrap;
+  min-width: 0;
+  border: 1px solid #26211a;
+  box-shadow:
+    inset 1px 1px #eef8ff,
+    inset -1px -1px #5c6e83;
+}
+#shade .folio .review-books button.current {
+  color: #421e11;
+  background: #f6c56a;
+  box-shadow:
+    inset 2px 2px #8f6029,
+    inset -1px -1px #fff3b6;
+}
+#shade .folio .review-books button:is(:hover, :focus-visible) {
+  background: #ffe08e;
+  color: #432515;
+}
+#shade .folio .review-books button .icon {
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 645px) {
+  #shade .folio .review-books {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #shade .folio .review-books button {
+    flex-flow: row;
+    font-size: 14px;
+    gap: 2px;
+    min-height: 27px;
+  }
+  #shade .folio .review-books button .icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+@media (max-width: 368px), (max-height: 510px) {
+  #shade .folio .review-books button .icon {
+    display: none;
+  }
+  #shade .folio .review-books button {
+    min-height: 23px;
+    font-size: 14px;
+  }
+}
+
+#shade .folio.person .person-back,
+#hud #watch .watch-return {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 5px 9px;
+  min-height: 29px;
+  flex: none;
+  white-space: nowrap;
+  background: #ffce75;
+  color: #41271b;
+  border: 1px solid #563522;
+  box-shadow:
+    inset 1px 1px #ffefb2,
+    inset -1px -1px #ac6a37;
+  font: 700 16px/1 var(--pixels);
+}
+#shade .folio.person .person-back small {
+  margin-left: auto;
+  color: #6d4327;
+}
+#shade .folio.person .person-back:hover,
+#hud #watch .watch-return:hover {
+  background: #ffe99c;
+}
+#hud #watch:has(.watch-return) {
+  display: flex;
+  gap: 2px;
+}
+#hud #watch .watch-return {
+  justify-content: center;
+  padding: 4px 7px;
+}
+@media (max-width: 670px) {
+  #hud #watch:has(.watch-return) {
+    flex-direction: column;
+  }
+}

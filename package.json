@@ -1,0 +1,32 @@
+{
+  "name": "austerbitz-game",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "homepage": "https://www.deep-tech-week.com/games/austerbitz",
+  "scripts": {
+    "dev": "vite --open /regiment.html",
+    "check": "tsc --noEmit",
+    "build": "npm run check && node scripts/pack-regiment.mjs && npm run build:regiment:atlas",
+    "test": "vitest run src/regiment",
+    "build:regiment:atlas": "node docs/regiment/build.mjs",
+    "test:atlas": "node docs/regiment/verify.mjs",
+    "test:browser": "node scripts/play-regiment.mjs"
+  },
+  "dependencies": {
+    "@fontsource/jersey-10": "^5.3.1",
+    "fflate": "0.8.4",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.0",
+    "@types/three": "0.180.0",
+    "jsdom": "^29.1.0",
+    "playwright": "1.62.1",
+    "pngjs": "^7.0.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.4.0",
+    "vite": "^5.2.0",
+    "vitest": "^1.5.0"
+  }
+}

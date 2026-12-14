@@ -1,0 +1,167 @@
+.bandstand {
+  background: #19283a;
+  color: #f6e8c8;
+  padding: 13px;
+  margin: 0 0 8px;
+  border: 2px solid #6e4f2b;
+  box-shadow: inset 0 0 0 1px #d0ae68;
+}
+.bandstand header,
+.bandstand label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bandstand header > div,
+.bandstand input {
+  flex: 1;
+  min-width: 0;
+}
+.bandstand header > svg {
+  width: 40px;
+  height: 40px;
+  color: #f7c36a;
+}
+.bandstand strong {
+  font: 700 24px/1 var(--pixels);
+  display: block;
+}
+.bandstand small,
+.bandstand label {
+  font: 600 15px/1.12 var(--sans);
+  display: block;
+  color: #f0c789;
+}
+.bandstand label {
+  display: flex;
+  padding: 7px 0;
+}
+.bandstand input {
+  accent-color: #efb552;
+  cursor: pointer;
+}
+.bandstand output {
+  min-width: 40px;
+  text-align: right;
+}
+.score-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+#shade .bandstand .score-list button.piece {
+  white-space: normal;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 7px;
+  font: 700 18px/1.03 var(--pixels);
+  color: #fff1cf;
+  text-transform: none;
+  letter-spacing: normal;
+  background: #243950;
+  border: 1px solid #506074;
+  box-shadow:
+    inset 0 2px 0 #ffffff14,
+    inset 0 -2px 0 #050e1961;
+  padding: 8px 7px;
+  align-items: center;
+  justify-content: stretch;
+}
+#shade .bandstand .score-list button.piece:is(:hover, [aria-pressed='true']) {
+  background: #493729;
+  border-color: #e4b55e;
+  color: #fff8e1;
+}
+#shade .bandstand .score-list button.piece small {
+  color: #d7dee5;
+  font: 600 14px/1.04 var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+  margin-top: 3px;
+}
+#shade .bandstand .score-list button.piece span,
+#shade .bandstand .score-list button.piece time {
+  font: 700 16px/1 var(--pixels);
+  color: #ffdb91;
+  text-align: center;
+}
+@media (max-width: 695px) {
+  .score-list {
+    grid-template-columns: 1fr;
+  }
+  #shade .bandstand .score-list button.piece {
+    padding: 5px;
+  }
+}
+
+@media (max-width: 500px) {
+  .bandstand {
+    padding: 8px;
+  }
+  .bandstand header > svg {
+    display: none;
+  }
+  .bandstand strong {
+    font-size: 22px;
+  }
+  #shade .bandstand .score-list button.piece {
+    font-size: 19px;
+  }
+}
+.record-source,
+.record-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 4px 0 7px;
+}
+.record-source button {
+  flex: 1;
+}
+.record-controls input {
+  flex: 1;
+  min-width: 40px;
+}
+.record-controls time {
+  color: #ffda86;
+  min-width: 39px;
+  font: 700 17px var(--pixels);
+}
+#shade .bandstand .active {
+  background: #ffce68;
+  color: #1b252d;
+}
+#shade .bandstand #record-list {
+  max-height: min(39vh, 370px);
+  overflow-y: auto;
+  padding-right: 2px;
+  overscroll-behavior: contain;
+}
+#shade #record-list .piece {
+  min-height: 43px;
+  font: 700 16px/1.08 var(--pixels);
+  grid-template-columns: 21px minmax(0, 1fr) 35px;
+  gap: 4px;
+}
+#shade #record-list .piece[aria-pressed='true'] {
+  box-shadow: inset 3px 0 #ffd773;
+  background: #60402a;
+}
+#shade .bandstand .record-controls button {
+  min-width: 27px;
+  padding: 4px;
+}
+@media (max-width: 540px) {
+  #shade .bandstand :is(.record-controls, .record-source) button {
+    font-size: 14px;
+    line-height: 1;
+  }
+  #shade .bandstand .record-source button {
+    white-space: normal;
+    padding: 4px;
+  }
+  #shade .bandstand .record-controls button:last-child svg {
+    display: none;
+  }
+}

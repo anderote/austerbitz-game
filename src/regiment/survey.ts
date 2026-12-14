@@ -1,0 +1,253 @@
+import { assignment } from './objectives';
+import { fieldParty } from './field-party';
+import { paris } from './career';
+import { continental, itinerary } from './itinerary';
+import { pitch, siteAt } from './rear';
+import { stations } from './baggage';
+import {
+  arena,
+  formationPitch,
+  SPACING,
+  LINE_GAP,
+  bankWidth,
+  brook,
+  dist2,
+  fieldIndex,
+  wingPosts,
+  fronts,
+  ground,
+  heights,
+  onBridge,
+  onLake,
+  pace,
+  ranks,
+  type Point,
+  type battlePlan,
+} from './world';
+import { offLimits } from './deployment';
+import { country, obstruction, type Feature } from './geography';
+import { available, arms, fortifications, oldForts, type Campaign } from './regiment';
+import { scene, grandOffset } from './road';
+import { historicalOrders, stationNames } from './orders-book';
+import { russianStart } from './career';
+import { Navigation } from './navigation';
+import { applyPosting, orderSites } from './order-sites';
+import { wingRank, wingSize, wingStation } from './wings';
+import { touches } from './engineering';
+import { medicalTent } from './camp';
+import { battery, mounted } from './units';
+
+// The chart shows the opening positions. Planning a future battle must never
+// move the player's companies or create a second playable campaign.
+export type Survey = ReturnType<typeof surveyOf>;
+export type SurveyMark = Point & { name: string; detail: string; kind: 'orders' | 'outpost' | 'ward' };
+export function surveyOf(c: Campaign, day: number, plan: ReturnType<typeof battlePlan>) {
+  return plot(
+    fieldIndex(c, day),
+    c.route?.grand ? itinerary(c).dispatchAt(day).mapId + 1 : russianStart + day,
+    day,
+    c.night === day ? c : undefined,
+    plan,
+  );
+}
+
+// The offline atlas knows a field's ground and the advertised wave directions.
+// It has no regiment or difficulty from which to infer enemy numbers.
+export const atlasSurvey = (day: number, restored = false) => {
+  const id = restored && day === continental.grandLength ? paris.id : continental.dispatchAt(day).mapId;
+  return plot(grandOffset + id, id + 1, day);
+};
+function plot(map: number, number: number, day: number, c?: Campaign, plan?: ReturnType<typeof battlePlan>) {
+  const stage = scene(map),
+    bounds = arena(map);
+  const current = !!c;
+  const works = c ? c.works.filter((w) => w.life > 0) : oldForts(map);
+  const script = historicalOrders[number - 1];
+  const site = orderSites(map, number, new Navigation(works, map), script);
+  const posting = current && script.posts?.[c.route?.posting ?? 0] ? (c.route?.posting ?? 0) : 0;
+  applyPosting(site, number, script, posting);
+  const posts: SurveyMark[] = [];
+  const first = script.path[0];
+  for (const key of first.at) {
+    posts.push({
+      ...site[key],
+      kind: 'orders',
+      name: key === 'seat' && script.posts ? script.posts[posting][1] : stationNames[key],
+      detail: first.name,
+    });
+  }
+  if (first.action === 'escort') {
+    if (first.via)
+      posts.push({
+        ...site[first.via],
+        kind: 'orders',
+        name: 'Cover ' + stationNames[first.via].toLowerCase(),
+        detail: first.name,
+      });
+    if (first.to) posts.push({ ...site[first.to], kind: 'orders', name: 'Exit', detail: first.name });
+  }
+  const [x, z, name] = stage.dispatch,
+    ward = medicalTent(map);
+  const task = map >= grandOffset && stage.field ? assignment(stage.field) : 'hold';
+  if (task !== 'colours' && task !== 'forage')
+    posts.push({
+      x,
+      z,
+      kind: 'outpost',
+      name: { signal: 'First signal', escort: 'Rendezvous', hold: 'Outpost', screen: 'Perimeter' }[task],
+      detail: name,
+    });
+  posts.push({ x: ward.x, z: ward.z, kind: 'ward', name: 'Hospital', detail: 'Behind the line' });
+  const wings = (plan?.wings ?? wingPosts(map)).map((x, i) => ({
+    ...wingStation(x),
+    name: wingRank(map, i) + 'e de ligne',
+    count: wingSize,
+  }));
+  const party = current ? fieldParty(c) : undefined;
+  const companies = current
+    ? c.companies.flatMap((co, i) => {
+        if (party && !party.ids.includes(i)) return [];
+        const count = available(c, i).length;
+        const k = formationPitch(co.order);
+        const w = Math.max(1.5, Math.min(count, co.order.files) * SPACING * k),
+          d = Math.max(1.45, Math.ceil(count / co.order.files) * LINE_GAP * k);
+        return count
+          ? [
+              {
+                ...co.order,
+                w,
+                d,
+                count,
+                code: ranks[i],
+                name: co.name,
+                arm: arms[co.arm].name,
+                horse: mounted(co.arm),
+                gun: battery(co.arm),
+              },
+            ]
+          : [];
+      })
+    : [];
+  const sides = plan?.fronts ?? stage.columns.map(([, side]) => side);
+  const approaches = fronts.map((name, i) => ({
+    name,
+    waves: sides.flatMap((f, j) => (f === i ? [j + 1] : [])),
+    total: plan?.waveCounts.reduce((a, n, j) => a + (sides[j] === i ? n : 0), 0) ?? 0,
+  }));
+  return {
+    map,
+    number, // Stable dispatch number used by terrain, dates and mission scripts.
+    page: map < grandOffset ? continental.firstRussian + day - 1 : day,
+    day,
+    stage,
+    bounds,
+    current,
+    base: current ? pitch(c, map) : [],
+    works,
+    companies,
+    approaches,
+    posts,
+    wings,
+    land: country(map),
+    weather: plan?.weather ?? stage.weather,
+  };
+}
+
+// Keep the actual scale in both axes. Rotate the few deep passes and defiles
+// east-down on the sheet, including the compass, clicks and keyboard movement.
+export function sheetFor(map: number) {
+  const { left, right, front, rear } = arena(map);
+  const width = right - left,
+    depth = rear + 8 - front,
+    turn = depth > width;
+  const x0 = 26,
+    y0 = 80,
+    w = 1148,
+    scale = w / Math.max(width, depth),
+    h = scale * Math.min(width, depth);
+  const toPaper = ({ x, z }: Point) =>
+    turn
+      ? { x: x0 + w - (z - front) * scale, y: y0 + (x - left) * scale }
+      : { x: x0 + (x - left) * scale, y: y0 + (z - front) * scale };
+  function toGround(x: number, y: number) {
+    if (x < x0 || x > x0 + w || y < y0 || y > y0 + h) return;
+    return turn
+      ? { x: left + (y - y0) / scale, z: front + (x0 + w - x) / scale }
+      : { x: left + (x - x0) / scale, z: front + (y - y0) / scale };
+  }
+  return { x0, y0, w, h, scale, turn, toPaper, toGround, width: 1200, height: Math.ceil(y0 + h + 65) };
+}
+const terrainNames: Record<Feature['kind'], string> = {
+  house: 'House',
+  quarry: 'Quarry',
+  ruin: 'Ruins',
+  grove: 'Woods',
+  fort: 'Fort',
+  wall: 'Wall',
+  pyramid: 'Pyramid',
+  mill: 'Mill',
+};
+export function surveyPoint(s: Survey, p: Point) {
+  const { map, bounds } = s,
+    { x, z } = p;
+  const base = siteAt(s.base, p);
+  const work = s.works.find((w) => touches(w, p));
+  const post = s.posts.find((m) => dist2(m, p) < 3.1 ** 2);
+  const company = s.companies.find((co) => {
+    const dx = x - co.x,
+      dz = z - co.z,
+      c = Math.cos(co.angle),
+      a = Math.sin(co.angle);
+    return (
+      Math.abs(dx * c + dz * a) < Math.max(1, co.w * 0.5) &&
+      Math.abs(dz * c - dx * a) < Math.max(1, co.d * 0.5)
+    );
+  });
+  const ally = s.wings.find((q) => Math.abs(q.x - x) < 11.7 && Math.abs(q.z - z) < 3.4);
+  const movement = pace(x, z, map),
+    feature = obstruction(x, z, map),
+    high = heights(p, map);
+  const deck = onBridge(x, map) && Math.abs(z - brook(x, map)) < bankWidth[map] + 1;
+  const rear = z > bounds.rear;
+  const land = base
+    ? stations[base.id]
+    : work
+      ? fortifications[work.kind].name
+      : feature
+        ? terrainNames[feature.kind]
+        : rear
+          ? 'Camp'
+          : deck
+            ? 'Bridge'
+            : onLake(x, z, map)
+              ? 'Ice'
+              : movement === 0
+                ? 'River'
+                : movement === 1.22
+                  ? 'Road'
+                  : movement === 0.63
+                    ? 'Woods'
+                    : movement === 0.84
+                      ? 'Cropland'
+                      : movement < 1
+                        ? 'Riverbank'
+                        : 'Open ground';
+  const title =
+    post?.name ?? (company ? company.code + ' · ' + company.name : (ally?.name ?? high?.name ?? land));
+  const blocked = !!feature || movement === 0;
+  const sector = rear ? 'Rear area' : offLimits(map, false, p) ? 'Beyond deployment' : 'Deployment zone';
+  const detail =
+    post?.detail ??
+    (base
+      ? 'Rank ' + base.rank + ' · ' + Math.round((base.life * 100) / base.max) + '% intact'
+      : undefined) ??
+    (company
+      ? company.arm + ' · ' + company.count + ' fit'
+      : ally
+        ? 'Allied regiment · ' + ally.count + ' fit'
+        : sector);
+  const h = ground(x, z, map);
+  const speed = blocked ? 'Impassable' : rear ? 'Camp' : Math.round(movement * 100) + '% pace';
+  const measure = [title !== land ? land : '', h.toFixed(1) + ' m', speed].filter(Boolean).join(' · ');
+  return { title, detail, measure, sector, land, h, movement, blocked };
+}

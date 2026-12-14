@@ -1,0 +1,338 @@
+import type { IceHole } from './ice';
+import { isPosition } from './defences';
+import { landmarks } from './geography';
+import { arena, clamp, dist2, Point, water } from './world';
+import { corners, fortSize, postWall, local, touches, gateHalfWidth } from './engineering';
+import type { Building } from './regiment';
+
+// A large deployment can contain thousands of slots. Index them by
+// two-metre squares, but test the original distance and keep exact points,
+// including deck height and facing. No permanent grid per formation.
+const slotKey = (x: number, z: number) => z * 1024 + x;
+const clearance = Math.sqrt(0.52);
+export class Reservations {
+  private readonly cells = new Map<number, Point[]>();
+  push(p: Point) {
+    const key = slotKey(Math.floor(p.x / 2), Math.floor(p.z / 2));
+    const cell = this.cells.get(key);
+    if (cell) cell.push(p);
+    else this.cells.set(key, [p]);
+  }
+  free(p: Point) {
+    const lastX = Math.floor((p.x + clearance) / 2),
+      lastZ = Math.floor((p.z + clearance) / 2);
+    for (let z = Math.floor((p.z - clearance) / 2); z <= lastZ; z++) {
+      for (let x = Math.floor((p.x - clearance) / 2); x <= lastX; x++) {
+        const points = this.cells.get(slotKey(x, z));
+        if (points) for (const q of points) if (dist2(p, q) <= 0.52) return false;
+      }
+    }
+    return true;
+  }
+}
+function vacant(p: Point, reserved?: Point[] | Reservations) {
+  if (!reserved) return true;
+  return reserved instanceof Reservations ? reserved.free(p) : reserved.every((q) => dist2(p, q) > 0.52);
+}
+
+// Half-unit navigation cells leave a little room beyond the deployment
+// rectangle so that the ends of a long fortification can be rounded.
+function gridFor(bounds: ReturnType<typeof arena>) {
+  const ox = (bounds.right + 3) * 2,
+    oz = (-bounds.front + 5) * 2;
+  const cols = ox * 2 + 1,
+    rows = oz + (bounds.rear + 6) * 2 + 1,
+    size = cols * rows;
+  const cell = (x: number, z: number) =>
+    clamp(Math.round(x * 2) + ox, 1, cols - 2) + clamp(Math.round(z * 2) + oz, 1, rows - 2) * cols;
+  const centre = (i: number) => ({ x: ((i % cols) - ox) * 0.5, z: (Math.floor(i / cols) - oz) * 0.5 });
+  const steps = [1, -1, cols, -cols, cols + 1, cols - 1, 1 - cols, -cols - 1];
+
+  return { cols, size, cell, centre, steps };
+}
+export class Navigation {
+  private readonly grid: ReturnType<typeof gridFor>;
+  private blocked: Uint8Array;
+  private passage: Uint8Array;
+  private cost: Float32Array;
+  private prev: Int32Array;
+  private seen: Uint8Array;
+  private heap: number[] = [];
+  private rank: number[] = [];
+  readonly bounds: ReturnType<typeof arena>;
+  constructor(works: Building[], map?: number, holes?: IceHole[]) {
+    const bounds = (this.bounds = arena(map ?? 0));
+    const { cols, size, cell } = (this.grid = gridFor(bounds));
+    this.blocked = new Uint8Array(size);
+    this.passage = new Uint8Array(size);
+    this.cost = new Float32Array(size);
+    this.prev = new Int32Array(size);
+    this.seen = new Uint8Array(size);
+    for (const f of landmarks(map ?? 0)) {
+      for (let x = Math.ceil((f.x - f.w - 0.59) * 2) / 2; x <= f.x + f.w + 0.59; x += 0.5) {
+        for (let z = Math.ceil((f.z - f.d - 0.59) * 2) / 2; z <= f.z + f.d + 0.59; z += 0.5)
+          this.blocked[cell(x, z)] = 1;
+      }
+    }
+    if (map !== undefined)
+      for (let z = -32; z <= -14; z += 0.5)
+        for (let x = bounds.left - 3; x <= bounds.right + 3; x += 0.5)
+          if (water(x, z, map, 0.48)) this.blocked[cell(x, z)] = 1;
+    for (const w of works) {
+      if (w.life <= 0) continue;
+      const points = corners(w);
+      const minX = Math.min(...points.map((p) => p.x)),
+        maxX = Math.max(...points.map((p) => p.x));
+      const minZ = Math.min(...points.map((p) => p.z)),
+        maxZ = Math.max(...points.map((p) => p.z));
+      for (let z = Math.floor(minZ - 1); z <= maxZ + 1; z += 0.5)
+        for (let x = Math.floor(minX - 1); x <= maxX + 1; x += 0.5) {
+          if (!touches(w, { x, z }, 0.62)) continue;
+          if (w.kind === 'gate' && Math.abs(local(w, { x, z }).x) < gateHalfWidth - 0.26) {
+            this.passage[cell(x, z)] = 1;
+            continue;
+          }
+          if (w.kind === 'redoubt') {
+            const q = local(w, { x, z }),
+              f = fortSize(w);
+            if (
+              Math.abs(q.x) < f.x - 0.91 &&
+              q.z > -f.z + 1 &&
+              (q.z < f.z - 0.98 || Math.abs(q.x) < f.gap - 0.4)
+            )
+              continue;
+          } else if (isPosition(w.kind)) {
+            if (!postWall(w, { x, z }, 0.32)) continue;
+          } else if (!touches(w, { x, z }, 0.32)) continue;
+          this.blocked[cell(x, z)] = 1;
+        }
+    }
+    for (let i = 0; i < size; i++)
+      if (i < cols || i >= size - cols || i % cols === 0 || i % cols === cols - 1) this.blocked[i] = 1;
+    if (holes) for (const hole of holes) this.cut(hole);
+  }
+  revision = 0;
+  // Only touch cells around the new opening. Invalidate shared exit
+  // fields immediately but calculate a replacement only when needed.
+  cut({ x, z, radius }: IceHole) {
+    const r = radius + 0.65;
+    for (let u = Math.ceil((x - r) * 2) / 2; u <= x + r; u += 0.5)
+      for (let v = Math.ceil((z - r) * 2) / 2; v <= z + r; v += 0.5)
+        if ((u - x) ** 2 + (v - z) ** 2 <= r * r) this.blocked[this.grid.cell(u, v)] = 1;
+    this.exits.clear();
+    this.revision++;
+  }
+  // Avoid ending a formation inside an existing work. Keep distinct places
+  // for the men whose usual slots are unavailable.
+  solid(p: Point) {
+    return !!this.blocked[this.grid.cell(p.x, p.z)];
+  }
+  space(goal: Point, reserved?: Point[] | Reservations, accepts?: (p: Point) => boolean) {
+    const { cell, cols, centre } = this.grid;
+    const bounds = this.bounds;
+    const id = cell(goal.x, goal.z);
+    if (!this.blocked[id] && !this.passage[id] && vacant(goal, reserved) && (!accepts || accepts(goal)))
+      return goal;
+    for (let r = 1; r < 36; r++) {
+      let best = Infinity,
+        spot: Point | undefined;
+      for (let t = -r; t <= r; t++)
+        for (const d of [r * cols + t, -r * cols + t, r + t * cols, -r + t * cols]) {
+          const i = id + d;
+          if (this.blocked[i] !== 0 || this.passage[i]) continue;
+          const pt = centre(i),
+            dist = dist2(pt, goal);
+          if (
+            pt.x < bounds.left ||
+            pt.x > bounds.right ||
+            pt.z < bounds.front ||
+            pt.z > Math.max(bounds.rear, goal.z)
+          )
+            continue;
+          if (dist < best && dist < (r + 1) ** 2 && vacant(pt, reserved) && (!accepts || accepts(pt))) {
+            best = dist;
+            spot = pt;
+          }
+        }
+      if (spot) return spot;
+    }
+    return goal;
+  }
+  clear(a: Point, b: Point) {
+    const { cell, cols } = this.grid;
+    if (a.x === b.x || a.z === b.z) {
+      const start = cell(a.x, a.z),
+        end = cell(b.x, b.z);
+      if (!this.blocked[start]) {
+        const step = a.x === b.x ? cols : 1;
+        for (let i = Math.min(start, end), last = Math.max(start, end); i <= last; i += step)
+          if (this.blocked[i]) return false;
+        return true;
+      }
+    }
+    const dx = b.x - a.x,
+      dz = b.z - a.z,
+      n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) * 5);
+    for (let i = 1; i <= n; i++) if (this.blocked[cell(a.x + (dx * i) / n, a.z + (dz * i) / n)]) return false;
+    return true;
+  }
+  // A rout can send entire columns towards the same edge on a single tick.
+  // Build one outward path field per side. Rebuilding works replaces Navigation
+  // and therefore invalidates both fields, including newly blocked passages.
+  private exits = new Map<boolean, Int32Array>();
+  private exitsFor(north: boolean) {
+    const { cell, cols, size } = this.grid;
+    const bounds = this.bounds;
+    const next = new Int32Array(size),
+      todo = new Int32Array(size);
+    let at = 0,
+      end = 0;
+    for (let x = bounds.left; x <= bounds.right; x += 0.5) {
+      const id = cell(x, north ? bounds.front - 1 : bounds.rear + 3);
+      if (!this.blocked[id]) {
+        next[id] = id;
+        todo[end++] = id;
+      }
+    }
+    // Straight exits first, so ranks retain their files across open ground.
+    const fan = north ? [cols, 1, -1, -cols] : [-cols, -1, 1, cols];
+    while (at < end) {
+      const id = todo[at++];
+      for (const dir of fan) {
+        const candidate = id + dir;
+        if (next[candidate] || this.blocked[candidate]) continue;
+        next[candidate] = id;
+        todo[end++] = candidate;
+      }
+    }
+    this.exits.set(north, next);
+    return next;
+  }
+  flee(from: Point, north: boolean) {
+    const { cell, centre, steps } = this.grid;
+    const bounds = this.bounds;
+    const edge = { x: from.x, z: north ? bounds.front - 1 : bounds.rear + 3 };
+    if (this.clear(from, edge)) return [edge];
+    const next = this.exits.get(north) ?? this.exitsFor(north);
+    let id = cell(from.x, from.z);
+    // A trooper may have been in contact with the face of an obstruction.
+    if (!next[id]) {
+      const entrance = this.space(from);
+      const open = cell(entrance.x, entrance.z);
+      const start = next[open] ? open : steps.map((d) => id + d).find((j) => next[j]);
+      if (!start) return;
+      id = start;
+    }
+    const turns: Point[] = [];
+    let prev = from,
+      prior = centre(id);
+    // Follow a straight stretch in the exit field once. Its cells are
+    // already known to be open. Only test shortcuts across its corners.
+    while (id !== next[id]) {
+      const direction = next[id] - id;
+      do {
+        id = next[id];
+      } while (next[id] - id === direction);
+      const point = centre(id);
+      if (!this.clear(prev, point)) {
+        if (dist2(prev, prior) > 0.000001) turns.push(prior);
+        prev = prior;
+      }
+      prior = point;
+    }
+    turns.push(prior);
+    return turns;
+  }
+  // Reuse the open stretch through a common bridge or gate for successive
+  // members of a formation, but check the unique first and last legs.
+  formationRoute(from: Point, goal: Point, paths: Point[][]) {
+    if (this.clear(from, goal)) return [];
+    for (const path of paths) {
+      if (!path.length || !this.clear(path[path.length - 1], goal)) continue;
+      for (let k = path.length - 1; k >= 0; k--) if (this.clear(from, path[k])) return path.slice(k);
+    }
+    return this.via(from, goal);
+  }
+  private push(id: number, key: number) {
+    let j = this.heap.length;
+    while (j > 0) {
+      const up = (j - 1) >> 1;
+      if (this.rank[up] <= key) break;
+      this.heap[j] = this.heap[up];
+      this.rank[j] = this.rank[up];
+      j = up;
+    }
+    this.heap[j] = id;
+    this.rank[j] = key;
+  }
+  private pop() {
+    const head = this.heap[0],
+      id = this.heap.pop()!,
+      key = this.rank.pop()!;
+    if (this.heap.length) {
+      let i = 0;
+      while (2 * i + 1 < this.heap.length) {
+        let child = 2 * i + 1;
+        if (this.rank[child + 1] < this.rank[child]) child++;
+        if (this.rank[child] >= key) break;
+        this.heap[i] = this.heap[child];
+        this.rank[i] = this.rank[child];
+        i = child;
+      }
+      this.heap[i] = id;
+      this.rank[i] = key;
+    }
+    return head;
+  }
+  // A* is needed only for obstructed orders. Remove intermediate cells
+  // wherever the next leg can be walked directly.
+  via(from: Point, goal: Point): Point[] | undefined {
+    const { cell, centre, cols, steps } = this.grid;
+    if (this.clear(from, goal)) return [];
+    const start = cell(from.x, from.z),
+      end = cell(goal.x, goal.z);
+    const gx = end % cols,
+      gz = Math.floor(end / cols);
+    this.heap.length = this.rank.length = 0;
+    this.seen.fill(0);
+    this.cost.fill(Infinity);
+    this.cost[start] = 0;
+    this.push(start, 0);
+    while (this.heap.length) {
+      const id = this.pop();
+      if (this.seen[id]) continue;
+      this.seen[id] = 1;
+      if (id === end) {
+        const path = [goal];
+        for (let k = id; k !== start; k = this.prev[k]) path.push(centre(k));
+        const result: Point[] = [];
+        let at = from;
+        for (let k = path.length - 1; k >= 0; ) {
+          let j = k;
+          while (j > 0 && this.clear(at, path[j - 1])) j--;
+          if (j === 0) break;
+          at = path[j];
+          result.push(at);
+          k = j - 1;
+        }
+        return result;
+      }
+      for (let i = 0; i < steps.length; i++) {
+        const d = steps[i],
+          next = id + d;
+        if (this.blocked[next] || this.seen[next]) continue;
+        if (i >= 4) {
+          const v = Math.sign(d) * cols;
+          if (this.blocked[id + v] || this.blocked[id + d - v]) continue;
+        }
+        const score = this.cost[id] + (i < 4 ? 1 : Math.SQRT2);
+        if (score >= this.cost[next] - 0.0001) continue;
+        this.cost[next] = score;
+        this.prev[next] = id;
+        const x = Math.abs((next % cols) - gx),
+          z = Math.abs(Math.floor(next / cols) - gz);
+        this.push(next, score + Math.max(x, z) + 0.4142 * Math.min(x, z));
+      }
+    }
+  }
+}

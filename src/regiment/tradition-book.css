@@ -1,0 +1,321 @@
+#shade .folio.traditions {
+  width: min(850px, 100%);
+}
+#shade .folio.traditions .paper {
+  padding: 8px;
+}
+.academy {
+  container-type: inline-size;
+  color: #1e2733;
+  line-height: 1.05;
+}
+.academy > nav {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+#shade .academy .school-tab {
+  min-width: 0;
+  display: flex;
+  flex-flow: column;
+  gap: 3px;
+  min-height: 60px;
+  padding: 5px 1px;
+  color: #203043;
+  background: #b5c8ce;
+  font-size: clamp(14px, 2.36cqw, 18px);
+  line-height: 1;
+}
+#shade .academy .school-tab.chosen {
+  background: #ffcf6e;
+  box-shadow: var(--pressed);
+  color: #54271b;
+}
+#shade .academy .school-tab.complete {
+  background: #aebb82;
+}
+#shade .academy .school-tab .icon {
+  width: 26px;
+  height: 26px;
+}
+.academy .school-tab small {
+  font: 700 14px/1 var(--pixels);
+}
+.academy .school-tab.ready small span {
+  color: #92531c;
+  text-shadow: 1px 1px #ffef8f;
+}
+.study-heading {
+  margin-top: 7px;
+  padding: 6px 9px;
+  background: #263f54;
+  color: #ffdea1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 18px;
+  box-shadow: var(--raised);
+}
+.study-heading > span {
+  color: #f4e5c5;
+  font-size: 16px;
+}
+.study-chart {
+  display: grid;
+  position: relative;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: 1fr 1fr;
+  gap: 10px 4cqw;
+  align-items: center;
+  padding: 12px 7px;
+  background-color: #cfaf78;
+  box-shadow: var(--pressed);
+  background-image:
+    repeating-linear-gradient(90deg, #5534200a 0 1px, transparent 1px 18px),
+    repeating-linear-gradient(#5534200a 0 1px, transparent 1px 18px);
+}
+.study-chart > svg {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  fill: none;
+  stroke: #846d48;
+  stroke-width: 3;
+  pointer-events: none;
+}
+.study-chart > svg path {
+  vector-effect: non-scaling-stroke;
+}
+.study-chart > svg path.learnt {
+  stroke: #315849;
+  stroke-width: 4;
+}
+#shade .academy .research-node {
+  z-index: 1;
+  padding: 5px 2px;
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: auto 2em auto;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  line-height: 1.03;
+  text-align: center;
+  white-space: normal;
+  font-size: clamp(15px, 2.55cqw, 20px);
+  background: #f6dda5;
+  color: #302523;
+}
+#shade .academy .research-node.available {
+  background: #f8e9bb;
+}
+#shade .academy .research-node.locked {
+  color: #493b2f;
+  background: #c1b597;
+}
+#shade .academy .research-node.locked .study-medal > .icon {
+  filter: grayscale(0.78);
+  opacity: 0.79;
+}
+#shade .academy .research-node.complete {
+  background: #a8be8c;
+}
+#shade .academy .research-node.picked {
+  outline: 3px solid #693514;
+  outline-offset: 1px;
+  background: #ffcf6b;
+  color: #382319;
+}
+#shade .academy .research-node:hover {
+  filter: brightness(1.08);
+}
+.study-chart .leaf-0,
+.study-chart .leaf-5 {
+  grid-row: 1/3;
+}
+.study-chart .leaf-0 {
+  grid-column: 1;
+}
+.study-chart .leaf-1,
+.study-chart .leaf-2 {
+  grid-column: 2;
+}
+.study-chart .leaf-3,
+.study-chart .leaf-4 {
+  grid-column: 3;
+}
+.study-chart .leaf-1,
+.study-chart .leaf-3 {
+  grid-row: 1;
+}
+.study-chart .leaf-2,
+.study-chart .leaf-4 {
+  grid-row: 2;
+}
+.study-chart .leaf-5 {
+  grid-column: 4;
+}
+.study-medal,
+.research-node small,
+.study-inspect strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+#shade .study-medal .icon {
+  height: 28px;
+  width: 28px;
+}
+.study-pips {
+  font: 700 13px/1 var(--pixels);
+  color: #5e543c;
+  white-space: nowrap;
+}
+.study-pips > span {
+  color: #8c3e18;
+  text-shadow: 1px 1px #ffefa1;
+}
+#shade .research-node small {
+  font: 700 16px/1 var(--pixels);
+  min-height: 17px;
+}
+#shade .research-node small .icon {
+  height: 15px;
+  width: 15px;
+}
+.study-inspect {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  background: #ffedc6;
+  padding: 10px;
+  box-shadow: var(--pressed);
+  margin-top: 6px;
+  min-height: 92px;
+}
+.study-inspect strong {
+  justify-content: flex-start;
+  font-size: 20px;
+}
+.study-inspect p {
+  margin: 4px 0;
+  font-size: 17px;
+}
+.study-inspect small {
+  display: block;
+  color: #702f19;
+  font: 700 16px/1.08 var(--pixels);
+}
+.study-plate {
+  background: #31465c;
+  padding: 9px;
+  box-shadow: var(--pressed);
+}
+#shade .study-plate .icon {
+  width: 40px;
+  height: 40px;
+}
+#shade .study-inspect button {
+  min-width: 126px;
+}
+.study-caption {
+  margin: 7px 5px 0;
+  font-size: 15px;
+  color: #553b24;
+}
+@container (max-width:570px) {
+  .academy > nav {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  #shade .academy .school-tab {
+    min-height: 40px;
+    padding: 4px 1px;
+    font-size: 15px;
+  }
+  #shade .academy .school-tab .icon {
+    display: none;
+  }
+  .study-plate {
+    display: none;
+  }
+  .study-inspect {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .study-chart {
+    padding: 10px 5px;
+    gap: 11px 3.2cqw;
+  }
+  #shade .academy .research-node {
+    font-size: 14px;
+    grid-template-rows: auto 3.1em auto;
+    overflow-wrap: anywhere;
+  }
+  #shade .study-medal .icon {
+    height: 21px;
+    width: 21px;
+  }
+  .study-medal {
+    gap: 1px;
+    flex-direction: column;
+  }
+  .study-pips {
+    font-size: 11px;
+  }
+  .study-heading,
+  .study-heading > span {
+    font-size: 14px;
+  }
+  #shade .study-inspect button {
+    min-width: 0;
+    padding-inline: 4px;
+    font-size: 15px;
+  }
+  .study-inspect strong {
+    font-size: 17px;
+  }
+}
+
+#shade .academy .research-node.earned.locked:not(.picked) {
+  background: #b5c69c;
+  color: #293624;
+}
+#shade .academy .research-node.earned .study-medal > .icon {
+  filter: none;
+  opacity: 1;
+}
+#shade .academy .research-node.earned.picked {
+  box-shadow:
+    var(--raised),
+    inset 0 -5px #6a814d;
+}
+.study-intro,
+.regimental-medals {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px;
+  background: #d1b581;
+  box-shadow: var(--pressed);
+}
+.study-intro {
+  margin-top: 10px;
+  font-size: 17px;
+  gap: 12px;
+}
+.regimental-medals {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#shade .academy .service-medal {
+  min-height: 27px;
+  padding: 4px 6px;
+  background: #ffedc6;
+  font-size: 15px;
+  color: #352819;
+}
+#shade .academy .service-medal.chosen {
+  background: #ffcf73;
+}

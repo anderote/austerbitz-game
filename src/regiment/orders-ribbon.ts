@@ -1,0 +1,365 @@
+import { positions } from './imperial-reserve';
+import { passage } from './passage';
+import { originName } from './blight';
+import type { Session } from './state';
+import { el, safe } from './state';
+import { icon } from './insignia';
+import { ranks } from './world';
+
+import './orders-ribbon.css';
+
+const cmd = (action: string, text: string, tip: string, cl = '', disabled = false) =>
+  '<button type="button" data-action="' +
+  action +
+  '" data-tip="' +
+  safe(tip) +
+  '" class="' +
+  cl +
+  '"' +
+  (disabled ? ' disabled' : '') +
+  '>' +
+  text +
+  '</button>';
+let last = '',
+  actor: object | undefined;
+export function orderRibbon(g: Session) {
+  const h = el('dispatch-orders');
+  const o = g.b.orders;
+  h.hidden = !o || g.cinematic || !!g.tool || !!g.panel || g.c.status !== 'camp' || g.tactical;
+  if (!o || h.hidden) return;
+  const guard = o.imperial;
+  const condition = guard?.state;
+  const details = g.showOrders;
+  const field = g.b.command;
+  const request = (!o.decision && field?.request) || undefined;
+  const haunt = g.b.blight,
+    source = o.decision ? undefined : haunt?.signal;
+  const fever = haunt?.unwell.size ?? 0;
+  const info = details ? field?.sign : '';
+  const lines = details && field?.seen ? field.army.situation : '';
+  const available = (g.c.baggage?.supplies ?? 0) >= 5;
+  const canSend = g.selected.length > 0 && !!g.squad.men.length && !g.squad.routing;
+  const sent = request?.sent;
+  const decision = o.decision;
+  const choose = !g.fighting && o.script.posts;
+  const duty = o.step;
+  const crossing = duty?.action === 'cross' ? o.crossing : undefined;
+  const units = o.marks.filter((p) => !p.goal);
+  const detailsFor = units.map((p) => o.detailFor(g.squad, p));
+  const pair = details ? o.pair(g.selected) : undefined;
+  const key = [
+    condition,
+    pair?.map((p) => p.s.id + '-' + p.hold).join(','),
+    ...detailsFor.map((s) => s.id),
+    details,
+    info,
+    lines,
+    details ? g.b.wings.map((w) => w.assignment).join(',') : '',
+    request?.wing.id,
+    source?.number,
+    source?.sent,
+    !!fever,
+    available,
+    sent,
+    canSend,
+    g.id,
+    g.fighting,
+    o.index,
+    o.waiting,
+    o.posting,
+    decision,
+    g.selected.length,
+    o.failed,
+    ...units.map((p) => p.guard + '-' + !!p.enemyHeld + '-' + p.name.split(' · ')[0]),
+  ].join('/');
+  if (key !== last || actor !== o) {
+    last = key;
+    actor = o;
+    h.classList.toggle('detail', details);
+    h.classList.toggle('decision', decision);
+    const panels = o.script.path
+      .map(
+        (s, i) =>
+          '<li class="' +
+          (i < o.index ? 'met' : i === o.index ? 'live' : '') +
+          '"><span>' +
+          (i < o.index ? '✓' : i + 1) +
+          '</span>' +
+          safe(s.name) +
+          '</li>',
+      )
+      .join('');
+    const options = choose
+      ? '<div class="posting">' +
+        choose
+          .map(([, name], i) =>
+            cmd('posting:' + i, safe(name), 'Take this posting', o.posting === i ? 'chosen' : ''),
+          )
+          .join('') +
+        '</div>'
+      : '';
+    const imperial = () => {
+      if (!guard) return '';
+      const r = guard.report;
+      const title = icon('crown') + 'Napoleon · Imperial Guard';
+      const reminder =
+        'Send your ready Guard companies once. Half of the veterans must reach the gold circle. French formations within 29 m rally and recover.';
+      if (r) {
+        return (
+          '<div class="guard-order">' +
+          cmd(
+            'guard-find',
+            icon('crown') +
+              ' ' +
+              positions[r.sector] +
+              ' · ' +
+              (r.rallied !== undefined
+                ? 'Rallied ' + r.rallied
+                : condition === 'lost'
+                  ? 'Guard broken'
+                  : '<b id="vanguard-count"></b> in place'),
+            'Locate the Guard order · ' + r.sent + ' veterans committed',
+          ) +
+          '</div>'
+        );
+      }
+      return (
+        '<div class="guard-order"><strong data-tip="' +
+        reminder +
+        '">' +
+        title +
+        '</strong>' +
+        (!g.fighting
+          ? '<span>One sector rally during battle</span>'
+          : condition === 'absent'
+            ? '<span>Guard unavailable</span>'
+            : '<div class="posting">' +
+              positions
+                .map((name, i) =>
+                  cmd('guard-go:' + i, name, 'Commit the Guard at ' + name + ' · ' + reminder),
+                )
+                .join('') +
+              '</div>') +
+        '</div>'
+      );
+    };
+    const counts = crossing
+      ? '<div class="bridge-counts">' +
+        cmd(
+          'find-order:0',
+          icon('people') + 'Foot <b id="foot-roll"></b>',
+          'West bridge · Get at least ' +
+            passage.foot.toLocaleString('en-US') +
+            ' marchers across. Click to locate the bridge.',
+        ) +
+        cmd(
+          'find-order:1',
+          icon('wagon') + 'Wagons <b id="train-roll"></b>',
+          'East bridge · Bring at least ' +
+            passage.wagons +
+            ' wagons across with the wounded. Click to locate the bridge.',
+        ) +
+        '</div>'
+      : '';
+    const response = decision
+      ? '<div class="reply">' +
+        (duty?.action === 'bell'
+          ? cmd('agree', 'Ring the bell', 'Sound the final signal', 'chosen')
+          : cmd('agree', 'Accept truce', 'Surviving opponents can join your allies.', 'chosen') +
+            cmd('decline', 'Refuse · +8%', 'Keep the escorts with the convoy. Recover up to 8% integrity.')) +
+        '</div>'
+      : '';
+    const links = units
+      .map(
+        (p, i) =>
+          '<div class="duty-line">' +
+          cmd(
+            'find-order:' + i,
+            '<span>' + String.fromCharCode(65 + i) + '</span>' + safe(p.name.split(' · ')[0]),
+            p.enemyHeld
+              ? 'Clear the enemy, then keep your company in the ring for 1.5 s to recapture it.'
+              : 'Find the position',
+            p.enemyHeld ? 'focus occupied' : 'focus',
+          ) +
+          cmd(
+            'detail-order:' + i + (detailsFor[i] !== g.squad ? ':' + detailsFor[i].id : ''),
+            'Send ' + ranks[detailsFor[i].id],
+            detailsFor[i] === g.squad
+              ? 'Order the selected company to this posting'
+              : 'This duty needs a captain or flag bearer. Send ' +
+                  g.c.companies[detailsFor[i].id].name +
+                  '.',
+            'send',
+            !detailsFor[i].men.length || !!detailsFor[i].routing || !o.eligible(detailsFor[i]) || o.waiting,
+          ) +
+          '</div>',
+      )
+      .join('');
+    const dual = pair
+      ? '<div class="duty-line">' +
+        cmd(
+          'cover-pair:' + pair.map((p) => p.s.id).join(','),
+          (pair.every((p) => p.hold) ? 'Posted' : 'Cover both') +
+            ' · ' +
+            pair.map((p) => ranks[p.s.id]).join(' + '),
+          pair.map((p) => ranks[p.s.id] + ' → ' + p.post.name.split(' · ')[0]).join(' · ') +
+            '. Select two companies to choose the pair.',
+          'send paired',
+          pair.every((p) => p.hold),
+        ) +
+        '</div>'
+      : '';
+    const warning = source
+      ? '<div class="duty-line phantom">' +
+        cmd(
+          'find-source',
+          originName[source.kind] + ' <b id="source-clock"></b>',
+          'Find the outbreak. Hold the circle for five seconds to stop it.',
+          'focus',
+        ) +
+        cmd(
+          'seal',
+          canSend ? (source.sent === g.id ? ranks[g.id] + ' sent' : 'Seal · ' + ranks[g.id]) : 'Select unit',
+          'Order the selected company to contain the rising.',
+          'send',
+          !canSend,
+        ) +
+        '</div>'
+      : '';
+    const dispatch = request
+      ? '<div class="neighbour"><button data-action="aid-find" data-tip="Find the allied rendezvous. Hold for four seconds to rally the regiment and earn six supplies on victory.">' +
+        icon('flag') +
+        '<span>' +
+        safe(request.wing.name) +
+        ' asks for help</span><b id="aid-clock"></b></button>' +
+        '<div class="reply">' +
+        cmd(
+          'aid-send',
+          sent !== undefined && sent === g.id
+            ? ranks[g.id] + ' sent'
+            : canSend
+              ? 'Send ' + ranks[g.id]
+              : 'Select unit',
+          'Move the selected company to the turquoise circle. Hold four seconds.',
+          'send',
+          !canSend,
+        ) +
+        cmd('aid-stores', '5 supplies', 'Send immediate relief from the train.', '', !available) +
+        cmd('aid-pass', 'Pass', 'Leave this wing to defend itself.') +
+        '</div></div>'
+      : '';
+    const intelligence = field
+      ? '<div class="opponent"><b>' +
+        safe(field.commander) +
+        ' · ' +
+        safe(info) +
+        '</b><span>' +
+        safe(field.plan.description) +
+        '</span>' +
+        (lines ? '<small>' + safe(lines) + '</small>' : '') +
+        (g.b.wings.length
+          ? '<small>' + g.b.wings.map((w) => safe(w.rank + 'e ' + w.assignment)).join(' · ') + '</small>'
+          : '') +
+        '</div>'
+      : '';
+    const title =
+      '<b>' +
+      (o.complete ? '✓' : o.index + 1 + '/' + o.count) +
+      '</b><span>' +
+      safe(o.objective) +
+      '<small id="duty-counter"></small></span><i aria-hidden="true">' +
+      (details ? '−' : '+') +
+      '</i>';
+    const scroll = h.querySelector('.duty-sheet')?.scrollTop ?? 0;
+    h.classList.toggle('needy', !!request);
+    h.innerHTML =
+      '<div class="duty-head">' +
+      cmd('find-order', icon('flag'), 'Locate the next objective', 'pin', !duty) +
+      cmd('headquarters', title, 'Headquarters · View orders and send a company', 'details') +
+      '</div>' +
+      '<div class="duty-meter"><i id="duty-bar"></i></div>' +
+      counts +
+      options +
+      imperial() +
+      response +
+      dispatch +
+      warning +
+      (details
+        ? '<div class="duty-sheet"><ol>' +
+          panels +
+          '</ol><p>' +
+          safe(o.detail) +
+          '</p>' +
+          links +
+          dual +
+          intelligence +
+          (haunt
+            ? '<p>Violet circle · Hold for 5 s to prevent a rising and earn 4 supplies.</p>' +
+              (fever
+                ? '<div class="reply">' +
+                  cmd(
+                    'ward-focus',
+                    'Black fever · <b id="fever-count"></b>',
+                    'Reach a hospital bed before a shade escapes.',
+                    'chosen',
+                  ) +
+                  '</div>'
+                : '')
+            : '') +
+          '<small>' +
+          (g.c.difficulty === 'story'
+            ? 'Story · Orders earn extra supplies.'
+            : 'Complete orders for supplies. Hold the field to win.') +
+          '</small></div>'
+        : '');
+    const sheet = h.querySelector('.duty-sheet');
+    if (sheet && scroll) sheet.scrollTop = scroll;
+  }
+  if (guard?.report && condition === 'moving') {
+    const current = el('vanguard-count'),
+      text = guard.report.arrived + '/' + guard.goal;
+    if (current && current.textContent !== text) current.textContent = text;
+  }
+  if (crossing) {
+    const meter = (id: string, lane: number, n: number, target: number) => {
+      const label = el(id),
+        button = label.parentElement!;
+      const num = n.toLocaleString('en-US') + (n >= target ? ' ✓' : '/' + target.toLocaleString('en-US'));
+      if (label.textContent !== num) label.textContent = num;
+      button.classList.toggle('met', n >= target);
+      button.classList.toggle(
+        'danger',
+        crossing.crews.some((k) => k.lane === lane && k.health < 40),
+      );
+      const pct = Math.min(100, Math.round((100 * n) / target)) + '%';
+      if (button.style.getPropertyValue('--progress') !== pct) button.style.setProperty('--progress', pct);
+    };
+    meter('foot-roll', 0, crossing.rescued, passage.foot);
+    meter('train-roll', 1, crossing.carts, passage.wagons);
+  }
+  if (request) {
+    const clock = el('aid-clock'),
+      t = request.held
+        ? 'Hold ' + Math.ceil(4 - request.held) + 's'
+        : Math.max(0, Math.ceil(request.until - g.b.time)) + 's';
+    if (clock.textContent !== t) clock.textContent = t;
+  }
+  if (source) {
+    const t = source.held
+      ? ' · ' + Math.ceil(5 - source.held) + 's'
+      : source.phase === 'rising'
+        ? ' · ' + source.left
+        : ' · ' + Math.max(0, Math.ceil(source.due - g.b.time)) + 's';
+    const clock = el('source-clock');
+    if (clock.textContent !== t) clock.textContent = t;
+  }
+  if (details && fever) {
+    const x = el('fever-count');
+    if (x.textContent !== String(fever)) x.textContent = String(fever);
+  }
+  const caption = el('duty-counter');
+  const value = (o.grace ? Math.ceil(o.grace) + 's left · ' : '') + o.summary;
+  if (caption.textContent !== value) caption.textContent = value;
+  h.classList.toggle('urgent', !!o.grace || o.marks.some((p) => p.contested || p.enemyHeld));
+  el('duty-bar').style.width = Math.round(100 * o.ratio) + '%';
+}

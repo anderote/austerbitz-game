@@ -1,0 +1,649 @@
+#shade:has(.road-book) {
+  background: radial-gradient(ellipse at 45% 35%, #08132074, #09131fda);
+  backdrop-filter: blur(5px);
+}
+.road-book {
+  --rule: #a38351;
+  position: relative;
+  width: min(1480px, 100%, calc((100dvh - 151px) * 1.684 + clamp(326px, 26vw, 386px)));
+  min-width: min(100%, 1060px);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  color: var(--pale);
+  padding: 4px;
+  border: 1px solid var(--brass);
+  background: linear-gradient(124deg, #0f1a28, #263745 53%, #101c2b);
+  box-shadow:
+    0 20px 56px #02071799,
+    inset 0 0 0 2px #0e1525;
+}
+.road-book .chart-head,
+.chart-body,
+.chart-foot,
+.turn-page,
+.march-status,
+.march-status span,
+.weather-line,
+.weather-line b,
+.level-switch,
+.road-key {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.chart-head {
+  padding: 7px 15px 9px;
+  min-height: 68px;
+  border: 1px solid #ddc18152;
+  border-bottom: none;
+}
+.chart-head small,
+.cartouche small,
+.road-number,
+.weather-line,
+.chart-subtitle,
+.march-status,
+.chart-foot {
+  font: 600 15px/1 var(--sans);
+  letter-spacing: 0.095em;
+  text-transform: uppercase;
+}
+.chart-head small {
+  letter-spacing: 0.24em;
+  color: var(--brass);
+  font-size: 13px;
+}
+.road-eagle {
+  width: 52px;
+  height: 46px;
+  margin-right: 7px;
+}
+.road-eagle svg {
+  width: 100%;
+  height: 100%;
+}
+.chart-head h1 {
+  font: 700 clamp(21px, 1.9vw, 32px)/1.1 var(--letter);
+  letter-spacing: 0.025em;
+  color: var(--pale);
+  margin: 3px 0 0;
+}
+.march-status {
+  margin: 0 17px 0 auto;
+  font-size: 18px;
+  gap: 24px;
+  letter-spacing: 0.03em;
+}
+.distinctions li:not(.earned) .pixel-icon {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.march-status .icon,
+.chart-foot .icon {
+  color: #e8bd6b;
+}
+.march-status i {
+  font-style: normal;
+}
+.chart-body {
+  border: 1px solid var(--brass);
+  align-items: stretch;
+  gap: 0;
+  min-height: 0;
+}
+.chart-west {
+  min-width: 0;
+  min-height: 0;
+  flex: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.chart-scroll {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #cab893;
+  flex: 1;
+  scrollbar-width: thin;
+  scrollbar-color: #a58960 #e3cc9b;
+}
+.march-map {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 960/570;
+  min-width: 713px;
+  min-height: 420px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.march-map:after {
+  pointer-events: none;
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #63401f96;
+  outline: 1px solid #fff3c460;
+  box-shadow: inset 0 0 42px #5e300848;
+}
+#road-paper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.cartouche {
+  position: absolute;
+  top: 5.6%;
+  left: 4%;
+  text-align: center;
+  color: #503426;
+  transform: rotate(-4deg);
+}
+.cartouche i,
+.map-water,
+.march-direction {
+  font:
+    16px/1 Marche,
+    sans-serif;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 3px #ffeccc;
+}
+.cartouche strong {
+  display: block;
+  font: 700 clamp(25px, 2.7vw, 41px)/1.35 var(--letter);
+  border-block: 1px solid #613b2a99;
+  margin: 3px 0 5px;
+  letter-spacing: 0.12em;
+}
+.cartouche small {
+  font-size: 12px;
+  letter-spacing: 0.135em;
+}
+.map-water,
+.march-direction {
+  position: absolute;
+  color: #345868;
+  pointer-events: none;
+}
+.dnieper {
+  left: 20%;
+  top: 48%;
+  rotate: 71deg;
+}
+.moskva {
+  right: 10%;
+  top: 23%;
+  rotate: -8deg;
+}
+.march-direction {
+  left: 37%;
+  top: 29%;
+  rotate: -13deg;
+  color: #713827;
+}
+.withdrawal {
+  top: 84%;
+  left: 48%;
+  rotate: -6deg;
+}
+.march-map .waypoint {
+  width: 38px;
+  height: 38px;
+  min-height: 32px;
+  position: absolute;
+  translate: -50% -50%;
+  padding: 0;
+  background: #88623e;
+  color: #fff1c9;
+  border-radius: 50%;
+  border: 2px solid #fff0b4;
+  box-shadow:
+    0 0 0 2px #442817,
+    0 5px 6px #44281789,
+    inset 0 2px 6px #ffffff2b;
+  font: 700 18px/1 var(--letter);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.waypoint b {
+  margin-top: 1px;
+}
+.waypoint.sealed {
+  width: 30px;
+  height: 30px;
+  color: #f6e1b4;
+  font-size: 15px;
+  background: #655646;
+  border-color: #d5b986;
+  box-shadow:
+    0 0 0 1px #5f422e,
+    0 2px 4px #432d2078;
+}
+.waypoint.cleared {
+  background: #235248;
+  border-color: #e6c380;
+}
+.waypoint.present {
+  background: #9c3122;
+  border-color: #ffdf7e;
+}
+.march-map .waypoint.looking {
+  outline: 2px solid #fff5ac;
+  outline-offset: 5px;
+  z-index: 2;
+}
+.march-map .waypoint:hover,
+.march-map .waypoint:focus-visible {
+  z-index: 3;
+  transform: scale(1.12);
+}
+.waypoint strong,
+.waypoint small {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 3px 7px;
+  font: 600 clamp(13px, 1.09vw, 18px)/1 var(--sans);
+  background: #33251dee;
+  color: #ffedbc;
+  border: 1px solid #b79254;
+  letter-spacing: 0.025em;
+  box-shadow: 0 2px 3px #62451970;
+  border-radius: 2px;
+}
+.waypoint.sealed strong {
+  border-color: transparent;
+  background: #e8d6adcc;
+  color: #432d1d;
+  box-shadow: 0 1px 2px #65432430;
+}
+.waypoint.looking strong {
+  background: #152434;
+  color: #ffe29a;
+  border-color: #ffda81;
+}
+.waypoint small {
+  top: calc(100% + 28px);
+  font-size: 10px;
+  letter-spacing: 0.19em;
+  color: #ffce64;
+  padding: 2px 4px;
+}
+.waypoint small i {
+  font-style: normal;
+  color: #cdb68f;
+}
+.march-flag {
+  position: absolute;
+  height: 45px;
+  bottom: 100%;
+  width: 3px;
+  left: 50%;
+  background: #523116;
+  border-right: 1px solid #fff3ac;
+}
+.march-flag:before {
+  content: '';
+  width: 36px;
+  height: 23px;
+  position: absolute;
+  left: 2px;
+  top: 1px;
+  background: linear-gradient(90deg, #23447b 0 31%, #fff3d2 31% 63%, #b53123 63%);
+  clip-path: polygon(0 0, 41% 15%, 83% 5%, 100% 13%, 85% 50%, 100% 92%, 77% 85%, 39% 100%, 0 88%);
+  transform-origin: left;
+  animation: pennon 3.6s ease-in-out infinite alternate;
+}
+@keyframes pennon {
+  to {
+    transform: skewY(-6deg) scaleX(0.93);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .march-flag:before {
+    animation: none;
+  }
+}
+.chart-foot {
+  justify-content: space-between;
+  gap: 2px;
+  padding: 6px 10px;
+  height: 49px;
+  border-top: 1px solid var(--brass);
+  color: #e4d3af;
+}
+.chart-foot button {
+  font-size: 15px;
+}
+.road-key {
+  font-size: 13px;
+  gap: 17px;
+  letter-spacing: 0.09em;
+}
+.road-key span:first-child {
+  color: #a9dbc4;
+}
+.road-key span:nth-child(2) {
+  color: #ffd285;
+}
+.turn-page button {
+  width: 32px;
+  min-height: 29px;
+  padding: 4px;
+}
+.road-east {
+  display: flex;
+  flex-direction: column;
+  background: #f2dfbb;
+  color: #282624;
+  width: clamp(326px, 26vw, 386px);
+  flex: none;
+  border-left: 2px solid #9e733e;
+  min-height: 0;
+  background-image:
+    radial-gradient(ellipse at top left, #fff4d8, transparent 87%),
+    linear-gradient(112deg, #ead3a7, #f4e6c9 65%, #e1cda5);
+  box-shadow: inset 5px 0 16px #72421228;
+}
+.letter-sheet {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  padding: clamp(13px, 1.42vw, 26px);
+  scrollbar-width: thin;
+  scrollbar-color: #a5854d #eedbb8;
+}
+.road-number {
+  color: #955329;
+  font-size: 14px;
+  letter-spacing: 0.155em;
+}
+.letter-sheet h2 {
+  margin: 6px 0 2px;
+  font: 700 clamp(20px, 1.71vw, 30px)/1.16 var(--letter);
+  color: #232936;
+  letter-spacing: -0.022em;
+}
+.letter-sheet h3 {
+  font:
+    19px/1.1 Marche,
+    sans-serif;
+  color: #793326;
+  margin: 2px 0 0;
+}
+.letter-sheet p {
+  font:
+    400 clamp(16px, 1.19vw, 19px)/1.27 Marche,
+    sans-serif;
+  margin: 13px 0 16px;
+}
+.weather-line {
+  font-size: 14px;
+  letter-spacing: 0.015em;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 10px 0;
+  border-block: 1px solid #9564327a;
+}
+.weather-line b {
+  gap: 3px;
+  color: #533b29;
+}
+.chart-subtitle {
+  margin: 18px 0 8px;
+  letter-spacing: 0.12em;
+  color: #79472b;
+  font-size: 14px;
+}
+.level-switch {
+  gap: 3px;
+  align-items: stretch;
+}
+.level-switch button {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 2px;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.level-switch .icon {
+  width: 12px;
+  height: 12px;
+}
+.level-switch small {
+  width: 100%;
+  font-size: 12px;
+  color: #f5d09a;
+}
+.level-switch button.active {
+  background: #7b3024;
+  color: #fff0c0;
+  border-color: #462414;
+  box-shadow: inset 0 0 0 2px #f6c47c;
+}
+.level-switch button:disabled {
+  opacity: 0.68;
+}
+.distinctions {
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px 7px;
+  margin: 10px 0 15px;
+  font: 600 15px/1.1 var(--sans);
+  list-style: none;
+}
+.distinctions li {
+  text-align: left;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.distinctions .icon {
+  color: #957249;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.distinctions .earned {
+  color: #28603d;
+}
+.distinctions .earned .icon {
+  fill: #f0c868;
+  stroke: #803c0b;
+}
+.letter-sheet p.conditions {
+  color: #775138;
+  font:
+    16px/1.15 Marche,
+    sans-serif;
+  margin: 10px 0 0;
+}
+.ride-out {
+  padding: 10px 17px 14px;
+  background: #dfc29344;
+  border-top: 1px solid #98673b69;
+}
+.ride-out .primary {
+  width: 100%;
+  font-size: 18px;
+  min-height: 44px;
+  white-space: normal;
+}
+@media (max-width: 1060px) {
+  .march-status {
+    gap: 12px;
+    font-size: 16px;
+  }
+  .chart-head {
+    min-height: 55px;
+  }
+  .road-east {
+    width: 310px;
+  }
+  .road-key {
+    display: none;
+  }
+}
+@media (max-width: 890px), (max-height: 565px) {
+  .road-book {
+    height: 100%;
+    width: 100%;
+  }
+  .chart-head {
+    min-height: 48px;
+    padding: 3px 10px;
+  }
+  .road-eagle {
+    width: 37px;
+    height: 34px;
+  }
+  .chart-head small {
+    font-size: 11px;
+  }
+  .chart-head h1 {
+    font-size: 19px;
+  }
+  .chart-foot {
+    height: 41px;
+    padding: 4px 6px;
+  }
+  .letter-sheet {
+    padding: 12px 14px;
+  }
+  .chart-foot button {
+    font-size: 13px;
+  }
+  .ride-out {
+    padding: 7px 12px;
+  }
+  .ride-out .primary {
+    min-height: 36px;
+    font-size: 16px;
+  }
+  .road-east {
+    width: 292px;
+  }
+  .chart-subtitle {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 710px) and (min-height: 490px) {
+  #shade:has(.road-book) {
+    padding: 4px;
+  }
+  .chart-body {
+    flex-direction: column;
+    flex: 1;
+  }
+  .road-east {
+    width: 100%;
+    flex: 1;
+    border: 0;
+    min-height: 0;
+  }
+  .chart-west {
+    flex: 0 1 42%;
+    min-height: 125px;
+  }
+  .march-map {
+    min-width: 685px;
+    min-height: 411px;
+  }
+  .march-status {
+    gap: 5px;
+    margin-right: 2px;
+    font-size: 14px;
+  }
+  .march-status span:first-child,
+  .march-status span:nth-child(2),
+  .road-eagle {
+    display: none;
+  }
+  .chart-head {
+    gap: 3px;
+    padding-inline: 7px;
+  }
+  .chart-head h1 {
+    font-size: clamp(14px, 4.5vw, 19px);
+  }
+  .chart-head small {
+    font-size: 10px;
+    letter-spacing: 0.13em;
+  }
+  .letter-sheet h3 {
+    font-size: 16px;
+  }
+  .letter-sheet h2 {
+    margin-top: 2px;
+  }
+  .letter-sheet p {
+    margin: 7px 0 10px;
+  }
+  .level-switch button {
+    min-height: 37px;
+  }
+  .chart-foot {
+    height: 38px;
+  }
+  .distinctions {
+    font-size: 14px;
+  }
+  .march-status .icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+@media (max-width: 710px) and (max-height: 489px) {
+  #shade:has(.road-book) {
+    padding: 2px;
+  }
+  .road-east {
+    width: 46vw;
+  }
+  .chart-head small,
+  .road-eagle,
+  .march-status span:nth-child(2) {
+    display: none;
+  }
+  .chart-head h1 {
+    font-size: 15px;
+  }
+  .chart-head {
+    min-height: 37px;
+  }
+  .chart-foot .road-here {
+    font-size: 11px;
+    padding: 3px;
+  }
+}
+
+@media (max-width: 440px) {
+  .chart-foot .quick-road {
+    padding: 5px 4px;
+    font-size: 12px;
+  }
+  .chart-foot .quick-road .icon {
+    display: none;
+  }
+  .turn-page {
+    gap: 3px;
+  }
+  .chart-foot {
+    gap: 4px;
+  }
+}
+@media (max-width: 352px), (max-height: 489px) and (max-width: 780px) {
+  .chart-foot .quick-road {
+    display: none;
+  }
+}

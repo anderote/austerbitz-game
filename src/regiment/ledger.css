@@ -1,0 +1,469 @@
+.folio:is(.growth, .perks, .equipment, .hire, .banners) {
+  width: min(860px, 100%);
+}
+.folio:is(.growth, .perks, .equipment, .hire, .banners) .binding {
+  min-height: 67px;
+  padding-block: 8px;
+}
+.folio:is(.growth, .perks, .equipment, .hire, .banners) .paper {
+  padding: 18px 24px 24px;
+}
+.folio:is(.growth, .perks, .equipment, .hire, .banners) h4 {
+  margin-top: 14px;
+}
+.ledger-units,
+.ledger-tabs,
+.ledger-facts,
+.ledger-title,
+.merit {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.ledger-units {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.ledger-units button {
+  padding: 5px 10px;
+  min-height: 27px;
+  font: 700 13px var(--letter);
+  gap: 3px;
+}
+.ledger-units button i {
+  background: #ffbe4a;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  margin-left: 4px;
+}
+.ledger-title {
+  margin: 10px 0 11px;
+  gap: 10px;
+}
+.ledger-title img {
+  width: 50px;
+  height: 57px;
+  image-rendering: pixelated;
+  background: #243448;
+  box-shadow: 0 0 0 1px #937447;
+  border: 2px solid #f1d992;
+}
+.ledger-title p {
+  font-size: 16px;
+  color: #71462d;
+}
+.ledger-title .merit {
+  margin-left: auto;
+  display: grid;
+  gap: 3px;
+  grid-template-columns: auto auto;
+  width: min(37%, 262px);
+  font: 600 15px/1.15 var(--sans);
+  text-transform: uppercase;
+}
+.merit b {
+  color: #7b2e22;
+}
+.merit span {
+  text-align: right;
+}
+.merit > div {
+  grid-column: span 2;
+  background: #bca780;
+  border-radius: 2px;
+  overflow: hidden;
+  height: 7px;
+}
+.merit i {
+  display: block;
+  background: linear-gradient(90deg, #a12f22, #cb8425);
+  height: 100%;
+}
+.ledger-tabs {
+  border-bottom: 1px solid #aa8251;
+  gap: 5px;
+  padding-bottom: 7px;
+}
+.ledger-tabs button {
+  flex: 1;
+  padding: 7px 3px;
+  min-width: 0;
+}
+.ledger-tabs strong {
+  color: #ffd688;
+}
+.ledger-facts {
+  justify-content: space-between;
+  font: 600 15px var(--sans);
+  text-transform: uppercase;
+  color: #6c4d33;
+  margin-block: 10px;
+}
+.attribute-grid,
+.heroics,
+.recruit-cards,
+.perk-grid {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.paper .attribute,
+.paper .talent {
+  font:
+    400 15px/1.12 Marche,
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+  text-align: left;
+  gap: 6px;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 60px;
+  padding: 9px 10px;
+}
+.paper :is(.attribute, .talent) b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 600 16px/1.1 var(--sans);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.paper :is(.attribute, .talent) em {
+  font: 600 13px/1.2 var(--sans);
+  text-transform: uppercase;
+}
+.paper :is(.attribute, .talent) .icon {
+  width: 18px;
+  height: 18px;
+  color: currentColor;
+  flex-shrink: 0;
+}
+.paper :is(.attribute, .talent) small {
+  display: block;
+  font:
+    400 15px/1.09 Marche,
+    sans-serif;
+  margin: 4px 0 0;
+  color: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.paper :is(.attribute, .talent):not(:disabled) :is(.icon, em) {
+  color: #ffdd8e;
+}
+.paper :is(.attribute, .talent):disabled {
+  background: #dfcdab82;
+  color: #473a30;
+  border-color: #af895a8f;
+  opacity: 1;
+}
+.paper .attribute > span {
+  flex: 1;
+}
+.attribute em {
+  margin-left: auto;
+}
+.pips {
+  display: flex;
+  gap: 3px;
+  margin-top: 5px;
+}
+.pips i {
+  height: 4px;
+  flex: 1;
+  background: #b29b7288;
+}
+.pips .on {
+  background: #c58a30;
+}
+.paper .learned:disabled {
+  color: #133c33;
+  background: #b5c2a4ab;
+  border-color: #45614b;
+}
+.paper .waiting:disabled {
+  border-style: dashed;
+  background: #e6d7bb42;
+  color: #685848;
+}
+.paper .talent .icon {
+  margin: 0;
+}
+.heroics .talent {
+  position: relative;
+  align-items: flex-start;
+  flex-direction: column;
+}
+.heroics .talent > em {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+}
+.perk-grid {
+  gap: 10px;
+}
+.perk-grid section {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  text-align: center;
+}
+.perk-grid .talent {
+  justify-content: center;
+  padding: 8px 7px;
+  text-align: center;
+  flex: 1;
+}
+.perk-grid .talent b {
+  justify-content: center;
+}
+.perk-grid section h3 {
+  font: 700 16px var(--letter);
+  color: #7d3929;
+  margin: 5px 0;
+}
+.perk-grid .paths {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  flex: 1.55;
+}
+.perk-grid .paths b {
+  font-size: 14px;
+}
+.perk-grid .paths .icon {
+  display: none;
+}
+.perk-grid .paths .learned .icon {
+  display: inline-block;
+  width: 13px;
+}
+.fork {
+  display: block;
+  position: relative;
+  margin: auto;
+  height: 18px;
+  min-height: 18px;
+  width: 51%;
+}
+.fork:before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 50%;
+  border-left: 2px solid #926936;
+}
+.fork:after {
+  content: '';
+  position: absolute;
+  inset: 50% 0 0;
+  border: 2px solid #926936;
+  border-bottom: none;
+}
+.fork.join {
+  transform: rotate(180deg);
+}
+.paper .recruit-card {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 112px;
+}
+.recruit-card em {
+  display: block;
+  margin-bottom: 3px;
+}
+.recruit-card strong {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  gap: 3px;
+  font: 600 16px var(--sans);
+}
+.paper .recruit-card strong .icon {
+  width: 15px;
+}
+@media (max-width: 700px) {
+  .folio:is(.growth, .perks, .equipment, .hire, .banners) .paper {
+    padding: 13px;
+  }
+  .attribute-grid,
+  .heroics,
+  .recruit-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ledger-tabs {
+    gap: 2px;
+  }
+  .ledger-tabs button {
+    font-size: 13px;
+    gap: 3px;
+    letter-spacing: 0;
+  }
+  .ledger-units button {
+    font-size: 12px;
+    padding: 4px 7px;
+  }
+  .ledger-title .merit {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    text-align: right;
+    width: 30%;
+    flex-shrink: 0;
+  }
+  .ledger-facts {
+    font-size: 12px;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .ledger-title h3 {
+    font-size: 17px;
+  }
+  .ledger-title p {
+    font-size: 14px;
+  }
+  .ledger-title img {
+    width: 37px;
+    height: 43px;
+  }
+  .perk-grid {
+    grid-template-columns: 1fr;
+  }
+  .paper .attribute {
+    padding: 7px;
+    gap: 1px;
+  }
+  .paper .attribute > .icon:first-child {
+    display: none;
+  }
+  .paper .attribute b {
+    font-size: 13px;
+  }
+  .paper .attribute small {
+    font-size: 13px;
+  }
+}
+@media (max-width: 490px) {
+  .heroics,
+  .recruit-cards {
+    grid-template-columns: 1fr;
+  }
+  .paper .recruit-card {
+    min-height: auto;
+  }
+  .ledger-tabs button {
+    font-size: 12px;
+  }
+  .ledger-title .merit {
+    font-size: 13px;
+  }
+  .paper .attribute > .icon {
+    display: none;
+  }
+}
+.skill-scopes,
+.corps-roll {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 10px 0;
+  justify-content: center;
+}
+.skill-scopes button,
+.corps-roll button {
+  font: 600 15px/1.1 var(--sans);
+  padding: 7px 10px;
+  letter-spacing: 0.01em;
+  min-height: 33px;
+  flex: 1 1 auto;
+}
+.skill-scopes button.active {
+  background: #493d31;
+  color: #ffe9ac;
+  border-color: #a77e37;
+}
+.corps-roll button {
+  justify-content: space-between;
+  flex: 1 1 28%;
+  opacity: 0.72;
+  text-transform: none;
+}
+.corps-roll .ready {
+  opacity: 1;
+}
+.corps-roll b {
+  color: #81500c;
+}
+@media (max-width: 600px) {
+  .skill-scopes button {
+    flex-basis: 40%;
+  }
+  .corps-roll button {
+    flex-basis: 44%;
+  }
+}
+
+.paper .ledger-units button {
+  min-width: 36px;
+  height: 30px;
+  padding: 3px 7px;
+  font: 700 16px/1 var(--pixels);
+  gap: 0;
+}
+.paper .ledger-units button.kit-unit:not([aria-pressed='true']) {
+  background: #564739;
+}
+.ledger-title div:first-of-type {
+  min-width: 0;
+}
+.ledger-title p,
+.ledger-title h3 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ledger-title .merit {
+  flex: none;
+}
+.ledger-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  text-align: center;
+  gap: 4px;
+}
+#training .skill-scopes {
+  margin: 6px 9px 0;
+  gap: 3px;
+}
+#training .skill-scopes button {
+  font: 700 16px/1 var(--pixels);
+  padding: 3px;
+  min-height: 25px;
+}
+@media (max-width: 670px) {
+  .paper .ledger-units button {
+    min-width: 29px;
+    font-size: 15px;
+    padding: 2px 4px;
+  }
+  .ledger-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #training .skill-scopes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.paper .ledger-units button.kit-unit {
+  flex: 0 0 auto;
+  text-transform: uppercase;
+}

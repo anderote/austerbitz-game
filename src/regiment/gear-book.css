@@ -1,0 +1,378 @@
+#shade .folio.equipment {
+  width: min(960px, 100%);
+}
+#shade .folio.equipment .paper {
+  padding: 8px;
+}
+#shade .equipment .gear-settings {
+  display: flex;
+  gap: 10px;
+  margin: 4px 0;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#shade .equipment .gear-settings .skill-scopes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  flex: 1 1 414px;
+  margin: 0;
+}
+#shade .equipment .gear-settings .gear-step {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  flex: 1 0 180px;
+}
+#shade .equipment .gear-settings button {
+  min-height: 30px;
+  font: 700 16px/1 var(--pixels);
+  padding: 3px;
+}
+#shade .equipment .gear-settings button.active {
+  background: #ffcf73;
+  color: #4b2218;
+  box-shadow: var(--pressed);
+}
+.gear-intro {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 26px;
+  font: 15px/1.1 var(--pixels);
+  margin: 5px 0;
+}
+.gear-intro > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  padding: 3px 7px;
+  background: #594332;
+  color: #ffe298;
+}
+.kit-matrix {
+  overflow: auto;
+  max-height: min(57dvh, 660px);
+  border: 2px solid #644833;
+  background: #805a3e;
+  scrollbar-color: #886242 #e0bb7f;
+  overscroll-behavior-x: contain;
+}
+.kit-matrix table {
+  border-spacing: 1px;
+  width: 100%;
+  table-layout: fixed;
+  font: 17px/1 var(--pixels);
+  min-width: 680px;
+  text-align: center;
+  color: #3c251e;
+}
+.kit-matrix :is(td, th) {
+  padding: 0;
+  background: #efd8ab;
+}
+.kit-matrix tr:nth-child(even) td {
+  background: #e6c994;
+}
+.kit-matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #573827;
+  color: #ffedbb;
+}
+.kit-matrix tr > th:first-child {
+  width: 22%;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+}
+.kit-matrix tr > th:last-child {
+  width: 10%;
+}
+.kit-matrix thead tr > th:first-child {
+  z-index: 5;
+}
+.kit-matrix td.gear-na {
+  color: #8c774e;
+  background: #d0b788;
+}
+#shade .equipment .kit-matrix button {
+  display: grid;
+  position: relative;
+  align-items: center;
+  justify-items: center;
+  justify-content: center;
+  background: #edcf93;
+  color: #2a211d;
+  width: 100%;
+  height: 46px;
+  border: 0;
+  min-width: 0;
+  box-shadow:
+    inset 1px 1px #fff2bd,
+    inset -1px -1px #b28957;
+  font: 16px/1 var(--pixels);
+  padding: 2px 4px;
+  gap: 1px 5px;
+  letter-spacing: 0;
+  text-align: center;
+  border-radius: 0;
+}
+#shade .equipment .kit-matrix .kit-name {
+  display: flex;
+  justify-content: flex-start;
+  gap: 7px;
+  background: #e5c88c;
+  text-align: left;
+}
+#shade .equipment .kit-matrix .kit-name img {
+  height: 38px;
+  image-rendering: pixelated;
+}
+#shade .equipment .kit-matrix .kit-name span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+#shade .equipment .kit-matrix .kit-name b,
+#shade .equipment .kit-matrix .kit-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#shade .equipment .kit-matrix .kit-name small {
+  color: #75512d;
+  font-size: 14px;
+}
+#shade .equipment .kit-matrix .active .kit-name {
+  background: #ffdc72;
+}
+#shade .equipment .kit-matrix .column-order {
+  background: #93b5d6;
+  color: #202634;
+  box-shadow:
+    inset 1px 1px #cbe4f7,
+    inset -1px -1px #456888;
+}
+#shade .equipment .kit-matrix .row-order {
+  background: #f9c961;
+}
+#shade .equipment .kit-matrix .item-order {
+  grid-template-columns: auto auto;
+  grid-template-rows: 1fr 1fr;
+  padding: 3px 1px 5px;
+  background: transparent;
+}
+#shade .equipment .kit-matrix .item-order .gear-art {
+  width: 31px;
+  height: 31px;
+  object-fit: contain;
+  grid-row: 1/3;
+  image-rendering: pixelated;
+}
+#shade .equipment .kit-matrix .item-order small {
+  font-size: 14px;
+  color: #6a4424;
+}
+#shade .equipment .kit-matrix .kit-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 16px;
+  font-size: 15px;
+}
+#shade .equipment .kit-matrix .kit-price .icon {
+  width: 14px;
+  height: 14px;
+}
+#shade .equipment .kit-matrix .item-order i {
+  position: absolute;
+  bottom: 2px;
+  left: 2px;
+  right: 2px;
+  height: 3px;
+  background: linear-gradient(to right, #37663b var(--fill), #a1845f var(--fill));
+}
+#shade .equipment .kit-matrix .gear-buy:disabled {
+  background: #c4b49a;
+  color: #4f4539;
+  opacity: 1;
+  box-shadow:
+    inset 1px 1px #e8daba,
+    inset -1px -1px #927e60;
+}
+#shade .equipment .kit-matrix .gear-buy:disabled .kit-price {
+  color: #802f20;
+}
+#shade .equipment .kit-matrix .gear-buy.mastered {
+  background: #799567;
+  color: #121e1d;
+}
+#shade .equipment .kit-matrix .gear-buy.mastered * {
+  color: inherit;
+}
+#shade .equipment .kit-matrix button:enabled:is(:hover, :focus-visible) {
+  background: #ffe686;
+  color: #331c18;
+}
+#shade .equipment .kit-matrix tbody:has(.row-order:hover) tr:has(.row-order:hover) .item-order:enabled {
+  background-color: #fff1af;
+}
+.pattern-roll {
+  margin-top: 6px;
+  font: 17px/1.1 var(--pixels);
+}
+.pattern-roll section {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 12px;
+  padding: 8px 3px;
+  border-top: 1px solid #946948;
+}
+.pattern-roll section > div:first-child,
+.pattern-roll footer,
+.pattern-roll footer span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pattern-roll small {
+  font-size: 15px;
+  display: block;
+  color: #624527;
+}
+.pattern-roll img.gear-art {
+  width: 36px;
+  height: 36px;
+  image-rendering: pixelated;
+}
+.pattern-roll footer {
+  grid-column: 1/-1;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.pattern-roll footer span {
+  font-size: 14px;
+  background: #cdb58a;
+  border: 1px solid #886642;
+  padding: 2px 4px;
+}
+.pattern-roll footer .earned {
+  background: #435d42;
+  color: #fff1bf;
+}
+.pattern-roll footer img.gear-art {
+  width: 21px;
+  height: 21px;
+}
+@media (max-width: 680px) {
+  #shade .equipment .gear-settings {
+    gap: 3px;
+  }
+  #shade .equipment .gear-settings button {
+    min-height: 25px;
+    font-size: 14px;
+  }
+  .gear-intro {
+    display: none;
+  }
+  .kit-matrix table {
+    min-width: 616px;
+  }
+  .kit-matrix tr > th:first-child {
+    width: 19%;
+  }
+  #shade .equipment .kit-matrix .kit-name img {
+    display: none;
+  }
+}
+
+.kit-matrix .pocket-label {
+  display: none;
+}
+.kit-matrix tbody tr.active .kit-name {
+  box-shadow: inset 0 0 0 2px #fff0ad;
+}
+#shade .equipment .kit-matrix tr.active .kit-name {
+  background: #fcda80;
+  box-shadow: inset 4px 0 #854129;
+}
+@media (min-width: 940px) and (max-width: 1200px) {
+  #shade .army-desk .kit-matrix table {
+    min-width: 570px;
+  }
+  #shade .army-desk .kit-matrix .kit-name img {
+    height: 31px;
+  }
+  #shade .army-desk .kit-matrix .item-order .gear-art {
+    width: 26px;
+    height: 26px;
+  }
+  #shade .army-desk .kit-matrix button {
+    font-size: 15px;
+    gap: 2px;
+  }
+}
+@media (max-width: 680px) {
+  .kit-matrix table {
+    min-width: 316px;
+  }
+  .kit-matrix tr > th:first-child {
+    width: 21%;
+  }
+  .kit-matrix tr > th:last-child {
+    width: 13%;
+  }
+  .kit-matrix thead th {
+    font-size: 13px;
+  }
+  #shade .equipment .kit-matrix .kit-name small {
+    font-size: 11px;
+  }
+  #shade .equipment .kit-matrix button {
+    font-size: 14px;
+    gap: 0;
+    padding: 2px;
+  }
+  #shade .equipment .kit-matrix .item-order .gear-art {
+    width: 20px;
+    height: 20px;
+  }
+}
+@media (max-width: 570px) {
+  .kit-matrix .column-order b:first-child {
+    display: none;
+  }
+  .kit-matrix .column-order .pocket-label {
+    display: block;
+  }
+  #shade .equipment .kit-matrix .item-order {
+    grid-template-columns: 1fr;
+    grid-template-rows: 22px 14px 15px;
+    height: 57px;
+    padding: 2px 1px 4px;
+  }
+  #shade .equipment .kit-matrix :is(.kit-name, .row-order) {
+    height: 57px;
+  }
+  #shade .equipment .kit-matrix .kit-name span {
+    width: 100%;
+  }
+  #shade .equipment .kit-matrix .item-order .gear-art {
+    grid-row: auto;
+    width: 22px;
+    height: 22px;
+  }
+  #shade .equipment .kit-matrix .item-order small {
+    font-size: 12px;
+  }
+  #shade .equipment .kit-matrix .kit-price {
+    font-size: 13px;
+    gap: 1px;
+  }
+  #shade .equipment .kit-matrix .kit-price .icon {
+    width: 11px;
+    height: 11px;
+  }
+}

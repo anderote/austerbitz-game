@@ -1,0 +1,903 @@
+/* The edges identify the desk, even when the front window is dragged. */
+:is(
+  .road-book,
+  .grand-desk,
+  .folio:is(.army-roll, .opening, .journal, .plate, .trace, .march, .scout, .campaign)
+) {
+  --bar-light: #5486bd;
+  --bar: #2e5d97;
+  --bar-dark: #193d72;
+  --skin: #769dc3;
+  --key: #b9d8ee;
+  --paper-bg: #f2e3bf;
+}
+:is(.camp-office, .folio:is(.muster, .staff, .service, .person, .memorial, .traditions, .transfer)) {
+  --bar-light: #9e633c;
+  --bar: #84462d;
+  --bar-dark: #572a24;
+  --skin: #c18d5b;
+  --key: #ebc894;
+  --paper-bg: #ecd6a8;
+}
+:is(.folio:is(.equipment, .banners, .growth, .perks, .hire, .identity), #training) {
+  --bar-light: #6865ad;
+  --bar: #55448b;
+  --bar-dark: #392865;
+  --skin: #9b91c3;
+  --key: #d1c5e8;
+  --paper-bg: #e8dcbc;
+}
+:is(.folio:is(.command, .report, .withdraw, .hospital), #dispatch-orders) {
+  --bar-light: #be5040;
+  --bar: #9a3835;
+  --bar-dark: #64242b;
+  --skin: #cc8a75;
+  --key: #e9b399;
+  --paper-bg: #f3dcaf;
+}
+:is(.atelier, #station, #tools) {
+  --bar-light: #4d916e;
+  --bar: #286854;
+  --bar-dark: #164234;
+  --skin: #76a385;
+  --key: #b6d6b1;
+  --paper-bg: #e8dcb7;
+}
+:is(#shade .folio, #shade .grand-desk, #shade .road-book, .atelier, #station, #training) {
+  background: var(--skin);
+  box-shadow: var(--undercut);
+  border: 1px solid var(--outer);
+}
+#shade .folio > .binding,
+#shade .road-book > .chart-head,
+#shade .grand-desk .desk-title,
+#shade .camp-office .camp-title,
+#station > header,
+#training > header,
+.atelier > header {
+  background: var(--metal);
+  box-shadow:
+    inset 1px 1px #ffedb85c,
+    inset -1px -1px #0b162e50;
+  border: 1px solid #162034;
+  color: #fffadc;
+  text-shadow: var(--outline);
+}
+#shade .folio > .binding {
+  padding: 4px 32px;
+  gap: 9px;
+}
+#shade .folio > .binding::before,
+#shade .folio > .binding::after {
+  content: '';
+  flex: 1 1 0;
+  min-width: 0;
+  height: 14px;
+  background: var(--grip);
+  pointer-events: none;
+}
+#shade .binding > div {
+  flex: 0 1 auto;
+}
+#shade .binding h1,
+#shade .desk-title h1,
+#shade .camp-title h1,
+#shade .road-book .chart-head h1,
+.atelier > header h1 {
+  color: #fff9e5;
+  font: 700 20px/1.08 var(--pixels);
+  text-shadow: var(--outline);
+  letter-spacing: 0;
+}
+#shade .binding .eyebrow {
+  color: #ffde81;
+  font: 700 16px/1.05 var(--pixels);
+  letter-spacing: 0;
+}
+#shade .binding h1 .pixel-icon {
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  vertical-align: bottom;
+}
+#shade .folio > .paper,
+#station .post-body,
+#training .course {
+  background-color: var(--paper-bg);
+  color: #292437;
+  border-color: #4b3928;
+  box-shadow:
+    inset 1px 1px #64492385,
+    inset -1px -1px #fff5d3;
+}
+#shade .folio > .binding .square-btn,
+:is(#training > header, #station > header, .atelier > header, .desk-title, .camp-title, .chart-head)
+  button:is(.square-btn, [data-action='close'], [data-action='dismiss-train'], [data-action='post-close']) {
+  height: 25px;
+  width: 25px;
+  padding: 0;
+  min-height: 0;
+  box-shadow: var(--raised);
+  border: 1px solid #0e1a2e;
+  background: var(--key);
+}
+#shade .folio > .binding button[data-action='close'],
+#shade :is(.chart-head, .desk-title, .camp-title) button[data-action='close'],
+#training > header button[data-action='dismiss-train'],
+#station > header button[data-action='post-close'] {
+  background: #c74631;
+  box-shadow: var(--raised);
+}
+#shade :is(.binding, .chart-head, .desk-title, .camp-title) button[data-action='close'] .icon {
+  width: 17px;
+  height: 17px;
+}
+#shade :is(.binding, .chart-head, .desk-title, .camp-title) button[data-action='close']:hover {
+  background: #fc623e;
+}
+#shade .road-book .chart-head small,
+#shade .desk-title small,
+#shade .camp-title small {
+  font: 700 16px/1 var(--pixels);
+  text-transform: none;
+  letter-spacing: 0;
+  color: #ffe395;
+}
+:is(#shade, #station, #training, #workshop, #tools) * {
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}
+:is(#shade, #station, #training, #workshop, #tools) ::-webkit-scrollbar {
+  width: 13px;
+  height: 13px;
+}
+:is(#shade, #station, #training, #workshop, #tools) ::-webkit-scrollbar-track {
+  background: repeating-conic-gradient(#ddd2a5 0 25%, #bfa978 0 50%) 0 0/4px 4px;
+  box-shadow: var(--cut);
+}
+:is(#shade, #station, #training, #workshop, #tools) ::-webkit-scrollbar-thumb {
+  background: var(--key);
+  border: 1px solid #253346;
+  box-shadow: var(--raised);
+  min-height: 26px;
+}
+:is(#shade, #station, #training, #workshop, #tools) ::-webkit-scrollbar-thumb:hover {
+  background: #ffd778;
+}
+:is(#hud, #shade, #station, #training, #quick-skills, #workshop)
+  button:not(.waypoint, .campaign-pin, .plain, .text-link):focus-visible {
+  outline: 1px dashed currentColor;
+  outline-offset: -4px;
+}
+:is(#hud, #shade, #training, #station, #quick-skills, #workshop)
+  button:not(.plain, .text-link, .waypoint, .campaign-pin):active:enabled {
+  box-shadow: var(--pressed);
+}
+
+/* Keep the dense card numbers distinct from the names of units. */
+#hud #cards .unit :is(.roman, .count, .arm-label),
+#hud #cards .unit .level-tab,
+#hud #flags:is(.compact, .distant) button.field-flag {
+  font-family: var(--digits);
+  font-weight: 400;
+}
+#hud #cards .unit :is(.count, .level-tab) {
+  font-size: 18px;
+}
+#hud #cards .unit .arm-label {
+  font-size: 17px;
+}
+#hud #cards .unit .roman {
+  font-size: 17px;
+}
+#hud #cards .unit,
+#hud .stock {
+  font-variant-numeric: tabular-nums;
+}
+#hud #actions button,
+#hud #orders button,
+#hud #phase button,
+#hud #viewtools button,
+#hud #tools .tray button,
+#hud #supplies button {
+  font-weight: 700;
+  white-space: nowrap;
+  color: #101b2b;
+}
+#hud #actions button {
+  font-size: 16px;
+}
+#hud #actions .icon {
+  width: 24px;
+  height: 24px;
+}
+#hud #actions button.active,
+#hud #orders button.active,
+#hud #phase .speedset button.active,
+#hud #tools .tray button.active {
+  color: #fff5c3;
+}
+#hud :is(#actions, header, #supplies, #orders, #viewtools, #cards, #phase, .atlas) {
+  background: #749cc0;
+}
+#hud #tools > .tray {
+  background: var(--skin);
+}
+#hud #tools .tray button:not(:hover, :disabled, .active) {
+  background: #c5d8a6;
+}
+#hud #chapter .place b,
+#hud #orders .unit-title b {
+  text-shadow: var(--outline);
+  color: #fff9db;
+}
+#hud #chapter .date {
+  font-size: 15px;
+}
+#hud #supplies .stock .stat b {
+  font-size: 19px;
+  color: #fff3c0;
+}
+#hud #phase .primary:not(:disabled),
+#shade :is(.folio, .road-book, .camp-office, .grand-desk) .primary:not(:disabled),
+.atelier .primary:not(:disabled) {
+  background: #ffcd62;
+  color: #1d1b20;
+  text-shadow: 0 1px #ffefa2;
+  box-shadow: var(--raised);
+  border: 1px solid #442920;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 700;
+}
+#shade :is(.folio, .road-book, .camp-office, .grand-desk) button.primary:enabled:hover,
+#hud #phase button.primary:enabled:hover {
+  background: #ffe58e;
+}
+:is(#shade, #hud, #workshop) button.primary:before,
+:is(#shade, #hud, #workshop) button.primary:after {
+  content: none;
+}
+#hud #phase button.forecast:not(:hover) {
+  color: #fff0bf;
+}
+#hud #phase .primary {
+  font-size: 17px;
+}
+#hud #phase button.forecast {
+  font-size: 15px;
+}
+#hud #orders .unit-title span {
+  font-weight: 400;
+}
+#hud #actions #readyCount {
+  font: 700 14px/1 var(--pixels);
+}
+#hud #hint,
+#tip {
+  font: 700 16px/1.15 var(--pixels);
+  background: #fff2a9;
+  border: 1px solid #19171a;
+  color: #191819;
+  box-shadow: 2px 2px #17142585;
+}
+#hud #event,
+#notice {
+  border-color: #14283c;
+  box-shadow:
+    var(--raised),
+    2px 2px #10142778;
+  font: 700 17px/1.1 var(--pixels);
+  color: #fff1bd;
+  text-shadow: var(--outline);
+}
+#hud #event.paused {
+  background: #b63e31;
+}
+#hud button.field-flag {
+  font-weight: 700;
+  text-shadow: 1px 1px #151523;
+  letter-spacing: 0;
+}
+#hud button.field-flag.selected {
+  text-shadow: none;
+}
+#hud #actions button:not(.active):not(:hover).care {
+  background: #e4b8aa;
+}
+#hud #actions button:not(.active):not(:hover)[data-action='growth'] {
+  background: #c5b8e1;
+}
+#hud #actions button:not(.active):not(:hover)[data-action='command'] {
+  background: #bbd6eb;
+}
+#hud #actions button:not(.active):not(:hover)[data-action='defences'] {
+  background: #a2cda2;
+}
+@media (max-width: 1180px), (max-height: 680px) {
+  #hud #cards .unit .count,
+  #hud #cards .unit .level-tab {
+    font-size: 15px;
+  }
+  #hud #cards .unit .arm-label,
+  #hud #cards .unit .roman {
+    font-size: 15px;
+  }
+  #hud #actions .icon {
+    width: 20px;
+    height: 20px;
+  }
+  #hud #phase .primary {
+    font-size: 15px;
+  }
+  #hud #phase button.forecast,
+  #hud #chapter .date {
+    font-size: 14px;
+  }
+}
+@media (max-width: 860px), (max-height: 550px) {
+  #hud #cards .unit .count,
+  #hud #cards .unit .level-tab,
+  #hud #cards .unit .arm-label {
+    font-size: 14px;
+  }
+  #hud #chapter .date,
+  #hud #phase button.forecast {
+    font-size: 13px;
+  }
+  #hud #supplies .stock .stat b {
+    font-size: 16px;
+  }
+  #hud #phase .primary {
+    font-size: 14px;
+  }
+  #hud #actions .icon {
+    width: 18px;
+    height: 18px;
+  }
+  #shade .binding h1,
+  #shade .camp-title h1,
+  #shade .desk-title h1,
+  #shade .road-book .chart-head h1 {
+    font-size: 17px;
+  }
+  #shade .binding .eyebrow,
+  #shade .camp-title small,
+  #shade .desk-title small,
+  #shade .road-book .chart-head small {
+    font-size: 14px;
+  }
+}
+@media (max-width: 520px) {
+  #shade .binding h1 .icon {
+    display: none;
+  }
+  #shade .folio > .binding {
+    gap: 2px;
+  }
+  #shade .road-book .chart-head h1 {
+    font-size: 15px;
+  }
+  #shade .road-book .chart-head small {
+    font-size: 12px;
+  }
+  #hud #supplies .stock .stat b {
+    font-family: var(--digits);
+    font-weight: 400;
+  }
+  #hud #chapter .date {
+    font-family: var(--digits);
+    font-size: 14px;
+    font-weight: 400;
+  }
+  #hud #phase .primary {
+    font-size: 13px;
+  }
+  #hud #actions #readyCount:not(:empty) {
+    top: -5px;
+    right: -2px;
+    height: 13px;
+    padding: 0 1px;
+    font: 400 14px/11px var(--digits);
+  }
+}
+
+/* Index tabs are attached to the sheet. The open tab stands above its
+   neighbours and hides the rule below it, like a physical index card. */
+#shade .folio .paper :is(.ledger-tabs, .record-nav),
+#shade .camp-ledger > nav,
+#workshop #workshop-tabs,
+#shade .grand-desk .desk-tabs {
+  align-items: end;
+  box-shadow:
+    inset 0 -1px var(--outer),
+    inset 0 -3px #fff9db;
+  padding: 4px 2px 0;
+  gap: 1px;
+  background: var(--skin);
+}
+#shade .folio .paper .ledger-tabs,
+#shade .folio .paper .record-nav {
+  border: 0;
+  margin: 0 0 8px;
+  padding-inline: 5px;
+}
+#shade .folio .paper :is(.ledger-tabs, .record-nav) button,
+#shade .camp-ledger > nav button,
+#workshop #workshop-tabs button,
+#shade .grand-desk .desk-tabs button {
+  border: 1px solid var(--outer);
+  background: var(--key);
+  color: #182237;
+  box-shadow: var(--raised);
+  clip-path: polygon(
+    0 4px,
+    2px 4px,
+    2px 2px,
+    4px 2px,
+    4px 0,
+    calc(100% - 4px) 0,
+    calc(100% - 4px) 2px,
+    calc(100% - 2px) 2px,
+    calc(100% - 2px) 4px,
+    100% 4px,
+    100% 100%,
+    0 100%
+  );
+  font: 700 16px/1.05 var(--pixels);
+  text-shadow: none;
+  padding: 3px;
+  gap: 5px;
+  min-height: 35px;
+  white-space: normal;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#shade .grand-desk .desk-tabs button {
+  padding-inline: 10px;
+}
+#shade .folio .paper :is(.ledger-tabs, .record-nav) button:is(.active, .primary),
+#shade .camp-ledger > nav button.chosen,
+#workshop #workshop-tabs button.selected,
+#shade .grand-desk .desk-tabs button.active {
+  background: var(--paper-bg);
+  color: #212132;
+  border-bottom-color: var(--paper-bg);
+  padding-bottom: 5px;
+  min-height: 39px;
+  box-shadow:
+    inset 2px 2px #ffffeaae,
+    inset -2px 0 #352e2e6b;
+}
+#shade .paper :is(.ledger-tabs, .record-nav) button:enabled:hover,
+#shade .camp-ledger > nav button:enabled:hover,
+#workshop #workshop-tabs button:hover,
+#shade .grand-desk .desk-tabs button:hover {
+  background: #ffda80;
+}
+#shade :is(.ledger-tabs, .record-nav, .desk-tabs) .icon {
+  width: 25px;
+  height: 25px;
+}
+#shade .folio .paper .ledger-title,
+#shade .folio .paper .ledger-facts {
+  background: var(--paper-bg);
+}
+#shade .folio .paper .ledger-title {
+  margin: 5px 0 0;
+  box-shadow: var(--cut);
+  padding: 5px 7px;
+  border: none;
+  background: #f7eac7;
+}
+#shade .ledger-title img,
+#shade .service .likeness {
+  box-shadow: 0 0 0 1px #211a28;
+  border: 2px solid #8e6033;
+  border-right-color: #fff8bd;
+  border-bottom-color: #ffe3a2;
+}
+#shade .paper .merit > div {
+  border: 1px solid #704731;
+  background: #998567;
+  height: 10px;
+  border-radius: 0;
+}
+#shade .paper .merit i {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(5% - 1px), #5a39225e calc(5% - 1px) 5%),
+    linear-gradient(#fff1a0 0 2px, #ffa437 2px calc(100% - 2px), #c46623 calc(100% - 2px));
+}
+#shade .folio .paper .ledger-units {
+  display: grid;
+  grid-template-columns: repeat(var(--files), minmax(0, 1fr));
+  overflow: auto;
+  gap: 1px;
+  padding: 3px;
+  background: var(--skin);
+  box-shadow: var(--cut);
+}
+#shade .folio .paper .ledger-units button {
+  position: relative;
+  width: 100%;
+  max-width: none;
+  justify-self: stretch;
+  min-height: 25px;
+  min-width: 0;
+  font-size: 15px;
+  padding: 1px;
+  color: #172032;
+  background: var(--key);
+  border: 1px solid var(--outer);
+}
+#shade .folio .paper .ledger-units button::after {
+  content: '';
+  position: absolute;
+  inset: auto 3px 1px;
+  height: 3px;
+  background: var(--rim);
+  box-shadow: 0 -1px #1d264870;
+}
+#shade .folio .paper .ledger-units button.active {
+  background: var(--bar);
+  color: #ffeb90;
+  box-shadow: var(--pressed);
+}
+#shade .ledger-units button i {
+  transform: none;
+  margin: 0;
+  position: absolute;
+  right: 3px;
+  top: 3px;
+}
+#shade .folio .paper .ledger-units button:hover {
+  background: #ffdc77;
+  color: #292437;
+}
+#shade .folio .paper .ledger-units button:active {
+  box-shadow: var(--pressed);
+}
+#shade .folio .paper .record-nav {
+  position: sticky;
+}
+#shade .service button.officer-sheet:not(.vacancy) {
+  background: #f2e2bc;
+  border-color: #563525;
+}
+#shade .service button.officer-sheet:hover {
+  background: #ffdb82;
+}
+#shade .service button.officer-sheet strong {
+  font-size: 18px;
+}
+#shade .service button.officer-sheet small {
+  letter-spacing: 0;
+}
+#shade .service .officer-sheet em {
+  color: #462518;
+}
+#shade .course .skill-node,
+#training .course .skill-node {
+  padding-inline: 2px;
+  font-weight: 700;
+}
+#shade .course :is(.hero-row, .skill-pair) button.skill-node,
+#training .course :is(.hero-row, .skill-pair) button.skill-node {
+  font-size: 15px;
+  line-height: 1.04;
+}
+:is(#training, #shade) .course .skill-branches section > b {
+  background: var(--bar);
+  color: #fff4cc;
+  text-shadow: 1px 1px #15152a;
+  border: 1px solid var(--outer);
+  box-shadow: var(--raised);
+  letter-spacing: 0;
+  font-size: 16px;
+}
+:is(#training, #shade) .course .skill-branches section:first-child > b {
+  background: #844134;
+}
+:is(#training, #shade) .course .skill-branches section:nth-child(3) > b {
+  background: #315c51;
+}
+:is(#training, #shade) .course .course-stat i {
+  background:
+    repeating-linear-gradient(to right, transparent 0 calc(5% - 1px), #35232666 calc(5% - 1px) 5%),
+    linear-gradient(to right, #f49327 var(--learned), #24183240 var(--learned));
+}
+#training .course .skill-branches button.skill-node {
+  font-size: 14px;
+}
+#shade .paper .stock-row,
+#shade .paper .flag-shop > div {
+  background: #f8eac5;
+  box-shadow: var(--raised);
+  border: 1px solid #95704f;
+}
+#shade .paper .stock-row:nth-child(even) {
+  background: #f0d8a5;
+}
+#shade .paper .stock-row h3 {
+  font-size: 18px;
+}
+#shade .paper :is(.kit-now, .kit-gain) p {
+  font-size: 16px;
+  line-height: 1.16;
+}
+#shade .paper .stock-step {
+  text-transform: none;
+  font-size: 16px;
+}
+@media (min-width: 750px) and (min-height: 600px) {
+  #shade .camp-ledger > nav button,
+  #workshop #workshop-tabs button {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 15px;
+    padding: 4px 2px;
+    min-height: 48px;
+  }
+  #shade .camp-ledger > nav button.chosen,
+  #workshop #workshop-tabs button.selected {
+    min-height: 52px;
+  }
+  #shade .camp-ledger > nav .icon,
+  #workshop #workshop-tabs .icon {
+    width: 25px;
+    height: 25px;
+    display: block;
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 749px), (max-height: 599px) {
+  #shade .camp-ledger > nav button,
+  #workshop #workshop-tabs button,
+  #shade .folio .paper :is(.ledger-tabs, .record-nav) button,
+  #shade .grand-desk .desk-tabs button {
+    min-height: 28px;
+    padding: 3px;
+    gap: 2px;
+    font-size: 14px;
+  }
+  #shade .camp-ledger > nav button.chosen,
+  #workshop #workshop-tabs button.selected,
+  #shade .folio .paper :is(.ledger-tabs, .record-nav) button:is(.primary, .active),
+  #shade .grand-desk .desk-tabs button.active {
+    min-height: 31px;
+    padding-bottom: 3px;
+  }
+  #shade .camp-ledger > nav .icon,
+  #workshop #workshop-tabs .icon {
+    display: none;
+  }
+  #shade :is(.record-nav, .ledger-tabs, .desk-tabs) .icon {
+    width: 16px;
+    height: 16px;
+  }
+}
+@media (max-width: 615px) {
+  #shade .folio .paper .ledger-units {
+    grid-template-columns: repeat(min(6, var(--files)), minmax(0, 1fr));
+  }
+  #shade .folio .paper :is(.ledger-tabs, .record-nav) button {
+    flex-direction: column;
+    padding-block: 4px;
+    font-size: 14px;
+  }
+  #shade .folio .paper :is(.ledger-tabs, .record-nav) .icon {
+    width: 21px;
+    height: 21px;
+  }
+  #shade .folio .paper .record-nav {
+    padding-inline: 1px;
+  }
+  #shade .folio .paper .record-nav button {
+    font-size: 13px;
+    padding-inline: 0;
+  }
+  #shade .ledger-tabs button {
+    position: relative;
+  }
+  #shade .ledger-tabs button strong {
+    position: absolute;
+    top: 0;
+    right: 2px;
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes drumstep {
+    0%,
+    66%,
+    100% {
+      translate: 0 0;
+    }
+    75% {
+      translate: 0 -2px;
+    }
+    86% {
+      translate: 0 -1px;
+    }
+  }
+  :is(#shade, #workshop)
+    :is(.ledger-tabs, .record-nav, .desk-tabs, .camp-ledger > nav, #workshop-tabs)
+    button:is(.active, .primary, .selected, .chosen)
+    .icon {
+    animation: drumstep 2.4s steps(1, end) infinite;
+  }
+}
+
+@media (max-width: 650px) {
+  #hud #orders .unit-title #order-note {
+    white-space: normal;
+    line-height: 1.04;
+    overflow-wrap: anywhere;
+  }
+}
+@media (min-width: 551px) and (max-width: 700px) {
+  :is(#training, #shade) .course :is(.skill-pair, .hero-row) button.skill-node {
+    font-size: 13px;
+    padding-inline: 1px;
+  }
+}
+@media (max-width: 380px) {
+  #hud #actions button {
+    min-width: 24px;
+    padding-inline: 2px;
+  }
+  :is(#training, #shade .paper) .course {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .course .stat-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .course .hero-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #shade .folio .paper .record-nav button {
+    font-size: 12px;
+  }
+  #shade .folio .paper .ledger-units button {
+    font: 400 17px/1 var(--digits);
+  }
+}
+
+/* Mark the current score in amber. */
+#shade .bandstand {
+  background: var(--bar-dark);
+  border: 1px solid var(--outer);
+  box-shadow: var(--raised);
+}
+#shade .bandstand .score-list button.piece {
+  color: #1f2430;
+  box-shadow: var(--raised);
+  background: #afcadc;
+  border-color: #10172b;
+}
+#shade .bandstand .score-list button.piece[aria-pressed='true'] {
+  background: #fbc96c;
+  box-shadow: var(--pressed);
+}
+#shade .bandstand .score-list button.piece:hover {
+  background: #ffe295;
+}
+#shade .bandstand .score-list button.piece :is(span, time, small) {
+  color: inherit;
+}
+#shade .bandstand .score-list button.piece small {
+  font-weight: 400;
+}
+#shade .bandstand .score-list button.piece time {
+  font: 400 18px/1 var(--digits);
+}
+
+/* A clear view onto the camp. Tuck the map against the right side until
+   the commander needs a full sheet, and leave the narrow layouts legible. */
+body.browsing :is(#overlay, #hud) {
+  visibility: hidden;
+}
+body.browsing #shade {
+  backdrop-filter: none;
+  background: transparent;
+}
+body.browsing #shade:has(.menu) {
+  justify-content: flex-end;
+  padding-right: clamp(12px, 4vw, 64px);
+}
+#shade :is(.chart-head, .desk-title) {
+  touch-action: none;
+  cursor: move;
+}
+#shade :is(.desk-title, .chart-head) :is(.atlas-home, .chart-size) {
+  width: 26px;
+  height: 24px;
+  padding: 2px;
+  min-height: 24px;
+  flex: none;
+  border: 1px solid var(--outer);
+  background: var(--key);
+  box-shadow: var(--raised);
+}
+#shade :is(.desk-title, .chart-head) :is(.atlas-home, .chart-size):hover {
+  background: var(--brass);
+}
+#shade .atlas-home .icon {
+  width: 19px;
+  height: 19px;
+}
+#shade .chart-size .icon {
+  display: none;
+}
+#shade .chart-size::after {
+  content: '';
+  display: block;
+  box-sizing: border-box;
+  width: 14px;
+  height: 13px;
+  border: 2px solid #131d34;
+  border-top-width: 4px;
+  margin: auto;
+}
+#shade.maximised .chart-size::after {
+  transform: translate(-2px, 2px);
+  width: 11px;
+  height: 10px;
+  background: var(--key);
+  box-shadow:
+    2px -2px var(--key),
+    4px -4px var(--outer);
+}
+@media (min-width: 1060px) {
+  body.browsing #shade:has(.grand-desk, .road-book):not(.maximised) {
+    justify-content: flex-end;
+    padding: 1.65vw;
+  }
+  body.browsing #shade:not(.maximised) .grand-desk {
+    min-width: min(100%, 945px);
+    width: clamp(945px, 74vw, 1360px);
+    height: min(88dvh, 854px);
+  }
+  body.browsing #shade:not(.maximised) .road-book {
+    min-width: min(100%, 978px);
+    width: min(100%, clamp(978px, 77vw, 1450px));
+    max-height: 90dvh;
+  }
+}
+@media (max-width: 1059px) {
+  #shade :is(.desk-title, .chart-head) .chart-size {
+    display: none;
+  }
+}
+.muster-fill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  padding: 6px 8px;
+  margin: 0 0 8px;
+  background: #38536c;
+  color: #ffefcd;
+  border: 1px solid #182a3d;
+  box-shadow:
+    inset 1px 1px #173649,
+    1px 1px #fbdfb1;
+}
+#shade .muster-fill strong,
+#shade .muster-fill small {
+  display: block;
+  font: 700 17px/1.04 var(--pixels);
+  color: #fff3d2;
+}
+#shade .muster-fill small {
+  font-size: 15px;
+  color: #dbe7ef;
+  font-weight: 400;
+  margin-top: 2px;
+}
+@media (max-width: 520px) {
+  .muster-fill button {
+    width: 100%;
+  }
+}

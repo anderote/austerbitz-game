@@ -1,0 +1,281 @@
+import { scene } from './road';
+import type { EnemyLine } from './enemy-drill';
+import { guardFiles, guardSection } from './opposition';
+import type { Rival } from './career';
+import type { Man, Mob } from './battle';
+import {
+  arena,
+  river,
+  bridgeWidth,
+  crossing,
+  brook,
+  clamp,
+  crossings,
+  type Point,
+  type Sector,
+} from './world';
+
+export type Detachment = {
+  drill?: EnemyLine;
+  rival?: Rival;
+  flankGuard?: boolean;
+  salvos?: number;
+  number: number;
+  center: number;
+  approach: number;
+  size: number;
+  lost: number;
+  shock: number;
+  colours: boolean;
+  retreat: boolean;
+  cavalry: boolean;
+  guard: boolean;
+};
+export type Trooper = {
+  station?: Point;
+  guidon?: boolean;
+  unit: Detachment;
+  role: 'line' | 'officer' | 'standard' | 'horse' | 'guard' | 'crew';
+  row: number;
+  flank: number;
+  file: number;
+  aim: number;
+  stood: number;
+  shot: number;
+  reloadSpan?: number;
+  delay: number;
+  salvos: number;
+  retreating: number;
+  target?: Man | Mob;
+};
+export type Deployment = Point & { time: number; goal: number; troop: Trooper };
+const russianNames = {
+  crew: 'Russian field gun',
+  line: 'Russian infantry',
+  guard: 'Russian grenadier',
+  horse: 'Russian hussar',
+  officer: 'Russian officer',
+  standard: 'Russian standard',
+};
+export const troopName = (p: Trooper) =>
+  (p.role === 'horse' && p.unit.number % 2 === 0
+    ? 'Russian cuirassier'
+    : p.role === 'line' && p.unit.flankGuard
+      ? 'Russian light infantry'
+      : russianNames[p.role]
+  ).replace('Russian', p.unit.rival ?? 'Russian') +
+  ' · ' +
+  (p.unit.retreat
+    ? 'Retreating'
+    : p.unit.number +
+      (p.role === 'crew' ? ' Bty · ' : ' Regt · ') +
+      (p.unit.size - p.unit.lost) +
+      '/' +
+      p.unit.size);
+// Companies assemble in staggered echelons, concertina through the three
+// openings in the river and spread back into files on the opposite bank.
+export function formColumns(
+  map: number,
+  wave: number,
+  day: number,
+  front: Sector,
+  total: number,
+  frontage = 43,
+) {
+  const deployments: Deployment[] = [];
+  if (total <= 0) return deployments;
+  const width = arena(map).right;
+  // The vanguard deploys as a continuous front. Smaller fast cavalry
+  // formations take an outer lane. The next line follows behind the first.
+  const horse = day >= 2 && wave > 1 && total >= 300 ? Math.min(3, Math.ceil(total / 1200)) : 0;
+  const infantry = total - horse * 48;
+  const foot = Math.max(1, Math.ceil(infantry / 144)),
+    count = foot + horse;
+  const wings = Math.min(Math.floor((width - 15) / 27), total >= 1700 ? 4 : total >= 880 ? 3 : 2);
+  const widthScale = 0.81 + 0.17 * clamp((frontage - 43) / 42, 0, 1);
+  const lanes = [0];
+  const flip = front === 0 ? -1 : front === 2 ? 1 : wave % 2 === 0 ? -1 : 1;
+  for (let j = 1; j <= wings; j++) lanes.push(flip * j, -flip * j);
+  const lineWidth = lanes.length;
+  for (let group = 0; group < count; group++) {
+    const cavalry = group >= foot;
+    const size = cavalry ? 48 : Math.floor(infantry / foot) + Number(group < infantry % foot);
+    const lane = lanes[group % lineWidth],
+      echelon = Math.floor(group / lineWidth);
+    const center = crossings[map][lane < 0 ? 0 : lane > 0 ? 2 : 1];
+    const approach = cavalry ? Math.sign(lane || flip) * Math.min(width - 14, (wings + 1) * 27) : lane * 27;
+    const guard = !cavalry && day >= 3 && (group + wave) % 4 === 0;
+    const files = cavalry ? 12 : Math.min(21, Math.ceil(size / 6));
+    const unit: Detachment = {
+      rival: scene(map)?.rival,
+      number: (wave - 1) * 50 + group + 1,
+      size,
+      lost: 0,
+      shock: 0,
+      center,
+      approach,
+      colours: true,
+      retreat: false,
+      cavalry,
+      guard,
+    };
+    for (let i = 0; i < size; i++) {
+      const row = Math.floor(i / files),
+        file = i % files,
+        width = Math.min(files, size - row * files);
+      const offset = (file - (width - 1) / 2) * (cavalry ? 1.98 : 1.27);
+      const role = cavalry
+        ? 'horse'
+        : i === Math.floor(files / 2)
+          ? 'standard'
+          : i === Math.floor(files / 2) - 1
+            ? 'officer'
+            : guard
+              ? 'guard'
+              : 'line';
+      const slot = clamp(approach * widthScale, -frontage, frontage) + offset * 0.92;
+      deployments.push({
+        x: approach + offset,
+        z: arena(map).front - 6 - row * (cavalry ? 2.36 : 1.43) - Math.min(2, group % 3) * 2.4,
+        goal: slot,
+        time: echelon * 4.35 + (cavalry ? 2.8 : Math.abs(lane) * 0.38) + 0.05,
+        troop: {
+          unit,
+          guidon: cavalry && i === Math.floor(files / 2),
+          role,
+          row,
+          file,
+          flank: offset,
+          aim: 0,
+          stood: 0,
+          shot: 0,
+          delay: 0,
+          salvos: 0,
+          retreating: 0,
+        },
+      });
+    }
+  }
+  return deployments;
+}
+// Sections follow the lead echelon. Each has its own morale and lane,
+// distinct from the neighbouring regiments on either flank.
+export function gunSections(map: number, wave: number, total: number, frontage: number) {
+  const sections: Deployment[] = [];
+  const count = Math.ceil(total / 4);
+  for (let i = 0; i < count; i++) {
+    const size = Math.floor(total / count) + Number(i < total % count);
+    const offset = ((i + 0.5) / count - 0.5) * 1.52 * frontage;
+    const x = offset + (wave % 2 ? -6 : 6);
+    const group = formColumns(map, wave, 1, 1, size);
+    const u = group[0].troop.unit;
+    u.number = (wave - 1) * 50 + 36 + i;
+    u.approach = x;
+    u.center = river(map) ? crossing(x, map) : x;
+    for (let k = 0; k < size; k++) {
+      const d = group[k],
+        t = d.troop;
+      t.role = 'crew';
+      t.row = 0;
+      t.file = k;
+      t.flank = (k - (size - 1) / 2) * 3.45;
+      d.x = d.goal = x + t.flank;
+      d.time = 2.05 + 0.32 * i + 0.14 * k;
+      sections.push(d);
+    }
+  }
+  return sections;
+}
+export function flankColumn(
+  map: number,
+  wave: number,
+  day: number,
+  number: number,
+  x: number,
+  total: number,
+) {
+  const ranks = formColumns(map, wave, day, 1, total);
+  const at = river(map) ? crossing(x, map) : x;
+  for (const d of ranks) {
+    const t = d.troop;
+    t.unit.number = wave * 50 - 10 + number;
+    t.unit.flankGuard = true;
+    t.unit.center = at;
+    t.unit.approach = x;
+    // Reserve serial numbers for small supporting echelons if present.
+    d.x = x + t.flank;
+    d.z -= (t.unit.number % 3) * 2.2;
+    d.goal = x + t.flank * 0.8;
+    d.time += 0.22 * number;
+  }
+  return ranks;
+}
+export function columnPath(z: Mob, map: number) {
+  const soldier = z.troop!,
+    u = soldier.unit,
+    mid = u.center,
+    dz = z.z - brook(mid, map);
+  const start = u.approach + soldier.flank;
+  if ((u.flankGuard || Math.abs(z.goalX) > 56) && z.z > 8)
+    return { x: Math.sign(z.x) * 44 + soldier.flank * 0.5, z: z.z + 13 };
+  if (!river(map)) {
+    const mix = clamp(
+      (z.z + Math.max(64, Math.abs(start) * 0.87)) / Math.max(48, Math.abs(start) * 0.87 - 14),
+      0,
+      1,
+    );
+    return { x: start + (z.goalX - start) * mix, z: z.z + 7 };
+  }
+  // Dress toward the correct crossing before reaching the bank. Distant
+  // flank columns have a longer approach than the men straight ahead.
+  if (dz < -16) {
+    const mix = clamp(1 + (dz + 16) / (Math.abs(u.approach - mid) + 13), 0, 1);
+    return { x: start + (mid - u.approach) * mix, z: z.z + 5 };
+  }
+  const spread = clamp((Math.abs(dz) - 4.15) / 11.5, 0, 1);
+  const bridgeFiles = Math.abs(mid) <= 5 ? 5 : 3;
+  const lane =
+    (((soldier.file % bridgeFiles) - (bridgeFiles - 1) * 0.5) * (bridgeWidth(mid) - 1.8)) / bridgeFiles;
+  const wide = dz < 0 ? mid + soldier.flank : z.goalX;
+  const tx = mid + lane + (wide - mid - lane) * spread;
+  // Keep an off-centre straggler on the dry bank until inside the deck.
+  const turn = Math.abs(z.x - mid) > bridgeWidth(mid) * 0.5 - 0.52;
+  const tz = turn && dz < -1 ? brook(mid, map) - 6.4 : z.z + 4.8;
+  return { x: tx, z: tz };
+}
+export function loseTrooper(t: Trooper) {
+  const u = t.unit;
+  u.lost++;
+  // The same headcount can represent very different losses of nerve.
+  // Weight the casualty once, so a fresh order never rewrites old losses.
+  u.shock += t.stood >= 0.5 ? 0.87 : 1.11;
+  if (t.role === 'standard' || t.guidon) u.colours = false;
+  if (u.shock >= Math.ceil(u.size * (u.guard ? 0.8 : u.colours ? 0.69 : 0.52))) u.retreat = true;
+}
+
+// Start outside the enemy deployment line. Successive echelons arrive
+// together on the announced approach. After entry they share the horde's
+// normal crowd, path, gradient and collision rules.
+export function hollowColumns(map: number, front: Sector, total: number, frontage: number) {
+  const result = [];
+  const lanes = front === 1 ? 11 : 9;
+  const middle = (front - 1) * Math.max(0, frontage - 36);
+  const edge = arena(map).front;
+  for (let i = 0; i < total; i++) {
+    const section = Math.floor(i / guardSection);
+    const rank = Math.floor((i % guardSection) / guardFiles);
+    const file = (i % guardFiles) - (guardFiles - 1) / 2;
+    const lane = section % lanes;
+    const offset = Math.ceil(lane / 2) * (lane % 2 ? -1 : 1);
+    const x = middle + offset * 7.9 + file * 1.21;
+    result.push({
+      x,
+      z: edge - 6 - rank * 1.34,
+      goal: x * 0.96,
+      time: 0.7 + Math.floor(section / lanes) * 2.18 + Math.abs(offset) * 0.13,
+      kind: rank === 1 && file === 0 ? ('captain' as const) : ('hollow' as const),
+      guard: true,
+    });
+  }
+  return result;
+}

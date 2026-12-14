@@ -1,0 +1,152 @@
+import { describe, it, expect } from 'vitest';
+import { Battle, STEP } from './battle';
+import { newGrand, validate } from './regiment';
+import { dist2 } from './world';
+
+function field(rain = false) {
+  const c = newGrand(7712),
+    b = new Battle(c);
+  if (rain) b.plan.weather = 'Rain';
+  b.begin();
+  // Keep the real campaign systems but delay the enemy for these exercises.
+  b['spawns'].length = 0;
+  b.countdown = 200;
+  const d = b.duty!;
+  return { b, d, c, s: b.squads[1], air: d.air };
+}
+describe('Field service', () => {
+  it('cuts off an empty line, resupplies with a moving cart and returns it to camp', () => {
+    const { b, d, s } = field();
+    s.kit.ammo = 0;
+    const n = d.loads;
+    b.step(0.32);
+    expect(s.ready).toBe(0);
+    expect(d.carts).toHaveLength(1);
+    expect(d.loads).toBe(n - 1);
+    const start = { ...d.carts[0].ride };
+    b.step(0.71);
+    expect(dist2(start, d.carts[0].ride)).toBeGreaterThan(4);
+    expect(d.travelling(s.id)).toBeDefined();
+    b.step(24);
+    expect(s.kit.ammo).toBe(s.kit.max);
+    expect(d.delivered).toBe(1);
+    expect(d.carts).toHaveLength(0);
+    expect(s.ready).toBeGreaterThan(80);
+  });
+  it('takes a priority request first and makes lost loads recoverable', () => {
+    const { b, d, s, c } = field();
+    b.squads[2].kit.ammo = 0;
+    s.kit.ammo -= 250;
+    expect(d.request(s.id)).toBe(true);
+    b.step(0.32);
+    const cart = d.travelling(s.id)!;
+    expect(cart).toBeDefined();
+    const prior = d.teams;
+    cart.health = 0;
+    b.step(STEP);
+    expect(d.teams).toBe(prior - 1);
+    expect(d.drops).toHaveLength(1);
+    c.baggage!.condition.wagons = 0;
+    expect(d.request(s.id)).toBe(false);
+    d.drop(s.men[0], 'Lost chest', true);
+    b.step(0.17);
+    expect(d.recovered).toBe(0);
+    b.step(0.8);
+    expect(d.recovered).toBe(1);
+    expect(s.kit.ammo).toBe(s.kit.max);
+    b.withdraw();
+    expect(b.report?.duty?.salvaged).toBe(1);
+    expect(validate(c)).toBe(true);
+    b.report!.duty!.lost = -1;
+    expect(validate(c)).toBe(false);
+  });
+  it('exchanges an exhausted line only on request and gives manual orders priority', () => {
+    const { b, s, d } = field(),
+      other = b.squads[4];
+    const front = { ...s.order },
+      rear = { ...other.order };
+    s.kit.fatigue = 99;
+    b.step(0.32);
+    expect(d.reliefs).toBe(0);
+    expect(d.reserve(other.id)).toBe(true);
+    b.step(1.5);
+    expect(d.reliefs).toBe(1);
+    expect(s.order.x).toBe(rear.x);
+    expect(other.order.x).toBe(front.x);
+    expect(s.kit.reserve).toBe(true);
+    expect(other.kit.reserve).toBe(false);
+    expect(b.halt(s.id)).toBe(true);
+    expect(s.kit.reserve).toBe(false);
+    d.reserve(s.id);
+    expect(b.move(s.id, front)).toBe(true);
+    expect(s.kit.reserve).toBe(false);
+    // A failed route or ineligible recipient cannot move only half of a relief.
+    const previous = { ...s.order };
+    expect(
+      b.moveGroup(
+        [
+          { id: s.id, to: rear },
+          { id: 98, to: front },
+        ],
+        false,
+        false,
+        true,
+      ),
+    ).toBe(0);
+    expect(s.order).toEqual(previous);
+  });
+  it('drifts smoke downwind and records wet ground where feet actually cross', () => {
+    const { s, b, air } = field(true),
+      p = s.men[0],
+      q = { x: p.x, z: p.z - 22 };
+    const clear = air.lane(p, q, s.id + 1);
+    air.cloud(p, true);
+    expect(air.lane(p, q, s.id + 1)).toBeGreaterThan(clear);
+    const cell = air.cell(p.x, p.z);
+    air.pulse(0.25);
+    expect(air.smoke[cell + Math.sign(air.wind)]).toBeGreaterThan(0);
+    expect(air.density(p)).toBeLessThan(1.6);
+    const dry = air.stride(p, true);
+    p.moving = true;
+    for (let i = 0; i < 55; i++) air.pulse(0.25);
+    expect(air.stride(p, true)).toBeLessThan(dry);
+    expect(air.stride(p, true)).toBeLessThan(air.stride(p));
+    expect(air.density(p)).toBeLessThan(0.05);
+    expect(b.plan.weather).toBe('Rain');
+  });
+  it('distinguishes a dense intervening formation, its own line and an elevated trajectory', () => {
+    const { air, b, s } = field();
+    const p = s.men[0];
+    p.x = 0;
+    p.z = 0;
+    const q = { x: 0, z: -16 };
+    for (const [i, m] of b.squads[2].men.entries()) {
+      m.x = ((i % 5) - 2) * 0.68;
+      m.z = -6 - (Math.floor(i / 5) % 6) * 0.65;
+    }
+    air.pulse(0.25);
+    expect(air.lane(p, q, s.id + 1)).toBe(-1);
+    expect(air.lane(p, q, 3)).not.toBe(-1);
+    p.lift = 12;
+    expect(air.lane(p, q, s.id + 1)).not.toBe(-1);
+  });
+  it('applies directional shock, protects a square, and lets exhausted companies rest', () => {
+    const { s, b } = field();
+    const hit = (angle: number) => {
+      s.kit.cohesion = 100;
+      return s.kit.hit(s, angle + s.order.angle, true);
+    };
+    const front = hit(Math.PI),
+      side = hit(Math.PI / 2),
+      rear = hit(0);
+    expect(rear).toBeGreaterThan(side);
+    expect(side).toBeGreaterThan(front);
+    s.formation = 'square';
+    expect(hit(0)).toBeCloseTo(front);
+    s.kit.fatigue = 86;
+    expect(s.kit.cycle).toBeGreaterThan(1);
+    b.step(14);
+    expect(s.kit.fatigue).toBeLessThan(80);
+    expect(s.kit.cohesion).toBeCloseTo(100);
+  });
+});

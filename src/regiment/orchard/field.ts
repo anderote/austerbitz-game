@@ -1,0 +1,504 @@
+import { servicePose } from './battery';
+import type { CompanyCast } from './cast';
+import { type Figure, mounted, gun, infantryman, musician } from './figures';
+import { clash, fallFrame, footfall, hitStart, period } from './poses';
+import { braid, coloursOf, darkLegs, enemyFlag, type Uniform } from './wardrobe';
+import { guardGroup } from '../guard';
+import { uniforms, type Rival } from '../career';
+import { wingBlue, wingTrim } from '../wings';
+import { bodyAngle } from '../surface';
+import {
+  STEP,
+  fallDuration,
+  riseKind,
+  riseDuration,
+  strains,
+  type Battle,
+  type Corpse,
+  type Man,
+  type Strain,
+} from '../battle';
+import type { Trooper } from '../columns';
+import type { Echo } from '../blight';
+import { ground, clamp } from '../world';
+import { colours, type Arm, type Company, type Job } from '../regiment';
+import { mounted as riding, battery } from '../units';
+import { fallStyle } from '../falls';
+
+export type Stage = Pick<CompanyCast, 'inside' | 'begin' | 'put' | 'flush' | 'detail'>;
+const TAU = Math.PI * 2;
+const stepFrame = (a: number) => Math.min(footfall - 1, ((Math.abs(a) * footfall) / TAU) % footfall);
+function gait(
+  p: Man,
+  field: Stage,
+  f: Figure,
+  frame: number,
+  x: number,
+  y: number,
+  z: number,
+  uniform: Uniform,
+) {
+  let turn = 0,
+    stride = 0;
+  if (p.moving && (frame < period || frame >= clash)) {
+    let k = stepFrame(p.walk);
+    if (infantryman(f)) {
+      const dx = (p.bearing ?? p.face) - p.face;
+      let d = Math.atan2(Math.sin(dx), Math.cos(dx));
+      if (Math.abs(d) > Math.PI / 2) {
+        d -= Math.sign(d) * Math.PI;
+        k = footfall - 1 - k;
+      }
+      turn = clamp(d, -0.74, 0.74);
+    }
+    stride = period + k;
+  }
+  field.put(
+    f,
+    x,
+    y,
+    z,
+    p.face,
+    frame,
+    sizeOf(p.man.id),
+    0,
+    1 + 0.72 * p.hit,
+    uniform,
+    undefined,
+    stride,
+    turn,
+  );
+}
+const idle = (time: number, id: number) => Math.floor(time * 15 + Math.abs(id) * 7) % period;
+import { sizeOf, scalePiece } from './sockets';
+const strike = (progress: number) => clash + Math.round((footfall - 1) * clamp(progress, 0, 1));
+const stagger = (progress: number) => hitStart + Math.round(11 * clamp(progress, 0, 1));
+const gold = 0xffcd53;
+const rivals: Record<string, Uniform> = {};
+for (const [id, u] of Object.entries(uniforms))
+  rivals[id] = {
+    coat: u.coat,
+    trim: u.facing,
+    flag: u.flag,
+    kit: enemyFlag | 8 | (id === 'Prussian' ? darkLegs : 0),
+  };
+const allied = { coat: wingBlue, trim: wingTrim, flag: wingTrim, kit: 8 | (1 << 11) };
+const dressing = { coat: 0xe6d5ab, trim: 0xb92822, flag: 0xf6f6eb, kit: 0 };
+const truce = { ...rivals.Russian, flag: wingTrim };
+const foreign = (id?: Rival) => rivals[id ?? 'Russian'];
+
+export function troopModel(arm: Arm, role: Job, aide = false): Figure {
+  if (riding(arm)) {
+    if (role === 'bearer') return 'mountedColour';
+    if (role === 'officer') return 'rider';
+    if (role === 'drummer') return 'kettledrum';
+    if (role === 'fifer') return 'mountedFifer';
+    if (role === 'medic') return 'mountedMedic';
+    if (role === 'sapper') return 'mountedSapper';
+    return arm === 'cuirassier' ? 'cuirassier' : 'hussar';
+  }
+  if (battery(arm) && !aide) return arm === 'gatling' ? 'rotary' : 'piece';
+  if (role === 'bearer') return 'colour';
+  if (role === 'drummer') return 'drum';
+  if (role === 'fifer' || role === 'officer' || role === 'medic' || role === 'sapper') return role;
+  if (arm === 'light') return 'light';
+  if (arm === 'guard' || arm === 'grenadier') return 'guard';
+  return role === 'sergeant' ? 'sergeant' : 'fusilier';
+}
+// A promoted gun captain is the first crewman. The gun and its two
+// attendants remain a single participant in the simulation.
+export function batteryLead(arm: Arm, role: Job): Figure {
+  if (role === 'private' || role === 'sergeant') return 'crew';
+  return troopModel(arm, role, true);
+}
+export function enemyModel(role: Trooper['role'], heavy = false, light = false): Figure {
+  if (role === 'horse') return heavy ? 'cuirassier' : 'hussar';
+  if (role === 'officer') return 'officer';
+  if (role === 'standard') return 'colour';
+  if (role === 'guard') return 'guard';
+  if (role === 'crew') return 'piece';
+  return light ? 'light' : 'fusilier';
+}
+export function foe(kind: Strain, id: number, echo?: Echo['role']): Figure {
+  if (echo === 'horse') return 'revenant';
+  if (echo === 'flag') return 'colour';
+  if (echo === 'drum') return 'drum';
+  if (echo === 'captain') return 'armoured';
+  if (echo === 'line') return 'fallen';
+  if (kind === 'marshal') return 'armoured';
+  if (kind === 'brute') return 'brute';
+  if (kind === 'runner') return 'runner';
+  if (kind === 'captain') return 'fallen';
+  if (kind === 'hollow') return id % 2 ? 'armoured' : 'fallen';
+  return id % 5 === 1 ? 'widow' : id % 3 === 1 ? 'miller' : 'villager';
+}
+export function regiment(b: Battle, co: Company, i: number) {
+  const scheme = colours[b.c.livery];
+  const veteran = guardGroup(b.c, i);
+  const colour = veteran
+    ? 0x11295d
+    : b.c.livery === 'empire'
+      ? co.arm === 'hussar'
+        ? 0x214283
+        : co.arm === 'light'
+          ? 0x173963
+          : 0x172f62
+      : scheme.coat;
+  const trim =
+    co.arm === 'light'
+      ? 0x64a53a
+      : co.arm === 'hussar'
+        ? gold
+        : co.arm === 'guard' || veteran
+          ? 0xe22b1d
+          : scheme.trim;
+  const uniform = coloursOf(co, colour, trim, b.c.standardRank);
+  return { uniform, nco: { ...uniform, trim: gold, kit: uniform.kit | braid } };
+}
+function inSection(f: Figure, id: number, section: number) {
+  if (f !== 'colour' || section < 2) return f;
+  return id === 1 ? 'colour' : id % section === 1 ? 'fanion' : 'fusilier';
+}
+// Watch the actual clocks. A target can persist while a formation is
+// recovering and a ready soldier can wait indefinitely for a volley.
+function drillFrame(
+  shot: number,
+  duration: number,
+  recovery: number,
+  span: number | undefined,
+  aim: number,
+  sub: number,
+) {
+  if (shot > 0) return 17 + 6 * clamp(1 - (shot - sub) / duration, 0, 1);
+  if (recovery > 0 && span)
+    return 23 + 40 * (1 - clamp((recovery - sub) / Math.max(0.001, span - duration), 0, 1));
+  return aim > 0 ? 1 + 13 * clamp(aim, 0, 1) : 0;
+}
+export function actionFrame(p: Man, time: number, f: Figure, sub = 0, playing = true) {
+  if (p.combat && p.shot > 0) return strike(1 - p.shot / 0.26);
+  if (playing && !p.hit && musician(f))
+    return ((time * (112 / 60) * period) / 10 + (p.man.id % 3) * 0.22) % period;
+  if (p.moving) {
+    if (p.ranged && infantryman(f) && (p.aim || p.shot || (p.recovery && p.reloadSpan)))
+      return drillFrame(p.shot, 0.37, p.recovery, p.reloadSpan, p.aim, sub * 0.25);
+    return period + stepFrame(p.walk);
+  }
+  if (p.hit > 0 && !p.shot) return stagger(1 - p.hit / 0.32);
+  if (
+    mounted(f) ||
+    !p.ranged ||
+    f === 'drum' ||
+    f === 'colour' ||
+    f === 'officer' ||
+    f === 'fanion' ||
+    f === 'fifer'
+  )
+    return idle(time, p.man.id);
+  return drillFrame(p.shot, 0.37, p.recovery, p.reloadSpan, p.aim, sub);
+}
+export function batteryFrame(recovery: number, cycle: number, shot: number, duration: number) {
+  if (shot > 0) return 7 * clamp(1 - shot / duration, 0, 1);
+  if (recovery <= 0) return 0;
+  return 7 + 56 * (1 - clamp(recovery / Math.max(0.01, cycle - duration), 0, 1));
+}
+// A gun counts once in the simulation. Its two attendants share its clock,
+// path, hit reaction and retreat. They never create extra targets or XP.
+export function companyPiece(
+  c: Stage,
+  b: Battle,
+  x: number,
+  y: number,
+  z: number,
+  face: number,
+  f: Figure,
+  phase: number,
+  walk: number,
+  unit: Uniform,
+  scale: number,
+  light = 1,
+  lead: Figure = 'crew',
+) {
+  const moving = walk >= 0;
+  const pulse = moving ? period + stepFrame(walk) : phase;
+  c.put(f, x, y, z, face, pulse, scale, 0, light, unit);
+  const a = Math.cos(face),
+    d = Math.sin(face);
+  for (let i = 0; i < 2; i++) {
+    const q = servicePose(phase, !!i, moving);
+    const side = q.side * scale;
+    const front = q.along * scale;
+    const px = x + a * side - d * front,
+      pz = z + d * side + a * front;
+    const facing = face + q.turn;
+    const h = y + clamp(ground(px, pz, b.map) - ground(x, z, b.map), -0.27, 0.27);
+    c.put(
+      i ? 'porter' : lead,
+      px,
+      h,
+      pz,
+      facing,
+      moving
+        ? period + stepFrame(walk + i)
+        : !i && musician(lead)
+          ? ((b.time * period * 112) / 600) % period
+          : q.frame,
+      0.954,
+      0,
+      light,
+      unit,
+    );
+  }
+}
+function echoTrim(e: Echo): Uniform {
+  return {
+    coat: e.coat,
+    trim: e.trim,
+    flag: 0x23192e,
+    kit: (e.medals ? braid : 0) | (e.role === 'flag' ? 6 << 11 : 0),
+  };
+}
+function lossModel(b: Battle, m: Corpse): Figure {
+  if (m.kind === 'man') {
+    const co = b.c.companies[m.ci];
+    const kind = troopModel(co?.arm ?? 'line', m.job ?? 'private', !!m.aide);
+    return gun(kind) ? 'crew' : kind;
+  }
+  if (m.russian)
+    return m.enemyRole === 'crew'
+      ? 'crew'
+      : enemyModel(m.enemyRole ?? (m.mounted ? 'horse' : 'line'), m.heavy, m.light);
+  return foe(m.kind, m.id, m.remnant);
+}
+export function displayField(c: Stage, b: Battle, gore: boolean, section = 0) {
+  const sub = b.fraction * STEP;
+  const now = b.time + sub;
+  const companies = b.c.companies.map((co, i) => regiment(b, co, i));
+  const h = (x: number, z: number) => ground(x, z, b.map);
+  c.begin();
+  for (const s of b.squads) {
+    const co = b.c.companies[s.id],
+      team = companies[s.id];
+    const size = scalePiece(co.arm);
+    for (const p of s.men) {
+      if (p.hp <= 0) continue;
+      const { x, z, man } = p;
+      const y = h(x, z) + (p.lift ?? 0);
+      if (!c.inside(x, y, z)) continue;
+      const f = inSection(
+        troopModel(co.arm, man.role, !!man.aide),
+        s.id,
+        co.pennant || b.c.standardRank ? 1 : section,
+      );
+      const uniform = man.role === 'sergeant' ? team.nco : team.uniform;
+      if (gun(f)) {
+        const rapid = f === 'rotary';
+        const frame = batteryFrame(
+          p.reloadSpan ? p.recovery - sub : 0,
+          p.reloadSpan ?? 0,
+          p.combat ? 0 : p.shot,
+          rapid ? 0.15 : 0.37,
+        );
+        companyPiece(
+          c,
+          b,
+          x,
+          y,
+          z,
+          p.face,
+          f,
+          frame,
+          p.moving ? p.walk : -1,
+          uniform,
+          size,
+          1 + p.hit * 0.6,
+          batteryLead(co.arm, man.role),
+        );
+      } else gait(p, c, f, actionFrame(p, now, f, sub, !s.routing), x, y, z, uniform);
+    }
+  }
+  for (const w of b.wings)
+    for (const p of w.men) {
+      if (p.hp <= 0) continue;
+      const { x, z } = p,
+        y = h(x, z) + (p.lift ?? 0);
+      if (!c.inside(x, y, z)) continue;
+      const f = troopModel('line', p.man.role);
+      gait(
+        p,
+        c,
+        f,
+        actionFrame(p, now, f, sub, w.assignment !== 'Withdraw'),
+        x,
+        y,
+        z,
+        w.truce ? truce : allied,
+      );
+    }
+  if (b.guard?.life) {
+    const { x, z, rank, shot, fire } = b.guard;
+    for (let j = 0; j < rank; j++) {
+      const firing = j === (shot - 1) % rank && b.time - fire + 2.1 / rank < 0.31;
+      c.put(
+        'guard',
+        x + (j - (rank - 1) / 2) * 0.78,
+        h(x, z) + 2.89,
+        z - 0.92,
+        0,
+        firing ? 18 : 12,
+        1,
+        0,
+        1,
+        companies[0]?.uniform,
+      );
+    }
+  }
+  for (const m of b.mobs) {
+    const { x, z, id, kind, face, troop: t, echo: e } = m;
+    const y = h(x, z) + (m.lift ?? 0);
+    if (!c.inside(x, y, z)) continue;
+    if (t) {
+      const f =
+        t.guidon && t.unit.colours
+          ? 'mountedColour'
+          : t.role === 'standard' && !t.unit.colours
+            ? 'fusilier'
+            : enemyModel(t.role, t.unit.cavalry ? t.unit.number % 2 === 0 : t.unit.guard, t.unit.flankGuard);
+      const uniform = foreign(t.unit.rival);
+      const moving = Math.abs(m.vx) + Math.abs(m.vz) > 0.09;
+      if (gun(f)) {
+        companyPiece(
+          c,
+          b,
+          x,
+          y,
+          z,
+          face,
+          f,
+          batteryFrame(t.salvos ? t.delay - sub : 0, t.reloadSpan ?? 5.4, t.shot, 0.28),
+          moving ? m.step : -1,
+          uniform,
+          1,
+          1 + m.hit,
+        );
+        continue;
+      }
+      const frame = m.contact
+        ? strike((m.step % TAU) / TAU)
+        : moving && !t.shot && !(infantryman(f) && (t.aim || (t.delay && t.reloadSpan)))
+          ? period + stepFrame(m.step)
+          : m.hit && !t.shot
+            ? stagger(1 - m.hit / 0.2)
+            : mounted(f) || f === 'officer' || f === 'colour'
+              ? idle(now, id)
+              : drillFrame(t.shot, 0.28, t.delay, t.reloadSpan, t.aim, sub);
+      c.put(
+        f,
+        x,
+        y,
+        z,
+        face,
+        frame,
+        sizeOf(id),
+        0,
+        1 + 0.91 * m.hit,
+        uniform,
+        undefined,
+        moving && (frame < period || frame >= clash) ? period + stepFrame(m.step) : 0,
+      );
+    } else {
+      const f = foe(kind, id, e?.role);
+      const frame = m.hit
+        ? stagger(1 - m.hit / 0.2)
+        : m.contact
+          ? strike((m.step % TAU) / TAU)
+          : mounted(f) || f === 'drum' || f === 'colour'
+            ? period + stepFrame(m.step)
+            : stepFrame(m.step);
+      c.put(
+        f,
+        x,
+        y,
+        z,
+        face,
+        frame,
+        strains[kind].scale * sizeOf(id),
+        0,
+        (m.frenzy ? 1.11 : 0.865) + (id % 5) * 0.03 + m.hit,
+        e ? echoTrim(e) : undefined,
+      );
+    }
+  }
+  for (const m of b.corpses) {
+    if (m.stirring) continue;
+    const { x, z } = m,
+      y = h(x, z) + (m.lift ?? 0);
+    if (!c.inside(x, y, z)) continue;
+    const progress = clamp((now - m.time) / fallDuration(m), 0, 1);
+    const f = inSection(lossModel(b, m), m.ci, section);
+    const size = sizeOf(m.id) * (m.russian || m.kind === 'man' ? 1 : strains[m.kind].scale);
+    const style = fallStyle(m, gore);
+    const tint = m.russian
+      ? foreign(m.colours)
+      : m.kind === 'man'
+        ? (companies[m.ci]?.uniform ?? (m.coat === truce.coat ? truce : allied))
+        : undefined;
+    const turn = -bodyAngle(m) - m.angle;
+    const face = m.angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * progress;
+    c.put(
+      f,
+      x,
+      y,
+      z,
+      face,
+      fallFrame(style, progress),
+      size,
+      -0.001 - progress,
+      0.948 - 0.168 * progress,
+      tint,
+    );
+  }
+  for (const { from, due } of b.restless) {
+    if (!from.stirring) continue;
+    const { x, z } = from,
+      y = h(x, z) + (from.lift ?? 0);
+    if (!c.inside(x, y, z)) continue;
+    const kind = riseKind(from),
+      f = foe(kind, from.id, from.echo?.role);
+    const prone = clamp((due - now) / riseDuration, 0, 1);
+    const start = -bodyAngle(from);
+    const turn = Math.atan2(Math.sin(Math.PI - start), Math.cos(Math.PI - start));
+    const angle = start + turn * clamp(1 - 2 * prone, 0, 1);
+    c.put(
+      f,
+      x,
+      y,
+      z,
+      angle,
+      fallFrame(fallStyle(from, gore), prone),
+      1 + (strains[kind].scale - 1) * (1 - prone),
+      -prone,
+      0.95,
+      from.echo ? echoTrim(from.echo) : undefined,
+    );
+  }
+  if (b.hospital)
+    for (const a of b.hospital.teams) {
+      const { x, z, face, step } = a,
+        y = h(x, z) + b.surface.pile(x, z);
+      const frame = a.path.length && a.pause <= b.time ? period + stepFrame(step) : 0;
+      for (const j of [-1, 1])
+        c.put(
+          'medic',
+          x + j * 1.36 * Math.sin(face),
+          y,
+          z - j * 1.36 * Math.cos(face),
+          face,
+          frame,
+          0.987,
+          0,
+          1,
+          dressing,
+        );
+    }
+  c.flush();
+}

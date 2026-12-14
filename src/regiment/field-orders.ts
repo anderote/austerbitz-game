@@ -1,0 +1,705 @@
+import { ImperialReserve, type Commitment } from './imperial-reserve';
+import type { Battle, Squad } from './battle';
+import { Party } from './procession';
+import { Crossing } from './crossing';
+import { passage, shortfall, type Evacuation } from './passage';
+import {
+  docket,
+  loads,
+  orderBook,
+  stationNames,
+  type Instruction,
+  type Station,
+  type DispatchOrders,
+} from './orders-book';
+import { battery } from './units';
+import { dist2, order, type Point } from './world';
+import { Spatial } from './spatial';
+import type { Mob } from './battle';
+import { orderSites, applyPosting } from './order-sites';
+
+export type OrdersReport = {
+  imperial?: Commitment;
+  crossing?: Evacuation;
+  given: number;
+  met: number;
+  post?: string;
+  escorts: number;
+  saved: number;
+  lost: number;
+  carts: number;
+  pact?: boolean;
+  withdrawal?: boolean;
+  note: string;
+};
+export type OrderMark = Point & {
+  name: string;
+  index: number;
+  progress: number;
+  guard: number;
+  contested: boolean;
+  occupation?: number;
+  enemyHeld?: boolean;
+  radius: number;
+  goal?: boolean;
+  waypost?: boolean;
+};
+export const dutyRadius = 9;
+export const orderText: Record<Instruction['action'], string> = {
+  stand: 'Hold the gold ring. Enemy occupation stops the clock.',
+  take: 'Visit each gold ring in any order. Each flag stays up once secured.',
+  link: 'Keep soldiers in both rings at the same time.',
+  pull: 'Halt in each ring until the wheels are free.',
+  supply: 'Stop at each post to deliver stores from the train.',
+  relieve: 'Reinforce the marked sector. Stay until the neighbours reform.',
+  retire: 'Bring a company back to the marked line and halt there.',
+  escort:
+    'Send a company to each party to start it moving. Protect the column on its way to the striped flag.',
+  cross:
+    'Post a company at each bridgehead. Protect the crews on both banks for ' +
+    passage.seconds +
+    ' seconds. Get ' +
+    passage.foot.toLocaleString('en-US') +
+    ' marchers and ' +
+    passage.wagons +
+    ' wagons across. Keep the approaches clear for the wounded.',
+  accord: 'Send a company to the truce post, then choose whether to accept the terms.',
+  bell: 'Send a company to the ferry, then ring the bell after the ledger arrives.',
+};
+const extra: Partial<Record<NonNullable<Instruction['special']>, string>> = {
+  square: 'Choose Square for the company in the hollow.',
+  colours: 'A bearer or captain must survive in each company.',
+  musician: 'The signal travels faster with musicians.',
+  balloon: 'The observation party can reveal the next reserve.',
+  reserve: 'Station an unengaged company here.',
+  lamp: 'Relight the lamps before the light fails.',
+  fog: 'Visibility is poor until the signal.',
+  debris: 'The direct road is blocked.',
+  fire: 'Stay off the burning street.',
+  dusk: 'The dead are rising on the road.',
+};
+export function describeOrder(s: Instruction) {
+  const text =
+    s.action === 'take' && s.choice
+      ? 'Occupy ' + (s.at.length - 1) + ' of the marked sites.'
+      : orderText[s.action];
+  return text + (s.special && extra[s.special] ? ' ' + extra[s.special] : '');
+}
+export class FieldOrders {
+  readonly number: number;
+  readonly script: DispatchOrders;
+  readonly sites: Record<Station, Point>;
+  marks: OrderMark[] = [];
+  parties: Party[] = [];
+  readonly crossing?: Crossing;
+  readonly imperial?: ImperialReserve;
+  readonly orders: string[] = [];
+  readonly fires: (Point & { radius: number })[] = [];
+  private sentry = new Spatial<Mob>();
+  private action = 0;
+  private until = 0;
+  private lastNav?: object;
+  private cut = 0;
+  private guided = new Set<number>();
+  private enabled = false;
+  private live = false;
+  private wave = 0;
+  private arrive = 0;
+  index = 0;
+  posting = 0;
+  started = 0;
+  time = 0;
+  elapsed = 0;
+  pension = 0;
+  escorts = 0;
+  saved = 0;
+  lost = 0;
+  carts = 0;
+  pact?: boolean;
+  bell = false;
+  withdrawal = false;
+  failed = '';
+  grace = 0;
+  flash = 0;
+  relieved = 0;
+  revealed = false;
+  constructor(
+    readonly b: Battle,
+    script: DispatchOrders,
+  ) {
+    this.script = script;
+    this.number = docket(b.c) + 1;
+    this.sites = orderSites(b.map, this.number, b.roads, script);
+    if (this.step?.action === 'cross') this.crossing = new Crossing(b);
+    if (!this.pick(b.c.route?.posting ?? 0)) this.pick(0);
+    this.imperial = ImperialReserve.create(b, this);
+  }
+  static create(b: Battle) {
+    const script = orderBook(b.c);
+    return script && b.squads.length >= 6 ? new FieldOrders(b, script) : undefined;
+  }
+  get active() {
+    return this.enabled;
+  }
+  get step() {
+    return this.script.path[this.index] as Instruction | undefined;
+  }
+  get count() {
+    return this.script.path.length;
+  }
+  get complete() {
+    return this.index === this.count && !this.failed;
+  }
+  get post() {
+    return this.script.posts?.[this.posting]?.[1];
+  }
+  get waiting() {
+    return this.b.state === 'fight' && this.wave > this.b.wave;
+  }
+  get decision() {
+    return (
+      !!this.step &&
+      (this.step.action === 'accord' || this.step.action === 'bell') &&
+      this.time >= this.step.seconds
+    );
+  }
+  get detail() {
+    if (!this.step) return 'Keep the convoy safe until the field is clear.';
+    return (
+      describeOrder(this.step) +
+      (this.step.via
+        ? ' A second company can cover the route through ' + stationNames[this.step.via].toLowerCase() + '.'
+        : '')
+    );
+  }
+  get objective() {
+    if (this.failed) return this.failed;
+    if (this.waiting) return 'Hold until wave ' + this.wave;
+    return this.step?.name ?? 'Defend the convoy';
+  }
+  get summary() {
+    const s = this.step;
+    if (!s) return 'Orders fulfilled';
+    if (this.waiting) return 'Next · ' + s.name;
+    if (this.decision) return s.action === 'bell' ? 'Ring the bell' : 'Answer the envoy';
+    if (s.action === 'cross') return this.crossing!.status;
+    const enemy = this.marks.find((m) => m.enemyHeld);
+    if (enemy) {
+      const name = String.fromCharCode(65 + enemy.index);
+      return !enemy.contested && enemy.guard >= 0
+        ? 'Retaking ' + name + ' · ' + Math.ceil((enemy.occupation ?? 0) * 1.5) + ' s'
+        : 'Enemy holds ' + name + ' · Retake the ring';
+    }
+    if (s.action === 'escort') {
+      if (!this.parties.length) return 'Escort ' + s.loads!.length + ' ' + loads[s.loads![0]].toLowerCase();
+      const total = this.parties.length;
+      const arrived = this.parties.reduce((n, p) => n + Number(p.done), 0);
+      const wait = this.parties.filter((p) => !p.released).length;
+      return (
+        arrived +
+        '/' +
+        total +
+        ' safe' +
+        (this.parties.some((p) => p.blocked)
+          ? ' · Road blocked'
+          : wait
+            ? ' · ' + wait + ' waiting'
+            : this.parties.some((p) => p.distress)
+              ? ' · Under attack'
+              : ' · Under way')
+      );
+    }
+    const count = this.required;
+    if (s.action === 'take' || s.action === 'pull' || s.action === 'supply')
+      return this.arrive + '/' + count + ' secured · ' + s.seconds + ' s each';
+    const any = this.marks.some((p) => p.contested);
+    return (
+      (any ? 'Contested · ' : '') +
+      Math.floor(this.time) +
+      ' / ' +
+      s.seconds +
+      ' s' +
+      (s.action === 'link' ? ' · Two posts' : '')
+    );
+  }
+  get ratio() {
+    const s = this.step;
+    if (!s) return 1;
+    if (this.waiting) return 0;
+    if (s.action === 'cross') return this.crossing!.ratio;
+    if (s.action === 'escort')
+      return (
+        this.parties.reduce((n, p) => n + (p.settled ? 1 : p.released ? 0.4 : 0), 0) /
+        Math.max(1, this.parties.length)
+      );
+    if (this.partial) return Math.min(1, this.marks.reduce((n, p) => n + p.progress, 0) / this.required);
+    return Math.min(1, this.time / s.seconds);
+  }
+  private get partial() {
+    return ['pull', 'take', 'supply'].includes(this.step!.action);
+  }
+  private get required() {
+    return this.step!.at.length - Number(!!this.step!.choice);
+  }
+  pick(posting: number) {
+    if (
+      this.b.state !== 'deploy' ||
+      !Number.isInteger(posting) ||
+      posting < 0 ||
+      posting >= (this.script.posts?.length ?? 1)
+    )
+      return false;
+    this.posting = posting;
+    applyPosting(this.sites, this.number, this.script, posting);
+    this.prepare(false);
+    return true;
+  }
+  begin() {
+    if (!this.b.waveSize) return;
+    this.enabled = true;
+    const posts = this.script.posts;
+    if (posts && [49, 84, 143].includes(this.number)) {
+      const others = posts.filter((_, i) => i !== this.posting).map(([s]) => this.sites[s]);
+      const candidates = this.b.wings.slice();
+      for (const at of others) {
+        candidates.sort((a, b) => dist2(a.at, at) - dist2(b.at, at));
+        const wing = candidates.shift();
+        wing?.assign({ x: at.x, z: at.z + 1 }, this.b.roads);
+      }
+    }
+    this.prepare(true);
+  }
+  private marker(name: string, p: Point, index: number, radius = dutyRadius): OrderMark {
+    return { name, index, x: p.x, z: p.z, progress: 0, guard: -1, contested: false, radius };
+  }
+  private prepare(run: boolean) {
+    this.time = this.elapsed = this.arrive = this.action = this.until = 0;
+    this.live = false;
+    this.guided.clear();
+    this.started = this.b.time;
+    this.parties = [];
+    this.marks = [];
+    const s = this.step;
+    this.wave = Math.min(s?.wave ?? 1, this.b.plan.waveCounts.length);
+    if (!s) return;
+    this.marks = s.at.map((k, i) =>
+      this.marker(
+        this.b.c.route?.custom ? s.name : k === 'seat' && this.post ? this.post : stationNames[k],
+        this.sites[k],
+        i,
+        s.action === 'cross' ? 11.4 : dutyRadius,
+      ),
+    );
+    if (s.action === 'escort' && s.to) {
+      if (s.via) {
+        const guard = this.marker(
+          'Cover ' + stationNames[s.via].toLowerCase(),
+          this.sites[s.via],
+          this.marks.length,
+        );
+        guard.waypost = true;
+        this.marks.push(guard);
+      }
+      const goal = this.marker('Exit', this.sites[s.to], this.marks.length, 4.5);
+      goal.goal = true;
+      this.marks.push(goal);
+    }
+    if (run && !this.waiting) this.activate();
+  }
+  private activate() {
+    if (this.live || !this.step) return;
+    const s = this.step;
+    const b = this.b;
+    this.live = true;
+    this.started = b.time;
+    this.flash = b.time + 4;
+    if (this.index > 0) b.message('Headquarters · ' + s.name);
+    if (s.action === 'escort') {
+      const manifest = s.loads!.slice();
+      if (this.number === 34) {
+        const [first] = manifest.splice(this.posting, 1);
+        manifest.unshift(first);
+      }
+      const route = s.via ? [this.sites[s.via], this.sites[s.to!]] : [this.sites[s.to!]];
+      this.parties = manifest.map((type, i) => {
+        const lane = i % s.at.length;
+        return new Party(
+          type,
+          this.sites[s.at[lane]],
+          route,
+          Math.floor(i / s.at.length) * (type === 'train' ? 1.7 : 2.2),
+          lane,
+        );
+      });
+    } else if (s.action === 'cross') this.parties = this.crossing!.parties;
+    if (s.special === 'fire' || s.special === 'debris') {
+      const origin = this.number === 10 ? this.sites.far : this.sites[this.posting ? 'orchard' : 'gate'];
+      this.fires.push({ ...origin, radius: 5 });
+      b.obstructStreet(origin, s.special === 'fire');
+    }
+    if (s.special === 'dusk') {
+      const pt = this.number === 143 ? { x: 0, z: -16 } : this.sites.upper;
+      this.rising(pt, this.number === 143 ? 176 : 64, 0);
+      b.message('They are rising along the old road!', true);
+    }
+    if (s.action === 'relieve') {
+      this.relieved = b.askForRelief(this.marks[0]);
+    }
+  }
+  eligible(s: Squad) {
+    return (
+      this.step?.special !== 'colours' ||
+      s.officer ||
+      s.men.some((p) => p.man.role === 'bearer' && p.hp > 0) ||
+      !this.hasOfficer
+    );
+  }
+  detailFor(preferred: Squad, at: Point) {
+    if (this.eligible(preferred)) return preferred;
+    return (
+      this.b.squads
+        .filter((s) => !s.routing && s.men.length && this.eligible(s))
+        .sort((a, b) => dist2(a.at, at) - dist2(b.at, at))[0] ?? preferred
+    );
+  }
+  // Preview a simultaneous order for the two marked posts. When the player
+  // selected a group, only those companies may be dispatched. Otherwise
+  // name the two closest free companies before the order is given.
+  pair(selected: readonly number[]) {
+    if (
+      this.b.state !== 'fight' ||
+      this.waiting ||
+      this.marks.length !== 2 ||
+      (this.step?.action !== 'link' && this.step?.action !== 'cross')
+    )
+      return;
+    const explicit = selected.length >= 2;
+    const pool = this.b.squads.filter(
+      (s) =>
+        !s.routing &&
+        !s.refit &&
+        !s.order.station &&
+        !s.queue.length &&
+        s.men.length >= 5 &&
+        !battery(this.b.c.companies[s.id].arm) &&
+        this.eligible(s) &&
+        (!explicit || selected.includes(s.id)),
+    );
+    if (pool.length < 2) return;
+    const [a, b] = this.marks;
+    const score = (s: Squad, post: OrderMark) => {
+      if (post.guard === s.id || dist2(s.order, post) <= post.radius ** 2) return -1e6;
+      return dist2(s.at, post) + Math.max(0, 24 - s.men.length) * 10;
+    };
+    let best = Infinity,
+      pair: [Squad, Squad] | undefined;
+    for (const l of pool)
+      for (const r of pool) {
+        if (l === r) continue;
+        const cost = score(l, a) + score(r, b);
+        if (cost < best) {
+          best = cost;
+          pair = [l, r];
+        }
+      }
+    if (!pair) return;
+    return pair.map((s, i) => ({ s, post: this.marks[i], hold: score(s, this.marks[i]) < 0 }));
+  }
+  dispatchPair(ids: readonly number[]) {
+    const pair = this.pair(ids);
+    if (!pair || ids.length !== 2 || pair.some(({ s }, i) => s.id !== ids[i])) return false;
+    const moves = pair
+      .filter((p) => !p.hold)
+      .map(({ s, post }) => ({
+        id: s.id,
+        to: order(
+          post,
+          { ...s.order, files: Math.min(18, s.men.length), station: false },
+          undefined,
+          s.men.length,
+          this.b.map,
+        ),
+      }));
+    // Commit both routes together or leave the existing orders untouched.
+    return moves.length > 0 && this.b.moveGroup(moves, false, false, true) === moves.length;
+  }
+  guard(at: Point, radius = dutyRadius, halt = false) {
+    const r2 = radius * radius;
+    let found = -1,
+      best = 0;
+    for (const s of this.b.squads) {
+      if (
+        s.routing ||
+        !s.men.length ||
+        Math.abs(s.at.x - at.x) > radius + 50 ||
+        Math.abs(s.at.z - at.z) > radius + 50
+      )
+        continue;
+      if (this.step?.special === 'square' && s.formation !== 'square') continue;
+      if (this.step?.special === 'reserve' && s.firing) continue;
+      if (!this.eligible(s)) continue;
+      let n = 0;
+      const needed = Math.min(5, s.men.length);
+      for (const p of s.men)
+        if (p.hp > 0 && (!halt || !p.moving) && dist2(p, at) <= r2) {
+          if (++n >= 12) break;
+        }
+      if (n >= needed && n > best) {
+        found = s.id;
+        best = n;
+      }
+    }
+    return found;
+  }
+  private get hasOfficer() {
+    return this.b.squads.some((s) => s.officer || s.men.some((p) => p.man.role === 'bearer'));
+  }
+  threat(at: Point, r: number) {
+    let n = 0;
+    for (const m of this.sentry.near(at, r)) {
+      if (m.health > 0 && !m.troop?.unit.retreat && dist2(m, at) < r * r && ++n === 20) break;
+    }
+    return n;
+  }
+  rising(point: Point, n: number, goal: number) {
+    const b = this.b;
+    for (let i = 0; i < n; i++) {
+      const dx = (i % 19) - 9,
+        dz = Math.floor(i / 19);
+      b.revenant(
+        { x: point.x + dx * 1.03, z: point.z - dz * 1.1 },
+        i % 17 === 3 ? 'brute' : i % 6 === 2 ? 'runner' : 'lost',
+        goal + dx,
+      );
+    }
+  }
+  private inspect(mark: OrderMark, stop: boolean, dt: number) {
+    mark.guard = this.guard(mark, mark.radius, stop);
+    let hostile = 0,
+      occupiers = 0;
+    // Marching through a ring or a horde passing through it interrupts
+    // the task. Only an assigned regiment can take possession of the post.
+    for (const m of this.sentry.near(mark, 5)) {
+      if (m.health <= 0 || m.troop?.unit.retreat || dist2(m, mark) >= 25) continue;
+      hostile++;
+      if (m.troop?.unit.drill?.mark === mark && ++occupiers === 5) break;
+    }
+    mark.contested = hostile >= 5;
+    const friendly = mark.guard >= 0;
+    if (!this.decision) {
+      const score = mark.occupation ?? 0;
+      if (occupiers >= 5 && !friendly) mark.occupation = Math.min(1, score + dt / 3);
+      else if (!mark.contested && friendly) mark.occupation = Math.max(0, score - dt / 1.5);
+      else if (!mark.enemyHeld) mark.occupation = Math.max(0, score - dt / 3);
+      const report = this.b.command?.report;
+      if (mark.occupation === 1 && !mark.enemyHeld) {
+        mark.enemyHeld = true;
+        if (report) report.captured = (report.captured ?? 0) + 1;
+        this.b.message('Enemy flag at ' + mark.name + ' · Retake the ring', true);
+      } else if (!mark.occupation && mark.enemyHeld) {
+        mark.enemyHeld = false;
+        if (report) report.retaken = (report.retaken ?? 0) + 1;
+        this.b.message(mark.name + ' retaken');
+        this.b.effects.push({ kind: 'rally', x: mark.x, z: mark.z, ci: mark.guard });
+      }
+    }
+    return friendly && !mark.contested && !mark.enemyHeld;
+  }
+  private moveParties(dt: number) {
+    const b = this.b;
+    const step = this.step!;
+    let done = true;
+    for (let i = 0; i < step.at.length; i++) {
+      const marker = this.marks[i];
+      if (!this.guided.has(i) && this.inspect(marker, false, dt)) {
+        this.guided.add(i);
+        marker.progress = 1;
+      }
+    }
+    if (this.guided.size) this.until += dt;
+    for (const p of this.parties) {
+      if (p.settled) continue;
+      done = false;
+      p.released = this.guided.has(p.lane);
+      p.waiting = !p.released || p.delay > this.until;
+      if (p.waiting) continue;
+      const n = this.threat(p, 4.2);
+      const support = n > 0 ? this.guard(p, 13) : -1;
+      p.distress = n > 0;
+      p.guard = support;
+      if (n) p.hit(dt * Math.min(19, n * 2) * (support >= 0 ? 0.28 : 1));
+      if (b.ice?.open(p.x, p.z)) p.hit(65);
+      p.advance(b.roads, p.strength > 0 ? dt * (n > 2 && support < 0 ? 0.48 : 1) : 0);
+    }
+    for (const m of this.marks) {
+      if (m.goal) continue;
+      if (m.waypost) {
+        m.progress = this.inspect(m, false, dt) ? 1 : 0;
+        continue;
+      }
+      if (this.guided.has(m.index)) {
+        const p = this.parties.find((t) => t.lane === m.index && !t.settled);
+        if (p) {
+          m.name = loads[p.cargo];
+          m.x = p.x;
+          m.z = p.z;
+          m.contested = p.distress;
+          m.guard = p.guard;
+          m.radius = 4.5;
+          m.progress = 0.9;
+        } else m.progress = 1;
+      }
+    }
+    if (!done) return;
+    const safe = this.parties.filter((p) => p.done);
+    this.escorts += safe.length;
+    for (const p of this.parties) {
+      this.saved += p.done ? p.survivors : 0;
+      this.lost += p.loss;
+      this.carts += Number(p.cargo === 'train' && p.done);
+    }
+    if (
+      safe.length < Math.ceil(this.parties.length * 0.5) ||
+      this.parties.some((p) => !p.done && ['drummer', 'register', 'relic', 'flag'].includes(p.cargo))
+    ) {
+      this.failed = 'The escort was lost';
+    } else this.finishStep();
+  }
+  private hold(dt: number) {
+    const s = this.step!,
+      stop = ['pull', 'supply', 'retire'].includes(s.action);
+    let held = true,
+      boost = 1;
+    for (const p of this.marks) {
+      if (this.partial && p.progress >= 1) continue;
+      const manned = this.inspect(p, stop, dt);
+      if (this.partial && p.enemyHeld && p.contested)
+        p.progress = Math.max(0, p.progress - (dt * 0.5) / s.seconds);
+      if (!manned) held = false;
+      const co = this.b.squads[p.guard];
+      if (s.special === 'musician' && (co?.drums || co?.fifes)) boost = 1.6;
+      if (this.partial && manned) {
+        p.progress = Math.min(1, p.progress + (dt * boost) / s.seconds);
+        if (p.progress >= 1) {
+          this.arrive++;
+          if (s.choice) this.sites.seat = { x: p.x, z: p.z };
+          this.b.effects.push({ kind: 'rally', x: p.x, z: p.z, ci: p.guard });
+        }
+      }
+    }
+    if (this.partial) {
+      if (this.arrive >= this.required) this.finishStep();
+      return;
+    }
+    if (!this.decision) {
+      if (held) this.time = Math.min(s.seconds, this.time + dt * boost);
+      else if (this.marks.some((m) => m.contested)) this.time = Math.max(0, this.time - dt * 0.5);
+      for (const p of this.marks) p.progress = this.time / s.seconds;
+    }
+    if (this.time >= s.seconds && !this.decision) this.finishStep();
+  }
+  respond(agree: boolean) {
+    if (!this.enabled || this.b.state !== 'fight' || !this.decision) return false;
+    if (this.step!.action === 'accord') {
+      this.pact = agree;
+      this.b.answerTruce(agree);
+      if (agree) this.pension += 3;
+      else this.b.resolve = Math.min(100, this.b.resolve + 8);
+    } else {
+      if (!agree) return false;
+      this.bell = true;
+      this.b.message('The ledger is aboard. The last bell rings.', true);
+    }
+    this.finishStep();
+    return true;
+  }
+  private finishStep() {
+    const s = this.step!;
+    this.orders.push(s.name);
+    if (s.action === 'relieve') this.b.returnRelief();
+    if (s.special === 'balloon') this.revealed = true;
+    if (s.action === 'supply') this.b.resolve = Math.min(100, this.b.resolve + 4);
+    this.pension += s.action === 'escort' ? 5 : 3;
+    this.index++;
+    if (this.complete) this.b.message('Orders fulfilled · Keep the convoy safe', true);
+    this.prepare(true);
+  }
+  update(dt: number) {
+    if (this.enabled) this.imperial?.update();
+    if (!this.enabled || !this.step || this.failed || this.waiting) return;
+    if (!this.live) this.activate();
+    this.elapsed += dt;
+    const b = this.b,
+      s = this.step;
+    if (this.lastNav !== b.roads || this.cut !== b.roads.revision) {
+      this.lastNav = b.roads;
+      this.cut = b.roads.revision;
+      for (const mark of this.marks) {
+        const pt = b.roads.space(mark);
+        mark.x = pt.x;
+        mark.z = pt.z;
+      }
+    }
+    this.action -= dt;
+    // Mission bookkeeping uses a slower pulse. The actual columns walk
+    // every fixed tick so the moving escorts stay in time with the line.
+    if (this.action <= 0) {
+      this.sentry.update(b.mobs);
+      this.action = 0.16;
+    }
+    if (s.action === 'cross') {
+      const c = this.crossing!;
+      c.update(this, dt);
+      for (const mark of this.marks) {
+        const crews = c.crews.filter((p) => p.lane === mark.index);
+        mark.progress = c.clock / passage.seconds;
+        mark.guard = crews[0].guard;
+        mark.contested = crews.some((p) => p.health < 45 || p.attack > 0);
+        mark.name =
+          (mark.index ? 'Wagons' : 'Foot') +
+          ' · ' +
+          Math.round(Math.min(...crews.map((p) => p.health))) +
+          '%';
+      }
+      if (c.finished) {
+        this.saved = c.rescued;
+        this.lost = c.casualties;
+        this.carts = c.carts;
+        this.escorts = c.parties.filter((p) => p.done).length;
+        if (!c.kept) this.failed = 'Crossing failed · Needed ' + shortfall(c.rescued, c.carts);
+        else this.finishStep();
+      }
+    } else if (s.action === 'escort') this.moveParties(dt);
+    else this.hold(dt);
+  }
+  clearField(dt: number) {
+    if (!this.enabled || this.complete || this.failed) return true;
+    if (!this.grace) {
+      this.grace = (this.crossing && !this.index ? 160 : 55) + Math.max(0, this.count - this.index - 1) * 36;
+      this.b.message('Field clear · Finish the orders before the column leaves');
+    }
+    this.grace = Math.max(0, this.grace - dt);
+    if (!this.grace) this.failed = 'The column marched without us';
+    return !!this.failed;
+  }
+  result(): OrdersReport | undefined {
+    if (!this.enabled) return;
+    return {
+      imperial: this.imperial?.report,
+      given: this.count,
+      met: this.index,
+      post: this.post,
+      // Save partial returns on a withdrawal, too.
+      crossing: this.crossing
+        ? { patients: this.crossing.patients, seconds: Math.floor(this.crossing.clock) }
+        : undefined,
+      escorts: this.crossing?.parties.filter((p) => p.done).length ?? this.escorts,
+      saved: this.crossing?.rescued ?? this.saved,
+      lost: this.crossing?.casualties ?? this.lost,
+      carts: this.crossing?.carts ?? this.carts,
+      pact: this.pact,
+      withdrawal: this.withdrawal || undefined,
+      note: this.failed || this.orders.at(-1) || this.objective,
+    };
+  }
+}

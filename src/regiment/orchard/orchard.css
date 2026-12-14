@@ -1,0 +1,456 @@
+#atelier {
+  position: fixed;
+  inset: 0;
+  color: #fff1cc;
+  font:
+    400 16px/1 Marche,
+    sans-serif;
+  --iron: #132233;
+  --slate: #445b73;
+  --enamel: #344d67;
+  --gold: #ffda71;
+  --parchment: #f2dfb6;
+}
+#atelier #world {
+  cursor: grab;
+  outline: 0;
+}
+#atelier #world:active {
+  cursor: grabbing;
+}
+#atelier.clean > :not(#world) {
+  display: none;
+}
+#atelier .o-pane,
+#o-data,
+#o-status,
+#o-set {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 3px;
+  background: var(--iron);
+  border: 1px solid #0d1524;
+  box-shadow:
+    inset 1px 1px #9aa3a7,
+    inset -1px -1px #44525c,
+    2px 3px 0 #130f1844;
+}
+#atelier .o-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+#atelier nav,
+#o-top,
+#o-status,
+#o-set,
+#o-bar,
+#o-data,
+#o-ruler,
+#o-help,
+#o-labels,
+#o-result {
+  position: absolute;
+}
+#atelier nav {
+  top: 12px;
+  left: 12px;
+}
+#o-top {
+  right: 12px;
+  top: 12px;
+}
+#atelier :is(button, a, select) {
+  cursor: pointer;
+  text-decoration: none;
+  text-transform: none;
+  letter-spacing: 0;
+  font:
+    700 16px/1 Marche,
+    sans-serif;
+  color: #fff5d5;
+  white-space: nowrap;
+  gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #0d1827;
+  border-radius: 0;
+  padding: 3px 10px;
+  min-height: 31px;
+  background: var(--enamel);
+  box-shadow: var(--raised, inset 1px 1px #b2bdc7, inset -1px -1px #192633);
+  text-shadow: 1px 1px #0a1323;
+}
+#atelier .icon,
+#atelier button img,
+#atelier a img,
+#o-status img,
+#o-status svg {
+  height: 22px;
+  width: 22px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+#atelier :is(button, a)[aria-pressed='true'],
+#atelier a[aria-current='page'] {
+  background: #916131;
+  color: #fff4b1;
+  box-shadow: var(--pressed);
+  text-shadow: 1px 1px #502819;
+}
+#atelier :is(button, a, select):is(:hover, :focus-visible) {
+  filter: brightness(1.22);
+  border-color: #ffe7a6;
+  color: white;
+}
+#atelier button[data-do] {
+  padding: 3px 7px;
+}
+#atelier button[data-do='sound'][aria-pressed='false'],
+#atelier button[data-do='sound']:not([aria-pressed]) {
+  filter: grayscale(1);
+}
+#atelier button:active {
+  box-shadow: var(--pressed);
+  transform: none;
+}
+#atelier select {
+  appearance: auto;
+  padding: 2px 6px;
+  background: #203449;
+  text-shadow: none;
+  box-shadow: var(--cut);
+}
+#atelier select option {
+  background: var(--iron);
+}
+#o-set {
+  top: 59px;
+  right: 12px;
+  width: min(334px, calc(100% - 24px));
+  z-index: 6;
+  flex-direction: column;
+  max-height: calc(100% - 76px);
+  overflow: auto;
+  background: #e6c893;
+  color: #201d23;
+  font-size: 16px;
+  line-height: 1.16;
+}
+#atelier #o-set > .o-pane {
+  align-items: center;
+  color: var(--gold);
+  gap: 7px;
+  font-weight: 700;
+  padding-left: 7px;
+}
+#o-set > .o-pane button {
+  margin-left: auto;
+  min-height: 22px;
+}
+#o-set > div:not(.o-pane) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 7px 0;
+}
+#o-set p {
+  margin: 5px 7px 6px;
+}
+#o-set span {
+  display: flex;
+  gap: 1px;
+}
+#atelier #o-set button {
+  font-size: 15px;
+  padding: 3px 6px;
+}
+#o-data {
+  left: 12px;
+  top: 61px;
+  white-space: pre-line;
+  font:
+    400 15px/1.2 Marche,
+    sans-serif;
+  padding: 7px 9px;
+  pointer-events: none;
+}
+#o-bar {
+  bottom: 13px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: min(100%, 1090px);
+  max-width: 100%;
+  pointer-events: none;
+}
+#o-bar .o-pane {
+  pointer-events: auto;
+}
+#atelier #o-speed button {
+  width: 41px;
+  padding: 2px 5px;
+}
+#atelier #o-options:empty {
+  display: none;
+}
+#o-status {
+  top: 13px;
+  right: 161px;
+  min-height: 38px;
+  align-items: center;
+  gap: 0;
+  font:
+    700 16px/1 Marche,
+    sans-serif;
+  pointer-events: none;
+  color: var(--gold);
+}
+#o-status span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 25px;
+  border-left: 1px solid #68778a;
+  padding: 0 9px;
+}
+#o-status span:first-child {
+  border-left: none;
+}
+#o-status span:nth-child(2) {
+  color: #ffb494;
+}
+#o-status span:nth-child(3) {
+  color: #fff3dc;
+}
+#o-result {
+  align-items: center;
+  gap: 12px;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  padding: 7px 9px;
+  white-space: nowrap;
+}
+#o-result strong {
+  color: var(--gold);
+}
+#atelier .o-reset {
+  background: var(--iron);
+  align-items: center;
+}
+#atelier .o-reset label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  padding: 0 4px 0 9px;
+  color: #eedfbf;
+}
+#atelier .o-reset select {
+  font-size: 15px;
+  min-height: 26px;
+  color: #fff4a6;
+}
+#o-help,
+#o-ruler {
+  bottom: 17px;
+  pointer-events: none;
+  font:
+    700 14px/1 Marche,
+    sans-serif;
+  text-shadow:
+    1px 1px 0 #171b21,
+    0 0 3px #121725,
+    0 0 4px #121725;
+}
+#o-ruler {
+  left: 21px;
+  text-align: center;
+}
+#o-ruler div {
+  border: 2px solid #fffad8;
+  border-top: none;
+  height: 6px;
+  box-shadow: 0 1px #263141;
+}
+#o-help {
+  right: 20px;
+}
+#o-labels {
+  top: 76%;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#o-labels span {
+  position: absolute;
+  white-space: normal;
+  line-height: 1.02;
+  overflow-wrap: anywhere;
+  text-align: center;
+  transform: translateX(-50%);
+  font-size: clamp(15px, 2vw, 25px);
+  font-weight: 700;
+  color: #38291f;
+  text-shadow: 0 1px #e4d9bd;
+}
+#atelier[data-view='figures'] #o-help {
+  color: #594735;
+  text-shadow: none;
+}
+@media (max-width: 1270px) {
+  #o-status {
+    top: 59px;
+    right: 12px;
+  }
+}
+@media (max-width: 950px) {
+  #o-help {
+    display: none;
+  }
+  #atelier nav,
+  #o-top {
+    top: 6px;
+  }
+  #atelier nav {
+    left: 6px;
+  }
+  #o-top {
+    right: 6px;
+  }
+  #o-status {
+    top: 51px;
+    right: 6px;
+    min-height: 27px;
+    font-size: 14px;
+  }
+  #o-data {
+    top: 93px;
+    left: 6px;
+  }
+  #atelier :is(button, a, select) {
+    font-size: 15px;
+    padding: 3px 7px;
+    min-height: 28px;
+  }
+  #o-bar {
+    bottom: 6px;
+    gap: 4px;
+  }
+  #atelier .o-group {
+    gap: 4px;
+  }
+  #o-status span {
+    padding: 0 6px;
+  }
+  #atelier .o-reset label {
+    padding: 0;
+  }
+  #atelier .o-reset {
+    gap: 6px;
+  }
+  #atelier[data-view='battle'] .o-reset label {
+    font-size: 0;
+  }
+  #o-ruler {
+    left: 10px;
+    max-width: 16vw;
+  }
+}
+@media (max-width: 680px) {
+  #atelier nav a:not(:first-child) :is(img, svg) {
+    display: none;
+  }
+  #atelier nav a,
+  #atelier :is(button, a, select) {
+    font-size: 14px;
+    padding: 2px 5px;
+  }
+  #atelier button[data-do] {
+    padding: 2px 4px;
+  }
+  #atelier nav {
+    max-width: calc(100% - 12px);
+  }
+  #o-top {
+    top: 49px;
+  }
+  #o-status {
+    top: 91px;
+    max-width: calc(100% - 12px);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #o-set {
+    top: 86px;
+    max-height: calc(100% - 96px);
+  }
+  #o-data {
+    font-size: 12px;
+    top: 52px;
+    max-width: calc(100% - 134px);
+  }
+  #atelier[data-view='battle'] #o-data {
+    top: 158px;
+  }
+  #atelier .o-pane {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #o-options {
+    max-width: calc(100% - 12px);
+  }
+  #o-ruler {
+    display: none;
+  }
+  #atelier .o-reset select {
+    font-size: 13px;
+    padding: 1px;
+    min-height: 24px;
+  }
+  #o-result {
+    max-width: 96vw;
+    width: max-content;
+    top: 31%;
+  }
+  #o-labels {
+    top: 67%;
+  }
+  #o-labels span {
+    font-size: 13px;
+  }
+  #atelier :is(a, button) .icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (max-height: 560px) {
+  #o-bar {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  #o-labels {
+    top: 76%;
+  }
+  #o-help,
+  #o-ruler {
+    display: none;
+  }
+  #atelier :is(button, a, select) {
+    min-height: 23px;
+    font-size: 13px;
+  }
+  #atelier[data-view='battle'] #o-options {
+    flex-direction: row;
+  }
+}

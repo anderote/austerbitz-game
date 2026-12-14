@@ -1,0 +1,57 @@
+#quick-skills {
+  position: fixed;
+  z-index: 6;
+  max-height: calc(100dvh - 12px);
+  overflow: auto;
+  font: 600 16px/1 var(--sans);
+  pointer-events: none;
+}
+#quick-skills button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 25px;
+  padding: 1px 4px;
+  pointer-events: auto;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  font: inherit;
+  color: #fff9dc;
+  text-shadow:
+    -1px -1px 0 #18202c,
+    1px -1px 0 #18202c,
+    1px 1px 0 #18202c,
+    -1px 1px 0 #18202c,
+    0 2px 3px #0e1523;
+}
+#quick-skills b {
+  display: grid;
+  place-items: center;
+  height: 18px;
+  width: 18px;
+  border-radius: 3px;
+  text-shadow: none;
+  font: 700 19px/16px var(--sans);
+  color: #31250f;
+  background: #ffdb83;
+  border: 1px solid #392e20;
+  box-shadow: 0 1px 2px #13151991;
+}
+#quick-skills small {
+  font-size: 13px;
+  color: #ffdf99;
+}
+#quick-skills button:not(:disabled):hover {
+  color: #ffdb83;
+}
+#quick-skills button:not(:disabled):hover b {
+  background: white;
+  transform: scale(1.1);
+}
+#quick-skills button:disabled b {
+  background: #c7c6ac;
+  font-size: 14px;
+}

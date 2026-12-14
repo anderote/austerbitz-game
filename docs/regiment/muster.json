@@ -1,0 +1,256 @@
+[
+  {
+    "ready": 2150,
+    "survivors": 2150,
+    "battle": {
+      "ended": 1985,
+      "living": 2061,
+      "won": true,
+      "wounded": 76,
+      "returned": 41
+    },
+    "next": {
+      "pace": "steady",
+      "load": "patients",
+      "coats": false,
+      "died": 5,
+      "left": 18,
+      "sick": 24,
+      "recovered": 37,
+      "ready": 1975,
+      "survivors": 2038
+    }
+  },
+  {
+    "ready": 2010,
+    "survivors": 2038,
+    "battle": {
+      "ended": 1746,
+      "living": 1911,
+      "won": true,
+      "wounded": 137,
+      "returned": 33
+    },
+    "next": {
+      "pace": "steady",
+      "load": "patients",
+      "coats": false,
+      "died": 4,
+      "left": 16,
+      "sick": 21,
+      "recovered": 59,
+      "ready": 1764,
+      "survivors": 1891
+    }
+  },
+  {
+    "ready": 1799,
+    "survivors": 1891,
+    "battle": {
+      "ended": 1511,
+      "living": 1757,
+      "won": true,
+      "wounded": 154,
+      "returned": 25
+    },
+    "next": {
+      "pace": "steady",
+      "load": "patients",
+      "coats": false,
+      "died": 4,
+      "left": 33,
+      "sick": 37,
+      "recovered": 106,
+      "ready": 1543,
+      "survivors": 1720
+    }
+  },
+  {
+    "ready": 1578,
+    "survivors": 1720,
+    "battle": {
+      "ended": 1511,
+      "living": 1674,
+      "won": true,
+      "wounded": 21,
+      "returned": 45
+    },
+    "next": {
+      "pace": "steady",
+      "load": "patients",
+      "coats": false,
+      "died": 4,
+      "left": 14,
+      "sick": 18,
+      "recovered": 141,
+      "ready": 1616,
+      "survivors": 1656
+    }
+  },
+  {
+    "ready": 1655,
+    "survivors": 1656,
+    "battle": {
+      "ended": 1566,
+      "living": 1617,
+      "won": true,
+      "wounded": 50,
+      "returned": 23
+    },
+    "next": {
+      "pace": "rest",
+      "load": "balanced",
+      "coats": false,
+      "died": 5,
+      "left": 10,
+      "sick": 13,
+      "recovered": 43,
+      "ready": 1583,
+      "survivors": 1602
+    }
+  },
+  {
+    "ready": 1602,
+    "survivors": 1602,
+    "battle": {
+      "ended": 1553,
+      "living": 1589,
+      "won": true,
+      "wounded": 36,
+      "returned": 33
+    },
+    "next": {
+      "pace": "rest",
+      "load": "balanced",
+      "coats": false,
+      "died": 4,
+      "left": 27,
+      "sick": 25,
+      "recovered": 44,
+      "ready": 1542,
+      "survivors": 1558
+    }
+  },
+  {
+    "ready": 1558,
+    "survivors": 1558,
+    "battle": {
+      "ended": 1258,
+      "living": 1491,
+      "won": true,
+      "wounded": 233,
+      "returned": 46
+    },
+    "next": {
+      "pace": "steady",
+      "load": "patients",
+      "coats": false,
+      "died": 8,
+      "left": 31,
+      "sick": 33,
+      "recovered": 56,
+      "ready": 1242,
+      "survivors": 1452
+    }
+  },
+  {
+    "ready": 1292,
+    "survivors": 1452,
+    "battle": {
+      "ended": 1225,
+      "living": 1432,
+      "won": true,
+      "wounded": 47,
+      "returned": 31
+    },
+    "next": {
+      "pace": "steady",
+      "load": "patients",
+      "coats": false,
+      "died": 13,
+      "left": 31,
+      "sick": 36,
+      "recovered": 157,
+      "ready": 1302,
+      "survivors": 1388
+    }
+  },
+  {
+    "ready": 1337,
+    "survivors": 1388,
+    "battle": {
+      "ended": 1218,
+      "living": 1355,
+      "won": true,
+      "wounded": 86,
+      "returned": 33
+    },
+    "next": {
+      "pace": "steady",
+      "load": "patients",
+      "coats": false,
+      "died": 20,
+      "left": 30,
+      "sick": 41,
+      "recovered": 93,
+      "ready": 1220,
+      "survivors": 1305
+    }
+  },
+  {
+    "ready": 1255,
+    "survivors": 1305,
+    "battle": {
+      "ended": 1112,
+      "living": 1273,
+      "won": true,
+      "wounded": 111,
+      "returned": 28
+    },
+    "next": {
+      "pace": "steady",
+      "load": "patients",
+      "coats": false,
+      "died": 25,
+      "left": 28,
+      "sick": 42,
+      "recovered": 79,
+      "ready": 1096,
+      "survivors": 1220
+    }
+  },
+  {
+    "ready": 1131,
+    "survivors": 1220,
+    "battle": {
+      "ended": 1023,
+      "living": 1199,
+      "won": true,
+      "wounded": 87,
+      "returned": 35
+    },
+    "next": {
+      "pace": "steady",
+      "load": "patients",
+      "coats": false,
+      "died": 28,
+      "left": 26,
+      "sick": 43,
+      "recovered": 115,
+      "ready": 1041,
+      "survivors": 1145
+    }
+  },
+  {
+    "ready": 1076,
+    "survivors": 1145,
+    "battle": {
+      "ended": 1058,
+      "living": 1131,
+      "won": true,
+      "wounded": 4,
+      "returned": 27,
+      "escorted": 1756
+    }
+  }
+]
