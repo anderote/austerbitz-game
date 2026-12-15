@@ -247,9 +247,9 @@ const book: DispatchOrders[] = [
     back('Fall back to the hamlet', 'road'),
     second(carts('Extract the staff wagon', 'road', 1)),
   ),
-  patrol(
-    take('Find the hill guides', 'crest'),
-    carry('Bring back the lost battalion', 'upper', detachment, 'rear', 'orchard'),
+  operation(
+    'march',
+    patrol(stand('Secure Woodcutters’ green', 'orchard', 9), stand('Follow the dispatch', 'gate', 12)),
   ),
   operation(
     'wings',
@@ -314,9 +314,9 @@ const book: DispatchOrders[] = [
     pull('Unhook the field kitchens', 'west', 'road', 'east'),
     carts('Take the kitchens downhill', ['west', 'road', 'east'], 3),
   ),
-  patrol(
-    stand('Hold the ferry meadow', 'span', 12),
-    second(carry('Cover the crossing', 'far', ['foot', 'foot', 'flag', 'foot'], 'rear', 'span')),
+  operation(
+    'march',
+    patrol(stand('Secure Ferry meadow', 'orchard', 9), stand('Follow the dispatch', 'gate', 12)),
   ),
   choose(
     [
@@ -405,9 +405,9 @@ const book: DispatchOrders[] = [
       stand('Hold the heights of Jena', 'crest', 38),
     ),
   ),
-  patrol(
-    effect(stand('Hold the centre in fog', 'line', 19), 'fog'),
-    second(carry('Meet the late brigades', ['left', 'right'], ['flag', 'foot', 'flag', 'foot'], 'line')),
+  operation(
+    'march',
+    patrol(stand('Secure Hassenhausen', 'orchard', 9), stand('Follow the dispatch', 'gate', 12)),
   ),
   patrol(
     take('Restore the column', 'orchard', 'gate'),
@@ -533,9 +533,9 @@ const book: DispatchOrders[] = [
       'debris',
     ),
   ),
-  patrol(
-    stand('Guard the interval', 'line'),
-    second(carry('Watch the grassland march', 'left', detachment, 'right', 'road')),
+  operation(
+    'march',
+    patrol(stand('Secure Olive court', 'orchard', 9), stand('Follow the dispatch', 'gate', 12)),
   ),
   raid('Seize the Spanish colours', 'orchard', 'east'),
   // Austria

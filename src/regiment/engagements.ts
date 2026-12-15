@@ -1,6 +1,10 @@
 // Field types describe what actually wins a battle. Dispatches choose the places,
 // clock and sequence, so the same terrain can serve either side of a siege.
 export const engagements = {
+  march: [
+    'Marching battle',
+    'Scout the blue diamond for early intelligence. Secure both posts in order with a company from the first fight.',
+  ],
   heights: ['Race for the heights', 'March to the summit and keep it clear through the counterattack.'],
   wings: ['Divided command', 'Send the two wings to different sectors. Keep a reserve between them.'],
   ambush: [
@@ -20,6 +24,7 @@ export type Engagement = keyof typeof engagements;
 
 // Stable dispatch names, independent of the date a field appears on an itinerary.
 export const practiceFields = [
+  ['auerstedt', 'Auerstedt', 'people'],
   ['wattignies', 'Wattignies', 'wagon'],
   ['marengo', 'Marengo', 'drum'],
   ['montenotte', 'Montenotte', 'people'],

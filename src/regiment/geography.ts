@@ -1,4 +1,5 @@
-import { fieldSites, type Silhouette } from './field-sites';
+import { marches, type MarchRoute } from './march-routes';
+import { siteFeature, fieldSites, type Silhouette } from './field-sites';
 import type { Sheet } from './ice';
 import { isWinter, theatres } from './career';
 import { mapOffset, grandBook, customOffset } from './road';
@@ -16,6 +17,7 @@ export type Feature = {
   height: number;
 };
 export type Country = {
+  march?: MarchRoute;
   lakes?: Sheet[];
   paving?: (x: number, z: number) => number;
   name: string;
@@ -330,6 +332,8 @@ for (const stage of grandBook) {
         d: Math.min(-z - 18.5, d * (along ? 0.792 : 0.428)),
       });
     }
+  const march = marches[f.name];
+  const clearings = march ? [march.first, march.lookout, march.junction, ...march.alternatives] : [];
   function put(kind: Feature['kind'], x: number, z: number, w: number, d: number, height: number) {
     if (Math.abs(x) + w > bounds.right - 1 || z - d < bounds.front + 9 || z + d > -9) return;
     if (lakes.some((l) => Math.abs(l.x - x) < l.w + w + 0.6 && Math.abs(l.z - z) < l.d + d + 0.6)) return;
@@ -337,9 +341,36 @@ for (const stage of grandBook) {
     if (Math.abs(x - stage.dispatch[0]) < w + 6 && Math.abs(z - stage.dispatch[1]) < d + 6) return;
     if (z + d > -18 && Math.abs(x) < 68) return;
     if (features.some((o) => Math.abs(o.x - x) < o.w + w + 2 && Math.abs(o.z - z) < o.d + d + 2)) return;
+    if (clearings.some((p) => Math.abs(p.x - x) < w + 11 && Math.abs(p.z - z) < d + 11)) return;
     features.push({ kind, x, z, w, d, height });
   }
-  for (const s of fieldSites(stage)) {
+  const sites = fieldSites(stage);
+  if (march) {
+    const { first, alternatives, lookout } = march;
+    sites.push(siteFeature('chapel', lookout.x + 14, lookout.z - 5));
+    for (const [i, p] of [first, ...alternatives].entries()) {
+      const side = Math.sign(p.x);
+      const site = (design: Silhouette, offset: number, dz: number) =>
+        sites.push(siteFeature(design, p.x + side * offset, p.z + dz));
+      if (i === 0) {
+        site('manor', 18, -10);
+        site('house', 18, 3);
+        site('barn', 18, 15);
+        site('house', 30, 6);
+        site('brick', 11, 14);
+      } else if (i === 1) {
+        site('chapel', 18, -11);
+        site('house', 19, 1);
+        site('barn', 25, 12);
+        site('brick', 11, 13);
+      } else {
+        site('house', 19, 2);
+        site('barn', 31, 2);
+        site('brick', 16, -10);
+      }
+    }
+  }
+  for (const s of sites) {
     if (s.z + s.d > -9 || s.z - s.d < bounds.front + 9 || Math.abs(s.x) + s.w > bounds.right - 1) continue;
     if (stage.width && s.z + s.d > -31 && s.z - s.d < -14) continue;
     if (Math.abs(s.x - stage.dispatch[0]) < s.w + 5.6 && Math.abs(s.z - stage.dispatch[1]) < s.d + 5.6)
@@ -347,6 +378,10 @@ for (const stage of grandBook) {
     if (lakes.some((l) => Math.abs(l.x - s.x) < l.w + s.w + 0.6 && Math.abs(l.z - s.z) < l.d + s.d + 0.6))
       continue;
     features.push(s);
+  }
+  if (march) {
+    for (const [x, z, w] of march.walls) put('wall', x, z, w, 1.25, 2.95);
+    for (const [x, z, w, d] of march.woods) put('grove', x, z, w, d, 0);
   }
   if (!f.id) put('mill', -16, -38, 3.4, 3.2, 10);
   for (let r = 0; r < 5; r++)
@@ -407,7 +442,8 @@ for (const stage of grandBook) {
     }
   countries.push({
     name: f.name + ' · ' + form,
-    paving: streetPlan(form, features),
+    march,
+    paving: streetPlan(march ? 'Town' : form, features),
     lakes: lakes.length ? lakes : undefined,
     season,
     relief,

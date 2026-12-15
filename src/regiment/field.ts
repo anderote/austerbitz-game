@@ -238,6 +238,31 @@ export class Field {
         ctx.lineWidth = 2.7;
         ctx.stroke();
       }
+      const march = b.orders.march;
+      if (march) {
+        const p = march.indicator;
+        ctx.save();
+        if (march.confirmed) {
+          ctx.setLineDash([5, 4]);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#ffdf8d';
+          ctx.beginPath();
+          ctx.moveTo(march.route.first.x, march.route.first.z);
+          ctx.lineTo(march.second.x, march.second.z);
+          ctx.stroke();
+        }
+        if (p) {
+          ctx.translate(p.x, p.z);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = march.confirmed ? '#ff8761' : '#66ecff';
+          ctx.fillRect(-5, -5, 10, 10);
+          ctx.strokeStyle = '#182538';
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([]);
+          ctx.strokeRect(-5, -5, 10, 10);
+        }
+        ctx.restore();
+      }
       const intercept = b.orders.step?.action === 'intercept';
       const [lead, exit] = b.orders.marks;
       if (intercept && lead && exit) {
@@ -311,7 +336,7 @@ export class Field {
         ctx.fillStyle = '#ff6250';
       } else ctx.fillRect(m.x - 0.61, m.z - 0.61, 1.22, 1.22);
     }
-    if (!g.fighting || b.pending || b.countdown) {
+    if (!b.orders?.march && (!g.fighting || b.pending || b.countdown)) {
       const f = b.plan.fronts[b.countdown ? b.wave : Math.max(0, b.wave - 1)];
       const x = (f - 1) * 23;
       ctx.beginPath();
@@ -779,12 +804,14 @@ export class Field {
         this.caption(p, h.name + '   +3.5 sight', '#b0f1df');
       }
       if (g.tactical) {
-        const front = b.plan.fronts[b.countdown ? b.wave : Math.max(0, b.wave - 1)];
-        this.caption(
-          view.screen((front - 1) * 27, bounds.front + 2, 1.5),
-          '↓    Wave ' + (b.wave + (b.countdown ? 1 : 0) || 1) + ' approach',
-          '#ffad90',
-        );
+        if (!b.orders?.march) {
+          const front = b.plan.fronts[b.countdown ? b.wave : Math.max(0, b.wave - 1)];
+          this.caption(
+            view.screen((front - 1) * 27, bounds.front + 2, 1.5),
+            '↓    Wave ' + (b.wave + (b.countdown ? 1 : 0) || 1) + ' approach',
+            '#ffad90',
+          );
+        }
         const convoy = view.screen(
           -(Math.sign(b.ward.x) || 1) * Math.min(bounds.right - 12, Math.max(23, 126 / pixels)),
           convoyLine(b.map),
@@ -1189,6 +1216,22 @@ export class Field {
     }
     const dispatch = b.orders;
     if (dispatch && !dispatch.waiting && !g.tool) {
+      const march = dispatch.march;
+      if (march?.response && g.tactical) {
+        const p = march.route.junction;
+        this.caption(this.view.screen(p.x, p.z, 4), p.name + ' · Enemy route', '#ffbc85', '#39213dec');
+      }
+      if (march?.indicator) {
+        const p = march.indicator;
+        const tint = march.confirmed ? '#ffad90' : '#82efff';
+        this.circle(p, 9, tint, [4, 4]);
+        this.caption(
+          this.view.screen(p.x, p.z, 4),
+          march.confirmed ? '◆ Reserve · ' + p.name : '◆ Scout · ' + p.name,
+          tint,
+          '#102b40ec',
+        );
+      }
       for (const target of dispatch.marks) {
         if (target.progress >= 1 && !dispatch.decision && dispatch.step?.action !== 'cross') continue;
         const accent = target.goal

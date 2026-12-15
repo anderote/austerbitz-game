@@ -1,3 +1,4 @@
+import { marches } from './march-routes';
 import atlas from './dispatches.json';
 import countries from './countries.json';
 import type { MarchStage, Column } from './road';
@@ -190,7 +191,7 @@ export function assembleStages(russian: MarchStage[]): MarchStage[] {
       xy: [f.x, f.y],
       region: chapter.name,
       text:
-        (f === paris ? f.mission : local?.mission) ??
+        (f === paris || marches[f.name] ? f.mission : local?.mission) ??
         old?.text ??
         (f.id === 0
           ? 'The regiment makes its first stand on the mill ridge. Keep the enemy off the road while the baggage train moves out.'

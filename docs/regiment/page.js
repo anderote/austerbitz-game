@@ -193,7 +193,7 @@ function showChapter(c, i) {
       ${f.engagement ? '<p><b>' + f.engagement[0] + '</b> · ' + f.engagement[1] + ' Complete the orders to win early.' + (f.practice ? ' <a href="' + gamePath + '#battle-' + f.practice + '">Practice this battle ›</a>' : '') + '</p>' : ''}
       <ol class="stages">${f.orders.map((o) => `<li><details><summary><b>${o.name}</b><span>${[o.wave && 'Wave ' + o.wave, o.seconds && o.seconds + ' s' + (o.each ? ' each' : '')].filter(Boolean).join(' · ')}</span></summary><p>${o.text}</p></details></li>`).join('')}</ol>
       ${f.posts ? '<p class="posts">Choose a posting · ' + f.posts.join(' / ') + '</p>' : ''}
-      <details class="reward"><summary><b>${f.outpost.name}</b> · ${{ hold: 'Hold', signal: 'Signal', escort: 'Escort', screen: 'Screen', forage: 'Supplies', colours: 'Colours' }[f.outpost.kind]} <span>${f.outpost.reward}</span></summary>
+      <details class="reward"><summary><b>${f.outpost.name}</b> · ${{ hold: 'Hold', signal: 'Signal', escort: 'Escort', screen: 'Screen', forage: 'Supplies', colours: 'Colours', recon: 'Reconnaissance' }[f.outpost.kind]} <span>${f.outpost.reward}</span></summary>
        <p>${f.outpost.text}</p></details>
       <div class="arrows"><a class="previous" href="${prev || '#war'}">‹ ${prev ? 'Previous' : 'War map'}</a><a class="forward" href="${next || '#orders'}">${next ? 'Next field' : 'Full march'} ›</a></div>
      </div>

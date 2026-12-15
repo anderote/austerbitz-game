@@ -1,3 +1,4 @@
+import { marches } from './march-routes';
 import { landscapeSampler, farmland, freezeLakes } from './landforms';
 import { itinerary } from './itinerary';
 import { lakeDepth, lakeLevel } from './ice';
@@ -222,6 +223,22 @@ export function fordDepth(x: number, z: number, map: number) {
 }
 export function fork(z: number, map: number, side: number) {
   const x = crossings[map][side === -1 ? 0 : 2];
+  const route = country(map)?.march;
+  if (route) {
+    const path = route.tracks[side === -1 ? 0 : 1];
+    if (z <= path[0][1]) {
+      for (let i = 1; i < path.length; i++) {
+        const [bx, bz] = path[i],
+          [ax, az] = path[i - 1];
+        if (z >= bz) return ax + ((bx - ax) * (z - az)) / (bz - az);
+      }
+      return path[path.length - 1][0];
+    }
+    if (!river(map)) {
+      const t = clamp((9 - z) / (9 - path[0][1]), 0, 1);
+      return (1 - t) * (road(z, map) + 2 * side) + t * path[0][0];
+    }
+  }
   if (map >= mapOffset && map < customOffset && !river(map)) {
     const away = clamp((7 - z) / 65, 0, 1);
     return (
@@ -721,6 +738,26 @@ export function battlePlan(c: Campaign) {
       : Math.min(1, budget / force)
     : 1;
   const factor = columnScale(phase(c), c.difficulty) * forces.scale * introductory * detached;
+  const march = !endless && stage.field && marches[stage.field.name];
+  if (march) {
+    const pressure = levels[c.difficulty].density * forces.scale;
+    const a = Math.round(clamp(212 * pressure, 120, 408)),
+      b = Math.round(clamp(308 * pressure, 168, 576));
+    return {
+      title: stage.title,
+      report: stage.text,
+      weather: inTrial(c, 'blackout') ? ('Freezing fog' as const) : stage.weather,
+      fronts: [march.first.x < 0 ? 0 : 2, march.first.x < 0 ? 2 : 0] as Sector[],
+      waveCounts: [a, b],
+      regiments: [a, b],
+      total: a + b,
+      frontage,
+      wings: [] as number[],
+      flanks: [0, 0],
+      guns: [0, 0],
+      hollow: [0, 0],
+    };
+  }
   const wings = inTrial(c, 'isolated') ? [] : wingPosts(fieldIndex(c));
   // Distribute the extra flank columns over alternating waves. The enemy
   // strength in the player's sector remains independent of these supports.

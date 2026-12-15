@@ -67,8 +67,8 @@ try {
   await p.locator('#motion').click();
   await p.locator('#change-view').click();
   await p.locator('[data-screen="battles"]').click();
-  assert.equal(await p.locator('#front-links a').count(), 15);
-  assert.equal(await p.locator('#front-links a[href^="#battle-"]').count(), 8);
+  assert.equal(await p.locator('#front-links a').count(), 16);
+  assert.equal(await p.locator('#front-links a[href^="#battle-"]').count(), 9);
   await p.locator('#front-links a[href="#battle-marengo"]').click();
   await boot();
   assert.match(await p.locator('.mission-strip').innerText(), /Timed relief/);

@@ -1420,6 +1420,34 @@ function main() {
         }
         break;
       }
+      case 'march-find':
+      case 'march-scout': {
+        const march = b.orders?.march;
+        if (!march) return;
+        const at = march.indicator ?? march.route.junction;
+        if (key === 'march-scout') {
+          const s = g.squad;
+          if (
+            !g.fighting ||
+            march.confirmed ||
+            !g.selected.length ||
+            !s.men.length ||
+            s.routing ||
+            !b.move(
+              s.id,
+              order(at, { ...s.order, files: 12, station: false }, undefined, s.men.length, b.map),
+              shift,
+            )
+          )
+            return g.toast('Company unavailable');
+          g.toast('Scout ' + at.name + ' · Halt for 3 seconds');
+        }
+        detach();
+        exitMap();
+        view.focus(at, Math.min(view.zoom, 1));
+        g.ping = { ...at, time: performance.now() };
+        break;
+      }
       case 'relief-order':
         if (!b.orders?.relief?.choose(n, g.id))
           return g.toast('Select a deployed infantry or cavalry company outside the works');
@@ -1456,7 +1484,7 @@ function main() {
         if (key === 'detail-order') {
           const s = b.squads[Number(raw.split(':')[2])] ?? g.squad;
           if (!o.eligible(s)) {
-            g.toast('This duty needs a captain or a flag bearer');
+            g.toast(o.march?.instruction ?? 'This duty needs a captain or a flag bearer');
             return;
           }
           const id = s.id;
@@ -1472,7 +1500,12 @@ function main() {
               id,
               order(
                 o.destination(target),
-                { ...s.order, files, station: false },
+                {
+                  ...s.order,
+                  files,
+                  station: false,
+                  angle: o.march ? Math.atan2(target.x - s.at.x, s.at.z - target.z) : s.order.angle,
+                },
                 undefined,
                 s.men.length,
                 b.map,
@@ -1524,6 +1557,7 @@ function main() {
       case 'dispatch': {
         detach();
         exitMap();
+        if (b.orders?.march) return action(g.fighting ? 'march-scout' : 'march-find');
         if (!b.sortie.marked) return;
         const target = b.sortie.target;
         const s = b.sortie.escort >= 0 ? b.squads[b.sortie.escort] : g.squad;

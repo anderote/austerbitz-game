@@ -1,5 +1,6 @@
+import { marches } from './march-routes';
 import type { Campaign } from './regiment';
-import { stageAt } from './road';
+import { campaignLength, stageAt } from './road';
 import type { Battle } from './battle';
 import { dist2, ranks, signalHills, type Point } from './world';
 import type { Dispatch } from './career';
@@ -82,8 +83,9 @@ export const patrolRadius = 23;
 const screenQuota = 16;
 const packs = 3;
 type Task = 'hold' | 'escort' | 'signal' | 'forage' | 'colours' | 'screen';
-export type Mission = (typeof calls)[number] & { kind: Task };
-export const fixedPost = (site: Mission) => site.kind !== 'forage' && site.kind !== 'colours';
+export type Mission = (typeof calls)[number] & { kind: Task | 'recon' };
+export const fixedPost = (site: Mission) =>
+  site.kind !== 'recon' && site.kind !== 'forage' && site.kind !== 'colours';
 
 // Keep these attached to the field, including in chapter play and replays.
 // The opening six give the player each assignment once.
@@ -126,6 +128,14 @@ export function request(day: number, march: boolean | Campaign = false): Mission
   const mission = { ...base, x, z, name, text };
   const f = stage.field;
   if (!f || typeof march !== 'object' || !march.route?.grand || march.route.custom) return mission;
+  const route = day <= campaignLength(march) && marches[f.name];
+  if (route)
+    return {
+      ...mission,
+      ...route.lookout,
+      kind: 'recon',
+      text: 'Halt a company at the blue diamond for 3 seconds before locating the reserve or capturing the first post.',
+    };
   let kind = assignment(f);
   // Small training columns have no field service and therefore no drops.
   if ((kind === 'forage' || kind === 'colours') && march.companies.length < 6) kind = 'signal';
@@ -215,7 +225,13 @@ export class Sortie {
     readonly site: Mission,
   ) {}
   get seconds() {
-    return this.site.kind === 'signal' ? 2 : this.site.kind === 'escort' ? 3 : HOLD_SECONDS;
+    return this.site.kind === 'recon'
+      ? 3
+      : this.site.kind === 'signal'
+        ? 2
+        : this.site.kind === 'escort'
+          ? 3
+          : HOLD_SECONDS;
   }
   get target() {
     return this.next ?? this.site;
@@ -292,6 +308,12 @@ export class Sortie {
     const b = this.b,
       { kind } = this.site;
     if (b.objective !== 'open') return;
+    if (kind === 'recon') {
+      const march = b.orders?.march;
+      if (march?.scout !== undefined) this.complete(march.scout);
+      else if (march?.confirmed) b.objective = 'closed';
+      return;
+    }
     if (kind === 'forage') {
       if (b.duty && b.duty.recovered >= packs) this.complete(b.duty.lastCollector);
       return;

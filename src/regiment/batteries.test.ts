@@ -29,7 +29,8 @@ describe('Opposing batteries', () => {
     for (let i = 9; i < 24; i++) enlist(c, 'line');
     expect(battlePlan(c).guns.some(Boolean)).toBe(false);
     expect(battlePlan(newMarch(72)).guns.some(Boolean)).toBe(false);
-    c.night = 36;
+    // First Zürich still has incoming columns. Second Zürich now has concealed posts.
+    c.night = 35;
     const b = new Battle(c);
     b.begin();
     const wave = b['spawns'];

@@ -1,3 +1,4 @@
+import { marches } from './march-routes';
 import type { DispatchOrders, Station } from './orders-book';
 import type { Navigation } from './navigation';
 import { landmarks } from './geography';
@@ -60,6 +61,11 @@ export function orderSites(field: number, number: number, nav: Navigation, scrip
   const reach = Math.round(right * 0.53);
   const depth = Math.round(front * 0.34);
   switch (script.engagement) {
+    case 'march': {
+      const { first } = marches[scene(field).name]!;
+      sites.orchard = make(first.x, first.z);
+      break;
+    }
     case 'ambush': {
       const side = right * 0.76;
       sites.left = make(-side, depth + 9);

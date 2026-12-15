@@ -851,46 +851,54 @@ function page(g: Session): [string, string, string, Panel?] {
         `
       <p class="lead">${c.route ? '' : maps[b.map].text + ' '}${b.plan.report}</p>
       ${b.orders ? row('crown', 'Headquarters · ' + b.orders.index + ' / ' + b.orders.count, b.orders.script.path.map((p) => safe(p.name)).join(' → ') + '<br><strong>' + safe(b.orders.detail) + '</strong>') : ''}
-      <div class="ribbon stats">${badge('moon', b.plan.title)}${badge('skull', b.plan.total)}${badge('cart', b.resolve + '%')}</div>
+      <div class="ribbon stats">${badge('moon', b.plan.title)}${badge('skull', b.orders?.march && !b.orders.march.confirmed ? '?' : b.plan.total)}${badge('cart', b.resolve + '%')}</div>
       ${row('flag', 'Optional · ' + b.objectiveSite.name, b.objectiveSite.text + ' ' + instructions(b.objectiveSite) + '<br><strong>' + reward(b.objectiveSite) + '</strong>')}
       <div class="ribbon">${
         b.objective === 'held'
           ? badge('ok', 'Secured')
           : b.objective === 'closed'
             ? badge('moon', 'Missed')
-            : !fixedPost(b.objectiveSite)
-              ? badge('flag', b.sortie.text) +
-                (g.fighting
+            : b.orders?.march
+              ? button(
+                  g.fighting ? 'march-scout' : 'march-find',
+                  'scout',
+                  g.fighting ? 'Scout with ' + ranks[id] : 'Show lookout',
+                  b.objectiveSite.text,
+                  'minor',
+                )
+              : !fixedPost(b.objectiveSite)
+                ? badge('flag', b.sortie.text) +
+                  (g.fighting
+                    ? button(
+                        'mission-drop',
+                        'eye',
+                        'Locate on field',
+                        'Find a dropped standard or supplies',
+                        'minor',
+                        !b.duty?.drops.some((p) => !!p.colours === (b.objectiveSite.kind === 'colours')),
+                      )
+                    : '')
+                : b.sortie.escort >= 0
                   ? button(
-                      'mission-drop',
-                      'eye',
-                      'Locate on field',
-                      'Find a dropped standard or supplies',
+                      'dispatch',
+                      'flag',
+                      'Bring ' + ranks[b.sortie.escort] + ' home',
+                      'Deliver the stranded party · Shift+O',
                       'minor',
-                      !b.duty?.drops.some((p) => !!p.colours === (b.objectiveSite.kind === 'colours')),
                     )
-                  : '')
-              : b.sortie.escort >= 0
-                ? button(
-                    'dispatch',
-                    'flag',
-                    'Bring ' + ranks[b.sortie.escort] + ' home',
-                    'Deliver the stranded party · Shift+O',
-                    'minor',
-                  )
-                : button(
-                    'dispatch',
-                    'flag',
-                    (g.fighting ? 'Send ' : 'Deploy ') +
-                      ranks[id] +
-                      ' Company to ' +
-                      (b.sortie.second ? 'the second post' : 'the star'),
-                    '',
-                    'minor',
-                    !g.squad.men.length || g.squad.routing > 0,
-                  )
+                  : button(
+                      'dispatch',
+                      'flag',
+                      (g.fighting ? 'Send ' : 'Deploy ') +
+                        ranks[id] +
+                        ' Company to ' +
+                        (b.sortie.second ? 'the second post' : 'the star'),
+                      '',
+                      'minor',
+                      !g.squad.men.length || g.squad.routing > 0,
+                    )
       }</div>
-      <h4>Enemy approaches</h4><div class="approaches">${b.plan.waveCounts.map((n, i) => `<div class="${i === Math.max(0, b.wave - 1) ? 'current' : ''}"><small>Wave ${i + 1}</small><b>${fronts[b.plan.fronts[i]]}</b><span>${n} ${b.enemyName}${b.plan.guns[i] ? '<br>' + b.plan.guns[i] + ' guns' : ''}${b.plan.hollow[i] ? '<br>' + b.plan.hollow[i] + ' Guard' : ''}</span></div>`).join('')}</div>
+      ${b.orders?.march ? `<h4>Field intelligence</h4><p>${safe(b.orders.march.report + ' ' + b.orders.march.response)}</p><p>${safe(b.orders.detail)}</p>` : `<h4>Enemy approaches</h4><div class="approaches">${b.plan.waveCounts.map((n, i) => `<div class="${i === Math.max(0, b.wave - 1) ? 'current' : ''}"><small>Wave ${i + 1}</small><b>${fronts[b.plan.fronts[i]]}</b><span>${n} ${b.enemyName}${b.plan.guns[i] ? '<br>' + b.plan.guns[i] + ' guns' : ''}${b.plan.hollow[i] ? '<br>' + b.plan.hollow[i] + ' Guard' : ''}</span></div>`).join('')}</div>`}
       ${
         c.route
           ? g.routeAvailable

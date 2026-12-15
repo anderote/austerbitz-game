@@ -1,3 +1,4 @@
+import { marches } from './march-routes';
 import { orderBook } from './orders-book';
 import { corners } from './engineering';
 import { landmarks } from './geography';
@@ -183,6 +184,7 @@ export function deployLine(c: Campaign, ids = c.companies.map((_, i) => i), deta
     c.route && !c.route.custom && ids.length > 1 && c.deployment !== 'reserve'
       ? orderBook(c)?.engagement
       : undefined;
+  const march = engagement === 'march' && marches[scene(map).name];
   const wings = engagement === 'wings' || engagement === 'ambush';
   const deployed = ids.filter((i) => live[i]);
   for (const i of ids) {
@@ -193,6 +195,14 @@ export function deployLine(c: Campaign, ids = c.companies.map((_, i) => i), deta
     if (!c.route) {
       chosen.set(i, ideal);
       continue;
+    }
+    if (march) {
+      const n = live[i] ? deployed.indexOf(i) : deployed.length + ids.indexOf(i);
+      const width = Math.max(2, Math.ceil(deployed.length / 3));
+      ideal.files = Math.min(ideal.files, 12);
+      ideal.x = march.approach + ((n % width) - (width - 1) / 2) * 26;
+      ideal.z = 6 + Math.floor(n / width) * 15 + (n % width) * 1.4;
+      ideal.angle = Math.sign(march.first.x) * 0.24;
     }
     if (wings) {
       // Alternate active companies across approaches, even for a sparse roster.

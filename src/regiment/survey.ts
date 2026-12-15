@@ -1,3 +1,4 @@
+import { marches } from './march-routes';
 import { assignment } from './objectives';
 import { fieldParty } from './field-party';
 import { paris } from './career';
@@ -68,11 +69,16 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
   applyPosting(site, number, script, posting);
   const posts: SurveyMark[] = [];
   const first = script.path[0];
+  const march = script.engagement === 'march' ? marches[stage.name] : undefined;
   for (const key of first.at) {
     posts.push({
       ...site[key],
       kind: 'orders',
-      name: key === 'seat' && script.posts ? script.posts[posting][1] : stationNames[key],
+      name: march
+        ? march.first.name
+        : key === 'seat' && script.posts
+          ? script.posts[posting][1]
+          : stationNames[key],
       detail: first.name,
     });
   }
@@ -89,7 +95,9 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
   const [x, z, name] = stage.dispatch,
     ward = medicalTent(map);
   const task = map >= grandOffset && stage.field ? assignment(stage.field) : 'hold';
-  if (task !== 'colours' && task !== 'forage')
+  if (march)
+    posts.push({ ...march.lookout, kind: 'outpost', detail: 'Scout for 3 seconds · ' + march.advice });
+  else if (task !== 'colours' && task !== 'forage')
     posts.push({
       x,
       z,
@@ -98,7 +106,7 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
       detail: name,
     });
   posts.push({ x: ward.x, z: ward.z, kind: 'ward', name: 'Hospital', detail: 'Behind the line' });
-  const wings = (plan?.wings ?? wingPosts(map)).map((x, i) => ({
+  const wings = (plan?.wings ?? (march ? [] : wingPosts(map))).map((x, i) => ({
     ...wingStation(x),
     name: wingRank(map, i) + 'e de ligne',
     count: wingSize,
@@ -131,7 +139,7 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
   const sides = plan?.fronts ?? stage.columns.map(([, side]) => side);
   const approaches = fronts.map((name, i) => ({
     name,
-    waves: sides.flatMap((f, j) => (f === i ? [j + 1] : [])),
+    waves: march ? [] : sides.flatMap((f, j) => (f === i ? [j + 1] : [])),
     total: plan?.waveCounts.reduce((a, n, j) => a + (sides[j] === i ? n : 0), 0) ?? 0,
   }));
   return {

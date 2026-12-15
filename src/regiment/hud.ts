@@ -441,22 +441,34 @@ export function hud(g: Session) {
             ' companies' +
             (b.party.cost ? ' · −' + b.party.cost + ' supplies' : '') +
             ' ▸',
-          b.party.order.name + ' · Change companies · ' + b.plan.total.toLocaleString() + ' enemies',
+          b.party.order.name +
+            ' · Change companies · ' +
+            (b.orders?.march ? 'Enemy strength unknown' : b.plan.total.toLocaleString() + ' enemies'),
           'forecast',
-        ) + button('begin', 'flag', 'Begin battle', 'Stand your ground · Enter', 'primary', !b.fit)
+        ) +
+        button(
+          'begin',
+          'flag',
+          'Begin battle',
+          b.orders?.march ? 'Start the march · Enter' : 'Stand your ground · Enter',
+          'primary',
+          !b.fit,
+        )
       : '<button class="forecast" data-action="campaign">' +
         icon('skull') +
-        b.plan.total.toLocaleString() +
-        ' ' +
-        b.enemyName +
-        ' · ' +
-        b.plan.waveCounts.length +
-        ' waves</button>' +
+        (b.orders?.march
+          ? 'Two posts · Scout ahead</button>'
+          : b.plan.total.toLocaleString() +
+            ' ' +
+            b.enemyName +
+            ' · ' +
+            b.plan.waveCounts.length +
+            ' waves</button>') +
         button(
           'begin',
           c.route ? 'flag' : 'moon',
           c.route ? 'Begin battle' : 'Begin night',
-          'Defend the convoy • Enter',
+          b.orders?.march ? 'Start the march · Enter' : 'Defend the convoy • Enter',
           'primary',
           !b.fit,
         );
@@ -536,7 +548,8 @@ export function tickHUD(g: Session) {
     txt('dead', b.kills);
     const signal = el('signal');
     if (signal) {
-      signal.parentElement!.hidden = b.objective === 'closed' || (b.objective === 'held' && b.wave > 2);
+      signal.parentElement!.hidden =
+        !!b.orders?.march || b.objective === 'closed' || (b.objective === 'held' && b.wave > 2);
       if (b.objective === 'held')
         signal.parentElement!.dataset.tip = 'Recall the detachment to the line • Shift+O';
       else if (b.sortie.waitingForReturn)
@@ -556,7 +569,7 @@ export function tickHUD(g: Session) {
       ending.hidden = !b.canConclude;
       if (!ending.hidden) txt('end-note', b.fieldNote);
     }
-    txt('wave', 'Wave ' + b.wave + ' / ' + b.plan.waveCounts.length);
+    txt('wave', (b.orders?.march ? 'March ' : 'Wave ') + b.wave + ' / ' + b.plan.waveCounts.length);
 
     if (inTrial(c, 'blackout')) {
       for (const k of ['rally', 'focus'])

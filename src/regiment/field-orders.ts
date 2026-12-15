@@ -1,3 +1,6 @@
+import { marches } from './march-routes';
+import { FieldMarch } from './field-march';
+import { scene } from './road';
 import { FieldRelief } from './field-relief';
 import { ImperialReserve, type Commitment } from './imperial-reserve';
 import type { Battle, Squad } from './battle';
@@ -95,6 +98,7 @@ export class FieldOrders {
   marks: OrderMark[] = [];
   parties: Party[] = [];
   readonly crossing?: Crossing;
+  readonly march?: FieldMarch;
   readonly relief?: FieldRelief;
   readonly imperial?: ImperialReserve;
   readonly orders: string[] = [];
@@ -134,6 +138,10 @@ export class FieldOrders {
     this.script = script;
     this.number = docket(b.c) + 1;
     this.sites = orderSites(b.map, this.number, b.roads, script);
+    if (script.engagement === 'march') {
+      this.march = new FieldMarch(b, marches[scene(b.map).name]!);
+      this.sites.gate = b.roads.space(this.march.second);
+    }
     if (this.step?.action === 'cross') this.crossing = new Crossing(b);
     if (!this.pick(b.c.route?.posting ?? 0)) this.pick(0);
     this.imperial = ImperialReserve.create(b, this);
@@ -141,7 +149,9 @@ export class FieldOrders {
   }
   static create(b: Battle) {
     const script = orderBook(b.c);
-    return script && b.squads.length >= 6 ? new FieldOrders(b, script) : undefined;
+    return script && (b.squads.length >= 6 || script.engagement === 'march')
+      ? new FieldOrders(b, script)
+      : undefined;
   }
   get active() {
     return this.enabled;
@@ -172,6 +182,10 @@ export class FieldOrders {
     );
   }
   get detail() {
+    if (this.march)
+      return this.index
+        ? this.march.instruction + '. Keep the gold ring clear for 12 s.'
+        : this.march.route.advice;
     if (this.failed) return 'The objective is lost. Drive off the remaining waves to win.';
     if (this.script.engagement === 'colours' && this.step?.action === 'escort')
       return 'Keep a company within 15 m of the bearer. The flag stops if the escort falls behind.';
@@ -186,6 +200,7 @@ export class FieldOrders {
   get objective() {
     if (this.failed) return this.failed;
     if (this.waiting) return 'Hold until wave ' + this.wave;
+    if (this.march && this.index === 1) return 'Secure ' + this.march.second.name;
     return this.step?.name ?? 'Defend the convoy';
   }
   get summary() {
@@ -209,6 +224,7 @@ export class FieldOrders {
     if (this.waiting) return 'Next · ' + s.name;
     if (this.decision) return s.action === 'bell' ? 'Ring the bell' : 'Answer the envoy';
     if (s.action === 'cross') return this.crossing!.status;
+    if (this.march && this.index === 1 && this.marks[0]?.guard < 0) return this.march.instruction;
     const enemy = this.marks.find((m) => m.enemyHeld);
     if (enemy) {
       const name = String.fromCharCode(65 + enemy.index);
@@ -311,7 +327,15 @@ export class FieldOrders {
     if (!s) return;
     this.marks = s.at.map((k, i) =>
       this.marker(
-        this.b.c.route?.custom ? s.name : k === 'seat' && this.post ? this.post : stationNames[k],
+        this.march
+          ? this.index
+            ? this.march.second.name
+            : this.march.route.first.name
+          : this.b.c.route?.custom
+            ? s.name
+            : k === 'seat' && this.post
+              ? this.post
+              : stationNames[k],
         this.sites[k],
         i,
         s.action === 'cross' ? 11.4 : dutyRadius,
@@ -340,7 +364,7 @@ export class FieldOrders {
     this.live = true;
     this.started = b.time;
     this.flash = b.time + 4;
-    if (this.index > 0) b.message('Headquarters · ' + s.name);
+    if (this.index > 0 && !this.march) b.message('Headquarters · ' + s.name);
     if (s.action === 'intercept') this.marks[0].name = 'Lead wagon';
     if (s.action === 'escort') {
       const manifest = s.loads!.slice();
@@ -381,6 +405,7 @@ export class FieldOrders {
     }
   }
   eligible(s: Squad) {
+    if (this.march) return this.march.eligible(s);
     return (
       this.step?.special !== 'colours' ||
       s.officer ||
@@ -402,7 +427,8 @@ export class FieldOrders {
     return { x: mark.x, z: mark.z };
   }
   detailFor(preferred: Squad, at: Point) {
-    if (this.eligible(preferred)) return preferred;
+    if (this.eligible(preferred) && (!this.march || (preferred.men.length && !preferred.routing)))
+      return preferred;
     return (
       this.b.squads
         .filter((s) => !s.routing && s.men.length && this.eligible(s))
@@ -526,8 +552,9 @@ export class FieldOrders {
       occupiers = 0;
     // Marching through a ring or a horde passing through it interrupts
     // the task. Only an assigned regiment can take possession of the post.
-    for (const m of this.sentry.near(mark, 5)) {
-      if (m.health <= 0 || m.troop?.unit.retreat || dist2(m, mark) >= 25) continue;
+    const radius = this.march ? 11 : 5;
+    for (const m of this.sentry.near(mark, radius)) {
+      if (m.health <= 0 || m.troop?.unit.retreat || dist2(m, mark) >= radius * radius) continue;
       hostile++;
       if (m.troop?.unit.drill?.mark === mark && ++occupiers === 5) break;
     }
@@ -694,7 +721,8 @@ export class FieldOrders {
   }
   private finishStep() {
     const s = this.step!;
-    this.orders.push(s.name);
+    if (this.march && !this.index) this.march.dispatch(this.marks[0].guard);
+    this.orders.push(this.march ? this.objective : s.name);
     if (s.action === 'relieve') this.b.returnRelief();
     if (s.special === 'balloon') this.revealed = true;
     if (s.action === 'supply') this.b.resolve = Math.min(100, this.b.resolve + 4);

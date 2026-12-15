@@ -346,7 +346,8 @@ export class EnemyArmy {
       let chosen: EnemyLine | undefined,
         best = Infinity;
       for (const f of ready) {
-        if (tasked.has(f) || f.unit.flankGuard || f.alive < 5 || b.time - f.joined > 122) continue;
+        if (f.unit.post || tasked.has(f) || f.unit.flankGuard || f.alive < 5 || b.time - f.joined > 122)
+          continue;
         const assigned = p.mark ? f.mark === p.mark : f.party === p.party;
         const commuting = f.unit.cavalry;
         const score =
@@ -451,7 +452,7 @@ export class EnemyArmy {
     const age = b.time - f.joined;
     // A trapped remnant must not pin a wave forever. If the flag has
     // been cut off for too long the survivors disengage by the normal route.
-    if (age > 160 || f.stalled > 24) {
+    if (!u.post && (age > 160 || f.stalled > 24)) {
       u.retreat = true;
       this.command.report.extracted++;
       return;
@@ -473,7 +474,14 @@ export class EnemyArmy {
     const occupied = !!mark && (dist2(at, mark) < 4.1 ** 2 || (f.occupied >= 8 && dist2(at, mark) < 7 ** 2));
     const fast = u.cavalry;
     let turn = false;
-    if (escort) {
+    if (u.post) {
+      // Posted infantry holds the village. Riders may intercept nearby
+      // companies but return to the post once they leave the perimeter.
+      const intercept = fast && target && !target.routing && dist2(target, u.post) < 38 ** 2;
+      const to = intercept ? target! : u.post;
+      goal.x = to.x;
+      goal.z = to.z;
+    } else if (escort) {
       const lead = escort.moving ? Math.min(6, escort.speed * 1.1) : 0;
       goal.x = escort.x + Math.sin(escort.angle) * lead;
       goal.z = escort.z - Math.cos(escort.angle) * lead;
@@ -494,7 +502,7 @@ export class EnemyArmy {
     }
     goal.x = clamp(goal.x, bounds.left + f.halfWidth + 2, bounds.right - f.halfWidth - 2);
     const range = separation(goal, at);
-    const sit = occupied || (!!escort && range < 2);
+    const sit = (!!u.post && range < 3) || occupied || (!!escort && range < 2);
     if (sit && !f.holdSince) f.holdSince = b.time;
     if (!sit) f.holdSince = 0;
     if (sit) f.passage = undefined;

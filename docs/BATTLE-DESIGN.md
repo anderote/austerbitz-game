@@ -2,12 +2,13 @@
 
 A battle should ask for a decision before the first contact. At Wattignies, should the two wings converge on the lead wagon or wait farther along its route? At Marengo, which two companies can the line spare at the start? At Vyazma, which road will let the rear guard rejoin us?
 
-## Play the eight examples
+## Play the nine examples
 
 Open **Battles** on the title screen or append the fragment to the local game URL. These drills borrow the campaign map and a fresh regiment. They leave the player's campaign alone.
 
 | Field | First decision | How to win early |
 | --- | --- | --- |
+| Auerstedt · `#battle-auerstedt` | Scout Church hill or push straight to Hassenhausen. | Take Hassenhausen for nine seconds, then turn west and secure the reserve’s position for twelve. Bring a company from the first fight. |
 | Wattignies · `#battle-wattignies` | Pick an interception point on the route across the field. | Stop the lead wagon, clear its ring for five seconds and bring it back. If it reaches the striped flag the opportunity is lost. |
 | Marengo · `#battle-marengo` | Select a company and click its arrival time. Selecting a company already assigned to the other time swaps them. | Delay at the marker, fall back, then retake the position in the second wave. The relief companies enter from the rear at 25 and 55 seconds and march to their planned positions. |
 | Montenotte · `#battle-montenotte` | Decide which wing will leave a reserve near the middle. | Hold both ravines together for 13 seconds, then unite at the saddle for 19. |
@@ -19,9 +20,22 @@ Open **Battles** on the title screen or append the fragment to the local game UR
 
 The gold flag opens the current location. Expand the order for its conditions and dispatch buttons. When the two posts must be held together, select two companies and use **Cover both**. The separate optional assignment still has its own reward.
 
+## March and reconnaissance
+
+Four assignments start in columns. The gold ring marks the first fight. The blue diamond marks an optional lookout. Select a company and press **Scout** after starting the battle. Halt there for three seconds before finding the reserve or taking the first post. The report gives both enemy strengths at deployment, the reserve position and its possible route. Scouts earn the field’s optional reward on victory. A blind advance still works. Nearby companies discover each force, and capturing the first post reveals the second if it is still unknown.
+
+The reserve occupies one of two hamlets chosen by the campaign seed. Both hamlets appear on the paper map. When the first post falls, a surviving detachment heads out to contest the road. You can send companies ahead or march together. To secure the second ring, bring a company that was present at the first capture. If all of those companies fall or flee the field, any remaining company can finish the order. The regiment keeps its casualties, supplies and fatigue throughout.
+
+| Grand Campaign day | Field | Route choice |
+| --- | --- | --- |
+| 29 | Emmendingen | Skirt the forest on the western track or cross the woods. |
+| 60 | Second Zürich | Split at the bridges for the lookout and the ferry meadow. |
+| 83 | Auerstedt | Send a company to Church hill while the column goes east through the farm walls. |
+| 107 | Talavera | Choose a gap between pasture walls and keep a reserve for the long march east. |
+
 ## Campaign rhythm
 
-72 fields across all 24 campaigns now let the regiment win by completing its orders. The high ground, approaches, exits and timing vary by field. The player can always stay and win by repelling every wave if an objective is missed. Losing the army remains a defeat. A quick victory avoids later casualties but leaves fewer opportunities to earn combat experience, recover enemy colours or finish an optional task. No credit is given for enemies still standing or yet to arrive.
+76 fields across all 24 campaigns now let the regiment win by completing its orders. The high ground, approaches, exits and timing vary by field. On the 72 fields with incoming waves, repelling them remains a fallback if an objective is missed. The four marching battles require both posts. Losing the army remains a defeat. A quick victory avoids later casualties but leaves fewer opportunities to earn combat experience, recover enemy colours or finish an optional task. No credit is given for enemies still standing or yet to arrive.
 
 The first campaign goes from the familiar line at Valmy to a choice of approaches at Jemappes, two groups of farm pickets at Neerwinden, an extraction through the marsh at Hondschoote and the running ambush at Wattignies. Fleurus retains its observation balloon. Northern Italy mixes a split advance, a standard raid, the existing crossings, a fight over the plateau at Rivoli and a hospital evacuation at Mantua. Castile reverses the player's role between Badajoz, Salamanca, Burgos castle and Vitoria. In Russia the loss of replacements increases the value of an early escape. Borodino, Moscow and the Berezina retain their special events.
 

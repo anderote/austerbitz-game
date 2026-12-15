@@ -1050,6 +1050,7 @@ export class Battle {
   private cleanupTime = 0;
   private salvageTime = 0;
   private wonField() {
+    if (this.orders?.march) return false;
     if (
       this.state !== 'fight' ||
       !this.wave ||
@@ -1118,7 +1119,7 @@ export class Battle {
     return this.squads.reduce((n, s) => n + s.men.length, 0);
   }
   get pending() {
-    return this.spawns.length - this.spawnIndex;
+    return this.spawns.length - this.spawnIndex + (this.orders?.march?.pending ?? 0);
   }
   get remaining() {
     return (
@@ -1821,6 +1822,11 @@ export class Battle {
   protected sendWave() {
     const { rng, c } = this;
     this.startWave();
+    if (this.orders?.march) {
+      this.objective = 'open';
+      this.orders.march.deploy();
+      return;
+    }
     const front = this.currentFront;
     const day = phase(c);
     let regulars = Math.min(this.waveSize, this.plan.regiments[this.wave - 1] ?? 0);
@@ -4436,7 +4442,8 @@ export class Battle {
       this.cooldown -= STEP;
       this.rally = Math.max(0, this.rally - STEP);
       if (this.duty) this.command?.update();
-      while (this.pending && this.spawns[this.spawnIndex].time <= this.waveTime)
+      this.orders?.march?.observe(STEP, (a) => this.spawn(a));
+      while (this.spawnIndex < this.spawns.length && this.spawns[this.spawnIndex].time <= this.waveTime)
         this.spawn(this.spawns[this.spawnIndex++]);
       this.wake();
       if (this.duty) this.blight?.update();
@@ -4512,6 +4519,10 @@ export class Battle {
       if (this.orders?.decisive) {
         this.finish(true);
         break;
+      }
+      if (this.orders?.march) {
+        if (this.wave === 1 && this.orders.index === 1) this.startWave();
+        continue;
       }
       if (this.wonField()) {
         if (!this.cleanupTime && (this.mobs.length || this.collecting))

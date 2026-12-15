@@ -16,6 +16,7 @@ import {
 } from './world';
 
 export type Detachment = {
+  post?: Point;
   drill?: EnemyLine;
   rival?: Rival;
   flankGuard?: boolean;

@@ -25,7 +25,7 @@ try {
   );
   const result = await p.evaluate(() => {
     const names = [];
-    const tasks = ['hold', 'signal', 'escort', 'forage', 'screen', 'colours'];
+    const tasks = ['hold', 'signal', 'escort', 'forage', 'screen', 'colours', 'recon'];
     for (const f of all) {
       showChapter(byKey(f.chapter), f.index);
       if (

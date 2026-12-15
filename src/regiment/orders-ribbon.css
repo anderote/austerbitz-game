@@ -472,3 +472,21 @@
 #hud #dispatch-orders .arrival-plan button:hover {
   background: #ffdd80;
 }
+#dispatch-orders .march-report p {
+  color: #b5eaff;
+  font: 600 15px/1.12 var(--sans);
+  padding: 5px 7px;
+  margin: 0;
+}
+#hud #dispatch-orders .march-report button.focus {
+  background: #a1d9e8;
+  box-shadow:
+    inset 1px 1px #e2fbff,
+    inset -2px -2px #598eaa;
+}
+#hud #dispatch-orders .march-report button.focus:hover {
+  background: #c8f4ff;
+}
+#hud #dispatch-orders:has(.march-report) .duty-sheet {
+  max-height: max(90px, calc(100vh - 435px));
+}

@@ -30,6 +30,7 @@ export function orderRibbon(g: Session) {
   if (!o || h.hidden) return;
   const engagement = o.script.engagement && engagements[o.script.engagement];
   const relief = o.relief;
+  const march = o.march;
   const waves = relief?.waves ?? [];
   const guard = o.imperial;
   const condition = guard?.state;
@@ -52,6 +53,10 @@ export function orderRibbon(g: Session) {
   const detailsFor = units.map((p) => o.detailFor(g.squad, p));
   const pair = details ? o.pair(g.selected) : undefined;
   const key = [
+    march?.intelligence,
+    march?.instruction,
+    march?.report,
+    march?.response,
     waves.map((w) => w.id).join(','),
     condition,
     pair?.map((p) => p.s.id + '-' + p.hold).join(','),
@@ -90,7 +95,7 @@ export function orderRibbon(g: Session) {
           '"><span>' +
           (i < o.index ? '✓' : i + 1) +
           '</span>' +
-          safe(s.name) +
+          safe(march?.confirmed && i === 1 ? 'Secure ' + march.second.name : s.name) +
           '</li>',
       )
       .join('');
@@ -191,7 +196,9 @@ export function orderRibbon(g: Session) {
             'Send ' + ranks[detailsFor[i].id],
             detailsFor[i] === g.squad
               ? 'Order the selected company to this posting'
-              : 'This duty needs a captain or flag bearer. Send ' +
+              : march
+                ? march.instruction
+                : 'This duty needs a captain or flag bearer. Send ' +
                   g.c.companies[detailsFor[i].id].name +
                   '.',
             'send',
@@ -253,20 +260,58 @@ export function orderRibbon(g: Session) {
         cmd('aid-pass', 'Pass', 'Leave this wing to defend itself.') +
         '</div></div>'
       : '';
-    const intelligence = field
-      ? '<div class="opponent"><b>' +
-        safe(field.commander) +
-        ' · ' +
-        safe(info) +
-        '</b><span>' +
-        safe(field.plan.description) +
-        '</span>' +
-        (lines ? '<small>' + safe(lines) + '</small>' : '') +
-        (g.b.wings.length
-          ? '<small>' + g.b.wings.map((w) => safe(w.rank + 'e ' + w.assignment)).join(' · ') + '</small>'
-          : '') +
-        '</div>'
+    const lead = detailsFor[0];
+    const scouting = march
+      ? '<div class="march-report"><div class="duty-line">' +
+        cmd(
+          'march-find',
+          '◆ ' + safe(march.indicator?.name ?? march.route.junction.name),
+          o.index === 1
+            ? 'Inspect the road junction'
+            : march.confirmed
+              ? 'Locate the reserve'
+              : 'Locate the blue diamond · Halt here for 3 s',
+          'focus',
+        ) +
+        (g.fighting && !march.confirmed
+          ? cmd(
+              'march-scout',
+              canSend ? 'Scout · ' + ranks[g.id] : 'Select unit',
+              'Send this company to observe the enemy from the lookout.',
+              'send',
+              !canSend,
+            )
+          : o.index === 1 && lead && !details
+            ? cmd(
+                'detail-order:0:' + lead.id,
+                'Send ' + ranks[lead.id],
+                march.instruction,
+                'send',
+                !lead.men.length || !!lead.routing || !o.eligible(lead),
+              )
+            : '') +
+        '</div><p>' +
+        safe(march.intelligence) +
+        '</p></div>'
       : '';
+    const intelligence = march
+      ? '<div class="opponent"><b>Scout report</b><span>' +
+        safe(march.report + (o.index === 0 ? ' ' + march.response : '')) +
+        '</span></div>'
+      : field
+        ? '<div class="opponent"><b>' +
+          safe(field.commander) +
+          ' · ' +
+          safe(info) +
+          '</b><span>' +
+          safe(field.plan.description) +
+          '</span>' +
+          (lines ? '<small>' + safe(lines) + '</small>' : '') +
+          (g.b.wings.length
+            ? '<small>' + g.b.wings.map((w) => safe(w.rank + 'e ' + w.assignment)).join(' · ') + '</small>'
+            : '') +
+          '</div>'
+        : '';
     const title =
       '<b>' +
       (o.complete ? '✓' : o.index + 1 + '/' + o.count) +
@@ -303,7 +348,7 @@ export function orderRibbon(g: Session) {
         ? '<div class="mission-strip"><b>' +
           engagement[0] +
           '</b><span>' +
-          (o.failed ? 'Hold the field' : 'Finish orders to win') +
+          (march ? 'Take both posts' : o.failed ? 'Hold the field' : 'Finish orders to win') +
           '</span></div>'
         : '') +
       '<div class="duty-head">' +
@@ -311,6 +356,7 @@ export function orderRibbon(g: Session) {
       cmd('headquarters', title, 'Headquarters · View orders and send a company', 'details') +
       '</div>' +
       '<div class="duty-meter"><i id="duty-bar"></i></div>' +
+      scouting +
       arrivals +
       counts +
       options +
@@ -322,13 +368,17 @@ export function orderRibbon(g: Session) {
         ? '<div class="duty-sheet">' +
           (engagement
             ? '<p>' +
-              (relief && !waves.length
-                ? g.fighting
-                  ? 'Relief has arrived.'
-                  : 'The whole detachment starts together.'
-                : relief && g.fighting
-                  ? 'The relief companies march from the rear when their clocks run out.'
-                  : engagement[1]) +
+              (march
+                ? march.confirmed
+                  ? 'Send a company from the first fight to the second post. Others can go ahead.'
+                  : 'Halt at the blue diamond for 3 seconds to reveal both garrisons. Take the gold rings in sequence.'
+                : relief && !waves.length
+                  ? g.fighting
+                    ? 'Relief has arrived.'
+                    : 'The whole detachment starts together.'
+                  : relief && g.fighting
+                    ? 'The relief companies march from the rear when their clocks run out.'
+                    : engagement[1]) +
               '</p>'
             : '') +
           '<ol>' +
@@ -353,11 +403,13 @@ export function orderRibbon(g: Session) {
                 : '')
             : '') +
           '<small>' +
-          (engagement
-            ? 'Complete all orders to win early. If they fail, repel every wave.'
-            : g.c.difficulty === 'story'
-              ? 'Story · Orders earn extra supplies.'
-              : 'Complete orders for supplies. Hold the field to win.') +
+          (march
+            ? 'Both posts must be taken. You can leave scattered enemies behind.'
+            : engagement
+              ? 'Complete all orders to win early. If they fail, repel every wave.'
+              : g.c.difficulty === 'story'
+                ? 'Story · Orders earn extra supplies.'
+                : 'Complete orders for supplies. Hold the field to win.') +
           '</small></div>'
         : '');
     const sheet = h.querySelector('.duty-sheet');

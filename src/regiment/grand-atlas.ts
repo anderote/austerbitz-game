@@ -1,3 +1,4 @@
+import { marches } from './march-routes';
 import { postingAt, quotaText } from './field-party';
 import { hundredDays } from './hundred';
 import { currentVolume, volumes } from './war-eras';
@@ -297,13 +298,13 @@ export function showGrand(g: Session, medals: (mask: number) => string) {
        ' × ' +
        pictured.h +
        ' m</span></div>'
-     : `<div class="march-info"><b>${icon(troops ? 'people' : 'skull')}${plan.total.toLocaleString()} ${opponent}</b><span>${plan.waveCounts.length} waves${plan.wings.length ? ' · ' + plan.wings.length + ' allied regts' : ''}</span></div>
+     : `${marches[field.name] ? '<div class="march-info"><b>' + icon('scout') + ' Two garrisons</b><span>Scout for strength</span></div>' : `<div class="march-info"><b>${icon(troops ? 'people' : 'skull')}${plan.total.toLocaleString()} ${opponent}</b><span>${plan.waveCounts.length} waves${plan.wings.length ? ' · ' + plan.wings.length + ' allied regts' : ''}</span></div>`}
  <div class="march-info"><span>${field.type} · ${field.w} × ${field.h} m</span><span>${plan.weather}</span></div>
  ${guns ? '<div class="march-info" data-tip="Opposing batteries withdraw after three volleys. Set Heavy priority with Shift + I to favour them."><b>' + icon('wheel') + guns + ' enemy guns</b><span>Heavy priority · ⇧ I</span></div>' : ''}
  ${hollow ? '<div class="march-info" data-tip="The red plumes advance in sections of twenty. Target officers to slow the dead and remove the Guard’s protection against small arms."><b>' + icon('skull') + hollow.toLocaleString() + ' Hollow Guard</b><span>Officers · ⇧ I</span></div>' : ''}
  ${charters[chapter.key] ? '<div class="closed-column"><b>' + charters[chapter.key].name + ' · </b>' + charters[chapter.key].note + '</div>' : ''}
  ${chapter.key === 'russia' && current > chapter.fields[0].id ? button('army-roll', 'book', 'Muster roll', 'See the Russian strength return', 'strength-open') : ''}
- <details><summary>Orders &amp; honours <b>${bits(score)}/4</b></summary><p>${ordersBrief(field.mapId)}</p><p>Optional · ${mission.name} · ${mission.text} ${instructions(mission)} ${reward(mission)}</p>${medals(score)}<p>Six crowns per new honour. Win two to open Cut off, three to open Long night and Imperial.</p></details>`
+ <details><summary>Orders &amp; honours <b>${bits(score)}/4</b></summary><p>${ordersBrief(field.mapId)}</p>${marches[field.name] ? '<p>' + marches[field.name]!.advice + '</p>' : `<p>Optional · ${mission.name} · ${mission.text} ${instructions(mission)} ${reward(mission)}</p>`}${medals(score)}<p>Six crowns per new honour. Win two to open Cut off, three to open Long night and Imperial.</p></details>`
  }</div>
  <div class="desk-options">${revisit ? '<div>' + trialsPanel + '</div>' : ''}<div>${modes}</div>${go}</div>
  </aside></div></section>`;

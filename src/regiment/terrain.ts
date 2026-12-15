@@ -1030,9 +1030,20 @@ export function village(map: number) {
       }
       if (f.kind === 'grove') {
         land.ao(x, z, w * 1.33, d * 1.38, 0.32);
-        for (let j = 0; j < 10; j++) {
-          const u = x + ((j % 5) - 2) * w * 0.43 + rng() - 0.5,
-            v = z + ((j < 5 ? -1 : 1) * 0.53 + rng() * 0.22) * d;
+        // Extend the canopy across the same footprint that slows the column.
+        const cols = place.march ? Math.max(4, Math.ceil(w / 2.6)) : 5;
+        const rows = place.march ? Math.max(2, Math.ceil(d / 2.5)) : 2;
+        for (let j = 0; j < cols * rows; j++) {
+          const u =
+              x +
+              (place.march
+                ? ((((j % cols) + 0.5) / cols) * 2 - 1) * w + (rng() - 0.5) * 2.4
+                : ((j % 5) - 2) * w * 0.43 + rng() - 0.5),
+            v =
+              z +
+              (place.march
+                ? (((Math.floor(j / cols) + 0.5) / rows) * 2 - 1) * d + (rng() - 0.5) * 2.4
+                : ((j < 5 ? -1 : 1) * 0.53 + rng() * 0.22) * d);
           const h = 3.5 + 3.5 * rng(),
             base = floor(u, v);
           const tree = { x: u, z: v, start: art.indexCount, end: 0 };
