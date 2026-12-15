@@ -1,5 +1,5 @@
 import { rallyPlaces } from './rally';
-import { firingRanks } from './firing-ranks';
+import { edgeOf, firingRanks, threatenedEdges } from './firing-ranks';
 import { Horde, type Call } from './horde';
 import { wheelPlan, advanceWheel, turnToward, rideStep, type Wheel } from './drill-motion';
 import { fieldProfile, marchInContact, enemyBand, rangeAccuracy, volleyInterval } from './exchange';
@@ -265,6 +265,7 @@ export type Man = Point & {
   goal: Place;
   rankGoal?: Place;
   rearRank?: boolean;
+  fireEdges?: number;
   path: Point[];
   hp: number;
   max: number;
@@ -319,6 +320,10 @@ export type Squad = {
   hits: number;
   volley: number;
   volleyCount?: number;
+  edgeCos?: number;
+  edgeSin?: number;
+  edgeBias?: number;
+  threats?: number;
   engagedUntil?: number;
   rallyHome?: Formation;
   signal?: number;
@@ -3513,6 +3518,7 @@ export class Battle {
       if (m.health <= 0) continue;
       const d = dist2(p, m);
       if (d > limit) continue;
+      if (preferFile && !s.order.station && d > close && !((p.fireEdges ?? 1) & edgeOf(s, m))) continue;
       // Immediate contact always takes precedence. Share the remaining targets
       // across the line while respecting explicit priority orders.
       const preferred =
@@ -4064,7 +4070,9 @@ export class Battle {
     if (ranked) {
       const cycle =
         s.fireMode === 'volley' ? (s.volleyCount ?? 0) : Math.floor(this.time / Math.max(1, s.cycle));
-      fusiliers = firingRanks(s, firingDepth(co), cycle);
+      if (!s.threats || this.clock % 4 === s.id % 4 || s.edgeCos !== Math.cos(s.order.angle))
+        s.threats = threatenedEdges(s, this.mobs);
+      fusiliers = firingRanks(s, firingDepth(co), cycle, s.threats);
     } else {
       for (const p of s.men) if (p.ranged) fusiliers++;
     }
@@ -4266,7 +4274,7 @@ export class Battle {
         if (s.iceTarget) this.cancelIce(s);
       }
       const eligible = p.ranged && !(ranked && p.rearRank);
-      if (!eligible && p.target) this.release(p);
+      if (p.target && (!eligible || (ranked && !((p.fireEdges ?? 1) & edgeOf(s, p.target))))) this.release(p);
       if (eligible && stocked) {
         if (!p.recovery && (!p.settle || onMarch)) s.ready++;
         s.cool += Math.max(p.recovery, onMarch ? 0 : p.settle);

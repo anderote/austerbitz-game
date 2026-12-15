@@ -40,6 +40,20 @@ function encounter() {
   return { b, s, c };
 }
 describe('Individual firing', () => {
+  it.each(['free', 'volley'] as const)('fires outward on all four faces in %s mode', (mode) => {
+    const { b, s } = encounter();
+    b.setFire(s.id, mode);
+    b.mobs.length = 0;
+    for (const [i, [dx, dz]] of [[0, -9], [0, 7], [-10, 0], [10, 0]].entries()) {
+      b.mobs.push(creature(820 + i, s.at.x + dx, s.at.z + dz));
+    }
+    b.step(1.4);
+    expect(s.threats).toBe(15);
+    for (const edge of [1, 2, 4, 8])
+      expect(s.men.some((p) => p.fireEdges === edge && p.attacks > 0)).toBe(true);
+    expect(s.men.some((p) => p.ranged && !p.fireEdges)).toBe(true);
+    expect(s.men.every((p) => p.fireEdges || !p.attacks)).toBe(true);
+  });
   it('aims and recovers slowly on the march and returns to full speed when halted', () => {
     const { b, s } = encounter();
     b.step(0.33);
@@ -79,7 +93,7 @@ describe('Individual firing', () => {
   });
   it('lets the stationary files fire while the rest continue moving', () => {
     const { b, s, c } = encounter();
-    c.companies[s.id].training = { points: { accuracy: 20 }, perks: [] };
+    c.companies[s.id].training = { points: { accuracy: 20, rank: 20 }, perks: [] };
     const line = s.men.filter((p) => p.ranged);
     const movers = line.filter((_, i) => i % 2 === 0);
     for (const p of movers) p.goal = { x: p.x, z: p.z - 14 };

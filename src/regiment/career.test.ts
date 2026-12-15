@@ -102,7 +102,7 @@ describe('Grand Campaign', () => {
     expect(experience({ ...c.roster[0], xp: 27 })).toBe(0);
     expect(experience({ ...c.roster[0], xp: 1306 })).toBe(11);
     expect(experience({ ...legacy.roster[0], xp: 1306 })).toBe(4);
-    const n = longService[300];
+    const n = longService[350];
     c.roster.find((p) => p.company === 0)!.kills = n;
     for (const k of attributes) {
       for (let j = 0; j < 50; j++) expect(spend(co, n, k)).toBe(true);
@@ -116,7 +116,7 @@ describe('Grand Campaign', () => {
           expect(perkRank(co, k)).toBe(r);
         }
       }
-    expect(progress(co, n)).toMatchObject({ level: 301, stats: 0, perks: 0 });
+    expect(progress(co, n)).toMatchObject({ level: 351, stats: 0, perks: 0 });
     expect(intensity(co, 'drill')).toBeCloseTo(1.36);
     expect(validTraining(co, n)).toBe(true);
     expect(validate(c)).toBe(true);

@@ -1,3 +1,4 @@
+import { splitRanks } from './growth';
 import { isCountry, itinerary } from './itinerary';
 import type { OpeningRoll } from './opening-roll';
 import { accompany, russianStop, standardMarch, type Itinerary } from './column';
@@ -128,8 +129,10 @@ export function load(key = saveName): Campaign | undefined {
         key === saveFor(c) ||
         key === backupFor(c)) &&
       !!c.route?.custom === (key === customName || key === customCheckpoint)
-    )
+    ) {
+      for (const co of c.companies) splitRanks(co);
       return c;
+    }
   } catch {
     /* The user may have disabled local storage. */
   }

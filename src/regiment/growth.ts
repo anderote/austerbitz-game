@@ -1,3 +1,4 @@
+import { corps } from './units';
 import type { Campaign, Company } from './regiment';
 
 // Every threshold earns a stat point. Every other threshold also earns a
@@ -6,9 +7,10 @@ export const statLimit = 20;
 export const limitFor = (co: Company) => (co.career ? 50 : statLimit);
 export const treeLimit = (co: Company) => (co.career ? 4 : 1);
 export const stats = {
-  accuracy: { name: 'Accuracy', icon: 'aim', step: 3, label: 'accuracy' },
   power: { name: 'Damage', icon: 'fire', step: 5, label: 'damage' },
-  tempo: { name: 'Fire rate', icon: 'next', step: 4, label: 'fire rate' },
+  rank: { name: 'Rank', icon: 'line', step: 10, label: 'firing depth' },
+  accuracy: { name: 'Accuracy', icon: 'aim', step: 3, label: 'accuracy' },
+  tempo: { name: 'Reload', icon: 'next', step: 4, label: 'fire rate' },
   march: { name: 'Movement', icon: 'scout', step: 5, label: 'speed' },
   grit: { name: 'Toughness', icon: 'guard', step: 5, label: 'health' },
   courage: { name: 'Morale', icon: 'flag', step: 6, label: 'morale loss', negative: true },
@@ -25,22 +27,31 @@ while (milestones.length <= attributes.length * statLimit) {
 // A Grand Campaign lasts 180 fields. Pace promotions by lifetime company kills,
 // including the service of fallen members. No free levels for replacements.
 export const longService = [0];
-for (let n = 0; n < 300; n++) {
+for (let n = 0; n < attributes.length * 50; n++) {
   const cost = 24 + Math.min(9, n) * 6 + Math.floor(Math.max(0, n - 9) * 0.85);
   longService.push(longService[n] + cost);
 }
 // The three field batteries score several kills per hit. Their first
 // ten promotions use ordinary service, then each further step needs
 // three times as many kills. Older rosters keep their original schedule.
-const batteryService = longService.map((kills) => kills + 2 * Math.max(0, kills - longService[10]));
+const batteryService = longService
+  .slice(0, 301)
+  .map((kills) => kills + 2 * Math.max(0, kills - longService[10]));
+const mountedService = longService.slice(0, 301);
+const shortService = milestones.slice(0, 121);
 export const promotionSchedule = (co?: Company) =>
-  co?.career === 'battery' ? batteryService : co?.career ? longService : milestones;
+  co?.career === 'battery'
+    ? batteryService
+    : co && corps(co.arm) !== 'Infantry'
+      ? co.career
+        ? mountedService
+        : shortService
+      : co?.career
+        ? longService
+        : milestones;
 export const advantage = (k: Attribute, n: number) =>
   stats[k].step * (Math.min(5, n) + Math.min(15, Math.max(0, n - 5)) * 0.4 + Math.max(0, n - 20) * 0.15);
-// Bonus is a percentage of the original reach. It never multiplies the
-// extra distance from equipment, high ground or a defensive position.
-export const firingDepth = (co: Company, level = points(co, 'accuracy')) =>
-  100 + level * (co.career ? 10 : 25);
+export const firingDepth = (co: Company, level = points(co, 'rank')) => 100 + level * (co.career ? 10 : 25);
 export function firingLabel(co: Company, level: number) {
   const depth = firingDepth(co, level);
   const full = Math.floor(depth / 100);
@@ -50,6 +61,8 @@ export function firingLabel(co: Company, level: number) {
     (depth % 100 ? ' + ' + (depth % 100) + '% of rank ' + (full + 1) : '')
   );
 }
+// Bonus is a percentage of the original reach. It never multiplies the
+// extra distance from equipment, high ground or a defensive position.
 export const accuracyRange = (level: number) => (Math.min(level, 20) * 5 + Math.max(0, level - 20) * 2) / 10;
 export const nextStep = (k: Attribute, n: number) => +(advantage(k, n + 1) - advantage(k, n)).toFixed(1);
 
@@ -225,6 +238,7 @@ export const heroics = {
 };
 export type Heroic = keyof typeof heroics;
 export type Training = {
+  inheritedRanks?: number;
   mastery?: Partial<Record<Perk, number>>;
   hero?: Heroic;
   points: Partial<Record<Attribute, number>>;
@@ -260,7 +274,7 @@ export function progress(co: Company, kills: number) {
   const earned = rank(kills, co),
     schedule = promotionSchedule(co);
   const lessons = co.training?.perks.reduce((n, k) => n + perkRank(co, k), 0) ?? 0;
-  const used = attributes.reduce((sum, k) => sum + points(co, k), 0);
+  const used = attributes.reduce((sum, k) => sum + points(co, k), 0) - (co.training?.inheritedRanks ?? 0);
   const next = schedule[earned + 1];
   return {
     level: earned + 1,
@@ -274,6 +288,7 @@ export function progress(co: Company, kills: number) {
   };
 }
 export function canSpend(co: Company, kills: number, key: string) {
+  if (key === 'rank' && corps(co.arm) !== 'Infantry') return false;
   const budget = progress(co, kills);
   if (Object.hasOwn(heroics, key)) {
     const k = key as Heroic;
@@ -294,6 +309,7 @@ export function spend(co: Company, kills: number, key: string) {
   if (Object.hasOwn(heroics, key)) co.training.hero = key as Heroic;
   else if (Object.hasOwn(stats, key)) {
     const k = key as Attribute;
+    if (k === 'accuracy' && corps(co.arm) === 'Infantry') co.training.points.rank ??= 0;
     co.training.points[k] = points(co, k) + 1;
   } else if (hasPerk(co, key as Perk)) {
     const mastery = (co.training.mastery ??= {});
@@ -301,6 +317,13 @@ export function spend(co: Company, kills: number, key: string) {
     mastery[k] = (mastery[k] ?? 0) + 1;
   } else co.training.perks.push(key as Perk);
   return true;
+}
+// Saves made before Rank became independent paid for both effects together.
+export function splitRanks(co: Company) {
+  const t = co.training;
+  if (t?.points.accuracy && t.points.rank === undefined && corps(co.arm) === 'Infantry') {
+    t.points.rank = t.inheritedRanks = t.points.accuracy;
+  }
 }
 export function validTraining(co: Company, kills: number) {
   const t = co.training;
@@ -310,6 +333,10 @@ export function validTraining(co: Company, kills: number) {
     !t.points ||
     typeof t.points !== 'object' ||
     Array.isArray(t.points) ||
+    (t.inheritedRanks !== undefined &&
+      (!Number.isInteger(t.inheritedRanks) ||
+        t.inheritedRanks < 0 ||
+        t.inheritedRanks > Math.min(t.points.rank ?? 0, t.points.accuracy ?? 0))) ||
     !Array.isArray(t.perks) ||
     !Object.entries(t.points).every(
       ([k, v]) => Object.hasOwn(stats, k) && Number.isInteger(v) && v >= 0 && v <= limitFor(co),

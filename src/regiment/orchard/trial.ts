@@ -63,7 +63,7 @@ function muster(size: Size, waves: boolean, difficulty: Difficulty) {
   c.companies.forEach((co, i) => {
     co.order = station(i, size);
     co.fireMode = 'volley';
-    co.training = { points: { accuracy: co.career ? 30 : 12 }, perks: [] };
+    co.training = { points: { accuracy: co.career ? 30 : 12, rank: co.career ? 30 : 12 }, perks: [] };
   });
   return c;
 }

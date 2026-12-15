@@ -13,7 +13,7 @@ export class ValmyDrill extends Battle {
     c.works = [];
     c.companies[0].order = { x: 0, z: 20, files: 22, angle: 0 };
     // Use a fully drilled line for the standing versus charging comparison.
-    c.companies[0].training = { points: { accuracy: 50 }, perks: [] };
+    c.companies[0].training = { points: { accuracy: 50, rank: 50 }, perks: [] };
     super(c);
     this.wings.length = this.allies.length = 0;
     Object.assign(this.plan, {

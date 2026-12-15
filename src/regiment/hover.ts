@@ -1,6 +1,6 @@
 import { attributes, progress, points, stats, limitFor } from './growth';
 import { el, Session, safe } from './state';
-import { mounted } from './units';
+import { mounted, battery } from './units';
 import { clamp } from './world';
 import './hover.css';
 
@@ -90,6 +90,7 @@ export function hoverSkills(g: Session, clearTip: () => void) {
     const rider = mounted(co.arm);
     const rows = p.stats
       ? attributes
+          .filter((k) => k !== 'rank' || (!rider && !battery(co.arm)))
           .map((k) => {
             const n = points(co, k),
               d = stats[k];

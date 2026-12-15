@@ -245,7 +245,7 @@ export class CampLife {
       accent = trim,
       size = 1,
     ) => {
-      if (kit === 'smith' || kit === 'surgeon' || kit === 'veteran') {
+      if (kit === 'cook' || kit === 'smith' || kit === 'surgeon' || kit === 'veteran') {
         let batch = this.actors.get(kit);
         if (!batch) {
           batch = new Cast(this.paint, duties[kit], 12, 'near', kit);
@@ -416,7 +416,7 @@ export class CampLife {
     if (standing(c, 'guard'))
       for (let i = 0; i < r.guard; i++) human('tall', 11.88 + i * 5.17, 24.91, rad - 0.3);
     // Stable hand, campaigning cooks and file leaders between the two columns.
-    if (standing(c, 'wagons')) human('marcher', -2.62, 10.46, -1.49, t, 0.19, pulse(t * 1.71), 0, linen);
+    if (standing(c, 'wagons')) human('cook', -4.05, 11.62, 0, t, 0, pulse(t * 2.12));
     if (parade) {
       // Two detachments pass the reviewing officer. Wrap each file only
       // once it is out among the trees, never a whole company in view.

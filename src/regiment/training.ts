@@ -114,6 +114,7 @@ export function course(g: Session, field = false) {
   };
   const verb = field ? (group ? 'field-mass:' : 'field-train:' + id + '-') : group ? 'mass:' : 'improve:';
   const attr = attributes
+    .filter((k) => k !== 'rank' || (!rider && !battery(co.arm)))
     .map((k) => {
       const d = stats[k],
         level = Math.min(...companies.map((c) => points(c, k))),
@@ -126,20 +127,23 @@ export function course(g: Session, field = false) {
       const sign = k === 'courage' ? '−' : '+';
       const amount = sign + advantage(k, level).toFixed(1).replace(/\.0$/, '') + '%';
       const hint =
-        (group ? recipients + ' eligible · Lowest · ' : '') +
-        amount +
-        ' ' +
-        (rider && k === 'accuracy' ? 'charge damage' : d.label) +
-        (k === 'accuracy' && !rider ? ' · +' + accuracyRange(level) + '% base range' : '') +
-        ' · ' +
-        (maxed ? 'Fully trained' : sign + nextStep(k, level) + '% next rank') +
-        (k === 'accuracy' && !rider && !maxed
-          ? ' and +' + (accuracyRange(level + 1) - accuracyRange(level)).toFixed(1) + '% range'
-          : '') +
-        (k === 'accuracy' && !rider && !battery(co.arm)
-          ? ' · ' + firingLabel(co, level) + (maxed ? '' : ' → ' + firingLabel(co, level + 1))
-          : '') +
-        (group ? targets(k) : '');
+        k === 'rank'
+          ? (group ? recipients + ' eligible · Lowest · ' : '') +
+            firingLabel(co, level) +
+            (maxed ? ' · Fully trained' : ' → ' + firingLabel(co, level + 1)) +
+            ' · Depth from each threatened edge' +
+            (group ? targets(k) : '')
+          : (group ? recipients + ' eligible · Lowest · ' : '') +
+            amount +
+            ' ' +
+            (rider && k === 'accuracy' ? 'charge damage' : d.label) +
+            (k === 'accuracy' && !rider ? ' · +' + accuracyRange(level) + '% base range' : '') +
+            ' · ' +
+            (maxed ? 'Fully trained' : sign + nextStep(k, level) + '% next rank') +
+            (k === 'accuracy' && !rider && !maxed
+              ? ' and +' + (accuracyRange(level + 1) - accuracyRange(level)).toFixed(1) + '% range'
+              : '') +
+            (group ? targets(k) : '');
       return `<button data-action="${verb + k}" data-tip="${hint}" aria-label="${name} ${level} of ${statLimit} · ${hint}" class="course-stat" ${disabled ? 'disabled' : ''}>
      ${skillMark(d.icon, 3)}<span>${name}</span><small>${range}</small><b>${maxed ? '✓' : group ? (recipients ? '+' + recipients : '–') : '+'}</b>
      <i style="--learned:${(level / statLimit) * 100}%"></i></button>`;

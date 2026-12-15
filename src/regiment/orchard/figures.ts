@@ -96,7 +96,7 @@ const navy = 0x162b5a,
   olive = 0x9b8865,
   dusk = 0x362831;
 
-function face(s: Carve, f: Figure) {
+function face(s: Carve, f: Figure, bare = false) {
   const dead = risen(f),
     widow = f === 'widow',
     officer = staff(f),
@@ -144,9 +144,10 @@ function face(s: Carve, f: Figure) {
     s.box(j * 0.043, 0.126, -0.13, 0.019, 0.013, 0.009, dead ? 0xf5a141 : black);
     s.oval(j * 0.098, 0.1, -0.006, 0.02, 0.037, 0.022, flesh, 5);
     s.box(j * 0.092, 0.116, -0.047, 0.024, 0.081, 0.039, hair, 0, 0.11);
-    if (!dead) s.box(j * 0.091, 0.163, -0.07, 0.025, 0.071, 0.019, strap, 0, -0.3);
+    if (!dead && !bare) s.box(j * 0.091, 0.163, -0.07, 0.025, 0.071, 0.019, strap, 0, -0.3);
     if (old || f === 'miller') s.box(j * 0.035, 0.073, -0.135, 0.078, 0.022, 0.021, hair, -j * 0.15);
   }
+  if (bare) return;
   if (dead && !dressedDead(f)) {
     if (f === 'brute') {
       s.oval(0, 0.18, 0.042, 0.147, 0.132, 0.165, 0x41443c);
@@ -289,7 +290,7 @@ function face(s: Carve, f: Figure) {
   s.oval(-0.101, y + 0.113, -0.116, 0.047, 0.059, 0.042, scarlet);
   s.oval(-0.084, y - 0.021, -0.141, 0.026, 0.031, 0.025, gilt, 6);
 }
-function coat(s: Carve, f: Figure, equipped = true) {
+function coat(s: Carve, f: Figure, equipped = true, apron = false) {
   const dead = risen(f),
     officer = staff(f),
     colour = flag(f),
@@ -323,6 +324,7 @@ function coat(s: Carve, f: Figure, equipped = true) {
     [1.41, 0.081, 0.086],
     [1.542, 0.079, 0.074, -0.012],
   ]);
+  if (apron) return;
   if (f === 'cuirassier' || f === 'armoured') {
     s.profile(
       0xa5abb6,
@@ -471,7 +473,7 @@ function coat(s: Carve, f: Figure, equipped = true) {
     s.box(j * 0.179, 1.179, 0.204, 0.041, 0.321, 0.2, 0x57331c);
   }
 }
-function limbs(s: Carve, f: Figure) {
+function limbs(s: Carve, f: Figure, shirt?: number) {
   const dead = risen(f) && !dressedDead(f),
     horse = mounted(f),
     crew = f === 'crew',
@@ -530,7 +532,7 @@ function limbs(s: Carve, f: Figure) {
     s.box(0, -0.065, -0.122, 0.135, 0.036, 0.145, 0x14161d);
     s.tag = Joint.LeftSleeve + j;
     s.profile(
-      sleeve,
+      shirt ?? sleeve,
       [
         [-0.129, 0.061, 0.07],
         [0.059, 0.092, 0.095],
@@ -542,7 +544,7 @@ function limbs(s: Carve, f: Figure) {
     if (f === 'brute') s.box(0, 0.73, 0, 0.143, 0.19, 0.15, 0x625e45);
     s.tag = Joint.LeftCuff + j;
     s.profile(
-      dead ? 0x9d8062 : navy,
+      shirt ? cheek : dead ? 0x9d8062 : navy,
       [
         [-0.071, 0.066, 0.069],
         [0.245, 0.069, 0.075],
@@ -550,7 +552,16 @@ function limbs(s: Carve, f: Figure) {
       ],
       7,
     );
-    if (!dead) {
+    if (shirt)
+      s.profile(
+        shirt,
+        [
+          [-0.07, 0.08, 0.08],
+          [0.24, 0.079, 0.081],
+        ],
+        7,
+      );
+    else if (!dead) {
       s.profile(
         red,
         [
@@ -866,11 +877,11 @@ export function additions(s: Carve, f: Figure, simple = false) {
     }
   }
 }
-export function infantry(f: Figure, equipped = true) {
+export function infantry(f: Figure, equipped = true, camp = false, shirt?: number) {
   const s = new Carve();
-  coat(s, f, equipped);
-  face(s, f);
-  limbs(s, f);
+  coat(s, f, equipped, camp && f !== 'sergeant');
+  face(s, f, camp);
+  limbs(s, f, shirt);
   if (equipped || f === 'medic') prop(s, f);
   if (equipped) additions(s, f);
   return s;

@@ -212,7 +212,8 @@ describe('The night watch', () => {
         if (b.mobs.some((m) => m.z > -8) && !b.rally) b.soundRally();
         for (const s of b.squads)
           if (!s.focus && b.mobs.some((m) => Math.abs(m.x - s.at.x) < 8 && m.z > -12)) b.focus(s.id);
-        for (const s of b.squads) if (s.merit) b.trainCompany(s.id, 'accuracy');
+        for (const s of b.squads)
+          if (s.merit) b.trainCompany(s.id, 'rank') || b.trainCompany(s.id, 'accuracy');
         b.step(4 * STEP);
         b.effects.length = 0;
       }
