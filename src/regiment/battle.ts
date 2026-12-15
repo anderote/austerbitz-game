@@ -1,3 +1,5 @@
+import { rallyPlaces } from './rally';
+import { firingRanks } from './firing-ranks';
 import { Horde, type Call } from './horde';
 import { wheelPlan, advanceWheel, turnToward, rideStep, type Wheel } from './drill-motion';
 import { fieldProfile, marchInContact, enemyBand, rangeAccuracy, volleyInterval } from './exchange';
@@ -94,6 +96,7 @@ import {
 } from './units';
 import {
   accuracyRange,
+  firingDepth,
   points,
   benefit,
   intensity,
@@ -260,6 +263,8 @@ export type Man = Point & {
   lift?: number;
   man: Soldier;
   goal: Place;
+  rankGoal?: Place;
+  rearRank?: boolean;
   path: Point[];
   hp: number;
   max: number;
@@ -313,6 +318,9 @@ export type Squad = {
   shots: number;
   hits: number;
   volley: number;
+  volleyCount?: number;
+  engagedUntil?: number;
+  rallyHome?: Formation;
   signal?: number;
   advancing?: boolean;
   wait: number;
@@ -2136,6 +2144,7 @@ export class Battle {
           p.path = way.routes[k];
         }
       });
+      delete s.rallyHome;
       s.order = { ...to };
       this.relief.delete(s);
       this.cancelIce(s);
@@ -2205,8 +2214,7 @@ export class Battle {
     s.charge = undefined;
     s.volley = 0;
     s.surge = 0;
-    // Keep the assigned station for a later rally. The broken company
-    // actually runs to the baggage train rather than stepping back five paces.
+    // Keep the old goals during flight. Choose a fresh line only on recovery.
     s.fleeing = !!s.fleeing || this.campLost;
     s.fightingMarch = false;
     s.marchUntil = 0;
@@ -2312,6 +2320,46 @@ export class Battle {
   // A change to field works also rebuilds paths. Only an actual rally
   // restores enough morale for the march back to the line. Giving the
   // recovery on breaking lets the tail of that same volley erase it.
+  private rejoinLine(s: Squad) {
+    const horse = mounted(this.c.companies[s.id].arm);
+    const engaged = (q: Squad) =>
+      (q.engagedUntil ?? 0) > this.time ||
+      q.firing > 0 ||
+      q.men.some((p) => p.hp > 0 && (p.hit > 0 || p.shot > 0 || !!p.target));
+    const lines = this.squads
+      .filter(
+        (q) =>
+          q !== s &&
+          !q.routing &&
+          !q.fleeing &&
+          !q.refit &&
+          !q.kit.reserve &&
+          !mounted(this.c.companies[q.id].arm) &&
+          !battery(this.c.companies[q.id].arm) &&
+          q.men.some((p) => p.hp > 0),
+      )
+      .map((q) => ({ q, busy: engaged(q), distance: dist2(q.at, s.at) }))
+      .sort((a, b) => Number(b.busy) - Number(a.busy) || a.distance - b.distance);
+    const occupied = new Reservations();
+    for (const other of this.squads)
+      if (other !== s && !other.routing) for (const p of other.men) occupied.push(p.goal);
+    for (const { q } of lines) {
+      for (const to of rallyPlaces(s, q, horse)) {
+        const legal = formationAt(to, to, undefined, s.men.length, this.map);
+        if (
+          dist2(legal, to) > 0.01 ||
+          this.nav.solid(to) ||
+          dist2(limitOrder(this.map, true, to, s.men.length), to) > 0.01
+        )
+          continue;
+        // Leave the other flank available when an adjacent company already occupies this one.
+        if (s.men.some((_, i) => !occupied.free(slot(to, i, s.men.length)))) continue;
+        if (this.move(s.id, to)) return horse ? 'Behind ' + ranks[q.id] : 'Alongside ' + ranks[q.id];
+      }
+    }
+    this.halt(s.id);
+    return 'Holding here';
+  }
   private rallyCompany(s: Squad) {
     if (s.fleeing || this.campLost || !s.men.length) return;
     this.rallies++;
@@ -2319,7 +2367,16 @@ export class Battle {
     s.routing = 0;
     s.ralliedUntil = this.time + 30;
     s.morale = Math.max(37 + 6 * (this.c.tech.honour ?? 0), s.morale);
+    if (!battery(this.c.companies[s.id].arm)) {
+      // A rally is temporary. Preserve the player's deployment for dawn
+      // until they give another formation order.
+      const home = s.rallyHome ?? s.refit?.home ?? s.order;
+      const result = this.rejoinLine(s);
+      s.rallyHome = home;
+      return result;
+    }
     this.regroup(s);
+    return 'Returning to post';
   }
   rallySector(at: Point, radius: number) {
     let total = 0;
@@ -2415,6 +2472,7 @@ export class Battle {
     const man = p.man;
     p.hit = 0.32;
     p.safeFor = 0;
+    s.engagedUntil = Math.max(s.engagedUntil ?? 0, this.time + 4);
     const co = c.companies[s.id];
     const shelter = hasPerk(co, 'shelter') ? 1 - (benefit.shelter * intensity(co, 'shelter')) / 100 : 1;
     if (c.works.some((w) => w.life > 0 && w.kind === 'redoubt' && touches(w, p, -0.7)))
@@ -3428,6 +3486,7 @@ export class Battle {
     // Clearing the path alone lets a nearby target pull riders straight
     // back out of line. Hold only for this battle, until ordered to pursue.
     if (mounted(this.c.companies[i].arm)) this.setFire(i, 'hold');
+    delete s.rallyHome;
     const haltedAngle = s.wheel?.angle ?? s.order.angle;
     s.wheel = undefined;
     if (s.order.station && s.men.every((p) => dist2(p, p.goal) < 0.1)) return true;
@@ -3497,6 +3556,7 @@ export class Battle {
     const co = this.c.companies[s.id],
       arm = arms[co.arm];
     if (!mounted(co.arm) || !p.moving) p.face = Math.atan2(z.x - p.x, p.z - z.z);
+    s.engagedUntil = this.time + Math.max(4, s.cycle);
     p.shot = close ? 0.26 : co.arm === 'gatling' ? 0.15 : 0.37;
     p.combat = close;
     p.stroke = close ? 0.44 : 0;
@@ -3962,6 +4022,7 @@ export class Battle {
       squadStats(c, s, this.plan.weather, this.squads, this.parties);
     s.surge = Math.max(0, s.surge - dt);
     s.focus = Math.max(0, s.focus - dt);
+    if (s.volley > 0 && s.volley <= dt) s.volleyCount = (s.volleyCount ?? 0) + 1;
     s.volley = Math.max(0, s.volley - dt);
     if (s.routing > 0) {
       if (this.campLost) s.fleeing = true;
@@ -3984,8 +4045,8 @@ export class Battle {
         }
       } else if (s.routing <= dt) {
         if (this.rng() < this.rallyChance(s)) {
-          this.rallyCompany(s);
-          this.message(ranks[s.id] + ' rallied · Returning to post', true);
+          const order = this.rallyCompany(s);
+          if (order) this.message(ranks[s.id] + ' rallied · ' + order, true);
           this.effects.push({ kind: 'rally', ...s.at, ci: s.id });
         } else {
           s.attempts = (s.attempts ?? 0) + 1;
@@ -3999,7 +4060,14 @@ export class Battle {
       mz = 0,
       pressure = 0;
     let fusiliers = 0;
-    for (const p of s.men) if (p.ranged) fusiliers++;
+    const ranked = !s.order.station && !battery(co.arm) && !mounted(co.arm);
+    if (ranked) {
+      const cycle =
+        s.fireMode === 'volley' ? (s.volleyCount ?? 0) : Math.floor(this.time / Math.max(1, s.cycle));
+      fusiliers = firingRanks(s, firingDepth(co), cycle);
+    } else {
+      for (const p of s.men) if (p.ranged) fusiliers++;
+    }
     const rifle = c.route && !battery(co.arm) && !mounted(co.arm) && s.baseReach === undefined;
     if (!routing && s.fireMode === 'volley' && !s.volley && (s.signal ?? 0) <= this.time) {
       // The signal opens a single short window to all eligible men. An
@@ -4197,7 +4265,9 @@ export class Battle {
         if (p.target) this.release(p);
         if (s.iceTarget) this.cancelIce(s);
       }
-      if (p.ranged && stocked) {
+      const eligible = p.ranged && !(ranked && p.rearRank);
+      if (!eligible && p.target) this.release(p);
+      if (eligible && stocked) {
         if (!p.recovery && (!p.settle || onMarch)) s.ready++;
         s.cool += Math.max(p.recovery, onMarch ? 0 : p.settle);
       }
@@ -4210,7 +4280,7 @@ export class Battle {
       const ice = s.iceTarget?.crew === p ? s.iceTarget : undefined;
       const canAim =
         stocked &&
-        p.ranged &&
+        eligible &&
         (!p.settle || onMarch) &&
         s.fireMode !== 'hold' &&
         !p.recovery &&
@@ -4635,7 +4705,7 @@ export class Battle {
     for (const s of this.squads) {
       if (!this.onField(s.id)) continue;
       if (won) {
-        const home = s.refit?.home;
+        const home = s.rallyHome ?? s.refit?.home;
         const vacant = home?.station && postAt(c, home);
         c.companies[s.id].order = {
           ...(home && (!home.station || (vacant && !this.tenant(vacant))) ? home : s.order),

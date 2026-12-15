@@ -75,7 +75,9 @@ describe('Formation orders', () => {
     expect(b.soundRally()).toBe(false);
     b.step(3);
     expect(s.queue).toHaveLength(0);
-    expect(s.order.x).toBe(7);
+    // A rally cancels the old march, including its queued destination.
+    expect(s.order.x).not.toBe(7);
+    expect(s.order.x).not.toBe(4);
     expect(c.companies[1].order).toEqual(start);
     expect(s.focus).toBeCloseTo(20);
   });
@@ -210,6 +212,7 @@ describe('The night watch', () => {
         if (b.mobs.some((m) => m.z > -8) && !b.rally) b.soundRally();
         for (const s of b.squads)
           if (!s.focus && b.mobs.some((m) => Math.abs(m.x - s.at.x) < 8 && m.z > -12)) b.focus(s.id);
+        for (const s of b.squads) if (s.merit) b.trainCompany(s.id, 'accuracy');
         b.step(4 * STEP);
         b.effects.length = 0;
       }

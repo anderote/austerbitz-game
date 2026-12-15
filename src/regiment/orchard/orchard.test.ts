@@ -65,7 +65,7 @@ describe('Orchard study', () => {
     expect(Array.from(called)).toEqual([1, 2, 3, 4]);
     expect(b.first?.distance).toBeGreaterThan(0);
     expect(b.report?.won).toBe(true);
-    expect(b.kills + b.escaped).toBe(360);
+    expect(b.kills + b.escaped + b.routed).toBe(360);
     expect(b.remaining).toBe(0);
     const farther = new FieldExercise('company', 38, false);
     for (let i = 0; i < 25 / STEP && !farther.first; i++) farther.advanceTick();

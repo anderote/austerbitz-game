@@ -5,6 +5,7 @@ import {
   attributes,
   advantage,
   accuracyRange,
+  firingLabel,
   nextStep,
   stats,
   points,
@@ -21,7 +22,7 @@ import {
 } from './growth';
 import { icon, skillMark } from './insignia';
 import { el, safe, type Session } from './state';
-import { mounted } from './units';
+import { battery, mounted } from './units';
 import { ranks } from './world';
 import './training.css';
 
@@ -134,6 +135,9 @@ export function course(g: Session, field = false) {
         (maxed ? 'Fully trained' : sign + nextStep(k, level) + '% next rank') +
         (k === 'accuracy' && !rider && !maxed
           ? ' and +' + (accuracyRange(level + 1) - accuracyRange(level)).toFixed(1) + '% range'
+          : '') +
+        (k === 'accuracy' && !rider && !battery(co.arm)
+          ? ' · ' + firingLabel(co, level) + (maxed ? '' : ' → ' + firingLabel(co, level + 1))
           : '') +
         (group ? targets(k) : '');
       return `<button data-action="${verb + k}" data-tip="${hint}" aria-label="${name} ${level} of ${statLimit} · ${hint}" class="course-stat" ${disabled ? 'disabled' : ''}>

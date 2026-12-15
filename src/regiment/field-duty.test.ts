@@ -31,7 +31,8 @@ describe('Field service', () => {
     expect(s.kit.ammo).toBe(s.kit.max);
     expect(d.delivered).toBe(1);
     expect(d.carts).toHaveLength(0);
-    expect(s.ready).toBeGreaterThan(80);
+    expect(s.ready).toBeGreaterThan(0);
+    expect(s.ready).toBe(s.men.filter((p) => p.ranged && !p.rearRank).length);
   });
   it('takes a priority request first and makes lost loads recoverable', () => {
     const { b, d, s, c } = field();

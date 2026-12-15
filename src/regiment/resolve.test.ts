@@ -163,8 +163,8 @@ describe('French morale', () => {
     expect(s.discipline.routed).toBe(9);
     b.step(20);
     expect(s.marching).toBe(0);
-    expect(s.at.z).toBeCloseTo(home.z, 0);
-    expect(s.order).toEqual(home);
+    expect(s.order).not.toEqual(home);
+    expect(s.at.z).toBeCloseTo(s.order.z, 0);
     expect(s.discipline.breaks).toBe(1);
     lose(30);
     expect(s.discipline.breaks).toBe(1);

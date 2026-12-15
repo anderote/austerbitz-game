@@ -78,10 +78,11 @@ describe('Individual firing', () => {
     expect(s.shots).toBeGreaterThan(0);
   });
   it('lets the stationary files fire while the rest continue moving', () => {
-    const { b, s } = encounter();
+    const { b, s, c } = encounter();
+    c.companies[s.id].training = { points: { accuracy: 20 }, perks: [] };
     const line = s.men.filter((p) => p.ranged);
-    const movers = line.slice(0, Math.round(line.length / 2));
-    for (const p of movers) p.goal = { x: p.x, z: p.z + 14 };
+    const movers = line.filter((_, i) => i % 2 === 0);
+    for (const p of movers) p.goal = { x: p.x, z: p.z - 14 };
     b.step(1.1);
     expect(s.shots).toBeGreaterThan(0);
     expect(movers.every((p) => p.moving)).toBe(true);
@@ -174,7 +175,7 @@ describe('Individual firing', () => {
     expect(b.mark(s.id, marked)).toBe(true);
     expect(s.fireMode).toBe('free');
     b.step(0.21);
-    expect(s.men.filter((p) => p.ranged).every((p) => p.target === marked)).toBe(true);
+    expect(s.men.filter((p) => p.ranged && !p.rearRank).every((p) => p.target === marked)).toBe(true);
     marked.health = 0;
     b.step(3 * STEP);
     expect(s.marked).toBeUndefined();
@@ -199,10 +200,10 @@ describe('Individual firing', () => {
     const manual = b.mobs[0];
     b.mark(s.id, manual);
     b.step(0.16);
-    expect(s.men.filter((p) => p.ranged).every((p) => p.target === manual)).toBe(true);
+    expect(s.men.filter((p) => p.ranged && !p.rearRank).every((p) => p.target === manual)).toBe(true);
     b.prioritize(s.id, 'nearest');
     expect(s.marked).toBe(manual);
-    expect(s.men.filter((p) => p.ranged).every((p) => p.target === manual)).toBe(true);
+    expect(s.men.filter((p) => p.ranged && !p.rearRank).every((p) => p.target === manual)).toBe(true);
   });
   it('keeps the camp target order through a save and treats a night order as temporary', () => {
     const c = newCampaign(39),
@@ -223,13 +224,15 @@ describe('Individual firing', () => {
     const { b, s } = encounter();
     b.setFire(s.id, 'volley');
     for (const p of s.men.slice(0, 28)) p.recovery = 4;
-    s.ready = 6;
+    s.ready = 0;
     b.step(0.76);
     expect(s.shots).toBe(0);
     expect(b.focus(s.id)).toBe(true);
     b.step(0.78);
-    expect(s.shots).toBe(s.men.filter((p) => p.ranged).length);
-    expect(s.men.filter((p) => p.ranged).every((p) => p.recovery > 0)).toBe(true);
+    const front = s.men.slice(0, s.order.files).filter((p) => p.ranged);
+    expect(s.shots).toBe(front.length);
+    expect(front.every((p) => p.recovery > 0)).toBe(true);
+    expect(s.men.slice(s.order.files).every((p) => !p.attacks)).toBe(true);
   });
   it('clears waypoints and priority on halt without persisting a battle order to the camp', () => {
     const { b, s, c } = encounter();

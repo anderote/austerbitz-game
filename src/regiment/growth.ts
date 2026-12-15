@@ -39,6 +39,17 @@ export const advantage = (k: Attribute, n: number) =>
   stats[k].step * (Math.min(5, n) + Math.min(15, Math.max(0, n - 5)) * 0.4 + Math.max(0, n - 20) * 0.15);
 // Bonus is a percentage of the original reach. It never multiplies the
 // extra distance from equipment, high ground or a defensive position.
+export const firingDepth = (co: Company, level = points(co, 'accuracy')) =>
+  100 + level * (co.career ? 10 : 25);
+export function firingLabel(co: Company, level: number) {
+  const depth = firingDepth(co, level);
+  const full = Math.floor(depth / 100);
+  return (
+    full +
+    (full === 1 ? ' firing rank' : ' firing ranks') +
+    (depth % 100 ? ' + ' + (depth % 100) + '% of rank ' + (full + 1) : '')
+  );
+}
 export const accuracyRange = (level: number) => (Math.min(level, 20) * 5 + Math.max(0, level - 20) * 2) / 10;
 export const nextStep = (k: Attribute, n: number) => +(advantage(k, n + 1) - advantage(k, n)).toFixed(1);
 
