@@ -165,3 +165,14 @@
     display: none;
   }
 }
+
+#playing {
+  overflow-wrap: anywhere;
+}
+#shade .bandstand .score-list button.piece[aria-current='true'] > span {
+  background: #203754;
+  color: #ffda80;
+  text-align: center;
+  padding: 3px 0;
+  box-shadow: inset 0 -2px #101c30;
+}

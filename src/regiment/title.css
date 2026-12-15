@@ -398,3 +398,35 @@ body.at-title {
     font-size: 15px;
   }
 }
+
+#front-track:not(:empty) {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: -1px;
+  max-width: min(330px, 90vw);
+  width: max-content;
+  padding: 4px 9px;
+  background: #182b42;
+  color: #ffdc94;
+  border: 1px solid var(--outer);
+  box-shadow: var(--raised);
+  font: 400 19px/1.1 var(--pixels);
+  white-space: normal;
+  pointer-events: none;
+}
+#front-track:not(:empty)::before {
+  content: '♪ ';
+}
+#front-track:empty {
+  display: none;
+}
+@media (max-width: 719px) and (orientation: portrait) {
+  #front:has(#front-track:not(:empty)) {
+    padding-bottom: 92px;
+  }
+  #front-track:not(:empty) {
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 17px;
+  }
+}

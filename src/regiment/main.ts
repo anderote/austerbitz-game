@@ -2315,6 +2315,15 @@ function main() {
     );
     if (g.panel === 'settings') {
       const label = el('playing');
+      const title = sound.currentTrack;
+      if (label && label.dataset.track !== (title ?? '')) {
+        label.dataset.track = title ?? '';
+        el('playing-caption').hidden = !title;
+        for (const row of document.querySelectorAll<HTMLElement>('.bandstand .piece')) {
+          if (title && row.dataset.track === title) row.setAttribute('aria-current', 'true');
+          else row.removeAttribute('aria-current');
+        }
+      }
       if (label && label.textContent !== sound.nowPlaying) label.textContent = sound.nowPlaying;
       const player = sound.records;
       if (player && useRecordings(g.prefs)) {

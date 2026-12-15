@@ -93,6 +93,7 @@ export function openTitle(portal = false) {
     <div id="front-note"></div>
    </section>
    <div id="reel">
+     <span id="front-track" role="status"></span>
      ${key('show-menu', 'menu', 'Show main menu · Esc', 'Menu')}
      ${key('turn-score', 'horn', 'Play music')}
      ${key('motion', 'pause', 'Pause animation')}
@@ -150,6 +151,7 @@ export function openTitle(portal = false) {
   // Deliberate opt-in on the title. In-game sound preferences stay untouched.
   const prefs = { ...settings(), sound: true, music: false, effects: false };
   const music = new Sound(prefs);
+  const track = el('front-track');
   const label = (id: string, name: string, active?: boolean) => {
     const button = el(id);
     button.title = name;
@@ -235,6 +237,11 @@ export function openTitle(portal = false) {
       const elapsed = now - last;
       if (!redraw && elapsed < 32) return;
       music.score(score, false);
+      const title = music.currentTrack ?? '';
+      if (track.textContent !== title) {
+        track.textContent = title;
+        if (title) label('turn-score', 'Stop music · ' + title, true);
+      }
       if (moving || redraw) {
         const dt = last && moving ? Math.max(0, Math.min(0.092, elapsed / 1000)) : 0;
         t += dt;

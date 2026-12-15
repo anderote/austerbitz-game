@@ -251,7 +251,8 @@ export function controls(
       clearTip();
       return;
     }
-    const text = target.dataset.tip!;
+    const track = target.dataset.action === 'audio' ? sound.currentTrack : undefined;
+    const text = (track ? 'Now playing · ' + track + ' · ' : '') + target.dataset.tip!;
     if (text === lastTip || e.pointerType === 'touch') return;
     clearTip();
     lastTip = text;

@@ -969,7 +969,7 @@ function page(g: Session): [string, string, string, Panel?] {
         'Presentation',
         `
       <section class="bandstand">
-      <header>${icon('horn')}<div><small>${useRecordings(prefs) ? 'Chants et marches · Local recordings' : 'Campaign orchestra'}</small><strong id="playing">${prefs.music ? 'Orchestra' : 'Music off'}</strong></div>
+      <header>${icon('horn')}<div><small><span id="playing-caption" hidden>Now playing · </span>${useRecordings(prefs) ? 'Chants et marches · Local recordings' : 'Campaign orchestra'}</small><strong id="playing" role="status">${prefs.music ? 'Orchestra' : 'Music off'}</strong></div>
       ${button('music', prefs.music ? 'sound' : 'mute', prefs.music ? 'On' : 'Off', 'Music on or off', 'minor')}
       </header>
       <label>Music volume<input aria-label="Music volume" type="range" min="0" max="100" step="5" value="${prefs.musicLevel}" id="music-level"><output id="music-value">${prefs.musicLevel}%</output></label>
@@ -989,7 +989,7 @@ function page(g: Session): [string, string, string, Panel?] {
           (
             t,
             i,
-          ) => `<button class="piece" data-action="record:${i}" aria-pressed="false" data-tip="Play ${safe(t.title)}">
+          ) => `<button class="piece" data-track="${safe(t.title)}" data-action="record:${i}" aria-pressed="false" data-tip="Play ${safe(t.title)}">
        <span>${String(i + 1).padStart(2, '0')}</span><div>${safe(t.title)}${i >= library!.sequence ? '<small>Alternate · ' + safe(t.author) + '</small>' : ''}</div><time>${runningTime(t.seconds)}</time></button>`,
         )
         .join('')}
@@ -1000,7 +1000,7 @@ function page(g: Session): [string, string, string, Panel?] {
           (
             v,
             i,
-          ) => `<button class="piece" data-action="piece:${i - 1}" aria-pressed="${prefs.piece === i - 1}" data-tip="${i ? 'Play this piece on repeat' : 'Hear the whole programme'}">
+          ) => `<button class="piece" data-track="${i ? safe(v.title) : ''}" data-action="piece:${i - 1}" aria-pressed="${prefs.piece === i - 1}" data-tip="${i ? 'Play this piece on repeat' : 'Hear the whole programme'}">
       <span>${prefs.piece === i - 1 ? icon('play') : String(i).padStart(2, '0')}</span><div>${v.title}<small>${v.author}</small></div><time>${v.time}</time></button>`,
         )
         .join('')}

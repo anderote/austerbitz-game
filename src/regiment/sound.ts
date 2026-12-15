@@ -135,12 +135,15 @@ export class Sound {
     for (const [i, n] of (win ? [196, 247, 294, 392] : [147, 138.59, 110, 73.42]).entries())
       this.voice(n, 0.16, 2.4, i * 0.31, 0.15, 'triangle');
   }
+  get currentTrack() {
+    if (!this.prefs.sound || !this.prefs.music) return;
+    if (useRecordings(this.prefs) && this.records?.title && !this.records.failed) return this.records.title;
+    if (!this.orchestra?.failed) return pieces[this.orchestra?.index ?? -1]?.title;
+  }
   get nowPlaying() {
     if (!this.prefs.sound) return 'Audio muted';
     if (!this.prefs.music) return 'Music off';
-    if (useRecordings(this.prefs) && this.records?.title && !this.records.failed) return this.records.title;
-    if (this.orchestra?.failed) return 'Playback unavailable';
-    return pieces[this.orchestra?.index ?? -1]?.title ?? 'Ready';
+    return this.currentTrack ?? (this.orchestra?.failed ? 'Playback unavailable' : 'Ready');
   }
   score(opening: number, paused: boolean) {
     this.paused = paused;
