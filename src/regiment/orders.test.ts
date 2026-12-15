@@ -40,14 +40,17 @@ describe('Headquarters', () => {
         // Issue real movement orders, including posts behind rivers and walls.
         // Only simulate the companies on duty here. No teleporting into a ring.
         while (!o.complete && !o.failed && ticks++ < 3300) {
-          if (stage !== o.index) {
+          const moving =
+            o.step?.action === 'intercept' ||
+            (o.step?.action === 'escort' && o.script.engagement === 'colours');
+          if (stage !== o.index || (moving && ticks % 24 === 0)) {
             stage = o.index;
             for (const p of o.marks) {
               if (p.goal) continue;
               const n = b.squads[p.index].men.length;
               const files = o.step?.special === 'square' ? Math.max(5, Math.ceil(Math.sqrt(n))) : 18;
               expect(
-                b.move(p.index, { x: p.x, z: p.z, angle: 0, files }),
+                b.move(p.index, { ...o.destination(p), angle: 0, files }),
                 'Day ' + c.night + ' · ' + p.name,
               ).toBe(true);
               sent.add(p.index);

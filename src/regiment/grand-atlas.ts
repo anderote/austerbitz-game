@@ -5,7 +5,7 @@ import { anchors, countryPins, paperTitleBox } from './country-pins';
 import { signChapter, chapterPosts } from './destinations';
 import { charters } from './column';
 import { russianChart, scrollChart } from './russian-chart';
-import { historicalOrders } from './orders-book';
+import { ordersBrief } from './orders-book';
 import { postcard } from './postcard';
 import { mountSurvey, openSurvey } from './survey-view';
 import { atlasSurvey } from './survey';
@@ -286,7 +286,7 @@ export function showGrand(g: Session, medals: (mask: number) => string) {
  <aside class="desk-sidebar"><div class="disk-header"><small>№ ${num} &nbsp;·&nbsp; ${chapter.dates}</small><h2>${heading}</h2></div>
  <div class="dispatch-list" id="grand-list">${rows}</div>
  <canvas id="dispatch-picture" aria-label="${pictured.name}"></canvas><div class="order-card"><div class="order-label">${icon('book')} ${unsettled ? 'Paris or the Loire' : field.name}<small>${pictured.date}</small></div>
- <p>${unsettled ? 'Win Waterloo to restore the Empire in Paris. Accept defeat to take the road to the Loire.' : lost ? 'You chose to withdraw. The regiment carries its colours to the Loire.' : day === waterloo && !revisit ? 'You command as Napoleon. Defeat the British and Prussians to restore the Empire.' : fate === 'empire' && day === grandLength ? 'The Empire is restored. Escort the eagle into the Tuileries.' : locked ? 'Win at ' + dispatchAt(day - 1).name + ' to unlock this field.' : revisit ? 'Replay with a copy of your regiment. Only new honours and their rewards carry back.' : historicalOrders[field.mapId].path.map((p) => p.name).join(' → ')}</p>
+ <p>${unsettled ? 'Win Waterloo to restore the Empire in Paris. Accept defeat to take the road to the Loire.' : lost ? 'You chose to withdraw. The regiment carries its colours to the Loire.' : day === waterloo && !revisit ? 'You command as Napoleon. Defeat the British and Prussians to restore the Empire.' : fate === 'empire' && day === grandLength ? 'The Empire is restored. Escort the eagle into the Tuileries.' : locked ? 'Win at ' + dispatchAt(day - 1).name + ' to unlock this field.' : revisit ? 'Replay with a copy of your regiment. Only new honours and their rewards carry back.' : ordersBrief(field.mapId)}</p>
  ${
    unsettled
      ? forks +
@@ -303,7 +303,7 @@ export function showGrand(g: Session, medals: (mask: number) => string) {
  ${hollow ? '<div class="march-info" data-tip="The red plumes advance in sections of twenty. Target officers to slow the dead and remove the Guard’s protection against small arms."><b>' + icon('skull') + hollow.toLocaleString() + ' Hollow Guard</b><span>Officers · ⇧ I</span></div>' : ''}
  ${charters[chapter.key] ? '<div class="closed-column"><b>' + charters[chapter.key].name + ' · </b>' + charters[chapter.key].note + '</div>' : ''}
  ${chapter.key === 'russia' && current > chapter.fields[0].id ? button('army-roll', 'book', 'Muster roll', 'See the Russian strength return', 'strength-open') : ''}
- <details><summary>Orders &amp; honours <b>${bits(score)}/4</b></summary><p>${historicalOrders[field.mapId].path.map((p) => p.name).join(' → ')}</p><p>Optional · ${mission.name} · ${mission.text} ${instructions(mission)} ${reward(mission)}</p>${medals(score)}<p>Six crowns per new honour. Win two to open Cut off, three to open Long night and Imperial.</p></details>`
+ <details><summary>Orders &amp; honours <b>${bits(score)}/4</b></summary><p>${ordersBrief(field.mapId)}</p><p>Optional · ${mission.name} · ${mission.text} ${instructions(mission)} ${reward(mission)}</p>${medals(score)}<p>Six crowns per new honour. Win two to open Cut off, three to open Long night and Imperial.</p></details>`
  }</div>
  <div class="desk-options">${revisit ? '<div>' + trialsPanel + '</div>' : ''}<div>${modes}</div>${go}</div>
  </aside></div></section>`;

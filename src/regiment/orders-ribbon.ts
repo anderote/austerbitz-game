@@ -1,3 +1,4 @@
+import { engagements } from './engagements';
 import { positions } from './imperial-reserve';
 import { passage } from './passage';
 import { originName } from './blight';
@@ -27,6 +28,9 @@ export function orderRibbon(g: Session) {
   const o = g.b.orders;
   h.hidden = !o || g.cinematic || !!g.tool || !!g.panel || g.c.status !== 'camp' || g.tactical;
   if (!o || h.hidden) return;
+  const engagement = o.script.engagement && engagements[o.script.engagement];
+  const relief = o.relief;
+  const waves = relief?.waves ?? [];
   const guard = o.imperial;
   const condition = guard?.state;
   const details = g.showOrders;
@@ -48,6 +52,7 @@ export function orderRibbon(g: Session) {
   const detailsFor = units.map((p) => o.detailFor(g.squad, p));
   const pair = details ? o.pair(g.selected) : undefined;
   const key = [
+    waves.map((w) => w.id).join(','),
     condition,
     pair?.map((p) => p.s.id + '-' + p.hold).join(','),
     ...detailsFor.map((s) => s.id),
@@ -270,14 +275,43 @@ export function orderRibbon(g: Session) {
       '<small id="duty-counter"></small></span><i aria-hidden="true">' +
       (details ? '−' : '+') +
       '</i>';
+    const arrivals = !waves.length
+      ? ''
+      : '<div class="arrival-plan">' +
+        (g.fighting ? '<span>Relief</span>' : '<span>Assign ' + ranks[g.id] + '</span>') +
+        waves
+          .map((w, i) => {
+            const label = '<b>' + ranks[w.id] + '</b> · <span id="relief-' + i + '"></span>';
+            return g.fighting
+              ? '<span>' + label + '</span>'
+              : cmd(
+                  'relief-order:' + i,
+                  label,
+                  g.c.companies[w.id].name +
+                    ' arrives at ' +
+                    w.due +
+                    ' s. Click to assign the selected company to this wave.',
+                  'send',
+                );
+          })
+          .join('') +
+        '</div>';
     const scroll = h.querySelector('.duty-sheet')?.scrollTop ?? 0;
     h.classList.toggle('needy', !!request);
     h.innerHTML =
+      (engagement
+        ? '<div class="mission-strip"><b>' +
+          engagement[0] +
+          '</b><span>' +
+          (o.failed ? 'Hold the field' : 'Finish orders to win') +
+          '</span></div>'
+        : '') +
       '<div class="duty-head">' +
       cmd('find-order', icon('flag'), 'Locate the next objective', 'pin', !duty) +
       cmd('headquarters', title, 'Headquarters · View orders and send a company', 'details') +
       '</div>' +
       '<div class="duty-meter"><i id="duty-bar"></i></div>' +
+      arrivals +
       counts +
       options +
       imperial() +
@@ -285,7 +319,19 @@ export function orderRibbon(g: Session) {
       dispatch +
       warning +
       (details
-        ? '<div class="duty-sheet"><ol>' +
+        ? '<div class="duty-sheet">' +
+          (engagement
+            ? '<p>' +
+              (relief && !waves.length
+                ? g.fighting
+                  ? 'Relief has arrived.'
+                  : 'The whole detachment starts together.'
+                : relief && g.fighting
+                  ? 'The relief companies march from the rear when their clocks run out.'
+                  : engagement[1]) +
+              '</p>'
+            : '') +
+          '<ol>' +
           panels +
           '</ol><p>' +
           safe(o.detail) +
@@ -307,9 +353,11 @@ export function orderRibbon(g: Session) {
                 : '')
             : '') +
           '<small>' +
-          (g.c.difficulty === 'story'
-            ? 'Story · Orders earn extra supplies.'
-            : 'Complete orders for supplies. Hold the field to win.') +
+          (engagement
+            ? 'Complete all orders to win early. If they fail, repel every wave.'
+            : g.c.difficulty === 'story'
+              ? 'Story · Orders earn extra supplies.'
+              : 'Complete orders for supplies. Hold the field to win.') +
           '</small></div>'
         : '');
     const sheet = h.querySelector('.duty-sheet');
@@ -356,6 +404,11 @@ export function orderRibbon(g: Session) {
   if (details && fever) {
     const x = el('fever-count');
     if (x.textContent !== String(fever)) x.textContent = String(fever);
+  }
+  for (const [i, w] of waves.entries()) {
+    const elTime = el('relief-' + i);
+    const text = Math.max(0, Math.ceil(w.due - g.b.time)) + ' s';
+    if (elTime.textContent !== text) elTime.textContent = text;
   }
   const caption = el('duty-counter');
   const value = (o.grace ? Math.ceil(o.grace) + 's left · ' : '') + o.summary;

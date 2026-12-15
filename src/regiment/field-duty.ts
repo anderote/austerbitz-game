@@ -352,6 +352,23 @@ export class FieldDuty {
     this.drops.push(item);
     return item;
   }
+  // The headquarters standard is secured at the exit. It belongs to the
+  // last escort and is independent of individual battalion flags in waves.
+  returnStandard(p: Point & { guard: number }, number: number) {
+    const guard = this.b.squads[p.guard];
+    if (!guard) return;
+    const man = guard.men.filter((m) => m.hp > 0).sort((a, b) => dist2(a, p) - dist2(b, p))[0];
+    if (!man) return;
+    this.citations.colours.push({
+      day: this.b.c.night,
+      company: guard.id,
+      man: man.man.id,
+      enemy: scene(this.b.map)?.rival ?? 'Russian',
+      number,
+      suit: 'foot',
+      grade: 2,
+    });
+  }
   private loose(p: Point, f: Silk) {
     const item = this.drop(
       p,

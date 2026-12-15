@@ -552,49 +552,54 @@ function report(g: Session) {
               ? 'The colours reach the Loire'
               : ending
                 ? 'The crossing is safe'
-                : 'The line held';
-  const summary = practiceWin
-    ? 'Practice complete. Win here in the Hundred Days or Grand Campaign to restore the Empire and march on Paris.'
-    : waterloo
-      ? defeated
-        ? 'Retry your deployment, or keep these losses and lead the survivors to the Loire.'
-        : 'You won Waterloo as Napoleon. Paris recognises your rule. Lead the Guard home to the Tuileries.'
-      : crown
-        ? 'The tricolour flies over the Tuileries. Napoleon rules France again. ' +
-          safe(c.name) +
-          ' has completed all ' +
-          campaignLength(c) +
-          ' battles.'
-        : fate === 'loire' && ending
-          ? 'Waterloo was lost. ' + safe(c.name) + ' saved the colours and the survivors on the Loire.'
-          : defeated
-            ? r.outcome === 'withdrew'
-              ? 'You gave the withdrawal order.'
-              : r.outcome === 'routed'
-                ? r.campLost
-                  ? 'The camp fell and the last companies fled the field.'
-                  : 'No company rallied in time to hold the field.'
-                : r.outcome === 'fallen'
-                  ? 'No troops remained fit to fight.'
-                  : 'The position fell. Your last deployment is still available.'
-            : created || (grand && book.solo)
-              ? safe(c.name) +
-                ' has completed ' +
-                safe(campaignTitle(c)) +
-                ' · ' +
-                campaignLength(c) +
-                ' fields.'
-              : loire
-                ? safe(c.name) + ' has come through ' + campaignLength(c) + ' battles since Valmy.'
-                : ending
-                  ? 'The colours of ' + safe(c.name) + ' have reached the far bank.'
-                  : r.campLost
-                    ? g.practice
-                      ? 'The camp fell. Your regiment kept the field.'
-                      : 'Your regiment held despite the loss of camp. Rebuild before the next battle.'
-                    : r.breach
-                      ? 'Enemy troops reached the convoy. The survivors are moving again.'
-                      : 'Every wagon made it through.';
+                : r.orders?.decisive
+                  ? 'Objective secured'
+                  : 'The line held';
+  const summary =
+    r.orders?.decisive && !defeated
+      ? 'Orders fulfilled at ' + safe(maps[g.b.map].name) + ' · ' + safe(r.orders?.note ?? '')
+      : practiceWin
+        ? 'Practice complete. Win here in the Hundred Days or Grand Campaign to restore the Empire and march on Paris.'
+        : waterloo
+          ? defeated
+            ? 'Retry your deployment, or keep these losses and lead the survivors to the Loire.'
+            : 'You won Waterloo as Napoleon. Paris recognises your rule. Lead the Guard home to the Tuileries.'
+          : crown
+            ? 'The tricolour flies over the Tuileries. Napoleon rules France again. ' +
+              safe(c.name) +
+              ' has completed all ' +
+              campaignLength(c) +
+              ' battles.'
+            : fate === 'loire' && ending
+              ? 'Waterloo was lost. ' + safe(c.name) + ' saved the colours and the survivors on the Loire.'
+              : defeated
+                ? r.outcome === 'withdrew'
+                  ? 'You gave the withdrawal order.'
+                  : r.outcome === 'routed'
+                    ? r.campLost
+                      ? 'The camp fell and the last companies fled the field.'
+                      : 'No company rallied in time to hold the field.'
+                    : r.outcome === 'fallen'
+                      ? 'No troops remained fit to fight.'
+                      : 'The position fell. Your last deployment is still available.'
+                : created || (grand && book.solo)
+                  ? safe(c.name) +
+                    ' has completed ' +
+                    safe(campaignTitle(c)) +
+                    ' · ' +
+                    campaignLength(c) +
+                    ' fields.'
+                  : loire
+                    ? safe(c.name) + ' has come through ' + campaignLength(c) + ' battles since Valmy.'
+                    : ending
+                      ? 'The colours of ' + safe(c.name) + ' have reached the far bank.'
+                      : r.campLost
+                        ? g.practice
+                          ? 'The camp fell. Your regiment kept the field.'
+                          : 'Your regiment held despite the loss of camp. Rebuild before the next battle.'
+                        : r.breach
+                          ? 'Enemy troops reached the convoy. The survivors are moving again.'
+                          : 'Every wagon made it through.';
   return `<div class="result ${crown ? 'entree' : ''}">
     ${crown ? '<div class="tuileries"><img alt="Tricolours and the Guard at the Tuileries" src="' + palace() + '"><strong>' + (waterloo ? 'Waterloo · 18 June 1815' : 'Paris · July 1815') + ' · ' + (book.solo ? 'Hundred Days' : 'Grand Campaign') + '</strong></div>' : ''}
     <div class="dispatch-title"><div class="medallion">${icon(defeated ? 'grave' : ending || crown ? 'crown' : 'flag')}</div>
@@ -972,11 +977,15 @@ function page(g: Session): [string, string, string, Panel?] {
       <header>${icon('horn')}<div><small><span id="playing-caption" hidden>Now playing · </span>${useRecordings(prefs) ? 'Chants et marches · Local recordings' : 'Campaign orchestra'}</small><strong id="playing" role="status">${prefs.music ? 'Orchestra' : 'Music off'}</strong></div>
       ${button('music', prefs.music ? 'sound' : 'mute', prefs.music ? 'On' : 'Off', 'Music on or off', 'minor')}
       </header>
-      ${!useRecordings(prefs) ? `<nav class="orchestra-controls" aria-label="Playback">
+      ${
+        !useRecordings(prefs)
+          ? `<nav class="orchestra-controls" aria-label="Playback">
       ${button('music-step:-1', 'back', 'Previous', 'Previous track')}
       ${button('music-step:0', 'reset', 'Restart', 'Restart track')}
       ${button('music-step:1', 'next', 'Next', 'Next track')}
-      </nav>` : ''}
+      </nav>`
+          : ''
+      }
       <label>Music volume<input aria-label="Music volume" type="range" min="0" max="100" step="5" value="${prefs.musicLevel}" id="music-level"><output id="music-value">${prefs.musicLevel}%</output></label>
       ${library ? `<nav class="record-source">${button('score-type:local', 'horn', 'Recordings · ' + library.sequence, 'Play the local programme', useRecordings(prefs) ? 'active' : '')}${button('score-type:orchestra', 'drum', 'Orchestra · ' + pieces.length, 'Play the original instrumental programme', !useRecordings(prefs) ? 'active' : '')}</nav>` : ''}
       ${

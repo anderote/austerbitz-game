@@ -238,6 +238,20 @@ export class Field {
         ctx.lineWidth = 2.7;
         ctx.stroke();
       }
+      const intercept = b.orders.step?.action === 'intercept';
+      const [lead, exit] = b.orders.marks;
+      if (intercept && lead && exit) {
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = '#fece72';
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.moveTo(lead.x, lead.z);
+        for (const p of b.orders.parties[0]?.remainingPath ?? []) ctx.lineTo(p.x, p.z);
+        ctx.lineTo(exit.x, exit.z);
+        ctx.stroke();
+        ctx.restore();
+      }
       for (const m of b.orders.marks) {
         ctx.beginPath();
         ctx.arc(m.x, m.z, m.radius, 0, Math.PI * 2);
@@ -267,7 +281,7 @@ export class Field {
         ctx.fillStyle = '#bcffb4';
         for (const { ride: p } of b.duty.carts) ctx.fillRect(p.x - 1.8, p.z - 1.8, 3.6, 3.6);
       }
-      ctx.fillStyle = '#69f7e2';
+      ctx.fillStyle = intercept ? '#ff7660' : '#69f7e2';
       for (const p of b.orders.parties)
         if (!p.settled && !p.waiting) ctx.fillRect(p.x - 1.5, p.z - 1.5, 3, 3);
     }

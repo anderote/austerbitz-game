@@ -1,7 +1,8 @@
 import type { DispatchOrders, Station } from './orders-book';
 import type { Navigation } from './navigation';
+import { landmarks } from './geography';
 import { scene } from './road';
-import { signalHills, river, brook, crossings, type Point } from './world';
+import { arena, clamp, signalHills, river, brook, crossings, type Point } from './world';
 
 // Both the printed reconnaissance and the live orders must resolve each post
 // against the same water, buildings and works. A posting can move two posts.
@@ -52,6 +53,62 @@ export function orderSites(field: number, number: number, nav: Navigation, scrip
     sites.right = make(56, -12);
     sites.line = make(10, -15);
     sites.road = make(0, -2);
+  }
+  // Scale lateral marches with the playable ground, including the smaller
+  // Russian itinerary. Leave the far edge free for enemy reserves.
+  const { right, front } = arena(field);
+  const reach = Math.round(right * 0.53);
+  const depth = Math.round(front * 0.34);
+  switch (script.engagement) {
+    case 'ambush': {
+      const side = right * 0.76;
+      sites.left = make(-side, depth + 9);
+      sites.right = make(side, depth - 7);
+      break;
+    }
+    case 'wings':
+      sites.west = make(-reach, depth + 10);
+      sites.east = make(reach, depth + 3);
+      sites.upper = make(0, depth - 15);
+      break;
+    case 'heights':
+      // Keep the real crest. The tracks straddle it, rather than replacing it.
+      sites.orchard = make(sites.crest.x - reach * 0.64, sites.crest.z + 12);
+      sites.gate = make(sites.crest.x + reach * 0.64, sites.crest.z + 12);
+      sites.upper = make(sites.crest.x, sites.crest.z - 28);
+      break;
+    case 'colours':
+      sites.orchard = make(-reach, depth - 14);
+      sites.gate = make(reach, depth - 14);
+      break;
+    case 'assault': {
+      // Target the accessible face of the most central surviving landmark.
+      const fort = landmarks(field)
+        .filter((f) => f.kind === 'fort')
+        .sort((a, b) => Math.abs(a.x) - Math.abs(b.x))[0];
+      const x = clamp(fort?.x ?? 0, -right + 54, right - 54);
+      const z = clamp((fort?.z ?? front * 0.62) + 10, front + 38, -58);
+      sites.orchard = make(x - 31, z + 23);
+      sites.gate = make(x + 31, z + 23);
+      sites.upper = make(x, z);
+      sites.west = make(x - 42, z + 41);
+      sites.east = make(x + 42, z + 41);
+      break;
+    }
+    case 'withdrawal':
+      if (number === 101) sites.line = make(reach, depth);
+      if (number === 104) {
+        sites.west = make(-reach, depth);
+        sites.line = make(0, depth - 14);
+        sites.east = make(reach, depth);
+      }
+      if (number === 111) {
+        sites.orchard = make(-reach, depth);
+        sites.upper = make(0, depth - 16);
+        sites.gate = make(reach, depth);
+      }
+      if (number === 121) sites.far = make(0, depth - 16);
+      break;
   }
   return sites;
 }

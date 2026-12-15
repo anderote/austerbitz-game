@@ -1,0 +1,49 @@
+# The regiment's job
+
+A battle should ask for a decision before the first contact. At Wattignies, should the two wings converge on the lead wagon or wait farther along its route? At Marengo, which two companies can the line spare at the start? At Vyazma, which road will let the rear guard rejoin us?
+
+## Play the eight examples
+
+Open **Battles** on the title screen or append the fragment to the local game URL. These drills borrow the campaign map and a fresh regiment. They leave the player's campaign alone.
+
+| Field | First decision | How to win early |
+| --- | --- | --- |
+| Wattignies · `#battle-wattignies` | Pick an interception point on the route across the field. | Stop the lead wagon, clear its ring for five seconds and bring it back. If it reaches the striped flag the opportunity is lost. |
+| Marengo · `#battle-marengo` | Select a company and click its arrival time. Selecting a company already assigned to the other time swaps them. | Delay at the marker, fall back, then retake the position in the second wave. The relief companies enter from the rear at 25 and 55 seconds and march to their planned positions. |
+| Montenotte · `#battle-montenotte` | Decide which wing will leave a reserve near the middle. | Hold both ravines together for 13 seconds, then unite at the saddle for 19. |
+| Dego · `#battle-dego` | Choose a captain or standard bearer to lead the raid. | Break the guard's hold for eight seconds. Keep a company within 15 m of the captured standard on its return. The last escort earns a veteran infantry trophy. |
+| Jemappes · `#battle-jemappes` | Choose the west or east approach. | Win one approach and hold the crest for 32 seconds. Enemy occupation can reverse progress. |
+| Almeida · `#battle-almeida` | Inspect the two defended approaches and choose one. | Take either breach and keep the inner position clear for 26 seconds. |
+| Burgos castle · `#battle-burgos` | Decide how much of the regiment can stay free to cover the flank. | Hold the two outer works simultaneously, then hold the gate during the second wave. |
+| Vyazma · `#battle-vyazma` | Pick one of three roads to the stranded rear guard. | Secure the chosen post and cover the return of the three marching parties. At least two must make it. |
+
+The gold flag opens the current location. Expand the order for its conditions and dispatch buttons. When the two posts must be held together, select two companies and use **Cover both**. The separate optional assignment still has its own reward.
+
+## Campaign rhythm
+
+72 fields across all 24 campaigns now let the regiment win by completing its orders. The high ground, approaches, exits and timing vary by field. The player can always stay and win by repelling every wave if an objective is missed. Losing the army remains a defeat. A quick victory avoids later casualties but leaves fewer opportunities to earn combat experience, recover enemy colours or finish an optional task. No credit is given for enemies still standing or yet to arrive.
+
+The first campaign goes from the familiar line at Valmy to a choice of approaches at Jemappes, two groups of farm pickets at Neerwinden, an extraction through the marsh at Hondschoote and the running ambush at Wattignies. Fleurus retains its observation balloon. Northern Italy mixes a split advance, a standard raid, the existing crossings, a fight over the plateau at Rivoli and a hospital evacuation at Mantua. Castile reverses the player's role between Badajoz, Salamanca, Burgos castle and Vitoria. In Russia the loss of replacements increases the value of an early escape. Borodino, Moscow and the Berezina retain their special events.
+
+The maps keep their existing boundaries. On a 300 m wide field an ambush spans roughly 228 m before detours. The divided deployment aims for 159 m between wings, subject to room for each company and the terrain. The reserve layout remains available as an explicit alternative. Fortresses use existing landmarks, garrisons and works. The assault sites represent openings in the perimeter. This version does not simulate the destruction of masonry.
+
+## Historical reference and adaptation
+
+These are fictional assignments for a single regiment. The following events suggested decisions the player could face on several fields. The time limits, troop strengths, flag numbers and objectives are game rules. In particular, the Vyazma scenario borrows an incident from the retreat for the campaign's earlier visit.
+
+| Historical situation | Design consequence |
+| --- | --- |
+| The French had fallen back at Marengo when Desaix's returning troops helped reverse the battle. [Fondation Napoléon, Marengo](https://www.napoleon.org/en/history-of-the-two-empires/articles/monumental-meaning-at-marengo-1800/) | Delay, give up ground and return. The two late companies come out of the same roster, so every choice weakens the opening line. |
+| The Allies thinned their centre on the Pratzen heights, then tried to retake the position after the French advance. [Fondation Napoléon, Austerlitz timeline](https://www.napoleon.org/en/history-of-the-two-empires/timelines/austerlitz-2-december-1805-a-timeline/) | Give the player a choice of approaches, then turn the contest toward a single crest. A visit alone cannot win it. |
+| Hougoumont, La Haye Sainte and Papelotte were separate defended positions across Wellington's front. [National Army Museum, Waterloo](https://www.nam.ac.uk/explore/battle-waterloo) | Spread the opening posts apart so a reserve has to travel. At Burgos, the second task pulls the wings back to one gate. |
+| British dragoons captured the French 105th Regiment's eagle at Waterloo. [National Army Museum, Save the Colours!](https://www.nam.ac.uk/explore/save-colours) | Reverse the roles for a French raid. The captured flag needs an escort and becomes a collectible only at the exit. |
+| Eugène assisted Davout's rear guard at Vyazma during the retreat. [Fondation Napoléon, Russian campaign](https://www.napoleon.org/en/history-of-the-two-empires/timelines/napoleons-russian-campaign-the-retreat/) | Make the player open the road and then protect slower troops going in the opposite direction. |
+| At Vitoria the pursuit was disrupted by the plunder of French baggage. [National Army Museum, Peninsular War](https://www.nam.ac.uk/explore/peninsular-war) | Put the baggage on a distant flank at Vitoria. Give the French the opposite problem at Wattignies, where a moving target can escape. |
+| The Elster crossing was destroyed before the withdrawal at Leipzig was complete. [Fondation Napoléon, Poniatowski](https://www.napoleon.org/en/history-of-the-two-empires/biographies/poniatowski-jozef/) | The player chooses the bridge, evacuates the main body, then tries to extract the crew. A premature bridge collapse remains a possible future complication. |
+
+## Balance questions for the next playthrough
+
+- Record the first order, first contact and first contested post. A long march with no decision is a reason to move the start, even when the map has plenty of room.
+- Compare losses and supplies from an early victory with holding out through every wave. Watch for a campaign economy that penalises players for completing their assigned tasks.
+- Check whether the two arrival slots at Marengo produce different choices with a veteran roster. If the same pair always wins, vary the entry road before adding more slots.
+- Test a later variant where keeping the wagon at Vitoria affects the first march afterward, and one where the actual survivors of the Leipzig bridge crew change the next deployment. These consequences are proposals.

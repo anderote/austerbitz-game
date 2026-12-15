@@ -8,6 +8,8 @@ Command a French regiment from 1792 to Waterloo in a pixel-art 3D strategy game.
 
 Between battles, walk the camp, review the troops, promote veterans and decide which companies to bring forward. The wounded can return to duty. Lost standards can change hands again. Your campaign saves in the current browser, separately for each site.
 
+Open **Battles** to try eight [campaign operations](docs/BATTLE-DESIGN.md), including a moving column, timed relief and a standard raid. Practice leaves your campaign untouched.
+
 ## Run locally
 
 Use Node.js 22.13 LTS or Node.js 24+ and npm. The game runs in a WebGL 2 browser.

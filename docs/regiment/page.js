@@ -1,5 +1,9 @@
 const main = document.querySelector('main'),
   all = chapters.flatMap((c) => c.fields);
+const gamePath = location.protocol !== 'file:' && location.pathname.endsWith('/regiment-preview/atlas.html')
+  ? 'campaign.html'
+  : '../Austerbitz.html';
+document.querySelector('a.edition').href = gamePath + '#grand';
 const no = (n) => String(n).padStart(2, '0');
 const find = (id) => document.querySelector(id);
 const pageTitle = (eyebrow, name) => '<div class="title"><em>' + eyebrow + '</em><h1>' + name + '</h1></div>';
@@ -47,7 +51,7 @@ function worldHundred() {
    .join('')}
  <a class="row" href="#belgium/paris"><span>07</span><b>Paris<small>Victory at Waterloo</small></b></a>
  <a class="row" href="#belgium/7"><span>07</span><b>Loire<small>Withdrawal</small></b></a></div>
- <a class="gold" href="../The%20Last%20Regiment.html#country-belgium">Play as Napoleon →</a></aside>
+ <a class="gold" href="${gamePath}#country-belgium">Play as Napoleon →</a></aside>
  <div class="chart">${eraLinks(selected)}<div class="region"><canvas aria-label="The Hundred Days"></canvas><div class="landings"></div></div>
  <footer>Seven battles · Two endings</footer></div></div>`;
   activeChapter = c;
@@ -106,7 +110,7 @@ planDialog.addEventListener('click', (e) => {
 const plate = find('#strength');
 const strengthLink = '<button type="button" data-plate>Strength map · 1812 ↗</button>';
 const traceLink = (page) => '<a class="watch-march" href="#russia/' + page + '/trace">Watch march ▸</a>';
-const gameLink = '<a class="play" href="../The%20Last%20Regiment.html#russia">Play Russia ›</a>';
+const gameLink = '<a class="play" href="' + gamePath + '#russia">Play Russia ›</a>';
 // Keep the plate inside the offline atlas. The figures are an example from
 // a completed march. The link on each halt leads to the corresponding orders.
 const places = Array.from(plate.querySelectorAll('.place-ink'));
@@ -181,11 +185,12 @@ function showChapter(c, i) {
  <details class="field-service"><summary>Camp · ${c.law.offices.map((o) => o.name).join(' / ')}</summary>
  ${c.law.offices.map((o) => '<p><b>' + o.name + '</b> · ' + o.effect + '</p>').join('')}
  <p>Choose one service in Camp → March. Each of three ranks lasts to the end of the chapter.</p></details></div>
-     ${c.key === 'russia' ? '<div class="plate-links">' + strengthLink + traceLink(i + 1) + gameLink + '</div>' : '<div class="plate-links">' + (c.key === 'belgium' ? '<a href="#belgium/paris">Win · Paris</a><a href="#belgium/7">Lose · Loire</a>' : '') + '<a class="play" href="../The%20Last%20Regiment.html#country-' + c.key + '">Play campaign ›</a></div>'}</section>
+     ${c.key === 'russia' ? '<div class="plate-links">' + strengthLink + traceLink(i + 1) + gameLink + '</div>' : '<div class="plate-links">' + (c.key === 'belgium' ? '<a href="#belgium/paris">Win · Paris</a><a href="#belgium/7">Lose · Loire</a>' : '') + '<a class="play" href="' + gamePath + '#country-' + c.key + '">Play campaign ›</a></div>'}</section>
     <div class="region"><canvas aria-label="${c.name} route"></canvas><div class="landings"></div></div>
     <div class="orders">
      <a class="plan" href="${fieldAt(c, i)}/plan" aria-label="Inspect ${f.name} on the field plan"><canvas class="tactical" aria-hidden="true"></canvas><div>Inspect field plan ↗</div></a>
      <div class="brief"><em>${f.id + 1} / 180 &nbsp; · &nbsp; ${f.date}</em><h2>${f.name}</h2>${terrainTags(f)}
+      ${f.engagement ? '<p><b>' + f.engagement[0] + '</b> · ' + f.engagement[1] + ' Complete the orders to win early.' + (f.practice ? ' <a href="' + gamePath + '#battle-' + f.practice + '">Practice this battle ›</a>' : '') + '</p>' : ''}
       <ol class="stages">${f.orders.map((o) => `<li><details><summary><b>${o.name}</b><span>${[o.wave && 'Wave ' + o.wave, o.seconds && o.seconds + ' s' + (o.each ? ' each' : '')].filter(Boolean).join(' · ')}</span></summary><p>${o.text}</p></details></li>`).join('')}</ol>
       ${f.posts ? '<p class="posts">Choose a posting · ' + f.posts.join(' / ') + '</p>' : ''}
       <details class="reward"><summary><b>${f.outpost.name}</b> · ${{ hold: 'Hold', signal: 'Signal', escort: 'Escort', screen: 'Screen', forage: 'Supplies', colours: 'Colours' }[f.outpost.kind]} <span>${f.outpost.reward}</span></summary>
@@ -257,6 +262,7 @@ function fieldList() {
             f.weather,
             f.outpost.name,
             f.outpost.text,
+            ...(f.engagement || []),
             ...f.orders.flatMap((o) => [o.name, o.text]),
           ].join(' '),
         ).includes(text),
@@ -281,7 +287,7 @@ function notes() {
  <p class="standfirst">Lead one French regiment from Valmy to Waterloo through four chapters and 24 campaigns. The Grand Campaign combines overlapping postings into one fictional career.</p>
  <h2>Marching orders</h2>
  <p>The 180 fields can be played in sequence. The regiment keeps its soldiers, wounds, standards, purchases, honours and service records. A new field gives the companies fresh deployment positions. Returning to a saved field restores the orders you gave there. Seven Nights and each of the 24 separate campaigns have their own saves.</p>
- <p>Open Orders for your next assignment. Each numbered line in the atlas expands to show its instructions. Keep a company fighting to hold the field. Protect your camp so broken companies can rally. Complete orders for extra supplies. Optional assignments earn separate rewards. Press Shift + O during a battle to see the current assignment. The amounts shown here apply in the Grand Campaign.</p>
+ <p>Open Orders for your next assignment. Each numbered line in the atlas expands to show its instructions. Keep a company fighting to hold the field. Protect your camp so broken companies can rally. Complete orders for extra supplies. At fields with a named operation, completing the sequence also wins the battle immediately. If you miss it, repel all the waves to win. Optional assignments earn separate rewards. Press Shift + O during a battle to see the current assignment. The amounts shown here apply in the Grand Campaign.</p>
  <h2>The Old Guard returns</h2>
  <p>At the end of the Early Republic, up to 96 experienced infantrymen join the Guard. Inspect the roll in camp or the journal. Those same veterans return at Charleroi in 1815. Their names, XP, wounds and medals travel with them. Starting the Hundred Days separately gives you a different army with its own Guard.</p>
  <p>Command as Napoleon at <a href="#belgium/6">Waterloo</a>. Victory restores the French Empire and opens <a href="#belgium/paris">the Tuileries in Paris</a>. After a loss you may retry or accept defeat and take your casualties with you to <a href="#belgium/7">the Loire</a>. Both endings are fictional.</p>

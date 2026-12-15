@@ -1228,7 +1228,10 @@ export function nextDay(c: Campaign, route: Itinerary = standardMarch()) {
     delete c.column.draftees;
     delete c.column.commission;
   }
-  if (c.route) delete c.route.posting;
+  if (c.route) {
+    delete c.route.posting;
+    delete c.route.relief;
+  }
   c.status = 'camp';
   c.dispatch = '';
   c.expedition = -1;
@@ -1488,7 +1491,9 @@ export function validate(c: Campaign): boolean {
                 passage.people + passage.patients)) &&
           text(r.orders.note, 100) &&
           (r.orders.post === undefined || text(r.orders.post, 45)) &&
-          [r.orders.pact, r.orders.withdrawal].every((a) => a === undefined || typeof a === 'boolean'))) &&
+          [r.orders.pact, r.orders.withdrawal, r.orders.decisive].every(
+            (a) => a === undefined || typeof a === 'boolean',
+          ))) &&
       (r.posting === undefined ||
         (r.posting &&
           [r.posting.fielded, r.posting.reserved, r.posting.cost, r.posting.trainees, r.posting.xp].every(

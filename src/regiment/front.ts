@@ -1,3 +1,6 @@
+import { engagements, practiceFields } from './engagements';
+import { continental } from './itinerary';
+import { historicalOrders } from './orders-book';
 import { Table } from './view';
 import { RedMill, MillCommand } from './red-mill';
 import { MillCamera } from './mill-camera';
@@ -58,6 +61,11 @@ export function openTitle(portal = false) {
       sign: 'drum',
       links: () =>
         [
+          ...practiceFields.map(([slug, name, mark]) => {
+            const field = continental.fields.find((f) => f.name === name)!;
+            const type = historicalOrders[field.mapId].engagement!;
+            return link('#battle-' + slug, mark, name, engagements[type][0]);
+          }),
           link('#red-mill', 'camera', 'The Red Mill', 'Watch a battle or take command'),
           link('#borodino', 'flag', 'Borodino', 'The redoubt · A fragile truce', 'siege'),
           link('#berezina', 'cart', 'Berezina', 'Evacuate the column'),
@@ -114,6 +122,7 @@ export function openTitle(portal = false) {
     for (const tab of document.querySelectorAll<HTMLButtonElement>('#front [data-screen]'))
       tab.setAttribute('aria-pressed', String(tab.dataset.screen === id));
     el('front-links').innerHTML = screens[id].links();
+    el('front-links').scrollTop = 0;
     if (parts) {
       closeBook = selectChapter(el('front-links'), path);
       el('front-note').innerHTML =
@@ -133,7 +142,13 @@ export function openTitle(portal = false) {
   };
   for (const tab of document.querySelectorAll<HTMLButtonElement>('#front [data-screen]'))
     tab.onclick = () => show(tab.dataset.screen!);
-  show(location.hash.startsWith('#chapters') ? 'chapters' : 'campaigns');
+  show(
+    location.hash === '#battles'
+      ? 'battles'
+      : location.hash.startsWith('#chapters')
+        ? 'chapters'
+        : 'campaigns',
+  );
   const front = el('front'),
     card = el('start-window');
   const fold = (off: boolean) => {

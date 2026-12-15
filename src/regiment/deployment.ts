@@ -1,3 +1,4 @@
+import { orderBook } from './orders-book';
 import { corners } from './engineering';
 import { landmarks } from './geography';
 import type { Campaign, Arm } from './regiment';
@@ -178,6 +179,12 @@ export function deployLine(c: Campaign, ids = c.companies.map((_, i) => i), deta
     if (!detachment && !ids.includes(i) && live[i]) taken.push(block(map, co.order, live[i]));
   }
   const chosen = new Map<number, Formation>();
+  const engagement =
+    c.route && !c.route.custom && ids.length > 1 && c.deployment !== 'reserve'
+      ? orderBook(c)?.engagement
+      : undefined;
+  const wings = engagement === 'wings' || engagement === 'ambush';
+  const deployed = ids.filter((i) => live[i]);
   for (const i of ids) {
     const co = c.companies[i];
     if (!co) continue;
@@ -186,6 +193,16 @@ export function deployLine(c: Campaign, ids = c.companies.map((_, i) => i), deta
     if (!c.route) {
       chosen.set(i, ideal);
       continue;
+    }
+    if (wings) {
+      // Alternate active companies across approaches, even for a sparse roster.
+      const iWing = live[i] ? deployed.indexOf(i) : deployed.length + ids.indexOf(i);
+      const side = iWing % 2 ? 1 : -1;
+      ideal.x =
+        side *
+        (bounds.right * (engagement === 'ambush' ? 0.35 : 0.53) + (Math.floor(iWing / 2) % 2 ? 15 : -15));
+      ideal.z = 6 + Math.floor(iWing / 4) * 14;
+      ideal.angle = engagement === 'ambush' ? -side * 0.38 : 0;
     }
     const candidate = block(map, ideal, sizes[i]);
     const free = (x: number, z: number) => {

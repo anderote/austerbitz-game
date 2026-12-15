@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+import { Battle, STEP } from './battle';
+import { practiceFields, engagements } from './engagements';
+import { practiceField } from './scenarios';
+import { historicalOrders } from './orders-book';
+import { continental } from './itinerary';
+import { arena, dist2, water } from './world';
+import { obstruction } from './geography';
+import { battery } from './units';
+
+const battle = (name: string) => new Battle(practiceField('#battle-' + name)!);
+function station(b: Battle, index = 0, company = 0) {
+  const s = b.squads[company];
+  const { x, z } = b.orders!.marks[index];
+  s.at = { x, z };
+  for (const m of s.men) Object.assign(m, { x, z, goal: { x, z } });
+}
+
+describe('Campaign engagements', () => {
+  it('covers every campaign and offers one isolated sample of each operation', () => {
+    for (const ch of continental.chapters)
+      expect(
+        ch.fields.some((f) => historicalOrders[f.mapId].engagement),
+        ch.key,
+      ).toBe(true);
+    const types = practiceFields.map(([slug, name]) => {
+      const b = battle(slug);
+      expect(continental.dispatchAt(b.c.night).name).toBe(name);
+      expect(b.begin()).toBe(true);
+      return b.orders!.script.engagement;
+    });
+    expect(types.sort()).toEqual(Object.keys(engagements).sort());
+    expect(practiceField('#grand')).toBeUndefined();
+  });
+  it('opens on opposite approaches and requires simultaneous control', () => {
+    const b = battle('montenotte');
+    const o = b.orders!;
+    const x = b.squads.filter((s) => s.men.length).map((s) => s.at.x);
+    expect(Math.max(...x) - Math.min(...x)).toBeGreaterThan(arena(b.map).right * 0.8);
+    b.begin();
+    station(b, 0);
+    o.update(14);
+    expect(o.index).toBe(0);
+    station(b, 1, 1);
+    o.update(14);
+    expect(o.index).toBe(1);
+    station(b, 0);
+    o.update(20);
+    b.step(STEP);
+    expect(b.report).toMatchObject({ won: true, kills: 0, routed: 0, orders: { given: 2, met: 2 } });
+    expect(b.pending).toBeGreaterThan(0);
+    expect(b.wave).toBe(1);
+  });
+  it('uses a real column guard and lets the train escape without ending the battle', () => {
+    const b = battle('wattignies');
+    b.begin();
+    const o = b.orders!,
+      start = o.marks[0].x;
+    b.step(0.5);
+    expect(b.mobs.some((m) => m.troop?.unit.drill?.mark === o.marks[0])).toBe(true);
+    expect(o.marks[0].x).toBeGreaterThan(start);
+    for (let i = 0; i < 350 && !o.failed; i++) o.update(1);
+    expect(o.failed).toContain('escaped');
+    expect(o.summary).toContain('Hold');
+    expect(o.parties).toHaveLength(0);
+    expect(b.state).toBe('fight');
+  });
+  it('stops the lead wagon and turns it around at the actual point of capture', () => {
+    const b = battle('wattignies');
+    b.begin();
+    const o = b.orders!;
+    o.update(12);
+    const { x, z } = o.marks[0];
+    station(b);
+    o.update(6);
+    expect(o.parties).toHaveLength(1);
+    expect(o.parties[0]).toMatchObject({ cargo: 'train', x, z });
+    expect(o.parties[0].stops[0]).toEqual(o.sites.rear);
+  });
+  it('keeps a stolen standard on the road when the escort falls behind', () => {
+    const b = battle('dego');
+    b.begin();
+    const o = b.orders!;
+    station(b);
+    o.update(9);
+    o.update(0.5);
+    const p = o.parties[0];
+    expect(p.distance).toBeGreaterThan(0);
+    const d = p.distance;
+    station(b, 1);
+    o.update(1);
+    expect(p.distance).toBe(d);
+    expect(o.summary).toContain('halted');
+    station(b);
+    o.update(1);
+    expect(p.distance).toBeGreaterThan(d);
+    for (let i = 0; i < 200 && !o.complete; i++) {
+      station(b);
+      o.update(0.5);
+    }
+    b.step(STEP);
+    expect(b.report?.orders?.decisive).toBe(true);
+    expect(b.report?.citations?.colours).toMatchObject([{ company: 0, suit: 'foot', grade: 2 }]);
+    expect(b.c.companies[0].standardXP).toBeGreaterThan(0);
+  });
+  it('starts the assault against formed garrisons on both approaches', () => {
+    const b = battle('almeida');
+    b.begin();
+    b.step(0.5);
+    for (const m of b.orders!.marks) {
+      expect(m.z).toBeLessThan(-75);
+      expect(b.mobs.filter((p) => p.troop && dist2(m, p) < 18 ** 2).length).toBeGreaterThan(12);
+    }
+  });
+  it('returns the selected companies at 25 and 55 seconds without duplicating any soldiers', () => {
+    const b = battle('marengo');
+    const o = b.orders!,
+      r = o.relief!;
+    const initial = b.men.slice(),
+      ids = initial.map((p) => p.man.id).sort();
+    expect(r.choose(0, 0)).toBe(true);
+    expect(r.choose(1, 0)).toBe(true);
+    expect(r.waves[1].id).toBe(0);
+    expect(
+      r.choose(
+        0,
+        b.c.companies.findIndex((co) => battery(co.arm)),
+      ),
+    ).toBe(false);
+    const [first, last] = r.waves.map((w) => w.id);
+    expect(new Battle(structuredClone(b.c)).orders!.relief!.waves).toEqual(r.waves);
+    const count = b.squads[first].men.length;
+    b.begin();
+    expect(r.choose(0, 1)).toBe(false);
+    expect(b.onField(first)).toBe(false);
+    expect(b.men.some((p) => p.man.company === first)).toBe(false);
+    b.time = 24.95;
+    o.update(0.1);
+    expect(b.squads[first].men).toHaveLength(0);
+    b.time = 25;
+    o.update(0.1);
+    expect(b.squads[first].men).toHaveLength(count);
+    expect(b.squads[first].kit.serving).toBe(true);
+    expect(b.squads[last].men).toHaveLength(0);
+    for (const m of b.squads[first].men) {
+      expect(m.z).toBeGreaterThan(15);
+      expect(water(m.x, m.z, b.map) || obstruction(m.x, m.z, b.map, 0.01)).toBeFalsy();
+    }
+    b.time = 55;
+    o.update(0.1);
+    expect(b.men.map((p) => p.man.id).sort()).toEqual(ids);
+    expect(new Set(b.men)).toEqual(new Set(initial));
+    expect(b.onField(last)).toBe(true);
+  });
+});

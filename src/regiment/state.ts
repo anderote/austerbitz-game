@@ -263,6 +263,7 @@ export class Session {
     // Restore the exact suspended army on leaving, even after a defeat.
     const copy = structuredClone(c);
     copy.route!.replay = { day, trial };
+    delete copy.route!.relief;
     copy.difficulty = trial === 'standard' ? difficulty : 'guard';
     copy.works = oldForts(fieldIndex(copy));
     // Camp barracks travel with the borrowed regiment.
@@ -538,9 +539,12 @@ export class Session {
     return this.paused;
   }
   fitSelection() {
-    if (!this.b.party) return;
+    if (!this.b.party && !this.b.orders?.relief) return;
     this.selected = this.selected.filter((i) => this.b.onField(i));
-    if (!this.selected.length) this.selected = [this.b.party.ids[0]];
+    if (!this.selected.length)
+      this.selected = [
+        this.b.squads.find((s) => s.men.length && this.b.onField(s.id))?.id ?? this.b.party?.ids[0] ?? 0,
+      ];
     this.lastSelected = this.selected[0];
   }
   refresh() {

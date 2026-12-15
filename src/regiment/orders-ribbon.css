@@ -440,3 +440,35 @@
   background: #872c24;
   color: #fff0ad;
 }
+#dispatch-orders .mission-strip,
+#dispatch-orders .arrival-plan {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  justify-content: space-between;
+  padding: 4px 6px;
+  font: 600 15px/1.1 var(--sans);
+}
+#dispatch-orders .mission-strip {
+  background: #563124;
+  color: #ffedc2;
+  box-shadow:
+    inset 1px 1px #935d41,
+    inset -1px -1px #301e18;
+}
+#dispatch-orders .mission-strip span,
+#dispatch-orders .arrival-plan b {
+  color: #ffd176;
+}
+#hud #dispatch-orders .arrival-plan button {
+  flex: 1;
+  padding: 4px;
+  font: 600 15px/1 var(--sans);
+  color: #302014;
+}
+#hud #dispatch-orders .arrival-plan button b {
+  color: inherit;
+}
+#hud #dispatch-orders .arrival-plan button:hover {
+  background: #ffdd80;
+}

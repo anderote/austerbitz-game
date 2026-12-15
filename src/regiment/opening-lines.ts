@@ -1,0 +1,81 @@
+import type { Appearance } from './battle';
+import type { FieldOrders } from './field-orders';
+import type { Detachment } from './columns';
+import { arena, clamp, type Point } from './world';
+
+// Move whole formations from the opening echelon. Preserve the existing
+// total, leaders, standards, scheduled reserves and normal navigation.
+export function stageWave(o: FieldOrders, entries: Appearance[]) {
+  const kind = o.script.engagement;
+  const b = o.b;
+  if (!kind || (b.wave > 1 && kind !== 'defence' && kind !== 'heights')) return;
+  const { right, front } = arena(b.map);
+  const sites = o.sites;
+  const side = o.number % 2 ? 1 : -1;
+  const posts: (Point & { delay?: number })[] = [];
+  switch (kind) {
+    case 'ambush':
+    case 'colours':
+      posts.push(o.marks[0]);
+      break;
+    case 'wings':
+      for (const p of [sites.west, sites.east]) posts.push({ x: p.x, z: p.z - 34 });
+      break;
+    case 'heights':
+      posts.push({
+        x: b.wave === 1 ? sites.crest.x : side * right * 0.48,
+        z: sites.crest.z - (b.wave === 1 ? 39 : 59),
+      });
+      break;
+    case 'assault':
+      for (const m of o.marks) if (!m.goal && !m.waypost && m.z < -20) posts.push(m);
+      if (!posts.length) posts.push(sites.upper);
+      break;
+    case 'defence':
+      if (b.wave === 1)
+        posts.push(
+          { x: sites.west.x, z: -63 },
+          { x: sites.east.x, z: -63 },
+          { x: side * right * 0.78, z: -55, delay: 18 },
+        );
+      else posts.push({ x: side * right * 0.83, z: -42 }, { x: side * right * 0.83, z: -78 });
+      break;
+    case 'withdrawal':
+      posts.push({ x: side * right * 0.73, z: -53 });
+      break;
+    case 'relief':
+      posts.push({ x: side * right * 0.32, z: -85 }, { x: side * right * 0.59, z: -99 });
+      break;
+  }
+  const units = new Map<Detachment, (typeof posts)[number]>();
+  let dead = 0;
+  for (const a of entries) {
+    const t = a.troop;
+    if (a.time > 3 || a.emerge || a.guard) continue;
+    if (!t) {
+      // The late retreat has no formed enemies. Send a file of the risen
+      // from the side roads while leaving the main horde intact.
+      if ((kind === 'defence' || kind === 'withdrawal') && a.kind === 'lost' && dead < 64) {
+        const p = posts[dead % posts.length];
+        a.x = p.x + ((Math.floor(dead / posts.length) % 12) - 5.5) * 1.38;
+        a.z = p.z - Math.floor(dead / (12 * posts.length)) * 1.5;
+        a.goal = p.x * 0.4;
+        a.time += p.delay ?? 0;
+        dead++;
+      }
+      continue;
+    }
+    if (t.unit.cavalry || t.unit.flankGuard || t.role === 'crew') continue;
+    if (!units.has(t.unit) && units.size < posts.length) units.set(t.unit, posts[units.size]);
+    const post = units.get(t.unit);
+    if (!post) continue;
+    const column = kind === 'ambush';
+    const direction = post.x < 0 ? 1 : -1;
+    const x = column ? post.x - direction * t.row * 1.43 : post.x + t.flank;
+    const z = column ? post.z + t.flank : post.z - t.row * 1.43;
+    a.x = clamp(x, -right + 2, right - 2);
+    a.z = clamp(z, front + 2, -20);
+    a.goal = post.x + t.flank;
+    a.time = post.delay ?? 0;
+  }
+}

@@ -1,0 +1,31 @@
+// Field types describe what actually wins a battle. Dispatches choose the places,
+// clock and sequence, so the same terrain can serve either side of a siege.
+export const engagements = {
+  heights: ['Race for the heights', 'March to the summit and keep it clear through the counterattack.'],
+  wings: ['Divided command', 'Send the two wings to different sectors. Keep a reserve between them.'],
+  ambush: [
+    'Column ambush',
+    'Cut off the moving wagons before the striped flag. Return the prize to the rear.',
+  ],
+  colours: ['Standard raid', 'Take the enemy standard. Stay close to its bearer on the way home.'],
+  relief: [
+    'Timed relief',
+    'Select a company, then its arrival time. It will march from the rear to its deployment position.',
+  ],
+  assault: ['Fortress assault', 'The garrison starts in position. Clear the approaches to the stronghold.'],
+  defence: ['Fortress defence', 'Defend the outer works. Expect a second attack from the flank.'],
+  withdrawal: ['Fighting withdrawal', 'Open the evacuation route and cover the column.'],
+} as const;
+export type Engagement = keyof typeof engagements;
+
+// Stable dispatch names, independent of the date a field appears on an itinerary.
+export const practiceFields = [
+  ['wattignies', 'Wattignies', 'wagon'],
+  ['marengo', 'Marengo', 'drum'],
+  ['montenotte', 'Montenotte', 'people'],
+  ['dego', 'Dego', 'flag'],
+  ['jemappes', 'Jemappes', 'shako'],
+  ['almeida', 'Almeida', 'fort'],
+  ['burgos', 'Burgos castle', 'fort'],
+  ['vyazma', 'Vyazma', 'cart'],
+] as const;

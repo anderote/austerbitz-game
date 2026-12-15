@@ -1,3 +1,4 @@
+import { FieldRelief } from './field-relief';
 import { ImperialReserve, type Commitment } from './imperial-reserve';
 import type { Battle, Squad } from './battle';
 import { Party } from './procession';
@@ -30,6 +31,7 @@ export type OrdersReport = {
   carts: number;
   pact?: boolean;
   withdrawal?: boolean;
+  decisive?: boolean;
   note: string;
 };
 export type OrderMark = Point & {
@@ -46,6 +48,7 @@ export type OrderMark = Point & {
 };
 export const dutyRadius = 9;
 export const orderText: Record<Instruction['action'], string> = {
+  intercept: 'Block the lead wagon inside its moving ring. Keep it clear of enemy troops until you take it.',
   stand: 'Hold the gold ring. Enemy occupation stops the clock.',
   take: 'Visit each gold ring in any order. Each flag stays up once secured.',
   link: 'Keep soldiers in both rings at the same time.',
@@ -92,6 +95,7 @@ export class FieldOrders {
   marks: OrderMark[] = [];
   parties: Party[] = [];
   readonly crossing?: Crossing;
+  readonly relief?: FieldRelief;
   readonly imperial?: ImperialReserve;
   readonly orders: string[] = [];
   readonly fires: (Point & { radius: number })[] = [];
@@ -133,6 +137,7 @@ export class FieldOrders {
     if (this.step?.action === 'cross') this.crossing = new Crossing(b);
     if (!this.pick(b.c.route?.posting ?? 0)) this.pick(0);
     this.imperial = ImperialReserve.create(b, this);
+    if (script.engagement === 'relief') this.relief = new FieldRelief(b);
   }
   static create(b: Battle) {
     const script = orderBook(b.c);
@@ -150,6 +155,9 @@ export class FieldOrders {
   get complete() {
     return this.index === this.count && !this.failed;
   }
+  get decisive() {
+    return this.active && !!this.script.engagement && this.complete;
+  }
   get post() {
     return this.script.posts?.[this.posting]?.[1];
   }
@@ -164,6 +172,9 @@ export class FieldOrders {
     );
   }
   get detail() {
+    if (this.failed) return 'The objective is lost. Drive off the remaining waves to win.';
+    if (this.script.engagement === 'colours' && this.step?.action === 'escort')
+      return 'Keep a company within 15 m of the bearer. The flag stops if the escort falls behind.';
     if (!this.step) return 'Keep the convoy safe until the field is clear.';
     return (
       describeOrder(this.step) +
@@ -179,7 +190,22 @@ export class FieldOrders {
   }
   get summary() {
     const s = this.step;
+    if (this.failed) return 'Hold the field to win';
     if (!s) return 'Orders fulfilled';
+    if (s.action === 'intercept') {
+      const m = this.marks[0];
+      const gap = Math.round(Math.sqrt(dist2(m, this.marks[1])));
+      return (
+        (m.contested ? 'Contested' : m.guard >= 0 ? 'Stopped' : gap + ' m to exit') +
+        ' · ' +
+        Math.floor(this.time) +
+        ' / ' +
+        s.seconds +
+        ' s'
+      );
+    }
+    if (this.script.engagement === 'colours' && this.parties[0]?.released && this.parties[0].guard < 0)
+      return 'Bearer halted · Escort within 15 m';
     if (this.waiting) return 'Next · ' + s.name;
     if (this.decision) return s.action === 'bell' ? 'Ring the bell' : 'Answer the envoy';
     if (s.action === 'cross') return this.crossing!.status;
@@ -257,6 +283,7 @@ export class FieldOrders {
   begin() {
     if (!this.b.waveSize) return;
     this.enabled = true;
+    this.relief?.begin();
     const posts = this.script.posts;
     if (posts && [49, 84, 143].includes(this.number)) {
       const others = posts.filter((_, i) => i !== this.posting).map(([s]) => this.sites[s]);
@@ -290,7 +317,7 @@ export class FieldOrders {
         s.action === 'cross' ? 11.4 : dutyRadius,
       ),
     );
-    if (s.action === 'escort' && s.to) {
+    if ((s.action === 'escort' || s.action === 'intercept') && s.to) {
       if (s.via) {
         const guard = this.marker(
           'Cover ' + stationNames[s.via].toLowerCase(),
@@ -314,6 +341,7 @@ export class FieldOrders {
     this.started = b.time;
     this.flash = b.time + 4;
     if (this.index > 0) b.message('Headquarters · ' + s.name);
+    if (s.action === 'intercept') this.marks[0].name = 'Lead wagon';
     if (s.action === 'escort') {
       const manifest = s.loads!.slice();
       if (this.number === 34) {
@@ -330,6 +358,12 @@ export class FieldOrders {
           Math.floor(i / s.at.length) * (type === 'train' ? 1.7 : 2.2),
           lane,
         );
+      });
+    } else if (s.action === 'intercept') {
+      this.parties = [0, 4, 8].map((delay) => {
+        const p = new Party('train', this.sites[s.at[0]], [this.sites[s.to!]], delay);
+        p.speed = 1.85;
+        return p;
       });
     } else if (s.action === 'cross') this.parties = this.crossing!.parties;
     if (s.special === 'fire' || s.special === 'debris') {
@@ -353,6 +387,19 @@ export class FieldOrders {
       s.men.some((p) => p.man.role === 'bearer' && p.hp > 0) ||
       !this.hasOfficer
     );
+  }
+  // A dispatch to intercept aims ahead on the same navigable road. When
+  // already escorting the standard, send its guard to the return flag.
+  destination(mark: OrderMark): Point {
+    const p = this.parties[0];
+    if (this.step?.action === 'intercept' && p && mark.guard < 0) {
+      const lead = new Party('train', p, p.stops, 0);
+      lead.speed = p.speed;
+      lead.advance(this.b.roads, 12);
+      return { x: lead.x, z: lead.z };
+    }
+    if (this.script.engagement === 'colours' && p?.released && p.guard >= 0) return p.stops[0];
+    return { x: mark.x, z: mark.z };
   }
   detailFor(preferred: Squad, at: Point) {
     if (this.eligible(preferred)) return preferred;
@@ -486,7 +533,7 @@ export class FieldOrders {
     }
     mark.contested = hostile >= 5;
     const friendly = mark.guard >= 0;
-    if (!this.decision) {
+    if (!this.decision && this.step?.action !== 'intercept') {
       const score = mark.occupation ?? 0;
       if (occupiers >= 5 && !friendly) mark.occupation = Math.min(1, score + dt / 3);
       else if (!mark.contested && friendly) mark.occupation = Math.max(0, score - dt / 1.5);
@@ -504,6 +551,31 @@ export class FieldOrders {
       }
     }
     return friendly && !mark.contested && !mark.enemyHeld;
+  }
+  private intercept(dt: number) {
+    const marker = this.marks[0],
+      lead = this.parties[0];
+    const secured = this.inspect(marker, false, dt);
+    const blocking = marker.guard >= 0;
+    for (const cart of this.parties) {
+      cart.waiting = this.elapsed < cart.delay;
+      cart.released = !cart.waiting;
+      if (cart.released) cart.advance(this.b.roads, blocking ? 0 : dt);
+    }
+    marker.x = lead.x;
+    marker.z = lead.z;
+    this.time = secured ? this.time + dt : Math.max(0, this.time - dt);
+    marker.progress = this.time / this.step!.seconds;
+    if (lead.done) {
+      this.failed = 'The column escaped';
+      this.parties = [];
+      this.marks = [];
+      this.b.message('Column escaped · Hold the field to win', true);
+    } else if (marker.progress >= 1) {
+      // Start the return journey where the interception happened.
+      this.sites[this.step!.at[0]] = { x: lead.x, z: lead.z };
+      this.finishStep();
+    }
   }
   private moveParties(dt: number) {
     const b = this.b;
@@ -524,12 +596,16 @@ export class FieldOrders {
       p.waiting = !p.released || p.delay > this.until;
       if (p.waiting) continue;
       const n = this.threat(p, 4.2);
-      const support = n > 0 ? this.guard(p, 13) : -1;
+      const bearer = this.script.engagement === 'colours';
+      const support = bearer ? this.guard(p, 15) : n > 0 ? this.guard(p, 13) : -1;
       p.distress = n > 0;
       p.guard = support;
       if (n) p.hit(dt * Math.min(19, n * 2) * (support >= 0 ? 0.28 : 1));
       if (b.ice?.open(p.x, p.z)) p.hit(65);
-      p.advance(b.roads, p.strength > 0 ? dt * (n > 2 && support < 0 ? 0.48 : 1) : 0);
+      p.advance(
+        b.roads,
+        p.strength > 0 && (!bearer || support >= 0) ? dt * (n > 2 && support < 0 ? 0.48 : 1) : 0,
+      );
     }
     for (const m of this.marks) {
       if (m.goal) continue;
@@ -563,7 +639,10 @@ export class FieldOrders {
       this.parties.some((p) => !p.done && ['drummer', 'register', 'relic', 'flag'].includes(p.cargo))
     ) {
       this.failed = 'The escort was lost';
-    } else this.finishStep();
+    } else {
+      if (this.script.engagement === 'colours') b.duty?.returnStandard(safe[0], this.number);
+      this.finishStep();
+    }
   }
   private hold(dt: number) {
     const s = this.step!,
@@ -621,11 +700,18 @@ export class FieldOrders {
     if (s.action === 'supply') this.b.resolve = Math.min(100, this.b.resolve + 4);
     this.pension += s.action === 'escort' ? 5 : 3;
     this.index++;
-    if (this.complete) this.b.message('Orders fulfilled · Keep the convoy safe', true);
+    if (this.complete)
+      this.b.message(
+        this.decisive ? 'Objective secured · Victory' : 'Orders fulfilled · Keep the convoy safe',
+        true,
+      );
     this.prepare(true);
   }
   update(dt: number) {
-    if (this.enabled) this.imperial?.update();
+    if (this.enabled) {
+      this.imperial?.update();
+      this.relief?.update();
+    }
     if (!this.enabled || !this.step || this.failed || this.waiting) return;
     if (!this.live) this.activate();
     this.elapsed += dt;
@@ -669,7 +755,8 @@ export class FieldOrders {
         if (!c.kept) this.failed = 'Crossing failed · Needed ' + shortfall(c.rescued, c.carts);
         else this.finishStep();
       }
-    } else if (s.action === 'escort') this.moveParties(dt);
+    } else if (s.action === 'intercept') this.intercept(dt);
+    else if (s.action === 'escort') this.moveParties(dt);
     else this.hold(dt);
   }
   clearField(dt: number) {
@@ -699,6 +786,7 @@ export class FieldOrders {
       carts: this.crossing?.carts ?? this.carts,
       pact: this.pact,
       withdrawal: this.withdrawal || undefined,
+      decisive: this.decisive || undefined,
       note: this.failed || this.orders.at(-1) || this.objective,
     };
   }

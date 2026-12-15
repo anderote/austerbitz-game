@@ -1,3 +1,4 @@
+import { stageWave } from './opening-lines';
 import { rallyPlaces } from './rally';
 import { edgeOf, firingRanks, threatenedEdges } from './firing-ranks';
 import { Horde, type Call } from './horde';
@@ -745,7 +746,7 @@ export class Battle {
   readonly plan: ReturnType<typeof battlePlan>;
   readonly party?: FieldParty;
   onField(i: number) {
-    return !this.party || this.party.ids.includes(i);
+    return (!this.party || this.party.ids.includes(i)) && !this.orders?.relief?.waiting(i);
   }
   readonly map: number;
   readonly rng: ReturnType<typeof randomStream>;
@@ -1144,6 +1145,7 @@ export class Battle {
     this.column = openReturn(this.c, this.issue.ration);
     if (this.issue.morale)
       for (const s of this.squads) s.morale = clamp(s.morale + this.issue.morale, 0, 100);
+    this.orders?.relief?.plan();
     this.state = 'fight';
     this.sendWave();
     this.orders?.begin();
@@ -1963,6 +1965,7 @@ export class Battle {
     if (this.waveSize) {
       this.command?.muster(this.spawns);
       this.blight?.muster(this.spawns);
+      if (this.orders) stageWave(this.orders, this.spawns);
     }
     this.spawns.sort((a, b) => a.time - b.time);
     this.effects.push({ kind: 'rush', x: (front - 1) * 23, z: -41 });
@@ -4504,6 +4507,12 @@ export class Battle {
         continue;
       }
       this.unsteady = 0;
+      // A successful operation can end with enemy troops still in the field.
+      // Leave their casualties, colours and spoils unclaimed.
+      if (this.orders?.decisive) {
+        this.finish(true);
+        break;
+      }
       if (this.wonField()) {
         if (!this.cleanupTime && (this.mobs.length || this.collecting))
           this.message('Field secured · End battle or continue', true);

@@ -33,6 +33,10 @@ try {
         !document.querySelector('.brief').textContent.includes(f.name)
       )
         throw Error(f.name);
+      if (f.engagement && !find('.brief').textContent.includes(f.engagement[0]))
+        throw Error('Missing engagement at ' + f.name);
+      if (f.practice && !find('.brief a[href$="#battle-' + f.practice + '"]'))
+        throw Error('Missing practice link for ' + f.name);
       const namesShown = Array.from(document.querySelectorAll('.stages summary b'), (n) => n.textContent);
       if (namesShown.join('/') !== f.orders.map((o) => o.name).join('/')) throw Error('Orders ' + f.id);
       if (!find('.summary').textContent.includes(byKey(f.chapter).law.name)) throw Error('Charter ' + f.id);

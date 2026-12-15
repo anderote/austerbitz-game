@@ -1,8 +1,12 @@
+import { practiceFields } from './engagements';
+import { continental } from './itinerary';
+import { deployLine } from './deployment';
+import { fieldIndex } from './world';
 import iceRoad from './scenarios/berezina.json?raw';
 import field from './scenarios/borodino.json?raw';
 import brabant from './scenarios/waterloo.json?raw';
 import type { Campaign } from './regiment';
-import { validate } from './regiment';
+import { newExpedition, oldForts, validate } from './regiment';
 import crossing from './scenarios/last-crossing.json?raw';
 
 // Parse only on entry. Every attempt owns a fresh roster, including its service history.
@@ -38,5 +42,17 @@ export function waterloo(): Campaign {
     c.status !== 'camp'
   )
     throw new Error('Invalid Waterloo deployment');
+  return c;
+}
+
+// Reuse the real campaign field, force limits and orders in an isolated drill.
+export function practiceField(hash: string) {
+  const choice = practiceFields.find(([slug]) => hash === '#battle-' + slug);
+  if (!choice) return;
+  const field = continental.fields.find((f) => f.name === choice[1])!;
+  const c = newExpedition(1812 + field.mapId, 'regular', true, 'europe');
+  c.night = field.id + 1;
+  c.works = oldForts(fieldIndex(c));
+  deployLine(c);
   return c;
 }

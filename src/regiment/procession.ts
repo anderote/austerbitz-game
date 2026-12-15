@@ -84,6 +84,9 @@ export class Footpath implements Point {
       }
     }
   }
+  get remainingPath() {
+    return this.blocked || this.done ? [] : this.path.slice(this.index);
+  }
   // Walk the recent polyline backwards once per file, never a new path per soldier.
   behind(back: number, at: { x: number; z: number; angle: number }) {
     let x = this.x,

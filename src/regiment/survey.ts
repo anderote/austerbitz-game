@@ -76,7 +76,7 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
       detail: first.name,
     });
   }
-  if (first.action === 'escort') {
+  if (first.action === 'escort' || first.action === 'intercept') {
     if (first.via)
       posts.push({
         ...site[first.via],

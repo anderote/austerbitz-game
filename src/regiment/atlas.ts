@@ -21,7 +21,7 @@ import {
   type Trial,
 } from './road';
 import { el, type Session } from './state';
-import { historicalOrders } from './orders-book';
+import { ordersBrief } from './orders-book';
 import { russianStart } from './career';
 import { levels, battlePlan } from './world';
 import './atlas.css';
@@ -139,7 +139,7 @@ export function showAtlas(g: Session) {
           <div class="chart-summary"><span>${recorded || (indexDay < 6 ? 'Advance' : 'Retreat')}</span><span>${degrees[indexDay]} °C</span></div>
           <div class="closed-column"><b>No reinforcements.</b> The army must reach the Berezina with the men who crossed into Russia. Heal the wounded and prepare for winter.</div>
           ${current === 1 && c.roster.length < 2150 ? '<p class="caption">Saved detachment · Start fresh for a full army of 2,150.</p>' + button('new', 'reset', 'New march') : ''}
-          <p>${stage.text}</p><p><b>${historicalOrders[russianStart + day - 1].path.map((p) => p.name).join(' → ')}</b></p>
+          <p>${stage.text}</p><p><b>${ordersBrief(russianStart + day - 1)}</b></p>
           <div class="weather-line"><b>${icon(opposition === 'Russians' ? 'people' : 'skull')}${foes.toLocaleString()} ${opposition}</b><b>${stage.columns.length} waves</b><b>${trial === 'blackout' ? 'Freezing fog' : stage.weather}</b></div>
           <div class="chart-subtitle">Difficulty</div>
           <div class="level-switch">${levelsPanel}</div>

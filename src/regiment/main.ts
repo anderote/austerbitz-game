@@ -64,7 +64,7 @@ import './hud.css';
 import { Table } from './view';
 import { Battle, FireMode, fireModes } from './battle';
 import { Session, el, Panel, Tool } from './state';
-import { berezina, borodino, lastCrossing, waterloo } from './scenarios';
+import { berezina, borodino, lastCrossing, waterloo, practiceField } from './scenarios';
 import {
   Arm,
   Priority,
@@ -137,7 +137,7 @@ function main() {
           ? borodino()
           : hash === '#berezina'
             ? berezina()
-            : undefined;
+            : practiceField(hash);
   const isMarch = (hash: string) => !['#classic', '#camp'].includes(hash);
   const country = location.hash === '#waterloo' ? 'belgium' : countryRoute(location.hash);
   const g = new Session(
@@ -283,7 +283,8 @@ function main() {
     open(null);
   };
   const select = (ids: number[], add = false) => {
-    if (g.b.party && (!g.panel || g.fighting)) ids = ids.filter((i) => g.b.onField(i));
+    if ((g.b.party || g.b.orders?.relief) && (!g.panel || g.fighting))
+      ids = ids.filter((i) => g.b.onField(i));
     if (!ids.length && add) return;
     g.post = undefined;
     dismissTraining(g);
@@ -329,6 +330,7 @@ function main() {
     hintTime = 0;
     g.fitSelection();
     if (!g.b.begin()) return g.toast('Review your field party and supplies');
+    if (g.b.orders?.relief) g.fitSelection();
     render();
   }
   function reset(modeChange = false, between = false) {
@@ -399,6 +401,7 @@ function main() {
       countryRoute(hash) ||
       hash.startsWith('#chapters') ||
       hash === '#title' ||
+      hash === '#battles' ||
       custom ||
       hash === '#editor' ||
       hash === '#custom' ||
@@ -1120,7 +1123,7 @@ function main() {
             g.pointTo(day);
             open('road');
           }
-        } else if (g.practice) location.hash = original();
+        } else if (g.practice) location.hash = location.hash.startsWith('#battle-') ? '#battles' : original();
         return;
       case 'export': {
         const link = document.createElement('a');
@@ -1417,6 +1420,12 @@ function main() {
         }
         break;
       }
+      case 'relief-order':
+        if (!b.orders?.relief?.choose(n, g.id))
+          return g.toast('Select a deployed infantry or cavalry company outside the works');
+        g.save();
+        sound.bell();
+        break;
       case 'posting':
         if (!b.orders?.pick(n) || !c.route) return;
         c.route.posting = n;
@@ -1461,7 +1470,13 @@ function main() {
             s.routing ||
             !b.move(
               id,
-              order(target, { ...s.order, files, station: false }, undefined, s.men.length, b.map),
+              order(
+                o.destination(target),
+                { ...s.order, files, station: false },
+                undefined,
+                s.men.length,
+                b.map,
+              ),
               shift,
             )
           ) {
@@ -2440,7 +2455,13 @@ function main() {
 }
 void loadLetters().then(() => {
   try {
-    if (!location.hash || location.hash === '#title' || location.hash.startsWith('#chapters')) openTitle();
+    if (
+      !location.hash ||
+      location.hash === '#title' ||
+      location.hash === '#battles' ||
+      location.hash.startsWith('#chapters')
+    )
+      openTitle();
     else if (location.hash === '#editor') openWorkshop();
     else if (location.hash === '#drill') openDrill();
     else if (location.hash.startsWith('#orchard')) openOrchard();
