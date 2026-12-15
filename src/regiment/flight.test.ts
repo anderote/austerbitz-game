@@ -154,7 +154,7 @@ describe('Individual firing', () => {
     const large = creature(51, 0.23, -1.5);
     large.kind = 'marshal';
     const shot = launch(0, p, close, 1, 1, () => 0.5);
-    expect(advance(shot, 1, 0, [close, large])).toBe(large);
+    expect(advance(shot, 1, 0, [large, close])).toBe(close);
     const behind = creature(52, -18, -17);
     Object.assign(p, { x: -18.23, z: 4 });
     const ridge = launch(0, p, behind, 1, 1, () => 0.5);

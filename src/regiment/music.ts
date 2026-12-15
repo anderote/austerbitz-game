@@ -221,6 +221,15 @@ export class Music {
       this.release();
     }
   }
+  step(delta: number, opening: number) {
+    const repeat = this.prefs.piece >= 0;
+    const current = this.index >= 0 ? this.index : repeat ? this.prefs.piece : opening;
+    const index = (current + delta + pieces.length) % pieces.length;
+    if (repeat) this.prefs.piece = index;
+    this.choice = this.prefs.piece;
+    this.opening = opening;
+    void this.cue(index);
+  }
   update(opening: number, paused: boolean, external = false) {
     const p = this.prefs;
     const song = p.sound && p.music && !external ? p.piece : -2;

@@ -79,11 +79,12 @@ export const hireTypes = Object.keys(contracts) as Contract[];
 export const mounted = (k: Arm) => k === 'cuirassier' || k === 'hussar';
 export const battery = (k: Arm) => k === 'six' || k === 'twelve' || k === 'twentyFour' || k === 'gatling';
 export const corps = (k: Arm) => (battery(k) ? 'Artillery' : mounted(k) ? 'Cavalry' : 'Infantry');
+export const enemyHorsePace = 4.8;
 export const paceOf = (k: Arm) =>
   k === 'hussar'
-    ? 13.8
+    ? 12.1
     : k === 'cuirassier'
-      ? 11.4
+      ? 10
       : k === 'light'
         ? 5.9
         : k === 'six'

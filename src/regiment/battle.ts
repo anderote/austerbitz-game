@@ -84,6 +84,7 @@ import {
   battery,
   corps,
   mounted,
+  enemyHorsePace,
   draftSize,
   initialSize,
   capacity,
@@ -189,10 +190,10 @@ const iceRim = 0.19;
 export const strains = {
   lost: { name: 'The lost', speed: 2.05, hp: 1.04, power: 1, weight: 1, scale: 1 },
   runner: { name: 'Hounds', speed: 4, hp: 0.82, power: 0.8, weight: 1, scale: 0.91 },
-  hollow: { name: 'Hollow Guard', speed: 3.52, hp: 3.85, power: 2.6, weight: 2, scale: 1.06 },
-  brute: { name: 'Colossi', speed: 1.53, hp: 6.9, power: 2.45, weight: 5, scale: 1.6 },
-  marshal: { name: 'The Marshal', speed: 1.68, hp: 95, power: 3.5, weight: 20, scale: 2.25 },
-  captain: { name: 'Hollow officers', speed: 1.92, hp: 4.6, power: 1.55, weight: 3, scale: 1.13 },
+  hollow: { name: 'Hollow Guard', speed: 3.52, hp: 3.85, power: 2.6, weight: 2, scale: 1 },
+  brute: { name: 'Gravediggers', speed: 1.53, hp: 6.9, power: 2.45, weight: 5, scale: 1 },
+  marshal: { name: 'The Marshal', speed: 1.68, hp: 95, power: 3.5, weight: 20, scale: 1 },
+  captain: { name: 'Hollow officers', speed: 1.92, hp: 4.6, power: 1.55, weight: 3, scale: 1 },
 };
 export type Strain = keyof typeof strains;
 export const bountyMarks = { lost: 1, runner: 2, hollow: 3, brute: 5, captain: 10, marshal: 50 };
@@ -1969,7 +1970,7 @@ export class Battle {
     if (a.troop?.role === 'crew') hp = 6.75;
     if (a.troop) hp *= 1 + this.enemyDrill * 0.6;
     const speed = a.troop
-      ? (a.troop.unit.cavalry ? 5.45 : 2.92) * (c.blessing ? 0.86 : 1)
+      ? (a.troop.unit.cavalry ? enemyHorsePace : 2.92) * (c.blessing ? 0.86 : 1)
       : (a.guard ? strains.hollow.speed : st.speed) *
         (1.01 + rng() * 0.22) *
         (c.blessing ? 0.86 : 1) *
@@ -3266,7 +3267,7 @@ export class Battle {
       const cavalry = z.troop?.role === 'horse' || z.echo?.role === 'horse';
       if (!aiming && !z.troop?.target) z.face = turnToward(oldFace, z.face, (cavalry ? 5.2 : 9) * dt);
       const travel = Math.hypot(z.x - prevX, z.z - prevZ);
-      z.step += travel * (cavalry ? (travel > 5 * dt ? 1.39 : 2.48) : z.troop ? 3.72 : 2.9);
+      z.step += travel * (cavalry ? (travel > 4.4 * dt ? 1.39 : 2.48) : z.troop ? 3.72 : 2.9);
       if (z.z >= convoyLine(this.map)) {
         this.escaped++;
         const convoyLost = this.resolve > 0 && this.resolve <= st.weight * 3;

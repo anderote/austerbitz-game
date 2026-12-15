@@ -1,3 +1,4 @@
+import { displayField } from './orchard/field';
 import { describe, expect, it } from 'vitest';
 import { Battle, STEP, batteryBonus, corpseLimit, smallArmsExposure, type Corpse } from './battle';
 import { Cover } from './cover';
@@ -349,6 +350,33 @@ function body(x = 0, z = 0): Corpse {
   return { x, z: z + 0.84, time: 0, id: 2, angle: 0, ci: -1, kind: 'lost' };
 }
 describe('Banks of fallen dead', () => {
+  it('keeps the base of a tall heap visible after archiving it', () => {
+    const b = new Battle(newMarch(14));
+    const layers: number[] = [];
+    for (let i = 0; i < 32; i++) {
+      const m = body(0, -7);
+      m.time = -4;
+      b.surface.deposit(m, 1);
+      if (i < 16) b.surface.archive(m);
+      else b.corpses.push(m);
+    }
+    expect(b.surface.pile(0, -7)).toBeGreaterThan(2);
+    displayField(
+      {
+        detail: 'near',
+        begin() {},
+        flush() {},
+        inside: () => true,
+        put(_, _x, y, _z, _angle, _frame, _size, fall) {
+          if (fall && fall < -1) layers.push(y);
+        },
+      },
+      b,
+      true,
+    );
+    expect(layers).toHaveLength(32);
+    expect(Math.min(...layers)).toBeCloseTo(ground(0, -7, b.map), 1);
+  });
   it('blocks sight and shots below the surface, and slows uphill movement', () => {
     const surface = new Surface(3);
     const cover = new Cover(3, [], new Map(), surface);

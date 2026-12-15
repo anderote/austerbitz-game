@@ -353,21 +353,36 @@ export class Effects {
         splatter = this.gore && !broken;
       const crush = e.kind === 'crush';
       const angle = e.angle ?? r() * Math.PI * 2;
-      for (let i = 0; i < (broken ? 19 : crush ? 13 : splatter ? 5 : 2); i++) {
-        const spread = angle + (r() - 0.5) * (broken ? 6.28 : i === 0 ? 0.35 : 2.72);
-        const run = (0.3 + r() * 0.83) * (crush ? 7 : 3.84);
+      const fall = e.kind === 'fall';
+      const count = broken
+        ? 19
+        : !splatter
+          ? 2
+          : crush
+            ? 10 + Math.floor(4 * r())
+            : fall
+              ? 5
+              : 3 + Math.floor(3 * r());
+      const fan = !splatter ? 2.72 : crush ? 2.8 + 2 * r() : fall ? 1.2 + 2.7 * r() : 0.48 + 1.07 * r();
+      const launch = !splatter ? 1.27 : crush ? 0.65 + 0.6 * r() : fall ? 0.7 + 0.53 * r() : 1.1 + 0.39 * r();
+      for (let i = 0; i < count; i++) {
+        const spread = angle + (r() - 0.5) * (broken ? 6.28 : i === 0 ? 0.35 : fan);
+        const run = (0.3 + r() * 0.83) * (crush ? 7 : fall ? 2.7 : 3.84);
+        const fine = splatter && i > 0 && r() < 0.45;
         this.particles.push({
           type: broken ? 'debris' : splatter ? 'blood' : 'dirt',
           x: e.x,
           z: e.z,
-          y: y + (broken ? 0.69 : 1.27),
+          y: y + (broken ? 0.69 : launch),
           dx: Math.sin(spread) * run,
           dz: -Math.cos(spread) * run,
-          dy: r() * (crush ? 5.26 : 3.43) - 0.6,
+          dy: r() * (crush ? 5.26 : fine ? 3.86 : 2.97) - 0.6,
           start: t,
           life: broken || !splatter ? 0.39 + r() * 0.43 : 0.77 + r() * 0.47,
-          size: 0.063 + r() * (broken ? 0.34 : crush ? 0.21 : 0.118),
-          color: !splatter ? 0x92644b : i % 3 === 0 ? 0xa21b27 : i % 3 === 1 ? 0x75101c : 0x4e1521,
+          size: fine
+            ? 0.044 + 0.049 * r()
+            : 0.078 + r() * (broken ? 0.34 : crush ? 0.19 : fall ? 0.125 : 0.09),
+          color: !splatter ? 0x92644b : fine ? 0xad2130 : r() < 0.5 ? 0x75101c : 0x4e1521,
         });
       }
     }
@@ -562,7 +577,7 @@ export class Effects {
         }
         case 'blood': {
           if (y - a * a * 7.9 > b.surface.level(x, z) + 0.035) {
-            const prev = Math.max(0, a - 0.079);
+            const prev = Math.max(0, a - Math.min(0.104, 0.028 + p.size * 0.34));
             this.dust.streak(
               x,
               y - a * a * 7.9,

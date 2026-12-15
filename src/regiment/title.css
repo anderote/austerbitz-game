@@ -430,3 +430,13 @@ body.at-title {
     font-size: 17px;
   }
 }
+@media (max-width: 405px) {
+  #front #reel #change-view {
+    min-width: 0;
+    max-width: calc(100vw - 164px);
+  }
+  #front #reel #change-view span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

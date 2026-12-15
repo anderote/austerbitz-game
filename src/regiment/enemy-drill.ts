@@ -4,7 +4,7 @@ import type { Detachment, Trooper } from './columns';
 import type { FieldCommand } from './field-command';
 import type { OrderMark } from './field-orders';
 import type { Party } from './procession';
-import { battery } from './units';
+import { battery, enemyHorsePace } from './units';
 import { arena, bankWidth, bridgeWidth, brook, clamp, crossing, dist2, river, type Point } from './world';
 
 // All movement remains in Battle. The guide is a moving place on the ground,
@@ -548,7 +548,7 @@ export class EnemyArmy {
         : at.z + f.halfDepth < -56
           ? 5.6 + Math.min(1, (-at.z - 56) / 24) * 1.8
           : fast
-            ? 5.45
+            ? enemyHorsePace
             : 2.92;
     // Waypoints come from the physical centre. Never let the guide outrun
     // stragglers indefinitely, even in mud, fog or a bottleneck.

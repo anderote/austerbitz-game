@@ -939,6 +939,11 @@ function main() {
         g.savePreferences();
         break;
       }
+      case 'music-step':
+        if (g.panel !== 'settings' || ![-1, 0, 1].includes(n) || useRecordings(g.prefs)) return;
+        sound.stepMusic(n);
+        g.savePreferences();
+        break;
       case 'piece':
         if (!Number.isInteger(n) || n < -1 || n >= pieces.length) return;
         g.prefs.localPlaylist = false;

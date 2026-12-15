@@ -94,7 +94,17 @@ export class Aftermath {
     this.flecks.reset();
   }
   splash(b: Battle, x: number, z: number, size: number, heading: number) {
-    this.flecks.stamp(b, x, z, size * 1.26, size * 2.12, heading, b.time, 0.27);
+    const shape = Math.abs((x * 3.67 + z * 1.97) % 1);
+    this.flecks.stamp(
+      b,
+      x,
+      z,
+      size * (1.45 - 0.62 * shape),
+      size * (1.28 + 1.87 * shape),
+      heading,
+      b.time,
+      0.12 + 0.27 * shape,
+    );
   }
   update(b: Battle, gore: boolean) {
     this.begin(b);
@@ -112,7 +122,17 @@ export class Aftermath {
       const size =
         scale *
         (m.mounted ? 1.58 : m.impact !== undefined ? 1.35 : m.transient ? 0.72 : 0.97 + 0.29 * variation);
-      this.pools.stamp(b, x, z, size, size * (1.24 + 0.35 * variation), angle, at, 2.5 + variation * 3.25);
+      const shape = Math.abs((m.id * 0.618034) % 1);
+      this.pools.stamp(
+        b,
+        x,
+        z,
+        size * (1.12 - 0.29 * shape),
+        size * (1.06 + 0.73 * shape),
+        angle,
+        at,
+        1.95 + variation * 3.88,
+      );
     }
     this.pools.flush(b, gore);
     this.flecks.flush(b, gore);

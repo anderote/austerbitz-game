@@ -145,7 +145,7 @@ export const perks = {
   hunters: {
     name: 'Hunters',
     icon: 'skull',
-    text: `+${benefit.hunters}% damage against the Hollow Guard, Colossi, captains and the Marshal.`,
+    text: `+${benefit.hunters}% damage against the Hollow Guard, Gravediggers, captains and the Marshal.`,
     need: ['volley'],
   },
   veterans: {

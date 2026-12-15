@@ -135,6 +135,17 @@ export class Sound {
     for (const [i, n] of (win ? [196, 247, 294, 392] : [147, 138.59, 110, 73.42]).entries())
       this.voice(n, 0.16, 2.4, i * 0.31, 0.15, 'triangle');
   }
+  private opening = 0;
+  stepMusic(delta: number) {
+    this.prefs.music = this.prefs.sound = true;
+    if (!this.prefs.musicLevel) this.prefs.musicLevel = 65;
+    this.wake();
+    this.mute();
+    if (library && useRecordings(this.prefs) && this.records && !this.records.failed) {
+      const n = this.records.index >= library.sequence ? library.tracks.length : library.sequence;
+      this.records.select((this.records.index + delta + n) % n);
+    } else this.orchestra?.step(delta, this.opening);
+  }
   get currentTrack() {
     if (!this.prefs.sound || !this.prefs.music) return;
     if (useRecordings(this.prefs) && this.records?.title && !this.records.failed) return this.records.title;
@@ -146,6 +157,7 @@ export class Sound {
     return this.currentTrack ?? (this.orchestra?.failed ? 'Playback unavailable' : 'Ready');
   }
   score(opening: number, paused: boolean) {
+    this.opening = opening;
     this.paused = paused;
     this.orchestra?.update(opening, paused, this.records?.update(paused) ?? false);
   }

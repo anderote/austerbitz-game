@@ -55,14 +55,18 @@ export function marks(light: Light, capacity: number, blood: boolean) {
       vec3 color;
       #ifdef BLOOD
         p.y+=.11;
-        float radius=length(p*vec2(1.1+.26*seed,.86));
-        float outline=.31+n*.242;
+        float side=seed<.5?-1.:1.;
+        float lobe=fract(seed*13.7);
+        float radius=length(p*vec2(1.06+.29*seed,.83));
+        vec2 satellite=p-vec2(side*(.18+.21*lobe),-.16-.23*ageing.y);
+        radius=min(radius,length(satellite*vec2(1.42,1.13))+.17+.19*(1.-lobe));
+        float outline=.29+n*(.19+.123*lobe);
         float vein=abs(p.x+.078*sin(7.*p.y+seed*51.)) + abs(p.y+.51)*.13;
         float rim=min(radius-outline, max(vein-.081-.047*n,-p.y-.34-.71*ageing.y));
         float trail=-p.y;
         float splash=abs(p.x+.125*sin(8.*trail+seed*33.));
         float chance=1.-smoothstep(.01,.69,rim);
-        if(rim>0.&&grain>.098*chance&&!(trail>0.&&splash<.35*trail+.093&&grain<.26*(1.-trail*.74))) discard;
+        if(rim>0.&&grain>.098*chance&&!(trail>0.&&splash<(.14+.39*lobe)*trail+.093&&grain<.26*(1.-trail*.74))) discard;
         color=mix(vec3(.285,.056,.089),vec3(.535,.078,.102),smoothstep(-.22,.09,rim));
         color+=vec3(.123,.022,.01)*(n-.4);
         color+=vec3(.081,.006,.004)*(1.-ageing.x);

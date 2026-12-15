@@ -181,17 +181,8 @@ export function advance<T extends Mob | Man>(
       Math.abs(mz) > Math.abs(dz) + 1.65
     )
       continue;
-    const r = !('kind' in m)
-      ? 0.54
-      : m.kind === 'marshal'
-        ? 1.47
-        : m.kind === 'brute'
-          ? 1.07
-          : m.kind === 'runner'
-            ? 0.49
-            : 0.58;
-    // Find the first point inside the creature, including a large creature
-    // whose front edge lies nearer than a smaller creature's centre.
+    const r = !('kind' in m) ? 0.54 : m.kind === 'runner' ? 0.49 : 0.58;
+    // Use the same human-sized bounds for officers and ordinary walkers.
     let entry = 0,
       exit = 1;
     if (length2 > 1e-8) {

@@ -95,7 +95,9 @@ export function openTitle(portal = false) {
    <div id="reel">
      <span id="front-track" role="status"></span>
      ${key('show-menu', 'menu', 'Show main menu · Esc', 'Menu')}
+     ${key('previous-score', 'back', 'Previous track')}
      ${key('turn-score', 'horn', 'Play music')}
+     ${key('next-score', 'next', 'Next track')}
      ${key('motion', 'pause', 'Pause animation')}
      <button id="change-view" type="button" title="Next scene">${icon('camera')}<span></span><b>›</b></button>
    </div>
@@ -158,6 +160,14 @@ export function openTitle(portal = false) {
     button.setAttribute('aria-label', name);
     if (active !== undefined) button.setAttribute('aria-pressed', String(active));
   };
+  for (const [id, delta] of [
+    ['previous-score', -1],
+    ['next-score', 1],
+  ] as const) {
+    el(id).onclick = () => {
+      music.stepMusic(delta);
+    };
+  }
   el('turn-score').onclick = () => {
     prefs.music = !prefs.music;
     music.wake();

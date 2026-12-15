@@ -70,7 +70,7 @@ export const infantryman = (f: Figure) =>
   !attendant(f) &&
   !gun(f) &&
   f !== 'old';
-export const stature = (f: Figure) => (f === 'brute' ? 1.321 : f === 'runner' ? 0.962 : 1);
+export const stature = (f: Figure) => (f === 'runner' ? 0.962 : 1);
 export const risen = (f: Figure) =>
   f === 'villager' || f === 'miller' || f === 'widow' || f === 'brute' || f === 'runner' || dressedDead(f);
 export const HEIGHT = 1.74;
@@ -148,7 +148,12 @@ function face(s: Carve, f: Figure) {
     if (old || f === 'miller') s.box(j * 0.035, 0.073, -0.135, 0.078, 0.022, 0.021, hair, -j * 0.15);
   }
   if (dead && !dressedDead(f)) {
-    if (widow) {
+    if (f === 'brute') {
+      s.oval(0, 0.18, 0.042, 0.147, 0.132, 0.165, 0x41443c);
+      s.box(0, 0.102, 0.115, 0.29, 0.245, 0.118, 0x353932);
+      s.box(0, 0.213, -0.091, 0.267, 0.058, 0.134, 0x535442);
+      for (const side of sides) s.box(side * 0.13, 0.101, -0.025, 0.048, 0.222, 0.144, 0x43473a);
+    } else if (widow) {
       s.oval(0, 0.171, 0.047, 0.135, 0.128, 0.149, 0xdac9a3);
       s.box(0, 0.166, -0.033, 0.25, 0.062, 0.23, 0xf2dfbc, 0, 0.23);
       for (const j of sides) s.beam(j * 0.114, 0.175, -0.023, j * 0.084, 0.017, 0.07, 0.053, 0xd3bc9a);
@@ -300,7 +305,7 @@ function coat(s: Carve, f: Figure, equipped = true) {
         : f === 'runner'
           ? 0x8c7049
           : f === 'brute'
-            ? 0xad886c
+            ? 0x525543
             : 0xc1ac8c;
   s.profile(
     dead && !dressedDead(f) ? shirt : blue,
@@ -349,10 +354,10 @@ function coat(s: Carve, f: Figure, equipped = true) {
   }
   if (dead && !dressedDead(f)) {
     if (f === 'brute') {
-      s.profile(0x674030, [
-        [0.984, 0.218, 0.164],
-        [1.169, 0.238, 0.177],
-        [1.351, 0.287, 0.174],
+      s.profile(0x474739, [
+        [0.984, 0.192, 0.164],
+        [1.169, 0.201, 0.163],
+        [1.351, 0.24, 0.163],
         [1.436, 0.211, 0.101],
       ]);
       for (const j of sides) s.beam(0.156 * j, 1.443, -0.074, 0.103 * j, 1.048, -0.17, 0.074, 0x493325);
@@ -534,7 +539,7 @@ function limbs(s: Carve, f: Figure) {
       ],
       7,
     );
-    if (f === 'brute') s.oval(0, 0.29, 0, 0.149, 0.537, 0.153, 0x98705a);
+    if (f === 'brute') s.box(0, 0.73, 0, 0.143, 0.19, 0.15, 0x625e45);
     s.tag = Joint.LeftCuff + j;
     s.profile(
       dead ? 0x9d8062 : navy,

@@ -43,7 +43,7 @@ export const rivals = [
   ['runner', 'Runner'],
   ['fallen', 'Fallen soldier'],
   ['armoured', 'Armoured dead'],
-  ['brute', 'Plague brute'],
+  ['brute', 'Gravedigger'],
   ['revenant', 'Dead rider'],
 ] as const;
 export const figures = [...companies, ...rivals] as const;

@@ -25,7 +25,16 @@ export function reducedFigure(f: Figure, detail: Detail) {
     blue = 0x162b5a;
   const face = dead ? 0xb49878 : 0xe2a06d;
   const ragged = dead && !dressedDead(f);
-  const coat = ragged ? (f === 'widow' ? 0xb39579 : f === 'miller' ? 0x71645a : 0xc1ac8c) : blue;
+  const coat =
+    f === 'brute'
+      ? 0x474739
+      : ragged
+        ? f === 'widow'
+          ? 0xb39579
+          : f === 'miller'
+            ? 0x71645a
+            : 0xc1ac8c
+        : blue;
   const trim = f === 'light' ? 0x62a13a : scarlet;
   const breeches = dead ? 0x513f35 : 0xe9dfca;
   s.tag = Joint.Coat;
@@ -67,7 +76,10 @@ export function reducedFigure(f: Figure, detail: Detail) {
       ],
       7,
     );
-  if (ragged) {
+  if (f === 'brute') {
+    s.box(0, 0.203, 0.01, 0.291, 0.188, 0.303, 0x43473a);
+    s.box(0, 0.107, 0.102, 0.28, 0.194, 0.133, 0x353932);
+  } else if (ragged) {
     s.box(0, 0.198, 0.058, 0.234, 0.139, 0.211, f === 'widow' ? ivory : 0x402820);
   } else {
     if (small) s.box(0, 0.279, -0.009, 0.292, f === 'guard' ? 0.463 : 0.283, 0.307, ink);

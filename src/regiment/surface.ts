@@ -151,7 +151,11 @@ export class Surface {
     const near = this.level(body.x, body.z);
     // Freeze the supporting surface before adding this body to the grid.
     body.slope = clamp((near - far) / (1.68 * size), -0.42, 0.42);
-    body.lift = Math.max(h, (near + far) * 0.5 - centre - 0.11);
+    // The walkable mound spreads wider than the visible bodies. Settle
+    // into the crest and limit overhang at the low end of the final pose.
+    const endRise = Math.abs(body.slope) * 0.84 * size;
+    const support = Math.min(near, far) + endRise - centre;
+    body.lift = Math.max(0, Math.min(h * 0.94, support + 0.12 * size));
     if (body.fallLift > this.pile(body.x, body.z) + 0.65) {
       // A raised post supports its own casualties above the ground.
       body.lift = body.fallLift + floor - centre;

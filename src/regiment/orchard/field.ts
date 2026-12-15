@@ -266,6 +266,7 @@ export function companyPiece(
     );
   }
 }
+const marshalDress: Uniform = { coat: 0x591f35, trim: 0xe9b646, flag: 0x301434, kit: braid };
 function echoTrim(e: Echo): Uniform {
   return {
     coat: e.coat,
@@ -455,7 +456,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
         strains[kind].scale * sizeOf(id),
         0,
         (m.frenzy ? 1.11 : 0.865) + (id % 5) * 0.03 + m.hit,
-        e ? echoTrim(e) : undefined,
+        e ? echoTrim(e) : kind === 'marshal' ? marshalDress : undefined,
         undefined,
         moving && frame !== stride ? stride : 0,
       );
@@ -472,13 +473,12 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     const style = fallStyle(m, gore);
     const settle = Math.min(1, progress * 1.25);
     const centre = bodyCentre(m, size);
-    // Skip the buried layers. Their mass still affects the walkable surface.
-    if (
+    // A depth sample at the centre says nothing about exposed ends or
+    // side views. Keep the supporting silhouette at a cheaper mesh level.
+    const buried =
       progress === 1 &&
       !m.transient &&
-      b.surface.pile(centre.x, centre.z) > (m.lift ?? 0) + (m.mounted ? 1.24 : 0.82) * size
-    )
-      return;
+      b.surface.pile(centre.x, centre.z) > (m.lift ?? 0) + (m.mounted ? 1.24 : 0.82) * size;
     const restingY = h(centre.x, centre.z) + (m.lift ?? 0);
     const startY = y + (m.fallLift ?? m.lift ?? 0) - (m.lift ?? 0);
     const tint = m.russian
@@ -488,7 +488,9 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
           (m.coat === truce.coat ? truce : allied))
         : m.echo
           ? echoTrim(m.echo)
-          : undefined;
+          : m.kind === 'marshal'
+            ? marshalDress
+            : undefined;
     const turn = -bodyAngle(m) - m.angle;
     const face = m.angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * progress;
     c.put(
@@ -503,7 +505,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       0.948 - 0.168 * progress,
       tint,
       // Keep the pose, equipment and colours when retiring the full mesh.
-      archived && progress === 1 && c.detail === 'near' ? 'middle' : c.detail,
+      (buried || archived) && progress === 1 && c.detail === 'near' ? 'middle' : c.detail,
       0,
       (m.slope ?? 0) * settle,
     );
