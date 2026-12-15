@@ -13,6 +13,7 @@ import { clinicGate, medicalTent } from './camp';
 import {
   newBaggage,
   validBaggage,
+  isDetail,
   carePlan,
   standing,
   troopBillets,
@@ -202,6 +203,7 @@ export type Priority = keyof typeof priorities;
 export type Company = {
   past?: number;
   standardXP?: number;
+  orderXP?: number;
   record?: Partial<Record<Legacy, number>>;
   reserve?: boolean;
   career?: true | 'battery';
@@ -322,6 +324,7 @@ export type Discipline = {
   breaks: number;
 };
 export type CompanyReport = {
+  orderXP?: number;
   inCamp?: number;
   discipline?: Discipline;
   fielded: number;
@@ -1501,6 +1504,7 @@ export function validate(c: Campaign): boolean {
           ))) &&
       (r.supply === undefined ||
         (r.supply &&
+          (r.supply.detail === undefined || isDetail(r.supply.detail)) &&
           [r.supply.issued, r.supply.earned, r.supply.returned].every((n) => whole(n)) &&
           [r.supply.destroyed, r.supply.damaged].every(
             (a) => Array.isArray(a) && a.length <= 7 && a.every((k) => own(stations, k)),
@@ -1530,6 +1534,7 @@ export function validate(c: Campaign): boolean {
               co &&
               ledger(co) &&
               returns(co.discipline) &&
+              whole(co.orderXP ?? 0, 12) &&
               (co.levels === undefined || whole(co.levels, c.route?.grand ? 300 : 120)) &&
               [co.fielded, co.inCamp ?? 0, co.fallen, co.hurt, co.slain, co.xp, co.advanced, co.held].every(
                 (n) => whole(n),

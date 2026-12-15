@@ -130,6 +130,11 @@ const operation = (engagement: Engagement, orders: DispatchOrders): DispatchOrde
   ...orders,
   engagement,
 });
+const breakout = (approach: string, rally: string) =>
+  operation(
+    'breakout',
+    patrol({ ...take(approach, 'orchard', 'gate'), choice: true }, stand(rally, 'seat', 8)),
+  );
 const ambush = (name: string, from: 'left' | 'right', seconds: number) =>
   operation(
     'ambush',
@@ -186,13 +191,16 @@ const book: DispatchOrders[] = [
     carry('Escort two engineer parties', 'line', ['sappers', 'sappers'], 'far', 'span'),
     effect(second(stand('Keep the alley clear', 'gate', 15)), 'debris'),
   ),
-  choose(
-    [
-      ['line', 'Short line'],
-      ['orchard', 'Far orchard'],
-    ],
-    stand('Keep the chosen ground', 'seat', 18),
-    second(carry('Cover the relief column', 'left', ['foot', 'flag', 'foot'], 'right', 'line')),
+  operation(
+    'relief',
+    choose(
+      [
+        ['line', 'Short line'],
+        ['orchard', 'Far orchard'],
+      ],
+      stand('Keep the chosen ground', 'seat', 18),
+      second(carry('Cover the relief column', 'left', ['foot', 'flag', 'foot'], 'right', 'line')),
+    ),
   ),
   patrol(
     pull('Find the bakery carts', 'west', 'crest', 'east'),
@@ -272,10 +280,7 @@ const book: DispatchOrders[] = [
     stand('Secure the landing', 'orchard'),
     carts('Escort the Nile flotilla', 'orchard', 4, 'right', 'gate'),
   ),
-  patrol(
-    link('Hold the intervals', 'west', 'east', 16),
-    effect(second(carry('Guide the dust-bound courier', 'left', ['guides'], 'right', 'line')), 'fog'),
-  ),
+  breakout('Seize either track', 'Regroup on the desert road'),
   patrol(
     take('Secure the well', 'gate'),
     carry('Move the hospital', 'gate', [...rescue, 'train'], 'left', 'line'),
@@ -377,9 +382,12 @@ const book: DispatchOrders[] = [
     take('Clear the post road', 'orchard', 'gate'),
     effect(second(stand('Keep the way lit', 'road')), 'fire'),
   ),
-  patrol(
-    take('Reach both detachments', 'west', 'east'),
-    carry('Reunite at the crossroads', ['west', 'east'], ['foot', 'foot'], 'road'),
+  operation(
+    'wings',
+    patrol(
+      take('Reach both detachments', 'west', 'east'),
+      carry('Reunite at the crossroads', ['west', 'east'], ['foot', 'foot'], 'road'),
+    ),
   ),
   choose(
     [
@@ -500,11 +508,7 @@ const book: DispatchOrders[] = [
     link('Open two civilian routes', 'orchard', 'gate'),
     carry('Rescue the field hospital', ['orchard', 'gate'], [...rescue, 'civilians', 'civilians']),
   ),
-  patrol(
-    take('Find the watering point', 'line'),
-    carry('Bring in the stragglers', 'left', detachment, 'line'),
-    back('Escape the closing line'),
-  ),
+  breakout('Break through either pass', 'Muster beyond the pass'),
   patrol(
     effect(stand('Raise colours on the ridge', 'crest'), 'colours'),
     second(carry('Cover the allied crossing', 'left', detachment, 'right', 'crest')),
@@ -693,9 +697,12 @@ const book: DispatchOrders[] = [
     effect(carts('Empty the chosen depot', 'seat', 4, 'rear', 'crest'), 'fire'),
     second(back('Abandon the burning square', 'line')),
   ),
-  patrol(
-    relieve('Find the lost company', 'upper'),
-    carry('Escort it down the terraces', 'upper', ['flag', 'foot'], 'rear', 'gate'),
+  operation(
+    'withdrawal',
+    patrol(
+      relieve('Find the lost company', 'upper'),
+      carry('Escort it down the terraces', 'upper', ['flag', 'foot'], 'rear', 'gate'),
+    ),
   ),
   patrol(
     take('Mark the frozen trail', 'orchard', 'crest'),
@@ -887,9 +894,12 @@ const book: DispatchOrders[] = [
     take('Occupy the chosen shelter', 'seat'),
     carry('Reform the wet column', 'upper', detachment, 'seat'),
   ),
-  patrol(
-    link('Contest both crossings', 'ford', 'bridge'),
-    second(carry('Recover the courier', 'far', ['guides'], 'rear', 'span')),
+  operation(
+    'relief',
+    patrol(
+      link('Contest both crossings', 'ford', 'bridge'),
+      second(carry('Recover the courier', 'far', ['guides'], 'rear', 'span')),
+    ),
   ),
   choose(
     [
@@ -940,11 +950,7 @@ const book: DispatchOrders[] = [
       carry('Recover the ice patrol', ['orchard', 'gate'], ['guides', 'foot', 'guides'], 'rear', 'road'),
     ),
   ),
-  patrol(
-    take('Find the harbour flags', 'gate', 'crest'),
-    carry('Carry the port register', 'gate', ['register', 'register', 'flag'], 'rear', 'east'),
-    second(back('Regroup on shore'), 3),
-  ),
+  breakout('Open either ice road', 'Rally beyond the harbour'),
   // Malta · 1798
   patrol(
     take('Find both landing parties', 'west', 'east'),
@@ -979,7 +985,13 @@ const book: DispatchOrders[] = [
     second(stand('Guard the harbour gate', 'line'), 3),
   ),
   // Ireland · 1798
-  patrol(pull('Free the stranded launch', 'gate'), carts('Bring up the baggage', 'gate', 2, 'rear', 'east')),
+  operation(
+    'withdrawal',
+    patrol(
+      pull('Free the stranded launch', 'gate'),
+      carts('Bring up the baggage', 'gate', 2, 'rear', 'east'),
+    ),
+  ),
   patrol(
     stand('Keep the stone bridge', 'span'),
     second(carry('Welcome the volunteers', 'far', ['foot', 'foot', 'flag'], 'rear', 'span')),
@@ -1097,9 +1109,12 @@ const book: DispatchOrders[] = [
     take('Search both clearings', 'orchard', 'gate'),
     carry('Return the courier’s case', 'orchard', ['register', 'guides', 'wounded'], 'rear', 'west'),
   ),
-  patrol(
-    stock('Bring food to market', 'west', 'line'),
-    second(carry('Clear the hospital road', 'gate', rescue, 'rear', 'east')),
+  operation(
+    'relief',
+    patrol(
+      stock('Bring food to market', 'west', 'line'),
+      second(carry('Clear the hospital road', 'gate', rescue, 'rear', 'east')),
+    ),
   ),
   patrol(
     stand('Watch the summit road', 'crest', 16),

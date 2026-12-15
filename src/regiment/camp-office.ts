@@ -1,3 +1,4 @@
+import { engagements } from './engagements';
 import { progress } from './growth';
 import { reviewBooks } from './review-books';
 import { marchingCamp } from './march-book';
@@ -26,6 +27,11 @@ import {
   carrying,
   rations,
   issuePlan,
+  details,
+  detailMarks,
+  requiredMarks,
+  detailEffect,
+  detailPrice,
   type Project,
   type Station,
   type Ration,
@@ -39,6 +45,7 @@ const tabs = {
     icon: 'tent',
     goods: ['wagons', 'billets', 'school', 'reserve', 'kitchen', 'forge'],
   },
+  support: { title: 'Support', icon: 'wagon', goods: [] },
   hospital: { title: 'Hospital', icon: 'medic', goods: ['ward', 'beds', 'bearers', 'surgeons'] },
   defences: { title: 'Defences', icon: 'fort', goods: ['walls', 'guard'] },
   march: { title: 'March', icon: 'flag', goods: [] },
@@ -76,6 +83,100 @@ function repair(c: Campaign, k: Station) {
     )[k];
   return `<div class="camp-item"><canvas aria-hidden="true" data-project="${site}"></canvas><div><strong>${stations[k]}</strong><p class="camp-state">${health ? health + '% intact' : 'Destroyed · Out of service'}</p><meter min="0" max="100" value="${health}"></meter></div>${button('camp-fix:' + k, '', chest + price, 'Restore ' + stations[k] + ' to full health', 'camp-buy', price > c.baggage!.supplies)}</div>`;
 }
+function support(g: Session) {
+  const { c, b } = g,
+    t = c.baggage!,
+    cost = b.party?.cost ?? 0;
+  const kind = b.orders?.script.engagement;
+  const title = kind ? engagements[kind][0] : 'Hold the field';
+  const objective = b.orders?.objective ?? 'Defend the convoy';
+  const intro = '<div class="camp-detail"><b>' + title + '</b> · ' + safe(objective) + '</div>';
+  const rows = details
+    .map((k) => {
+      const a = improvements[k],
+        rank = t.rank[k],
+        fee = detailPrice(k, rank || 1);
+      const need = requiredMarks(c, k),
+        marks = detailMarks(c, k),
+        price = projectCost(c, k);
+      const broken = !standing(c, a.site),
+        queued = t.detail === k,
+        available = issuePlan(c, cost, k).detail === k;
+      const next =
+        rank && price
+          ? 'Next · ' +
+            detailEffect(k, rank + 1).replace(/\.$/, '') +
+            ' · ' +
+            detailPrice(k, rank + 1) +
+            ' supplies'
+          : '';
+      const buy = broken
+        ? button('camp-tab:repairs', '', 'Repair', 'Restore ' + stations[a.site], 'damaged')
+        : price
+          ? button(
+              'camp-buy:' + k,
+              '',
+              '<span>' + (rank ? 'Upgrade' : 'Build') + '</span><span>' + chest + price + '</span>',
+              next || 'Open this service',
+              'camp-buy',
+              !funded(c, k),
+            )
+          : '<b>Max</b>';
+      const pack =
+        rank && !broken
+          ? button(
+              'camp-pack:' + k,
+              '',
+              queued ? (available ? 'Packed ✓' : 'Unpack') : 'Pack ' + chest + fee,
+              queued
+                ? 'Remove from the march'
+                : available
+                  ? 'Reserve for this battle'
+                  : 'Short of supplies after rations and attachments',
+              queued ? 'chosen' : '',
+              !queued && !available,
+            )
+          : '';
+      const earned =
+        rank && price
+          ? '<p class="crew-marks">' +
+            Math.min(marks, need) +
+            '/' +
+            need +
+            ' marks ' +
+            (marks >= need ? ' · Ready' : '') +
+            '</p><p class="crew-next">' +
+            next +
+            '</p>'
+          : '';
+      return (
+        '<div class="camp-item crew' +
+        (queued && available ? ' packed' : '') +
+        '"><canvas data-project="' +
+        k +
+        '" aria-hidden="true"></canvas><div><strong>' +
+        a.name +
+        '</strong> <span class="camp-level">' +
+        rank +
+        '/4</span><p>' +
+        detailEffect(k, rank || 1) +
+        '</p><p>' +
+        fee +
+        ' supplies per battle</p>' +
+        earned +
+        '</div><div class="crew-actions">' +
+        buy +
+        pack +
+        '</div></div>'
+      );
+    })
+    .join('');
+  return (
+    intro +
+    '<p class="crew-copy">Pack one crew for the next battle. Pay on departure. A win earns one mark, plus one for completing all orders.</p>' +
+    rows
+  );
+}
 function goods(g: Session) {
   const { c, b, campTab: tab } = g,
     t = c.baggage!,
@@ -86,6 +187,7 @@ function goods(g: Session) {
     .map((k) => project(c, k))
     .join('');
   const small = (msg: string) => '<div class="camp-detail">' + msg + '</div>';
+  if (tab === 'support') return support(g);
   if (tab === 'march' && onMarch(c)) return marchingCamp(c, chest);
   if (tab === 'repairs') {
     const list = damages(c);
@@ -159,7 +261,7 @@ function goods(g: Session) {
 export function showCamp(g: Session, keep: boolean) {
   const { c, b } = g,
     t = c.baggage!,
-    n = issuePlan(c),
+    n = issuePlan(c, b.party?.cost),
     damaged = damages(c).length + Number(c.refugees < 100),
     holder = el('shade');
   const scroll = keep ? el('camp-orders')?.scrollTop : 0,
@@ -252,9 +354,13 @@ export function showCamp(g: Session, keep: boolean) {
     })
     .join('');
   const message =
-    n.issued < n.cost
-      ? 'Short of supplies · ' + rations[n.ration].name.toLowerCase() + ' rations today.'
-      : rations[n.ration].text;
+    t.detail && !n.detail
+      ? 'Crew stood down · Check supplies and repairs.'
+      : n.detail
+        ? improvements[n.detail].name + ' packed · ' + n.detailCost + ' supplies'
+        : n.ration !== n.selected
+          ? 'Short of supplies · ' + rations[n.ration].name.toLowerCase() + ' rations today.'
+          : rations[n.ration].text;
   const count = (mark: string, label: string, num: number | string) =>
     '<div>' + icon(mark) + '<span>' + label + '</span><b>' + num + '</b></div>';
   holder.innerHTML = `<section class="camp-office ${g.tour ? 'tour' : ''} ${g.onFoot ? 'on-foot' : ''}" role="dialog" aria-modal="true" aria-label="Army camp">
@@ -270,7 +376,7 @@ export function showCamp(g: Session, keep: boolean) {
  <div class="camp-roll">${count('people', 'Fit', n.personnel)}${count('medic', 'In care', n.wounded)}${count('grave', 'Dead', n.dead)}
  ${count('tent', 'Roll', enlisted(c) + '/' + troopCap(c))}${count('horse', 'Horses', n.horses)}${count('fort', 'Guns', n.guns)}</div>
  <div class="camp-food"><div><strong>March rations</strong><span>After issue &nbsp; ${chest} ${t.supplies - n.issued}</span></div><div class="camp-choices">${rationHtml}</div>
- <p class="${n.cost > t.supplies ? 'camp-state' : ''}">${message}</p></div>
+ <p class="${(t.detail && !n.detail) || n.ration !== n.selected ? 'camp-state' : ''}">${message}</p></div>
  </div>
  <div class="camp-ledger"><nav>${tabsHtml}</nav>${inspector()}<div id="camp-orders">${goods(g)}</div>
  <div class="camp-note">${damaged ? button('camp-tab:repairs', 'hammer', damaged + ' damaged · View repairs', '', 'damaged') : closing(c) ? 'No replacements · See March for winter kit and the return.' : 'Facilities can fall in battle. Rebuild here between marches.'}</div></div></div>

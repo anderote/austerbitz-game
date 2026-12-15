@@ -53,6 +53,7 @@ export function orderRibbon(g: Session) {
   const detailsFor = units.map((p) => o.detailFor(g.squad, p));
   const pair = details ? o.pair(g.selected) : undefined;
   const key = [
+    o.rallying ? o.musterSize : 0,
     march?.intelligence,
     march?.instruction,
     march?.report,
@@ -378,7 +379,9 @@ export function orderRibbon(g: Session) {
                     : 'The whole detachment starts together.'
                   : relief && g.fighting
                     ? 'The relief companies march from the rear when their clocks run out.'
-                    : engagement[1]) +
+                    : o.rallying
+                      ? 'Hold the exit together. The clock resets if you lose the centre or a company pulls back.'
+                      : engagement[1]) +
               '</p>'
             : '') +
           '<ol>' +
@@ -410,6 +413,9 @@ export function orderRibbon(g: Session) {
               : g.c.difficulty === 'story'
                 ? 'Story · Orders earn extra supplies.'
                 : 'Complete orders for supplies. Hold the field to win.') +
+          (o.orderAward && !g.practice && !o.failed
+            ? ' Meet every order and win for +' + o.orderAward + ' XP per contributing company.'
+            : '') +
           '</small></div>'
         : '');
     const sheet = h.querySelector('.duty-sheet');

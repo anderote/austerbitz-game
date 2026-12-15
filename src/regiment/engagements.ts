@@ -5,6 +5,10 @@ export const engagements = {
     'Marching battle',
     'Scout the blue diamond for early intelligence. Secure both posts in order with a company from the first fight.',
   ],
+  breakout: [
+    'Breakout',
+    'Clear either approach, then gather three companies at the exit on that side for eight seconds.',
+  ],
   heights: ['Race for the heights', 'March to the summit and keep it clear through the counterattack.'],
   wings: ['Divided command', 'Send the two wings to different sectors. Keep a reserve between them.'],
   ambush: [
@@ -33,4 +37,5 @@ export const practiceFields = [
   ['almeida', 'Almeida', 'fort'],
   ['burgos', 'Burgos castle', 'fort'],
   ['vyazma', 'Vyazma', 'cart'],
+  ['bailen', 'Bailén', 'people'],
 ] as const;

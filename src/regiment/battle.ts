@@ -45,6 +45,9 @@ import {
   equipTrain,
   reservesAtCamp,
   settleTrain,
+  guideBonus,
+  pioneerBonus,
+  extraTeams,
   trainedSurgeons,
   issuePlan,
 } from './baggage';
@@ -1143,6 +1146,11 @@ export class Battle {
     if (this.state !== 'deploy' || !this.fit || this.c.status !== 'camp') return false;
     if (this.party && (this.c.baggage?.supplies ?? 0) < this.party.cost) return false;
     this.issue = mobiliseTrain(this.c, this.party?.cost);
+    if (this.hospital && this.issue.detail === 'ambulances') {
+      const teams = extraTeams(activeRank(this.c, 'ambulances'));
+      this.hospital.plan.bearers += teams;
+      this.hospital.plan.beds += 2 * teams;
+    }
     this.column = openReturn(this.c, this.issue.ration);
     if (this.issue.morale)
       for (const s of this.squads) s.morale = clamp(s.morale + this.issue.morale, 0, 100);
@@ -2699,9 +2707,11 @@ export class Battle {
       }
     }
     this.lastStrike.set(w, this.time);
+    const protection = this.issue.detail === 'pioneers' && activeRank(this.c, 'pioneers');
+    const wear = dt * (protection ? 1 - pioneerBonus(protection) / 100 : 1);
     if (w.kind === 'wire') {
       this.damageMob(z, dt * 0.52);
-      w.life -= 3.8 * dt;
+      w.life -= 3.8 * wear;
       z.stun = 0.1;
     } else {
       const body = local(w, z),
@@ -2724,7 +2734,7 @@ export class Battle {
         }
         z.pressure = Math.min(0.36, weight * 0.09);
       }
-      w.life -= 8.2 * dt * strains[z.kind].power * this.damage * (1 + (z.pressure ?? 0));
+      w.life -= 8.2 * wear * strains[z.kind].power * this.damage * (1 + (z.pressure ?? 0));
       z.contact = true;
     }
     if (w.life <= 0) {
@@ -4122,8 +4132,21 @@ export class Battle {
         );
     }
     const contactPace = foot && s.advancing && rifle ? marchInContact / 4.15 : 1;
+    const guides =
+      this.issue.detail === 'guides' &&
+      !s.fightingMarch &&
+      !s.advancing &&
+      !s.routing &&
+      !s.firing &&
+      (s.engagedUntil ?? 0) <= this.time &&
+      activeRank(c, 'guides');
     const speed =
-      movement(c, s) * this.issue.pace * s.kit.pace * contactPace * (s.fightingMarch ? march.pace : 1);
+      movement(c, s) *
+      (guides ? 1 + guideBonus(guides) / 100 : 1) *
+      this.issue.pace *
+      s.kit.pace *
+      contactPace *
+      (s.fightingMarch ? march.pace : 1);
     let wheel = s.wheel;
     const segments = wheel?.lengths.length ?? 0;
     if (
@@ -4414,13 +4437,15 @@ export class Battle {
       !this.countdown &&
       this.waveSize > 0 &&
       this.mobs.length < 5800 - this.plan.waveCounts[this.wave] &&
-      commitReserves(
-        this.c.difficulty,
-        age,
-        Math.max(19, (-arena(this.map).front - 45) / 6.8 + 9),
-        this.mobs.length,
-        this.waveSize,
-      )
+      (this.orders?.script.engagement === 'breakout'
+        ? (this.orders.rallying && this.orders.elapsed >= 12) || age >= 85
+        : commitReserves(
+            this.c.difficulty,
+            age,
+            Math.max(19, (-arena(this.map).front - 45) / 6.8 + 9),
+            this.mobs.length,
+            this.waveSize,
+          ))
     );
   }
   step(dt = STEP) {
@@ -4587,13 +4612,15 @@ export class Battle {
     const prizes = won ? (this.duty?.citations.colours ?? []) : [];
     const awards = this.squads.map((s) => {
       const held = prizes.filter((f) => f.company === s.id);
-      const xp = held.reduce((n, f) => n + flagXP(f), 0);
-      if (xp) {
-        const co = c.companies[s.id];
-        co.standardXP = (co.standardXP ?? 0) + xp;
-        s.merit += xp;
-      }
-      return { xp, bonus: held.reduce((n, f) => n + gradeOf(f), 0) };
+      const co = c.companies[s.id];
+      const orderXP =
+        won && this.orders?.complete && this.orders.contributors.has(s.id) ? this.orders.orderAward : 0;
+      const flagCredit = held.reduce((n, f) => n + flagXP(f), 0);
+      if (flagCredit) co.standardXP = (co.standardXP ?? 0) + flagCredit;
+      if (orderXP) co.orderXP = (co.orderXP ?? 0) + orderXP;
+      const xp = flagCredit + orderXP;
+      s.merit += xp;
+      return { xp, orderXP, bonus: held.reduce((n, f) => n + gradeOf(f), 0) };
     });
     const glory = won
       ? reward(prizes) + (imperial ? 12 : 2) + (this.breach === 0 ? 1 : 0) + (mission?.glory || 0)
@@ -4602,6 +4629,7 @@ export class Battle {
       fielded: 0,
       inCamp: this.onField(s.id) ? undefined : available(c, s.id).length,
       discipline: { ...s.discipline },
+      orderXP: awards[s.id].orderXP || undefined,
       levels: rank(s.merit, c.companies[s.id]) - rank(s.merit - awards[s.id].xp - s.kills, c.companies[s.id]),
       shots: s.shots,
       hits: s.hits,

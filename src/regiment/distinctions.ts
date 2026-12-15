@@ -316,7 +316,7 @@ export function validService(c: Campaign) {
       return false;
   }
   for (const co of c.companies) {
-    if (!whole(co.past ?? 0) || !whole(co.standardXP ?? 0)) return false;
+    if (!whole(co.past ?? 0) || !whole(co.standardXP ?? 0) || !whole(co.orderXP ?? 0)) return false;
     bank += co.past ?? 0;
     if (
       co.record !== undefined &&

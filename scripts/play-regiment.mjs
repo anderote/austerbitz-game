@@ -67,8 +67,8 @@ try {
   await p.locator('#motion').click();
   await p.locator('#change-view').click();
   await p.locator('[data-screen="battles"]').click();
-  assert.equal(await p.locator('#front-links a').count(), 16);
-  assert.equal(await p.locator('#front-links a[href^="#battle-"]').count(), 9);
+  assert.equal(await p.locator('#front-links a').count(), 17);
+  assert.equal(await p.locator('#front-links a[href^="#battle-"]').count(), 10);
   await p.locator('#front-links a[href="#battle-marengo"]').click();
   await boot();
   assert.match(await p.locator('.mission-strip').innerText(), /Timed relief/);
@@ -583,6 +583,14 @@ try {
   await key('Escape');
   await click('camp-tab:train');
   await click('camp-buy:billets');
+  await click('camp-tab:support');
+  await click('camp-buy:guides');
+  await click('camp-pack:guides');
+  assert.match(await p.locator('.camp-food').innerText(), /Guide patrol packed/);
+  assert.equal(await action('camp-buy:guides').isDisabled(), true);
+  await click('camp-pack:guides');
+  assert.doesNotMatch(await p.locator('.camp-food').innerText(), /packed/);
+  await click('camp-pack:guides');
   await click('camp-deploy');
   assert.equal(await p.locator('#capacity').textContent(), '/1176');
   const current = await snapshot();

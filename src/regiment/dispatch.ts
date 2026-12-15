@@ -1,7 +1,7 @@
 import { reward, flagXP } from './spoils';
 import { icon } from './insignia';
 import { safe } from './escape';
-import { stations } from './baggage';
+import { stations, improvements, marksEarned } from './baggage';
 import { request } from './objectives';
 import { stageDay } from './road';
 import { ranks } from './world';
@@ -75,7 +75,10 @@ export function fieldReturns(c: Campaign, r: AfterAction, practice: boolean) {
   if (o?.crossing)
     orders.push(['Crossing held', o.crossing.seconds + ' s'], ['Patients', o.crossing.patients]);
   if (o?.lost) orders.push(['Escort losses', o.lost]);
+  const credited = r.companies?.flatMap((co, i) => (co.orderXP ? [ranks[i]] : [])) ?? [];
+  const award = r.companies?.find((co) => co.orderXP)?.orderXP;
   const orderNote = [
+    award && !practice ? '+' + award + ' company XP · ' + credited.join(', ') : '',
     o?.note,
     o?.post,
     o?.pact ? 'Truce accepted' : '',
@@ -107,6 +110,11 @@ export function fieldReturns(c: Campaign, r: AfterAction, practice: boolean) {
     ['Convoy', c.refugees + '%'],
     ['Breaches', r.penetrations ?? (r.breach ? 'Yes' : 0)],
   ];
+  if (supply?.detail && !practice)
+    camp.push([
+      improvements[supply.detail].name,
+      r.won ? (marksEarned(r) === 2 ? '+2 marks' : '+1 mark') : 'Served',
+    ]);
   if (supply && !practice) camp.push(['Supplies issued', supply.issued], ['Recovered', supply.earned]);
   const lines = [
     row('skull', 'Enemy', [

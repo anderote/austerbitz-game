@@ -1,3 +1,4 @@
+import { orderBook } from './orders-book';
 import { marches } from './march-routes';
 import { landscapeSampler, farmland, freezeLakes } from './landforms';
 import { itinerary } from './itinerary';
@@ -739,15 +740,19 @@ export function battlePlan(c: Campaign) {
     : 1;
   const factor = columnScale(phase(c), c.difficulty) * forces.scale * introductory * detached;
   const march = !endless && stage.field && marches[stage.field.name];
-  if (march) {
+  const breakout = !endless && orderBook(c)?.engagement === 'breakout';
+  if (march || breakout) {
     const pressure = levels[c.difficulty].density * forces.scale;
-    const a = Math.round(clamp(212 * pressure, 120, 408)),
-      b = Math.round(clamp(308 * pressure, 168, 576));
+    // Breakouts have a divided screen and a pursuing reserve. Size both for
+    // the actual posting, not for a full day defending the camp.
+    const a = Math.round(breakout ? clamp(405 * pressure, 185, 960) : clamp(212 * pressure, 120, 408)),
+      b = Math.round(breakout ? clamp(285 * pressure, 130, 720) : clamp(308 * pressure, 168, 576));
+    const west = march ? march.first.x < 0 : true;
     return {
       title: stage.title,
       report: stage.text,
       weather: inTrial(c, 'blackout') ? ('Freezing fog' as const) : stage.weather,
-      fronts: [march.first.x < 0 ? 0 : 2, march.first.x < 0 ? 2 : 0] as Sector[],
+      fronts: [west ? 0 : 2, west ? 2 : 0] as Sector[],
       waveCounts: [a, b],
       regiments: [a, b],
       total: a + b,

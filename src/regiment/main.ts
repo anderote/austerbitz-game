@@ -38,6 +38,8 @@ import {
   purchase,
   improvements,
   chooseRation,
+  packDetail,
+  isDetail,
   restore,
   stations,
   standing,
@@ -599,6 +601,7 @@ function main() {
         'camp',
         'camp-tab',
         'camp-buy',
+        'camp-pack',
         'camp-fix',
         'camp-deploy',
         'camp-view',
@@ -2005,6 +2008,10 @@ function main() {
         )
           return;
         action('inspect:' + postFor(k));
+        if (isDetail(k)) {
+          g.campTab = 'support';
+          render();
+        }
         village.construction(b, k, +index);
         const row = el('camp-orders').querySelector('[data-project="' + k + '"]');
         row?.scrollIntoView({ block: 'nearest' });
@@ -2075,6 +2082,11 @@ function main() {
         g.toast(n + ' cleared of black fever');
         break;
       }
+      case 'camp-pack':
+        if (g.panel !== 'base' || !isDetail(value) || !packDetail(c, value, b.party?.cost)) return;
+        b.issue = issuePlan(c, b.party?.cost);
+        g.save();
+        break;
       case 'camp-buy':
         if (g.panel !== 'base' || !purchase(c, value as Project)) return;
         g.campPost = postFor(value as Project);

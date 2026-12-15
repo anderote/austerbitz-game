@@ -1,5 +1,5 @@
 import { trophies, setValue, honoursIncome } from './spoils';
-import type { Campaign } from './regiment';
+import type { AfterAction, Campaign } from './regiment';
 import { commissioned } from './commissions';
 import { battery, mounted } from './units';
 
@@ -16,7 +16,32 @@ export const stations = {
   east: 'East breastwork',
 };
 export type Station = keyof typeof stations;
+export const details = ['guides', 'pioneers', 'ambulances'] as const;
+export type Detail = (typeof details)[number];
+export const isDetail = (k: unknown): k is Detail => details.some((d) => d === k);
+const marksRequired = [0, 2, 6, 12];
 export const improvements = {
+  guides: {
+    name: 'Guide patrol',
+    site: 'billets',
+    icon: 'guides',
+    cost: [18, 44, 92, 155],
+    effect: 'Faster marches between positions.',
+  },
+  pioneers: {
+    name: 'Pioneer train',
+    site: 'forge',
+    icon: 'pioneers',
+    cost: [24, 56, 105, 168],
+    effect: 'Field works resist more damage in close combat.',
+  },
+  ambulances: {
+    name: 'Mobile infirmary',
+    site: 'ward',
+    icon: 'ambulances',
+    cost: [22, 52, 98, 160],
+    effect: 'Extra beds and stretcher teams for this battle.',
+  },
   wagons: {
     name: 'Supply wagons',
     site: 'wagons',
@@ -114,12 +139,14 @@ export const rations = {
 export type Ration = keyof typeof rations;
 export type Baggage = {
   isolation?: number;
+  detail?: Detail;
   supplies: number;
   ration: Ration;
   rank: Record<Project, number>;
   condition: Record<Station, number>;
 };
 export type SupplyReport = {
+  detail?: Detail;
   issued: number;
   earned: number;
   returned: number;
@@ -136,7 +163,10 @@ export function newBaggage(hospital = 0): Baggage {
 }
 export function equipTrain(c: Campaign) {
   if (c.route && !c.baggage) c.baggage = newBaggage(c.hospital);
-  if (c.baggage) c.baggage.rank.school ??= 0;
+  if (c.baggage) {
+    c.baggage.rank.school ??= 0;
+    for (const k of details) c.baggage.rank[k] ??= 0;
+  }
   return c.baggage;
 }
 export function validBaggage(c: Campaign) {
@@ -155,9 +185,10 @@ export function validBaggage(c: Campaign) {
       Object.hasOwn(rations, t.ration) &&
       t.rank &&
       t.rank.ward === c.hospital &&
+      (t.detail === undefined || (isDetail(t.detail) && t.rank[t.detail] > 0)) &&
       projects.every(
         (k) =>
-          (k === 'school' && t.rank[k] === undefined) ||
+          ((k === 'school' || isDetail(k)) && t.rank[k] === undefined) ||
           (Number.isInteger(t.rank[k]) && t.rank[k] >= 0 && t.rank[k] <= improvements[k].cost.length),
       ) &&
       t.condition &&
@@ -215,6 +246,30 @@ export const troopBillets = (c: Campaign) =>
 const engaged = new WeakSet<Campaign>();
 export const atCamp = (c: Campaign) =>
   !!c.baggage && c.status === 'camp' && !c.route?.replay && !engaged.has(c);
+// Shared across short campaigns and the Grand Campaign. Service follows the actual
+// return, so a cancelled deployment or a replay cannot train the support crews.
+export const marksEarned = (r: AfterAction) =>
+  r.won && r.supply?.detail
+    ? 1 + Number(!!r.orders && r.orders.given > 0 && r.orders.met === r.orders.given)
+    : 0;
+export const detailMarks = (c: Campaign, k: Detail) =>
+  c.history.reduce((marks, r) => marks + (r.supply?.detail === k ? marksEarned(r) : 0), 0);
+export const requiredMarks = (c: Campaign, k: Detail) => marksRequired[c.baggage?.rank[k] ?? 0] ?? 0;
+export const detailPrice = (k: Detail, rank: number) =>
+  ({ guides: 10, pioneers: 14, ambulances: 16 })[k] + (rank - 1) * 3;
+export const guideBonus = (rank: number) => 6 + 4 * rank;
+export const pioneerBonus = (rank: number) => 12 + 8 * rank;
+export const extraTeams = (rank: number) => 2 + rank * 2;
+export function detailEffect(k: Detail, rank: number) {
+  switch (k) {
+    case 'guides':
+      return '+' + guideBonus(rank) + '% march speed outside combat.';
+    case 'pioneers':
+      return 'Field works take ' + pioneerBonus(rank) + '% less melee damage.';
+    case 'ambulances':
+      return '+' + extraTeams(rank) + ' stretcher teams and +' + 2 * extraTeams(rank) + ' beds.';
+  }
+}
 export function projectCost(c: Campaign, k: Project) {
   if (!c.baggage || !Object.hasOwn(improvements, k)) return;
   if (k === 'billets' && troopBillets(c) >= 8) return;
@@ -226,6 +281,7 @@ export function funded(c: Campaign, k: Project) {
   const cost = projectCost(c, k);
   return (
     !!cost &&
+    (!isDetail(k) || detailMarks(c, k) >= requiredMarks(c, k)) &&
     cost <= c.baggage!.supplies &&
     standing(c, improvements[k].site) &&
     (k !== 'walls' || standing(c, 'east'))
@@ -259,7 +315,18 @@ export function chooseRation(c: Campaign, k: Ration) {
   c.baggage!.ration = k;
   return true;
 }
-export function issuePlan(c: Campaign, attachments = 0) {
+export function packDetail(c: Campaign, k: Detail, attachments = 0) {
+  if (!atCamp(c) || !isDetail(k)) return false;
+  const t = c.baggage!;
+  if (t.detail === k) {
+    delete t.detail;
+    return true;
+  }
+  if (issuePlan(c, attachments, k).detail !== k) return false;
+  t.detail = k;
+  return true;
+}
+export function issuePlan(c: Campaign, attachments = 0, choice = c.baggage?.detail) {
   let personnel = 0,
     horses = 0,
     guns = 0,
@@ -296,6 +363,10 @@ export function issuePlan(c: Campaign, attachments = 0) {
   const supply = Math.max(0, (t?.supplies ?? 0) - attachments);
   const ration = supply >= cost ? selected : supply >= need ? 'normal' : 'lean';
   const issued = Math.min(supply, Math.ceil(need * (ration === 'hearty' ? 2 : ration === 'lean' ? 0.5 : 1)));
+  // Troop attachments and rations always have priority over optional services.
+  const rank = choice && !c.route?.replay ? activeRank(c, choice) : 0;
+  const fee = rank && choice ? detailPrice(choice, rank) : 0;
+  const detail = rank && issued + fee <= supply ? choice : undefined;
   const extra = ration === 'hearty' ? 1 : ration === 'normal' ? 0 : -1;
   return {
     personnel,
@@ -306,7 +377,9 @@ export function issuePlan(c: Campaign, attachments = 0) {
     need,
     selected,
     cost,
-    issued: issued + attachments,
+    detail,
+    detailCost: detail ? fee : 0,
+    issued: issued + attachments + (detail ? fee : 0),
     ration,
     morale: extra * 8 + fieldMorale(c),
     pace: (1 + extra * 0.06) * fieldPace(c),
@@ -316,6 +389,7 @@ export function mobiliseTrain(c: Campaign, attachments = 0) {
   const result = issuePlan(c, attachments);
   if (c.baggage && !engaged.has(c)) {
     engaged.add(c);
+    c.baggage.detail = result.detail;
     c.baggage.supplies -= result.issued;
   }
   return result;
@@ -339,12 +413,15 @@ export function settleTrain(
 ): SupplyReport | undefined {
   const t = c.baggage;
   if (!t) return;
+  const detail = engaged.has(c) ? t.detail : undefined;
+  delete t.detail;
   engaged.delete(c);
   const earned = won
     ? Math.max(0, Math.min(carrying(c) - t.supplies, convoyReturn(c) + relief + (held ? 8 : 0)))
     : 0;
   t.supplies += earned;
   return {
+    detail,
     issued,
     earned,
     returned,

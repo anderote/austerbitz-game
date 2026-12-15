@@ -8,7 +8,7 @@ import { arena, clamp, type Point } from './world';
 export function stageWave(o: FieldOrders, entries: Appearance[]) {
   const kind = o.script.engagement;
   const b = o.b;
-  if (!kind || (b.wave > 1 && kind !== 'defence' && kind !== 'heights')) return;
+  if (!kind || (b.wave > 1 && kind !== 'defence' && kind !== 'heights' && kind !== 'breakout')) return;
   const { right, front } = arena(b.map);
   const sites = o.sites;
   const side = o.number % 2 ? 1 : -1;
@@ -17,6 +17,11 @@ export function stageWave(o: FieldOrders, entries: Appearance[]) {
     case 'ambush':
     case 'colours':
       posts.push(o.marks[0]);
+      break;
+    case 'breakout':
+      if (b.wave === 1) for (const p of o.marks) posts.push({ x: p.x, z: p.z - 12 });
+      else if (o.rallying) posts.push({ x: sites.seat.x * 0.54, z: sites.seat.z - 15 });
+      else posts.push({ x: 0, z: front * 0.54 });
       break;
     case 'wings':
       for (const p of [sites.west, sites.east]) posts.push({ x: p.x, z: p.z - 34 });

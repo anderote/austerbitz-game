@@ -133,8 +133,9 @@ export function postingPanel(g: Session) {
     icon('wagon') +
     pool +
     ' supplies · ' +
-    (plan.issued - used.cost) +
+    (plan.issued - used.cost - plan.detailCost) +
     ' rations' +
+    (plan.detailCost ? ' + ' + plan.detailCost + ' support' : c.baggage?.detail ? ' · Crew stood down' : '') +
     (used.cost ? ' + ' + used.cost + ' extra' : '') +
     (plan.ration !== plan.selected ? ' · Reduced rations' : '') +
     '</span></div>'

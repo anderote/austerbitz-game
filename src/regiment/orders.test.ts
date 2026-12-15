@@ -54,6 +54,11 @@ describe('Headquarters', () => {
                 'Day ' + c.night + ' · ' + p.name,
               ).toBe(true);
               sent.add(p.index);
+              if (o.rallying)
+                for (let i = 1; i < o.musterSize; i++) {
+                  expect(b.move(i, { ...o.destination(p), angle: 0, files: 16 })).toBe(true);
+                  sent.add(i);
+                }
             }
           }
           b.time += 0.125;

@@ -267,7 +267,7 @@ export function service(c: Campaign, i: number) {
     c.guard?.away.reduce((n, m) => n + (m.company === i ? m.kills - (m.postedKills ?? 0) : 0), 0) ?? 0;
   return c.roster.reduce(
     (sum, p) => sum + (p.company === i ? p.kills - (p.postedKills ?? 0) : 0),
-    past + inherited + away + (c.companies[i]?.standardXP ?? 0),
+    past + inherited + away + (c.companies[i]?.standardXP ?? 0) + (c.companies[i]?.orderXP ?? 0),
   );
 }
 export function progress(co: Company, kills: number) {

@@ -129,7 +129,7 @@ function table(g: Session, night: number, rows: CompanyReport[], pages: Page[]) 
     const arm = arms[co.arm].name.replace('-pounders', '-pdr');
     return `<th scope="row" title="${safe(co.name)} · ${arm}"><div>${art}<b>${ranks[i]}</b><span>${arm}</span></div></th>`;
   };
-  const sum = rows.reduce<Required<Omit<CompanyReport, 'levels' | 'inCamp'>>>(
+  const sum = rows.reduce<Required<Omit<CompanyReport, 'levels' | 'inCamp' | 'orderXP'>>>(
     (a, co) => {
       for (const k of ['fielded', 'slain', 'hurt', 'fallen', 'xp', 'advanced'] as const) a[k] += co[k];
       a.shots += co.shots ?? 0;

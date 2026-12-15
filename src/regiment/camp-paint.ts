@@ -326,6 +326,20 @@ export function paintCamp(canvas: HTMLCanvasElement, c: Campaign, map: number, k
     box(0, 23, w, 15, grass[2]);
     for (let i = 0; i < 55; i++) box(roll(w), 15 + roll(23), 1 + roll(4), 1, grass[roll(3) + 1]);
     switch (improvements[k].icon) {
+      case 'guides':
+        tent(15, 27, 9);
+        flag(27, 22, false);
+        man(36, 30);
+        break;
+      case 'ambulances':
+        wagon(20, 28);
+        flag(9, 21, true);
+        man(37, 32, white, false);
+        break;
+      case 'pioneers':
+        workshop(15, 24);
+        wagon(29, 33);
+        break;
       case 'wagon':
         wagon(24, 31);
         break;

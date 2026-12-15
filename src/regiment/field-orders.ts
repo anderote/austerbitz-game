@@ -117,6 +117,22 @@ export class FieldOrders {
   posting = 0;
   started = 0;
   time = 0;
+  // Only the companies doing the work earn service, once per successful battle.
+  private readonly assembled = new Set<number>();
+  readonly contributors = new Set<number>();
+  get orderAward() {
+    const route = this.b.c.route;
+    return !route || route.custom || route.replay ? 0 : route.grand ? 12 : 4;
+  }
+  get rallying() {
+    return this.script.engagement === 'breakout' && this.index === 1;
+  }
+  get musterSize() {
+    // Routing companies can still rally. Only permanent losses lower the target.
+    let size = 0;
+    for (const s of this.b.squads) if (s.men.length && !s.fleeing && ++size === 3) break;
+    return Math.max(1, size);
+  }
   elapsed = 0;
   pension = 0;
   escorts = 0;
@@ -149,7 +165,8 @@ export class FieldOrders {
   }
   static create(b: Battle) {
     const script = orderBook(b.c);
-    return script && (b.squads.length >= 6 || script.engagement === 'march')
+    return script &&
+      (b.squads.length >= 6 || script.engagement === 'march' || script.engagement === 'breakout')
       ? new FieldOrders(b, script)
       : undefined;
   }
@@ -182,6 +199,14 @@ export class FieldOrders {
     );
   }
   get detail() {
+    if (this.rallying)
+      return (
+        'Gather ' +
+        (this.musterSize === 1 ? 'one company' : this.musterSize + ' companies') +
+        ' inside the ring. Bring 12 men from each, or all survivors. Keep the centre clear for eight seconds.'
+      );
+    if (this.script.engagement === 'breakout' && this.index === 0)
+      return 'Secure A or B for five seconds. The first road you open determines the exit. Expect pursuit.';
     if (this.march)
       return this.index
         ? this.march.instruction + '. Keep the gold ring clear for 12 s.'
@@ -225,7 +250,19 @@ export class FieldOrders {
     if (this.decision) return s.action === 'bell' ? 'Ring the bell' : 'Answer the envoy';
     if (s.action === 'cross') return this.crossing!.status;
     if (this.march && this.index === 1 && this.marks[0]?.guard < 0) return this.march.instruction;
-    const enemy = this.marks.find((m) => m.enemyHeld);
+    if (this.script.engagement === 'breakout' && !this.rallying) {
+      const active = this.marks.find((m) => m.guard >= 0);
+      if (!active) return 'Choose A or B · 5 s';
+      return (
+        (active.contested ? 'Contested' : active.enemyHeld ? 'Retaking' : 'Opening') +
+        ' ' +
+        (active.index ? 'B' : 'A') +
+        ' · ' +
+        Math.floor(active.progress * s.seconds) +
+        '/5 s'
+      );
+    }
+    const enemy = this.rallying ? undefined : this.marks.find((m) => m.enemyHeld);
     if (enemy) {
       const name = String.fromCharCode(65 + enemy.index);
       return !enemy.contested && enemy.guard >= 0
@@ -251,6 +288,16 @@ export class FieldOrders {
               : ' · Under way')
       );
     }
+    if (this.rallying)
+      return (
+        (this.marks[0]?.contested ? 'Contested · ' : this.marks[0]?.enemyHeld ? 'Retake · ' : '') +
+        Math.min(this.assembled.size, this.musterSize) +
+        '/' +
+        this.musterSize +
+        ' companies · ' +
+        Math.floor(this.time) +
+        '/8 s'
+      );
     const count = this.required;
     if (s.action === 'take' || s.action === 'pull' || s.action === 'supply')
       return this.arrive + '/' + count + ' secured · ' + s.seconds + ' s each';
@@ -325,22 +372,20 @@ export class FieldOrders {
     const s = this.step;
     this.wave = Math.min(s?.wave ?? 1, this.b.plan.waveCounts.length);
     if (!s) return;
-    this.marks = s.at.map((k, i) =>
-      this.marker(
-        this.march
-          ? this.index
-            ? this.march.second.name
-            : this.march.route.first.name
-          : this.b.c.route?.custom
-            ? s.name
-            : k === 'seat' && this.post
-              ? this.post
-              : stationNames[k],
+    this.marks = s.at.map((k, i) => {
+      let name = k === 'seat' && this.post ? this.post : stationNames[k];
+      if (this.script.engagement === 'breakout') {
+        if (this.rallying) name = this.sites.seat.x < 0 ? 'West exit' : 'East exit';
+        else name = i ? 'East road' : 'West road';
+      } else if (this.march) name = this.index ? this.march.second.name : this.march.route.first.name;
+      else if (this.b.c.route?.custom) name = s.name;
+      return this.marker(
+        name,
         this.sites[k],
         i,
-        s.action === 'cross' ? 11.4 : dutyRadius,
-      ),
-    );
+        this.rallying ? 24 : s.action === 'cross' ? 11.4 : dutyRadius,
+      );
+    });
     if ((s.action === 'escort' || s.action === 'intercept') && s.to) {
       if (s.via) {
         const guard = this.marker(
@@ -496,13 +541,15 @@ export class FieldOrders {
     // Commit both routes together or leave the existing orders untouched.
     return moves.length > 0 && this.b.moveGroup(moves, false, false, true) === moves.length;
   }
-  guard(at: Point, radius = dutyRadius, halt = false) {
+  guard(at: Point, radius = dutyRadius, halt = false, muster = false) {
     const r2 = radius * radius;
+    if (muster) this.assembled.clear();
     let found = -1,
       best = 0;
     for (const s of this.b.squads) {
       if (
         s.routing ||
+        (muster && s.fleeing) ||
         !s.men.length ||
         Math.abs(s.at.x - at.x) > radius + 50 ||
         Math.abs(s.at.z - at.z) > radius + 50
@@ -512,11 +559,12 @@ export class FieldOrders {
       if (this.step?.special === 'reserve' && s.firing) continue;
       if (!this.eligible(s)) continue;
       let n = 0;
-      const needed = Math.min(5, s.men.length);
+      const needed = Math.min(muster ? 12 : 5, s.men.length);
       for (const p of s.men)
         if (p.hp > 0 && (!halt || !p.moving) && dist2(p, at) <= r2) {
           if (++n >= 12) break;
         }
+      if (muster && n >= needed) this.assembled.add(s.id);
       if (n >= needed && n > best) {
         found = s.id;
         best = n;
@@ -547,12 +595,12 @@ export class FieldOrders {
     }
   }
   private inspect(mark: OrderMark, stop: boolean, dt: number) {
-    mark.guard = this.guard(mark, mark.radius, stop);
+    mark.guard = this.guard(mark, mark.radius, stop, this.rallying);
     let hostile = 0,
       occupiers = 0;
     // Marching through a ring or a horde passing through it interrupts
     // the task. Only an assigned regiment can take possession of the post.
-    const radius = this.march ? 11 : 5;
+    const radius = this.march || this.rallying ? 11 : 5;
     for (const m of this.sentry.near(mark, radius)) {
       if (m.health <= 0 || m.troop?.unit.retreat || dist2(m, mark) >= radius * radius) continue;
       hostile++;
@@ -612,6 +660,7 @@ export class FieldOrders {
       const marker = this.marks[i];
       if (!this.guided.has(i) && this.inspect(marker, false, dt)) {
         this.guided.add(i);
+        this.contributors.add(marker.guard);
         marker.progress = 1;
       }
     }
@@ -627,6 +676,7 @@ export class FieldOrders {
       const support = bearer ? this.guard(p, 15) : n > 0 ? this.guard(p, 13) : -1;
       p.distress = n > 0;
       p.guard = support;
+      if (support >= 0) this.contributors.add(support);
       if (n) p.hit(dt * Math.min(19, n * 2) * (support >= 0 ? 0.28 : 1));
       if (b.ice?.open(p.x, p.z)) p.hit(65);
       p.advance(
@@ -681,14 +731,20 @@ export class FieldOrders {
       const manned = this.inspect(p, stop, dt);
       if (this.partial && p.enemyHeld && p.contested)
         p.progress = Math.max(0, p.progress - (dt * 0.5) / s.seconds);
-      if (!manned) held = false;
+      if (!manned || (this.rallying && this.assembled.size < this.musterSize)) held = false;
       const co = this.b.squads[p.guard];
       if (s.special === 'musician' && (co?.drums || co?.fifes)) boost = 1.6;
       if (this.partial && manned) {
         p.progress = Math.min(1, p.progress + (dt * boost) / s.seconds);
         if (p.progress >= 1) {
           this.arrive++;
-          if (s.choice) this.sites.seat = { x: p.x, z: p.z };
+          this.contributors.add(p.guard);
+          if (s.choice)
+            this.sites.seat =
+              this.script.engagement === 'breakout'
+                ? this.sites[p.index ? 'east' : 'west']
+                : { x: p.x, z: p.z };
+          if (this.script.engagement === 'breakout') break;
           this.b.effects.push({ kind: 'rally', x: p.x, z: p.z, ci: p.guard });
         }
       }
@@ -699,6 +755,7 @@ export class FieldOrders {
     }
     if (!this.decision) {
       if (held) this.time = Math.min(s.seconds, this.time + dt * boost);
+      else if (this.rallying) this.time = 0;
       else if (this.marks.some((m) => m.contested)) this.time = Math.max(0, this.time - dt * 0.5);
       for (const p of this.marks) p.progress = this.time / s.seconds;
     }
@@ -721,6 +778,9 @@ export class FieldOrders {
   }
   private finishStep() {
     const s = this.step!;
+    if (this.rallying) for (const id of this.assembled) this.contributors.add(id);
+    else if (!this.partial && s.action !== 'escort')
+      for (const m of this.marks) if (m.guard >= 0 && !m.goal && !m.waypost) this.contributors.add(m.guard);
     if (this.march && !this.index) this.march.dispatch(this.marks[0].guard);
     this.orders.push(this.march ? this.objective : s.name);
     if (s.action === 'relieve') this.b.returnRelief();

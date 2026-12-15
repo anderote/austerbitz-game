@@ -52,6 +52,7 @@ function road(x: number, z: number) {
   return Math.min(
     loop,
     Math.abs(z + 19.1) + Math.max(0, Math.abs(x) - 35),
+    Math.abs(z - 31.95) + Math.max(0, Math.abs(x) - 34),
     Math.abs(z - 24.42) + Math.max(0, Math.abs(x) - 36),
     Math.abs(x - 38.91) + Math.max(0, Math.abs(z) - 33),
     Math.abs(x + 27.47) + Math.max(0, Math.abs(z) - 34),
@@ -133,6 +134,7 @@ function grove(map: number, season: Palette) {
       z = r * Math.cos(theta);
     if (
       (Math.abs(x) < 29 && z > -24 && z < 25) ||
+      (Math.abs(x) < 38 && z >= 28 && z < 47) ||
       (x > 21 && x < 46 && Math.abs(z) < 16) ||
       (Math.abs(x) < 47 && z > -40 && z < 30 && ((x < 0 && z < 17) || z < -12 || z > 17)) ||
       road(x, z) < 3 ||
@@ -356,6 +358,12 @@ export function campScale(c: Campaign) {
 }
 export const yard = (key: Project, i: number): [number, number] => {
   switch (key) {
+    case 'guides':
+      return [12 + i * 6, 29];
+    case 'pioneers':
+      return [-12 - i * 6, 34];
+    case 'ambulances':
+      return [12 + i * 6, 35];
     case 'billets':
       return [-23 + (i % 5) * 5.52, -26.6 - 5.45 * Math.floor(i / 5)];
     case 'wagons':
@@ -480,6 +488,17 @@ function outside(a: Sculpt, b: Battle, stripe: number) {
             case 'beds':
               infirmary(a, k === 'ward' ? 1 : 0, b.map);
               break;
+            case 'guides':
+              tent(a, 0x306842, false, snow);
+              a.box(-1.9, 1.65, 0, 0.1, 3.3, 0.1, oak);
+              a.box(-1.37, 2.94, 0, 1.08, 0.65, 0.07, 0x36805b);
+              break;
+            case 'pioneers':
+              cart(a, i + 1);
+              crates(a, 2);
+              rack(a, 1.9, -0.7, i + 1);
+              break;
+            case 'ambulances':
             case 'bearers':
               cart(a, 0);
               a.box(0, 2.33, 0, 1.12, 0.13, 0.34, 0xbb2922);

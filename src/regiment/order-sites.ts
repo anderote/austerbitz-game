@@ -61,6 +61,12 @@ export function orderSites(field: number, number: number, nav: Navigation, scrip
   const reach = Math.round(right * 0.53);
   const depth = Math.round(front * 0.34);
   switch (script.engagement) {
+    case 'breakout':
+      sites.orchard = make(-reach * 0.72, depth + 7);
+      sites.gate = make(reach * 0.72, depth - 7);
+      sites.west = make(-reach * 1.14, front * 0.64);
+      sites.east = make(reach * 1.14, front * 0.64);
+      break;
     case 'march': {
       const { first } = marches[scene(field).name]!;
       sites.orchard = make(first.x, first.z);
