@@ -8,82 +8,15 @@ import { uniforms } from './career';
 import { type Battle } from './battle';
 import { standing } from './baggage';
 import { paradeGround, campHeight, cots, forges, hearths, smiths } from './camp-model';
-import { Sculpt } from './mesh';
+import { duties, dutyFrames, type Duty } from './orchard/duties';
 import { Cast, type Paint } from './orchard/pigment';
 import { musician, type Figure } from './orchard/figures';
 import { coloursOf } from './orchard/wardrobe';
 import { footfall, period } from './orchard/poses';
 import { clamp } from './world';
 const gold = 0xffc94a,
-  blue = 0x214e92,
   red = 0xe13827,
-  skin = 0xffb482,
-  brown = 0x512d27,
-  dark = 0x1a1b2c,
   linen = 0xf9e8c5;
-// Articulated tools pivot at the wrist and shoulder in the camp material.
-// The forge sparks and hammer share the same period and impact time.
-function offDuty(job: 'smith' | 'surgeon' | 'veteran') {
-  const a = new Sculpt(),
-    smith = job === 'smith',
-    seat = job === 'veteran',
-    medic = job === 'surgeon';
-  for (const s of [-1, 1]) {
-    const x = 0.15 * s;
-    if (seat) {
-      a.box(x, 0.55, -0.19, 0.24, 0.21, 0.48, linen);
-      a.box(x, 0.298, -0.47, 0.222, 0.49, 0.22, dark);
-      a.box(x, 0.12, -0.55, 0.236, 0.185, 0.38, dark);
-    } else {
-      a.box(x, 0.42, 0, 0.218, 0.73, 0.24, smith ? 0x925746 : linen);
-      a.box(x, 0.215, -0.021, 0.246, 0.37, 0.265, dark);
-      a.box(x, 0.093, -0.117, 0.247, 0.167, 0.378, dark);
-    }
-  }
-  const coat = smith ? 0xd8c2a2 : medic ? 0x315875 : blue;
-  a.tag = medic ? 34 : seat ? 6 : 0;
-  a.box(0, 0.997, 0, 0.518, 0.673, 0.36, coat);
-  a.tag = medic ? 34 : 0;
-  a.box(0, 1.327, 0, 0.33, 0.143, 0.33, seat ? red : linen);
-  a.box(0, 1.552, 0, 0.42, 0.423, 0.399, skin);
-  a.box(0, 1.62, 0.154, 0.44, 0.34, 0.17, brown);
-  a.box(0, 1.79, 0.032, 0.468, 0.198, 0.447, smith ? brown : medic ? linen : dark);
-  a.box(0, 1.706, -0.169, 0.443, 0.069, 0.19, smith ? brown : medic ? linen : dark);
-  if (seat) {
-    a.box(0, 1.897, 0.061, 0.485, 0.19, 0.431, blue);
-    a.box(0.103, 1.92, -0.159, 0.073, 0.161, 0.069, gold);
-    a.box(0.105, 2.09, -0.103, 0.15, 0.15, 0.16, red);
-    a.box(0, 0.715, -0.01, 0.536, 0.093, 0.391, linen);
-    a.box(0.11, 1.172, -0.196, 0.12, 0.108, 0.049, gold);
-  } else {
-    a.box(0, 0.858, -0.207, 0.416, 0.811, 0.071, smith ? brown : linen);
-    if (medic) a.box(0, 1.76, -0.287, 0.145, 0.098, 0.042, red);
-  }
-  for (const s of [-1, 1]) {
-    a.box(s * 0.115, 1.553, -0.196, 0.057, 0.064, 0.04, dark);
-    a.box(s * 0.096, 1.412, -0.207, 0.167, 0.054, 0.05, brown, s * 0.14);
-    if (smith && s === 1) {
-      a.tag = 31;
-      a.beam(0.32, 1.23, 0, 0.33, 1.14, -0.32, 0.185, linen);
-      a.beam(0.33, 1.14, -0.32, 0.23, 1.13, -0.601, 0.158, skin);
-      a.box(0.22, 1.13, -0.75, 0.079, 0.094, 0.67, brown);
-      a.box(0.219, 1.21, -1, 0.18, 0.253, 0.205, 0x9996a1);
-    } else if (medic) {
-      a.tag = 32;
-      a.beam(0.31 * s, 1.23, 0, 0.357 * s, 1.28, -0.337, 0.21, blue);
-      a.beam(0.357 * s, 1.28, -0.337, 0.218 * s, 1.319, -0.77, 0.16, linen);
-      a.box(0.21 * s, 1.284, -0.792, 0.19, 0.18, 0.197, skin);
-    } else {
-      a.tag = seat && s === 1 ? 33 : 0;
-      a.beam(0.315 * s, 1.23, 0, 0.363 * s, 0.902, -0.17, 0.218, coat);
-      a.beam(0.36 * s, 0.902, -0.17, 0.26 * s, 0.942, -0.51, 0.159, coat);
-      a.box(0.242 * s, 0.942, -0.5, 0.17, 0.16, 0.19, skin);
-      if (seat && s === 1) a.box(0.164, 1.036, -0.581, 0.18, 0.236, 0.178, 0xbdc1c0);
-    }
-    a.tag = medic ? 34 : 0;
-  }
-  return a.geometry();
-}
 export const cartLap = 4 * (4.6 + 11.5) + 2 * Math.PI * 2.7;
 // Parameterized by distance rather than spline time, so wheels turn at
 // constant speed while the horse rounds each bend ahead of its cart.
@@ -128,9 +61,6 @@ const cap = {
   greenStandard: 10,
   blackSilk: 10,
   wagon: 5,
-  smith: 3,
-  surgeon: 6,
-  veteran: 8,
   pin: 10,
 };
 const cast = {
@@ -146,7 +76,7 @@ const cast = {
   colour: 'colour',
 } as const satisfies Record<string, Figure>;
 type Actor = keyof typeof cap;
-type Person = keyof typeof cast | 'smith' | 'surgeon' | 'veteran';
+type Person = keyof typeof cast | Duty;
 const rad = Math.PI;
 const ease = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(x, 0, 1));
 const pulse = (s: number) => Math.sin(s) * 0.5 + 0.5;
@@ -170,16 +100,14 @@ export class CampLife {
   members: Soldier[] = [];
   private battle?: Battle;
   private trophies: ReturnType<typeof banners> = [];
-  private actors = new Map<Figure, Cast>();
+  private actors = new Map<Figure | Duty, Cast>();
   constructor(
     scene: T.Scene,
     light: Light,
     private paint: Paint,
   ) {
-    light.human.defines.BIVOUAC = 1;
     for (const key of Object.keys(cap) as Actor[]) {
-      const k = key === 'smith' || key === 'surgeon' || key === 'veteran' ? offDuty(key) : key;
-      const g = (this.groups[key] = new Group(scene, light.human, k, cap[key]));
+      const g = (this.groups[key] = new Group(scene, light.human, key, cap[key]));
       this.sets.push(g);
     }
     for (const it of [this.ground, this.flicker, this.smoke]) {
@@ -318,7 +246,12 @@ export class CampLife {
       size = 1,
     ) => {
       if (kit === 'smith' || kit === 'surgeon' || kit === 'veteran') {
-        this.groups[kit].put(x, y, z, face, walk, move, shot, size, color, accent);
+        let batch = this.actors.get(kit);
+        if (!batch) {
+          batch = new Cast(this.paint, duties[kit], 12, 'near', kit);
+          this.actors.set(kit, batch);
+        }
+        batch.add(x, y, z, face, clamp(shot, 0, 1) * dutyFrames, size, 0, 1, { ...dress, kit: 0 });
       } else {
         const kind = cast[kit];
         let batch = this.actors.get(kind);
@@ -397,7 +330,7 @@ export class CampLife {
         m = this.members[i];
       const lift = ease((pulse(t * 1.38 + i * 2.62) - 0.82) * 6);
       human('veteran', x, z, face + 0.13 * Math.sin(t * 0.68 + i), t, 0, lift);
-      if (m.personal?.medals?.length) this.groups.pin.put(x, 0, z, face, t, 0, 0, 1, coat, gold);
+      if (m.personal?.medals?.length) this.groups.pin.put(x, -0.176, z, face, t, 0, 0, 0.86, coat, gold);
     }
     human('marcher', -3.31, 5.6, 1.73);
     human('fifer', 2.83, 5.17, -1.68, t);

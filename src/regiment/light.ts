@@ -109,19 +109,6 @@ void main(){
       if(id==5.) p.yz+=vec2(.19,-.03)*shot;
       n.yz=turn(n.yz,reach);
     }
-    #ifdef BIVOUAC
-      // Hammer, surgeons' hands and seated men passing a tin cup.
-      if(tag==31.||tag==32.||tag==33.){
-        vec2 pivot=vec2(1.23,0.);
-        float reach=tag==31.?1.66*shot:tag==32.?-.68+.24*shot:1.14*shot;
-        p.yz=turn(p.yz-pivot,reach)+pivot;
-        n.yz=turn(n.yz,reach);
-      }
-      if(tag==34.) {
-        p.yz=turn(p.yz-vec2(.8,0.),-.11-shot*.26)+vec2(.8,0.);
-        n.yz=turn(n.yz,-.11-shot*.26);
-      }
-    #endif
     if(tag==11.||tag==12.){
       float beat=.16+(tag==11.?1.:-1.)*.37*sin(clock*15.708+pose.z*.08);
       p.yz=turn(p.yz-vec2(1.25,0.),beat)+vec2(1.25,0.);

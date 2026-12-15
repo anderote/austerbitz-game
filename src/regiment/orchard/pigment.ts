@@ -1,3 +1,4 @@
+import { dutyFigure, dutyTable, type Duty } from './duties';
 import { illumination } from '../battle-light';
 import * as T from 'three';
 import { Joint, infantryman, makeFigure, attendant, saddleStaff, type Figure } from './figures';
@@ -268,14 +269,14 @@ export class Paint {
   private objects: T.Mesh<T.BufferGeometry, T.ShaderMaterial>[] = [];
   private depthMaterial = new Map<T.Material, T.ShaderMaterial>();
   private field?: Light;
-  private rigs = new Map<Figure, T.DataTexture>();
-  rig(f: Figure) {
-    let tex = this.rigs.get(f);
+  private rigs = new Map<Figure | Duty, T.DataTexture>();
+  rig(f: Figure, duty?: Duty) {
+    let tex = this.rigs.get(duty ?? f);
     if (!tex) {
-      const table = poseTable(f);
+      const table = duty ? dutyTable(duty) : poseTable(f);
       tex = new T.DataTexture(table.data, Joint.Count * 4, table.count, T.RGBAFormat, T.FloatType);
       tex.needsUpdate = true;
-      this.rigs.set(f, tex);
+      this.rigs.set(duty ?? f, tex);
     }
     return tex;
   }
@@ -405,10 +406,11 @@ export class Cast {
   private mesh: T.Mesh;
   private count = 0;
   private infantry: boolean;
-  constructor(paint: Paint, f: Figure, capacity = 256, detail: Detail = 'near') {
-    this.infantry = infantryman(f);
-    const source =
-      f === 'old'
+  constructor(paint: Paint, f: Figure, capacity = 256, detail: Detail = 'near', duty?: Duty) {
+    this.infantry = !duty && infantryman(f);
+    const source = duty
+      ? dutyFigure(duty)
+      : f === 'old'
         ? kit('line')
         : detail === 'near' ||
             f === 'officer' ||
@@ -419,7 +421,7 @@ export class Cast {
             f === 'colour'
           ? makeFigure(f)
           : reducedFigure(f, detail);
-    const tex = paint.rig(f);
+    const tex = paint.rig(f, duty);
     if (!source.getAttribute('fabric')) markCloth(source, f);
     const mat = paint.material(
       f === 'old'

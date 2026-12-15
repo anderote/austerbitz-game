@@ -284,7 +284,7 @@ function face(s: Carve, f: Figure) {
   s.oval(-0.101, y + 0.113, -0.116, 0.047, 0.059, 0.042, scarlet);
   s.oval(-0.084, y - 0.021, -0.141, 0.026, 0.031, 0.025, gilt, 6);
 }
-function coat(s: Carve, f: Figure) {
+function coat(s: Carve, f: Figure, equipped = true) {
   const dead = risen(f),
     officer = staff(f),
     colour = flag(f),
@@ -452,7 +452,7 @@ function coat(s: Carve, f: Figure) {
   if (dead)
     for (let i = 0; i < 4; i++)
       s.box(0.082 - i * 0.024, 1.391 - i * 0.033, -0.158, 0.06, 0.058, 0.016, 0x643025, 0.343);
-  if (officer || mounted(f) || crew) return;
+  if (!equipped || officer || mounted(f) || crew) return;
   s.box(0.09, 0.925, 0.187, 0.229, 0.156, 0.114, strap, 0.114);
   s.box(0.097, 0.95, 0.241, 0.209, 0.081, 0.039, leather, 0.12);
   s.box(0, 1.187, 0.206, 0.386, 0.338, 0.185, leather);
@@ -861,13 +861,13 @@ export function additions(s: Carve, f: Figure, simple = false) {
     }
   }
 }
-export function infantry(f: Figure) {
+export function infantry(f: Figure, equipped = true) {
   const s = new Carve();
-  coat(s, f);
+  coat(s, f, equipped);
   face(s, f);
   limbs(s, f);
-  prop(s, f);
-  additions(s, f);
+  if (equipped || f === 'medic') prop(s, f);
+  if (equipped) additions(s, f);
   return s;
 }
 function mount(s: Carve) {
