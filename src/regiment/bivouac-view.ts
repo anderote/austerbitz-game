@@ -1,3 +1,4 @@
+import { visualRank } from './baggage';
 import { Paint } from './orchard/pigment';
 import * as T from 'three';
 import {
@@ -232,7 +233,7 @@ export class CampView {
     };
     if (walk) this.eye = { ...this.want };
   }
-  construction(b: Battle, project: Project, index = b.c.baggage!.rank[project] - 1) {
+  construction(b: Battle, project: Project, index = visualRank(b.c, project) - 1) {
     const [x, z] = yard(project, index);
     this.addition = { x, z, project, index };
     this.want = { x: x * 0.96, z: z * 0.96, yaw: x > 0 ? -0.24 : 0.24, pitch: 0.72, zoom: 2.13 };
@@ -533,7 +534,7 @@ export class CampView {
         marker.hidden = !p.show || p.x < 60 || p.x > r.width - 60 || p.y < 37 || p.y > r.height - 20;
         marker.style.left = Math.round(p.x) + 'px';
         marker.style.top = Math.round(p.y) + 'px';
-        const text = improvements[site.project].name + ' · ' + (site.index + 1);
+        const text = improvements[site.project].name + ' · Level ' + g.c.baggage!.rank[site.project];
         if (marker.textContent !== text) marker.textContent = text;
       }
     }

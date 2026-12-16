@@ -55,7 +55,7 @@ describe('Research in the field', () => {
   it('limits the staff college bonus to the first European win per theatre and reduces standalone costs', () => {
     const c = newExpedition(22, 'regular', true, 'europe');
     c.baggage!.rank.academy = 3;
-    expect(researchIncome(c)).toBe(5);
+    expect(researchIncome(c)).toBe(3);
     win(c);
     nextDay(c);
     expect(researchIncome(c)).toBe(2);

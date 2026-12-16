@@ -1,4 +1,4 @@
-import type { Appearance, Battle, Corpse, Man, Mob } from './battle';
+import type { Appearance, Battle, Man, Mob } from './battle';
 import { arms, colours, type Campaign, type Soldier } from './regiment';
 import { mounted, battery } from './units';
 import { type Rival, uniforms } from './career';
@@ -30,7 +30,7 @@ export type Echo = {
   windup?: number;
 };
 export type Source = Point & {
-  kind: 'grave' | 'village' | 'pile';
+  kind: 'grave' | 'village';
   number: number;
   phase: 'quiet' | 'stirring' | 'rising' | 'spent' | 'sealed';
   wave: number;
@@ -41,7 +41,7 @@ export type Source = Point & {
   sent?: number;
   next: number;
 };
-export const originName = { grave: 'Mass grave', village: 'Abandoned village', pile: 'Body mound' };
+export const originName = { grave: 'Mass grave', village: 'Abandoned village' };
 export type Requiem = {
   named: number[];
   quieted: number[];
@@ -182,7 +182,6 @@ export class Blight {
   private watch = 0;
   private round = 0;
   private serial = 0;
-  private readonly counts = new Map<number, number>();
   readonly scale: number;
   readonly dread: number;
   readonly day: number;
@@ -272,13 +271,7 @@ export class Blight {
     )
       return;
     const weight = b.c.difficulty === 'story' ? 0.42 : 1;
-    const size = Math.round(
-      (kind === 'pile'
-        ? 22 + 74 * this.scale
-        : kind === 'village'
-          ? 48 + 166 * this.scale
-          : 32 + 101 * this.scale) * weight,
-    );
+    const size = Math.round((kind === 'village' ? 48 + 166 * this.scale : 32 + 101 * this.scale) * weight);
     this.sources.push({
       x: s.x,
       z: s.z,
@@ -293,26 +286,6 @@ export class Blight {
       next: 0,
     });
   }
-  // Sample one in four bodies. A single cell may seed a single second rising.
-  deposit(p: Corpse) {
-    if (
-      !this.active ||
-      this.early ||
-      this.b.c.difficulty === 'story' ||
-      this.sources.length >= 4 ||
-      (p.id & 3) !== 0 ||
-      p.z < -43 ||
-      p.z > 0 ||
-      Math.abs(p.x) > this.b.plan.frontage + 6
-    )
-      return;
-    const cell = Math.floor(p.z / 9) * 128 + Math.floor(p.x / 9);
-    const n = 1 + (this.counts.get(cell) ?? 0);
-    this.counts.set(cell, n);
-    if (n === 25 && this.b.surface.pile(p.x, p.z) > 0.6 && this.b.wave < this.b.plan.waveCounts.length)
-      this.add('pile', p, this.b.wave + 1);
-  }
-
   // Each formed section keeps its files while the black standard stands.
   // The ordinary horde keeps its own behaviour and is cheaper to update.
   muster(entries: Appearance[]) {
@@ -507,7 +480,7 @@ export class Blight {
   }
   private stir(s: Source) {
     s.phase = 'stirring';
-    s.due = this.b.time + (s.kind === 'pile' ? 20 : 27);
+    s.due = this.b.time + 27;
     this.b.message(originName[s.kind] + ' · Send troops to the violet circle', true);
   }
   private seal(s: Source, dt: number) {

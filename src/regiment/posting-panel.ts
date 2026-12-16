@@ -1,7 +1,7 @@
 import { missionBrief } from './briefing';
 import { studied } from './studies';
 import { trophyDrill } from './spoils';
-import { activeRank, issuePlan } from './baggage';
+import { award, issuePlan } from './baggage';
 import { branches, slotUse, attachmentPrice } from './field-party';
 import { icon, companyPortrait } from './insignia';
 import { unitImage } from './miniatures';
@@ -20,7 +20,7 @@ export function postingPanel(g: Session) {
     used = slotUse(c, order, picks);
   const pool = c.baggage?.supplies ?? 0,
     flags = trophyDrill(c),
-    rank = activeRank(c, 'school') + flags + (c.tech.instructors ?? 0) + 2 * studied(c, 'instructors');
+    rank = award(c, 'school') + flags + (c.tech.instructors ?? 0) + 2 * studied(c, 'instructors');
   const total = picks.reduce((n, i) => n + party.fit[i], 0);
   const plan = issuePlan(c, used.cost);
   const limit = (label: string, n: number, max: number) =>

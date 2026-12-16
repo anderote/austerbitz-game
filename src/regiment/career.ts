@@ -216,9 +216,13 @@ export function assembleStages(russian: MarchStage[]): MarchStage[] {
   });
 }
 
+// The original dimensions anchor roads and landmarks in existing campaigns.
+// Extra playable ground is placed on the flanks and beyond the approaches.
+export function fieldSize({ w, h }: Pick<Dispatch, 'w' | 'h'>) {
+  return { width: w + 4 * Math.round(w * 0.025), depth: h + 2 * Math.round(h * 0.045) };
+}
 export const theatres = allFields.map(({ w, h }) => {
-  // In a pass the French deploy in deeper ranks. Keep the full advertised
-  // playable dimensions and add wilderness beyond the northern arrival line.
+  const { width, depth } = fieldSize({ w, h });
   const rear = w < 235 ? 80 : w < 290 ? 64 : 52;
-  return { left: -w / 2, right: w / 2, rear, front: rear - h };
+  return { left: -width / 2, right: width / 2, rear, front: rear - depth };
 });

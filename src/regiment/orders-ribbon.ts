@@ -477,7 +477,11 @@ export function orderRibbon(g: Session) {
     if (elTime.textContent !== text) elTime.textContent = text;
   }
   const caption = el('duty-counter');
-  const value = (o.grace ? Math.ceil(o.grace) + 's left · ' : '') + o.summary;
+  const react = o.counterOrder;
+  const value =
+    (o.grace ? Math.ceil(o.grace) + 's left · ' : '') +
+    o.summary +
+    (react && !g.b.counterWarning && o.index === g.b.wave - 1 ? ' · Expect a counterattack' : '');
   if (caption.textContent !== value) caption.textContent = value;
   h.classList.toggle('urgent', !!o.grace || o.marks.some((p) => p.contested || p.enemyHeld));
   el('duty-bar').style.width = Math.round(100 * o.ratio) + '%';

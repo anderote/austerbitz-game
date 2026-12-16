@@ -8,22 +8,28 @@ Command a French regiment from 1792 to Waterloo in a pixel-art 3D strategy game.
 
 Between battles, walk the camp, review the troops, promote veterans and decide which companies to bring forward. The wounded can return to duty. Lost standards can change hands again. Your campaign saves in the current browser, separately for each site.
 
-Open **Battles** to try ten [campaign operations](docs/BATTLE-DESIGN.md), including the breakout at Bailén, the two-stage march at Auerstedt, a moving column, timed relief and a standard raid. Practice leaves your campaign untouched.
+Open **Battles** to try twelve [campaign operations](docs/BATTLE-DESIGN.md), including the breakout at Bailén, the two-stage march at Auerstedt, a moving column, timed relief and a standard raid. Practice leaves your campaign untouched.
 
 ## Headquarters
 
-Use **Camp** to build facilities, pack a support crew and set rations. In **Review army**, use **←** and **→** to cycle through the companies in card order, or select a company to manage its skills, kit, banners and recruits. **Personnel** covers the muster roll, staff appointments and service records. **Regiment** includes Traditions, Colours and the campaign journal. **Orders** covers expeditions and deployment.
+Use **Camp** to build facilities, pack a support crew and set rations. On **Parade**, use **←** and **→** to cycle through the companies in card order, or select a company to manage its skills, kit, banners and recruits. **Personnel** covers the muster roll, staff appointments and service records. **Regiment** includes Traditions, Colours and the campaign journal. **Orders** covers expeditions and deployment.
 
 * **Supplies** pay for facilities and the march. The staff college, sutlers’ stalls and convalescent garden depend on the barracks, train and hospital respectively.
-* **Research** has 36 studies in six branches. Start with 3 RP and earn 2 per win plus 1 for fulfilling all orders. In the Grand Campaign the staff college adds 1 RP per level on the first win in each theatre.
+* **Research** has 36 studies in six branches. Start with 3 RP and earn 2 per win plus 1 for fulfilling all orders. In the Grand Campaign the staff college adds 1 to 15 RP on the first win in each theatre.
 * **Attachés** have two starting desks. Appoint a specialist for 24 supplies, then fund their two training paths to qualify for their final skill. Extra desks start at 32 supplies.
 * **Crews** let you bring one of seven services into a battle. Water carriers speed recovery after a run. The repair party restores damaged camp sites after ten seconds of quiet. Crew upgrades take supplies and service marks.
-* **Defences** travel with you. Start with the breastworks and guardhouse to unlock the gabion yard. A belfry shortens the rally cooldown.
+* **Defences** travel with you. Start with the breastworks and guardhouse to unlock the gabion yard. The guardhouse begins with one tower and adds pairs at levels 7 and 15. Each has its own sentries, damage and range. Hold **Space** to see coverage. Repairs restore the whole chain. A belfry shortens the rally cooldown.
 * **Renown** buys Traditions. Company skill points and soldier experience stay with the troops that earn them.
 
 Campaign maps use [NOAA ETOPO1](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO1/data/ice_surface/grid_registered/binary/) relief and [Natural Earth](https://www.naturalearthdata.com/downloads/10m-physical-vectors/) geography. The tracks between battle sites illustrate travel over the terrain. See [the atlas generator](scripts/atlas-terrain.py) for source files.
 
 ### Mission briefing
+
+Hold **Space** to see company orders, their destinations and facing, numbered waypoints, attack arrows and firing arcs. Selected companies show gold routes. Blue routes belong to the rest of the army. Release Space to return to the battle.
+
+Select a battery and click the ammunition name beside its fire orders. **Round shot** has full range and can bounce twice. **Explosive** bursts on impact at 78% range. **Canister** spreads out at 40% range. The order applies to all selected cannons and keeps their current reload progress. Automatic fire looks for the centre of a formation. An explicit target or priority overrides it.
+
+A garrison can buy **Firing steps** for six crowns each, up to three raised rows. **Walls** add durability independently. At wall level III choose a company bonus path. Play **Lobau** or **Winter depot** to defend the camp. Keep the wagons and hospital standing for the mission bonus.
 
 Before choosing companies, check the objectives, weather and opposing force. Click the map to enlarge it. Hire Colette Vallin in **Review army → Attachés** to learn more about the enemy. Her two paths reveal wave sizes and planned approaches. The spy report also appears in the campaign atlas.
 
@@ -31,11 +37,17 @@ Completing an assignment leaves surviving troops and reinforcements in play. Bre
 
 ### Marching
 
+In any battle, 18 fallen in a 5 m radius can form a restless pile. You have 50 seconds before a group rises. Appoint a **Torch bearer** under Staff and bring that infantry company within 12 m with a clear path for four seconds. **Bearer relays** lets unoccupied stretcher crews help. Casualties always come first. Wounded soldiers never count toward a pile.
+
 Right-click open ground to walk. Double right-click to run that leg. Hold Shift to add a waypoint. Press **R** or use the pace button to switch selected infantry and cavalry between walking and running. Running costs more fatigue. Right-drag to set frontage. During deployment, R opens the muster book and rotates a placement while building.
 
 ### Field care
 
-In **Camp → Research → Field care**, learn **Field nursing** for 3 RP. Open **Hospital** and choose a company for the next battle. Its deployment sets a fixed stretcher post. Hold **Space** to see the 26 m area. Select a company and click **Rescue** to move the post to its position, or press it again to clear. Two trips in three favour casualties in the area. Every third trip takes the oldest reachable request. The separate aid tent heals nearby soldiers still on their feet.
+In **Camp → Research → Field care**, learn **Field nursing** for 3 RP. Open **Hospital** and choose a company for the next battle. Its deployment sets a fixed stretcher post. Hold **Space** to see the 26 m area. Select a company and click **Rescue** to move the post to its position, or press it again to clear. Two trips in three favour casualties in the area. Every third trip takes the oldest reachable request. Field nursing also opens battlefield aid posts. Each post has four beds plus upgrades. It takes eight seconds longer to treat patients there. Stretchers reserve beds and favour nearby sites with room. Hold **Space** to see the queue at each tent.
+
+Press **F** to switch selected infantry to melee. Right-click a target to close with it. Press **F** again to restore their previous fire orders. **Shift + F** orders a charge, **Shift + X** braces and **Shift + G** triggers a surge or cavalry charge.
+
+Facilities and crews have 50 levels. Levels 21–50 expand the army beyond regimental strength. At level 50 the barracks support companies of 264 infantry or 78 cavalry. The wagon train can carry 1,290 supplies before other bonuses. Each captured standard adds a smaller share of victory supplies. Standards held at camp also increase reserve training, with partial XP banked between victories. Fractional rewards carry forward until a whole point, supply or discharge is available. The combat panel shows company averages at rest, with clear aim at half range. Damage varies with the target and each attack. Select an entire arm for ranges across companies, then click cards to include or exclude them.
 
 **Ward rounds** lets you prioritise specialists or experienced troops during collection, group treatment and morning discharge. **Convalescents** earns one renown per rank on a campaign victory when three different soldiers have returned from the ward. The report accounts for each stage of evacuation. The next muster distinguishes vacancies from places held for the wounded.
 

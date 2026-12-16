@@ -138,6 +138,24 @@ export class Plumes {
   }
   explosion(x: number, y: number, z: number, age: number, span: number) {
     const life = Math.min(1, age / 0.49);
+    // A low ring outruns the hot core, then breaks into scallops of dust.
+    const front = span * (0.32 + 1.24 * (1 - (1 - life) ** 2.6));
+    for (let j = 0; j < 14; j++) {
+      const a = j * (Math.PI / 7) + z,
+        r = front * (1 + 0.075 * Math.cos(5 * a)),
+        w = span * (0.12 + 0.33 * life);
+      this.cloud.put(
+        x + r * Math.cos(a),
+        y - 0.64 + life * 0.36,
+        z + r * Math.sin(a),
+        w,
+        w * 0.41,
+        w * 1.2,
+        a + life * 0.58,
+        j % 3 ? 0xb39169 : 0x987958,
+        0.67 * (1 - life) ** 1.5,
+      );
+    }
     const scale = span * (0.12 + 0.48 * (1 - (1 - life) ** 3));
     for (let i = 0; i < 12; i++) {
       const a = i * 2.399 + x;

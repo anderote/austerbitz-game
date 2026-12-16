@@ -58,7 +58,7 @@ function staffStrip(g: Session, ids: number[]) {
     .map((job) => {
       const q = g.b.staffOrder(ids, job),
         n = q.targets.length;
-      const label = job === 'bearer' ? 'Bearer' : jobs[job];
+      const label = job === 'bearer' ? 'Bearer' : job === 'torch' ? 'Torch' : jobs[job];
       const missing = q.held - q.serving;
       const hint =
         jobsInfo[job] +
@@ -201,7 +201,7 @@ export function course(g: Session, field = false) {
     .join('');
   return `${group ? '<div class="point-summary"><b>' + available('stats') + ' with stat points</b><b>' + available('perks') + ' with tree points</b><span>Each click spends 1 per eligible company.</span></div>' : ''}<div class="course">
  <div><h5>Stats ${budget('stats')}</h5><div class="stat-list">${attr}</div>
- <h5>Heroic <small>F</small></h5><div class="hero-row">${hero}</div></div>
+ <h5>Heroic <small>Shift + G</small></h5><div class="hero-row">${hero}</div></div>
  <div><h5>Skill tree ${budget('perks')}${group ? '<small>+ = companies</small>' : co.career ? '<small>1 pt per 3 levels · 4 ranks</small>' : ''}</h5><div class="skill-branches">${tree}</div></div>${staffStrip(g, ids)}</div>`;
 }
 

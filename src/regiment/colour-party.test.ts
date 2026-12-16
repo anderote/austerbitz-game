@@ -31,10 +31,10 @@ describe('Retrieving the company standard', () => {
       hit(b, bearer);
       expect(s.fallenColours).toMatchObject(at);
       expect(b.corpses.at(-1)?.job).not.toBe('bearer');
-      b.step(0.25);
+      b.step(5 * STEP);
       expect(s.sources).not.toContain(bearer);
       expect(s.fallenColours?.runner).toBeUndefined();
-      b.step(0.25);
+      b.step(STEP);
       const runner = s.fallenColours!.runner!;
       expect(runner).toBeDefined();
       expect(runner.man.company).toBe(s.id);
@@ -66,6 +66,18 @@ describe('Retrieving the company standard', () => {
       expect(validate(structuredClone(b.c))).toBe(true);
     },
   );
+  it('raises a dropped standard after 0.3 seconds within reach', () => {
+    const { s, b, bearer } = field();
+    hit(b, bearer);
+    b.step(6 * STEP);
+    const flag = s.fallenColours!,
+      runner = flag.runner!;
+    Object.assign(runner, { x: flag.x, z: flag.z });
+    b.step(7 * STEP);
+    expect(s.fallenColours).toBe(flag);
+    b.step(STEP);
+    expect(fieldRole(runner)).toBe('bearer');
+  });
   it('cancels a live attempt on rout, even right over the flag, and resumes after rally', () => {
     const { s, b, bearer } = field();
     hit(b, bearer);
@@ -94,7 +106,7 @@ describe('Retrieving the company standard', () => {
     b.step(1);
     expect(flag.runner).toBeUndefined();
     blocked.mockRestore();
-    b.step(0.5);
+    b.step(0.2);
     expect(flag.runner).toBeDefined();
     hit(b, flag.runner!);
     expect(flag.runner).toBeUndefined();
@@ -143,6 +155,24 @@ describe('Retrieving the company standard', () => {
     expect(w.routingOut).toBe(true);
     expect(w.fallenColours).toBeDefined();
     expect(w.fallenColours?.runner).toBeUndefined();
+  });
+  it('gives an enemy guard the same speedup when recovering its own dropped colours', () => {
+    const b = new Battle(newGrand(41));
+    b.begin();
+    const slot = formColumns(b.map, 1, 4, 1, 120).find((d) => d.troop.role === 'line')!;
+    b['spawn']({ ...slot, kind: 'lost', x: 0, z: -51 });
+    const m = b.mobs.at(-1)!,
+      d = b.duty!;
+    b.hostiles.update([m]);
+    const drop = d.standard(m, 7, false, 'foot', 1, m.troop!.unit.rival)!;
+    b.time = drop.at + 0.99;
+    d['salvage'](STEP);
+    expect(d.seek(m)).toBeUndefined();
+    b.time = drop.at + 1;
+    d['salvage'](1.5);
+    expect(d.seek(m)).toBe(drop);
+    d['salvage'](0.25);
+    expect(d.recaptured.get(m)).toBe(drop.colours);
   });
   it('interrupts an enemy colour guard as soon as its detachment breaks', () => {
     const b = new Battle(newGrand(41));

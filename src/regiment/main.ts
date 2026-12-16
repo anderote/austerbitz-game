@@ -1,3 +1,4 @@
+import { aidLocked } from './regiment';
 import { schools, traditions, isTradition } from './traditions';
 import { decorate, raisePennant, type Pennant } from './colours';
 import { silkTargets } from './colour-book';
@@ -66,6 +67,7 @@ import { canEnter, inTrial, campaignLength, scene, stageDay, type Trial } from '
 import { arena, landscape, maps, ranks } from './world';
 import { signPostings } from './ranks';
 import { exchange, veteran, novice } from './distinctions';
+import { isShell, ammunition } from './battery-orders';
 import { cardOrder, corps, mounted, type Contract } from './units';
 import { buyBanner, bannerOrder, issueBanners, expand, raise, Standard } from './quartermaster';
 import '@fontsource/jersey-10/latin-400.css';
@@ -635,15 +637,16 @@ function main() {
     if (key === 'ward-focus' && g.fighting) {
       detach(true);
       exitMap();
-      view.focus({ x: b.ward.x, z: b.ward.z - 5 }, 1.52);
-      g.ping = { ...b.ward, time: performance.now() };
       const h = b.hospital;
+      const target = h?.facilities(b).sort((a, b) => b.used + b.inbound - a.used - a.inbound)[0] ?? b.ward;
+      view.focus({ x: target.x, z: target.z - 3 }, 1.52);
+      g.ping = { x: target.x, z: target.z, time: performance.now() };
       if (h)
         g.toast(
-          standing(c, 'ward')
+          h.capacity(b) > 0
             ? h.beds.length +
                 '/' +
-                h.plan.beds +
+                h.capacity(b) +
                 ' beds · ' +
                 h.waiting.length +
                 ' waiting · ' +
@@ -901,7 +904,14 @@ function main() {
         break;
       }
       case 'post-upgrade':
-        if (g.post && b.improvePost(g.post, isDoctrine(value) ? value : undefined)) g.save();
+        if (
+          g.post &&
+          b.improvePost(
+            g.post,
+            value === 'steps' || value === 'walls' || isDoctrine(value) ? value : undefined,
+          )
+        )
+          g.save();
         break;
       case 'escape':
         if (g.panel === 'base' && g.tour) return action('tour:map');
@@ -2258,6 +2268,18 @@ function main() {
           );
         break;
       }
+      case 'melee': {
+        if (!g.fighting || g.tool) return;
+        const on = b.toggleMelee(g.group.map((s) => s.id));
+        g.toast(
+          on === undefined
+            ? 'Select steady infantry'
+            : on
+              ? 'Melee · Right-click an enemy to close'
+              : 'Melee off · Fire orders restored',
+        );
+        break;
+      }
       case 'bayonet':
       case 'brace': {
         if (!g.fighting) return;
@@ -2310,6 +2332,13 @@ function main() {
         if (!value) g.toast('Target priority · ' + priorities[rule]);
         break;
       }
+      case 'shell': {
+        if (!isShell(value)) return;
+        for (const s of g.group) b.setShell(s.id, value);
+        g.save();
+        g.toast(ammunition[value].name + ' · ' + ammunition[value].hint);
+        break;
+      }
       case 'fire': {
         const keys: FireMode[] = g.group.every((s) => mounted(c.companies[s.id].arm))
           ? ['free', 'hold']
@@ -2350,6 +2379,7 @@ function main() {
         break;
       }
       case 'work':
+        if (value === 'aid' && aidLocked(c)) return;
         if (c.route && value === 'barracks') return;
         g.tool = value as Tool;
         g.placing = undefined;

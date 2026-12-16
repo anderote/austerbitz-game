@@ -1,3 +1,4 @@
+import { warningTime } from './pyres';
 import { Scars } from './field-marks';
 import { Plumes } from './plumes';
 import { flashPoint } from './orchard/sockets';
@@ -315,19 +316,21 @@ export class Effects {
         });
       }
       for (let i = 0; i < 12; i++) {
-        const a = i * 2.399;
+        const a = i * 2.399 + e.z,
+          column = i % 3 === 0,
+          spread = column ? 0.85 : 2 + r() * 1.75;
         this.particles.push({
           type: 'smoke',
           x: e.x,
           z: e.z,
           y: y + 0.54,
-          dx: Math.sin(a) * 3,
-          dy: 1 + r() * 2,
-          dz: Math.cos(a) * 3,
+          dx: Math.sin(a) * spread,
+          dy: column ? 2.15 + r() * 0.85 : 0.6 + r() * 1.1,
+          dz: Math.cos(a) * spread,
           start: t,
-          life: 1.45 + r() * 1.73,
-          size: 1.2 + r() * 1.5,
-          color: i % 2 ? 0xa69482 : 0x514847,
+          life: (column ? 3.25 : 1.85) + r() * 1.42,
+          size: (column ? 1.8 : 1.27) + r() * 1.1,
+          color: column ? 0x4a4140 : i % 2 ? 0xbeac91 : 0x847263,
         });
       }
     }
@@ -403,32 +406,65 @@ export class Effects {
         });
     }
   }
-  private fire(x: number, y: number, z: number, size: number, t: number, night: number) {
+  private fire(
+    x: number,
+    y: number,
+    z: number,
+    size: number,
+    t: number,
+    night: number,
+    wind: number,
+    fade = 1,
+  ) {
     const flame = this.glow;
-    flame.put(x, y, z, size * 1.71, size * 1.41, 0xff6b15, 0.17 + 0.11 * night);
-    flame.put(x, y - 0.19, z, size * 0.72, size * 0.65, 0xff781c, 0.39);
+    const gust = 0.84 + 0.13 * Math.sin(t * 11 + x) + 0.1 * Math.sin(t * 17 + z);
+    size *= gust * fade;
+    flame.put(x, y, z, size * 1.71, size * 1.41, 0xff6b15, 0.074 + 0.07 * night);
+    flame.put(x, y - 0.19, z, size * 0.72, size * 0.65, 0xff781c, 0.16);
     for (let i = 0; i < 10; i++) {
       const p = frac(t * (0.87 + 0.1 * (i % 3)) + i * 0.168 + z);
       const h = 0.17 + Math.sin(7.41 * i + t * 0.35) * 0.24;
-      const u = x + Math.sin(4 * i + t * 0.9) * 0.47 * (1 - p) + 0.23 * p;
+      const u = x + Math.sin(4 * i + t * 0.9) * 0.47 * (1 - p) + wind * p * p * 0.67;
       const v = z + Math.cos(i * 5.2) * 0.49 * (1 - p);
-      const w = 0.14 + 0.55 * (1 - p);
-      const yy = y - 0.52 + p * (1.25 + h);
-      flame.put(u, yy, v, w, w * 1.92, i % 2 === 0 ? 0xff9a22 : 0xf77519, 0.77 * (1 - p), 3);
-      if (p < 0.46) flame.put(u, yy + 0.1, v, w * 0.55, w * 1.44, 0xffdc45, 0.88, 1);
+      const w = (0.14 + 0.55 * (1 - p)) * gust * fade;
+      const yy = y - 0.52 + p * (1.48 + h) * gust * fade;
+      this.plumes.cloud.put(
+        u,
+        yy,
+        v,
+        w * 0.52,
+        w * (0.92 + 0.25 * gust),
+        w * 0.51,
+        i + p * 1.86,
+        p < 0.32 ? 0xffbc32 : p < 0.65 ? 0xff6711 : 0xb72e11,
+        0.93 * (1 - p * p),
+        1,
+      );
+      flame.put(u, yy, v, w, w * 1.92, i % 2 === 0 ? 0xff9a22 : 0xf77519, 0.21 * (1 - p), 3);
+      if (p < 0.46) flame.put(u, yy + 0.1, v, w * 0.55, w * 1.44, 0xffdc45, 0.31, 1);
       const ash = frac(i * 0.17 + t * 0.44 + x);
-      flame.put(u + ash * ash * 1.98, y + 0.23 + ash * 3.52, v, 0.08, 0.13, 0xffb427, 1 - ash, 2);
+      flame.put(
+        u + wind * ash * ash * 2.65,
+        y + 0.23 + ash * 3.52,
+        v,
+        0.08,
+        0.13,
+        0xffb427,
+        (1 - ash) * fade,
+        2,
+      );
     }
     for (let i = 0; i < 7; i++) {
       const p = frac(i / 7 + t * 0.24 + 0.23 * x);
       this.dust.put(
-        x + p * p * 3.87,
+        x + wind * p * p * 5.3 + Math.sin(i + t * 1.46) * p * 0.4,
         y + 0.95 + p * 3.6,
         z + Math.sin(i * 4.72 + t) * 0.39,
         1.2 + p * 1.9,
         1.27 + p * 1.92,
-        0x596279,
-        0.25 * (1 - p),
+        p < 0.32 ? 0x54423d : p < 0.65 ? 0x7e7773 : 0xb5aca1,
+        0.37 * (1 - p) * Math.sqrt(fade),
+        6 + i + 1.6 * p,
       );
     }
   }
@@ -608,9 +644,10 @@ export class Effects {
         case 'smoke': {
           const jet = 1 - 1 / (1 + 3.24 * a);
           const size = p.size * (0.147 + jet * 0.814 + f * 0.94);
-          const twist = p.size * 7.12 + f * 1.27;
-          const px = p.x + p.dx * jet + wind * a * jet * 0.75,
-            pz = p.z + p.dz * jet + 0.162 * a + 0.121 * Math.sin(twist);
+          const twist = p.size * 7.12 + f * 2.41;
+          const roll = jet * size * 0.12;
+          const px = p.x + p.dx * jet + wind * a * jet * (0.7 + 0.52 * f) + roll * Math.sin(twist),
+            pz = p.z + p.dz * jet + 0.162 * a + roll * Math.cos(twist);
           const opacity = (0.538 - night * 0.14) * (1 - f) ** 1.42;
           if (close) this.plumes.curl(px, y, pz, size, opacity, twist, p.color);
           this.dust.put(px, y, pz, size * 1.31, size, p.color, opacity * (close ? 0.376 : 1), 6 + twist);
@@ -656,8 +693,48 @@ export class Effects {
       }
     }
     this.particles.length = keep;
+    const clock = b.state === 'fight' ? this.eventClock : t;
+    for (const p of b.pyres.torches) {
+      if (p.hp <= 0) continue;
+      const y = ground(p.x, p.z, b.map) + (p.lift ?? 0) + 1.86;
+      const flicker = 0.82 + 0.14 * Math.sin(clock * 20 + p.x) + 0.08 * Math.sin(clock * 33 + p.z);
+      this.glow.put(p.x, y, p.z, 1.16 * flicker, 1.28 * flicker, 0xff7111, 0.49);
+      this.glow.put(p.x, y + 0.07, p.z, 0.25, 0.46 * flicker, 0xffd84c, 0.84, 3);
+    }
+    for (const site of b.pyres.sites) {
+      const { x, z, phase } = site;
+      if (phase === 'risen' || (b.victorySeconds && phase === 'warning')) continue;
+      const y = b.surface.level(x, z);
+      if (phase === 'warning') {
+        const strength = 1 - Math.max(0, site.due - now) / warningTime;
+        for (let i = 0; i < 6; i++) {
+          const p = frac(clock * 0.41 + i / 6);
+          this.glow.put(
+            x + Math.sin(4 * i) * 1.45,
+            y + 0.24 + p * 1.7,
+            z + Math.cos(i * 5) * 1.4,
+            0.28,
+            0.54,
+            0x93fb9c,
+            (1 - p) * (0.4 + 0.56 * strength),
+            3,
+          );
+        }
+        continue;
+      }
+      const age = now - site.lit;
+      if (age < 0 || age > 11) continue;
+      const fade = Math.min(1, (11 - age) / 4);
+      for (let j = 0; j < 5; j++) {
+        const u = x + Math.cos(j * 2.4) * j * 0.61,
+          v = z + Math.sin(j * 2.4) * j * 0.61;
+        if (age > j * 0.11)
+          this.fire(u, ground(u, v, b.map) + 0.63, v, 2.9, clock + j * 0.3, night, wind, fade);
+      }
+      this.light.flares.add(x, y + 1, z, fade * (1.29 + 0.27 * Math.sin(clock * 13)));
+    }
     for (const g of setting.windows) {
-      if (g.fire) this.fire(g.x, g.y, g.z, g.size, t, night);
+      if (g.fire) this.fire(g.x, g.y, g.z, g.size, clock, night, wind);
       else this.glow.put(g.x, g.y, g.z, g.size * 1.52, g.size * 1.4, 0xff8f28, 0.11 + night * 0.26);
     }
     if (b.sortie.marked) {
@@ -673,14 +750,14 @@ export class Effects {
       );
     }
     for (const w of b.c.works)
-      if (w.kind === 'beacon') this.fire(w.x, ground(w.x, w.z, b.map) + 1.92, w.z, 6.6, t, night);
+      if (w.kind === 'beacon') this.fire(w.x, ground(w.x, w.z, b.map) + 1.92, w.z, 6.6, clock, night, wind);
     for (const [x, y, z] of setting.smoke) {
       for (let j = 0; j < 16; j++) {
-        const p = frac(t * 0.125 + j * 0.0625 + x);
+        const p = frac(clock * 0.125 + j * 0.0625 + x);
         this.dust.put(
-          x + p * p * 9,
+          x + wind * p * p * 12,
           y + p * 7,
-          z + Math.sin(t * 0.71 + j * 2.84) * 0.34,
+          z + Math.sin(clock * 0.71 + j * 2.84) * 0.34,
           1.32 + p * 3.5,
           1.5 + p * 3.2,
           0x9d989b,

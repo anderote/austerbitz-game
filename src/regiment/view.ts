@@ -163,7 +163,7 @@ export class Table {
     this.z = clamp(
       this.z + z * Math.cos(this.yaw) - x * Math.sin(this.yaw),
       arena(this.map).front - (this.map >= 3 ? 22 : 12),
-      arena(this.map).rear + 14.5,
+      arena(this.map).rear + (this.map >= 3 ? 35 : 14.5),
     );
     this.updateCamera();
   }
@@ -210,7 +210,11 @@ export class Table {
       5,
     );
     this.x = clamp(p.x, arena(this.map).left - 2, arena(this.map).right + 2);
-    this.z = clamp(p.z, arena(this.map).front - (this.map >= 3 ? 22 : 12), arena(this.map).rear + 14.5);
+    this.z = clamp(
+      p.z,
+      arena(this.map).front - (this.map >= 3 ? 22 : 12),
+      arena(this.map).rear + (this.map >= 3 ? 35 : 14.5),
+    );
     this.updateCamera();
   }
   // Compose in ground coordinates. The same projection is used for
@@ -325,7 +329,9 @@ export class Table {
     const signal = b.sortie.marked;
     const key =
       b.c.works
-        .map((w) => [w.kind, w.x, w.z, w.angle, w.tier, w.path, w.wing, damageStage(w)].join())
+        .map((w) =>
+          [w.kind, w.x, w.z, w.angle, w.tier, w.steps, w.masonry, w.path, w.wing, damageStage(w)].join(),
+        )
         .join(';') +
       '/' +
       campKey(b) +

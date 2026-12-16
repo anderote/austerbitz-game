@@ -18,10 +18,20 @@ export const valueOfUnit = (u: Detachment): Worth =>
 export function trophies(c: Campaign) {
   return c.history.flatMap((h) => (h?.won ? (h.citations?.colours ?? []) : []));
 }
-export function honoursIncome(c: Campaign) {
+// Each flag still matters after the first few sets. Carry partial supplies
+// and XP across wins without mutating a save when opening a preview.
+const precision = 1000000;
+function credit(c: Campaign, key: 'drillCredit' | 'honourCredit', rate: number, collect: boolean) {
+  const t = c.baggage;
+  const amount = Math.round(rate * precision) + (t?.[key] ?? 0);
+  if (t && collect) t[key] = amount % precision;
+  return Math.floor(amount / precision);
+}
+export const honourRate = (captures: number) => Math.sqrt(1 + captures) - 1;
+export function honoursIncome(c: Campaign, collect = false) {
   let flags = 0;
   for (const r of c.history) if (r?.won) flags += r.citations?.colours.length ?? 0;
-  return Math.min(10, Math.floor(flags / 3));
+  return credit(c, 'honourCredit', honourRate(flags), collect);
 }
 export function setValue(flags: Colours[]) {
   if (flags.length !== 3 || new Set(flags).size !== 3 || flags.some((f) => !f || f.exchanged)) return 0;
@@ -46,10 +56,9 @@ export function reward(flags: Colours[]) {
 
 // Keeping colours gives the boys in camp real training while their
 // comrades are on detachment. Only flags already home on departure count.
-export const trainingThresholds = [1, 3, 6, 10, 15] as const;
-export function reserveBonus(count: number) {
-  return trainingThresholds.filter((n) => n <= count).length;
-}
-export function trophyDrill(c: Campaign) {
-  return reserveBonus(trophies(c).filter((t) => !t.exchanged).length);
+// Solve n = k(k+1)/2. Levels still arrive at 1, 3, 6, 10, 15, 21...
+export const reserveRate = (held: number) => (Math.sqrt(1 + 8 * Math.max(0, held)) - 1) / 2;
+export const reserveBonus = (held: number) => Math.floor(reserveRate(held));
+export function trophyDrill(c: Campaign, collect = false) {
+  return credit(c, 'drillCredit', reserveRate(trophies(c).filter((t) => !t.exchanged).length), collect);
 }

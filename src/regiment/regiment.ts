@@ -1,3 +1,6 @@
+import { isShell, type Shell } from './battery-orders';
+import { studied } from './studies';
+import { levelForPower, campLimit, tentCount } from './baggage';
 import { rounds, validCareReport, type CareReport } from './care';
 import { learnTradition, validTraditions, type KnowHow } from './traditions';
 export { traditions, type Tradition } from './traditions';
@@ -155,6 +158,7 @@ export const jobs = {
   bearer: 'Standard-bearer',
   drummer: 'Drummer',
   sapper: 'Sapper',
+  torch: 'Torch bearer',
   medic: 'Surgeon',
   sergeant: 'Sergeant',
   officer: 'Captain',
@@ -165,6 +169,7 @@ export const jobsInfo = {
   fifer: 'Adds 10% march speed and reduces volley time by 3% within 16m. Two fifes can combine.',
   bearer:
     'Carries this company’s standard. Its bonus reaches companies within 16m. Losing the colours costs 12 morale. A soldier within 16m can recover them while the company stands.',
+  torch: 'Infantry only. Stay within 12 m of a restless pile for 4 seconds to burn it before the dead rise.',
   sapper: 'Adds 6% durability to new works across the regiment. Up to ten sappers.',
   medic: 'Adds 10 percentage points to this company’s casualty survival chance.',
   sergeant: '+4% company power and +0.25 morale per second per sergeant.',
@@ -211,6 +216,7 @@ export type Company = {
   career?: true | 'battery';
   training?: Training;
   priority?: Priority;
+  shell?: Shell;
   fireMode?: 'free' | 'volley' | 'hold';
   name: string;
   arm: Arm;
@@ -264,7 +270,7 @@ export const fortifications = {
     name: 'Aid post',
     cost: 20,
     life: 170,
-    desc: 'Heals surviving soldiers within 8m once clear of danger. Benefits from hospital upgrades.',
+    desc: 'Heals nearby troops within 8 m. In campaigns, stretchers bring wounded here for treatment.',
     icon: 'medic',
   },
   wire: {
@@ -287,11 +293,13 @@ export type Work = keyof typeof fortifications;
 const worksStrength = (rank: number, sappers: number) => 1 + rank * 0.35 + Math.min(10, sappers) * 0.06;
 function maxWorkLife(w: Building) {
   const hp = Math.round(fortifications[w.kind].life * (worksStrength(2, 10) + 0.16));
-  return isPost(w) ? hp + wallGain(w.kind) * ((w.tier ?? 1) - 1) : hp;
+  return isPost(w) ? hp + wallGain(w.kind) * ((w.tier ?? 1) - 1 + (w.masonry ?? 0)) : hp;
 }
 export type Building = Site & {
   kind: Work;
   tier?: number;
+  steps?: number;
+  masonry?: number;
   path?: Doctrine;
   wing?: Doctrine;
   life: number;
@@ -595,12 +603,12 @@ export function newExpedition(
   if (!grand || itinerary(c).late) {
     const baggage = c.baggage!;
     Object.assign(baggage.rank, {
-      billets: 6,
+      billets: levelForPower('billets', 6),
       ward: 1,
-      beds: 2,
+      beds: levelForPower('beds', 2),
       bearers: 1,
       surgeons: 1,
-      wagons: 2,
+      wagons: levelForPower('wagons', 2),
       kitchen: 1,
     });
     c.hospital = 1;
@@ -704,11 +712,15 @@ export function gradeName(m: Soldier, grade = experience(m)) {
 export const MAX_COMPANY = capacity('line');
 export const barracksCount = troopBillets;
 export const enlisted = (c: Campaign) => c.roster.reduce((n, m) => n + Number(!m.fallen), 0);
-export const troopCap = (c: Campaign) => (c.route ? 960 : 320) + barracksCount(c) * billets(c) + guardSize(c);
+export const troopCap = (c: Campaign) =>
+  (c.route ? 960 : 320) + Math.round(barracksCount(c) * billets(c)) + guardSize(c);
 export const freePlaces = (c: Campaign) => Math.min(allowance(c), Math.max(0, troopCap(c) - enlisted(c)));
-const workLimit = (c: Campaign) => 48 + 2 * commissioned(c, 'pioneers') + 3 * (c.tech.engineers ?? 0);
+const workLimit = (c: Campaign) =>
+  (c.route ? 96 : 48) + 2 * commissioned(c, 'pioneers') + 3 * (c.tech.engineers ?? 0);
 export const workCap = (c: Campaign) =>
-  Math.min(48, 24 + barracksCount(c) * 3) + 2 * commissioned(c, 'pioneers') + 3 * (c.tech.engineers ?? 0);
+  Math.min(c.route ? 96 : 48, 24 + Math.round(barracksCount(c) * 3)) +
+  2 * commissioned(c, 'pioneers') +
+  3 * (c.tech.engineers ?? 0);
 export const standingWorks = (c: Campaign) => c.works.reduce((n, w) => n + Number(w.life > 0), 0);
 export function underCanvas(c: Campaign, w: Building) {
   return (
@@ -836,6 +848,10 @@ export function treat(c: Campaign, m: Soldier) {
 export function absentCaptain(c: Campaign, company: number) {
   return c.roster.find((m) => m.company === company && !m.fallen && m.role === 'officer' && !fit(c, m));
 }
+export function torchEligible(c: Campaign, i: number) {
+  const arm = c.companies[i].arm;
+  return !mounted(arm) && !battery(arm);
+}
 export function appointment(c: Campaign, m: Soldier, job: Job, roll: readonly Soldier[] = c.roster) {
   if (
     c.status !== 'camp' ||
@@ -845,6 +861,7 @@ export function appointment(c: Campaign, m: Soldier, job: Job, roll: readonly So
     !Object.hasOwn(positions, job)
   )
     return 'Unavailable';
+  if (job === 'torch' && !torchEligible(c, m.company)) return 'Infantry only';
   if (m.role === job) return 'Serving';
   if (m.role === 'officer' || (job !== 'officer' && m.role !== 'private')) return 'Occupied';
   const p = positions[job];
@@ -862,6 +879,7 @@ export function nominee(
   job: Exclude<Job, 'private'>,
   roll: readonly Soldier[] = c.roster,
 ) {
+  if (job === 'torch' && !torchEligible(c, company)) return;
   const posting = positions[job];
   const score = (m: Soldier) => {
     if (job === 'officer')
@@ -915,6 +933,7 @@ export function train(c: Campaign, i: number, arm: Arm) {
     return false;
   c.stores -= arm === 'guard' ? 38 : 15;
   co.arm = arm;
+  delete co.shell;
   return true;
 }
 export const learn = learnTradition;
@@ -946,7 +965,9 @@ function checkSite(c: Campaign, site: Footprint, fighting = false) {
   if (
     c.route &&
     site.z > bounds.rear - 18 &&
-    touches(site, clinicGate(medicalTent(fieldIndex(c)), 1).entrance, 1.4)
+    Array.from({ length: tentCount(c) }, (_, i) => i).some((i) =>
+      touches(site, clinicGate(medicalTent(fieldIndex(c), i), 1).entrance, 1.4),
+    )
   )
     return 'Keep the hospital entrance clear';
   const cornersOfSite = corners(site);
@@ -977,21 +998,25 @@ function checkSite(c: Campaign, site: Footprint, fighting = false) {
 
 // Personnel yield to the engineers. Terrain, enemy contact and existing
 // works still restrict a site. Battle resolves crowded slots on the new grid.
+export const aidLocked = (c: Campaign) => !!c.route && !c.route.custom && !studied(c, 'nursing');
 export function plan(c: Campaign, sites: Footprint[], _positions?: Point[], fighting = false) {
   const cost = sites.reduce((sum, p) => sum + expenses(c, p.kind), 0);
   let reason =
     sites.length === 0
       ? 'Choose a site'
-      : sites.filter((s) => s.kind === 'barracks').length + barracksCount(c) > 8
-        ? 'Barracks complete'
-        : sites.length + standingWorks(c) >
-            Math.min(workLimit(c), workCap(c) + sites.filter((s) => s.kind === 'barracks').length * 3)
-          ? workCap(c) === workLimit(c)
-            ? 'Works limit reached'
-            : 'Build barracks for more space'
-          : cost > c.stores
-            ? 'Insufficient crowns'
-            : '';
+      : aidLocked(c) && sites.some((s) => s.kind === 'aid')
+        ? 'Research Field nursing in camp'
+        : sites.some((s) => s.kind === 'barracks') &&
+            sites.filter((s) => s.kind === 'barracks').length + barracksCount(c) > (c.route ? 12 : 8)
+          ? 'Barracks complete'
+          : sites.length + standingWorks(c) >
+              Math.min(workLimit(c), workCap(c) + sites.filter((s) => s.kind === 'barracks').length * 3)
+            ? workCap(c) === workLimit(c)
+              ? 'Works limit reached'
+              : 'Build barracks for more space'
+            : cost > c.stores
+              ? 'Insufficient crowns'
+              : '';
   if (!reason)
     for (const [i, site] of sites.entries()) {
       reason = checkSite(c, site, fighting);
@@ -1142,7 +1167,7 @@ export function expedition(c: Campaign, i: number) {
 function morningRounds(c: Campaign, extra = 0) {
   const beds = c.baggage
     ? standing(c, 'ward')
-      ? carePlan(c).discharge
+      ? carePlan(c, true).discharge
       : 0
     : hospitals[c.hospital].beds + c.tech.hospital + 3 * (c.tech.rounds ?? 0);
   let screened = 0;
@@ -1173,7 +1198,7 @@ export function arrivalPreview(c: Campaign, orders: Itinerary) {
   const copy: Campaign = {
     ...c,
     column: { ...c.column! },
-    baggage: { ...c.baggage! },
+    baggage: { ...c.baggage!, fractions: { ...c.baggage?.fractions } },
     history: [...c.history.slice(0, -1), { ...last, column: last.column && { ...last.column } }],
     roster: c.roster.filter((m) => !m.fallen).map((m) => ({ ...m, deeds: [] })),
   };
@@ -1343,7 +1368,7 @@ export function validate(c: Campaign): boolean {
     !whole(c.glory) ||
     (c.standardRank !== undefined && !whole(c.standardRank, honours.length - 1)) ||
     !whole(c.refugees, 100) ||
-    !whole(c.hospital, hospitals.length - 1) ||
+    !whole(c.hospital, c.baggage ? campLimit : hospitals.length - 1) ||
     !validBaggage(c) ||
     !whole(c.blessing, 1) ||
     !Number.isInteger(c.expedition) ||
@@ -1371,6 +1396,7 @@ export function validate(c: Campaign): boolean {
         co &&
         (co.career === c.route?.grand ||
           (c.route?.grand && co.career === 'battery' && impactRadius(co.arm) > 0)) &&
+        (co.shell === undefined || isShell(co.shell)) &&
         (co.priority === undefined || own(priorities, co.priority)) &&
         (co.reserve === undefined || typeof co.reserve === 'boolean') &&
         (co.fireMode === undefined || ['free', 'volley', 'hold'].includes(co.fireMode)) &&
@@ -1453,11 +1479,15 @@ export function validate(c: Campaign): boolean {
         w.life > 0 &&
         w.life <= w.max &&
         whole(w.built, c.night) &&
+        (w.steps === undefined ||
+          (isPosition(w.kind) && !w.compact && w.kind !== 'remount' && whole(w.steps, 3))) &&
+        (w.masonry === undefined ||
+          (isPosition(w.kind) && (w.tier ?? 1) >= firstBranch && whole(w.masonry, 7))) &&
         (w.tier === undefined || (isPosition(w.kind) && whole(w.tier, topTier) && w.tier >= 1)) &&
         ((w.tier ?? 1) > firstBranch ? isDoctrine(w.path) : w.path === undefined) &&
         ((w.tier ?? 1) > secondBranch ? isDoctrine(w.wing) : w.wing === undefined) &&
         // A rank VIII position from an older save may already have cost 692 crowns.
-        whole(w.cost, isPosition(w.kind) ? 960 : 100),
+        whole(w.cost, isPosition(w.kind) ? 1200 : 100),
     )
   )
     return false;

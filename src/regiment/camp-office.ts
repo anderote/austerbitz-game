@@ -1,3 +1,15 @@
+import { combatReadout } from './ledger';
+import {
+  activeRank,
+  campRanks,
+  tentCount,
+  towerCount,
+  towerRange,
+  projectPower,
+  projectBenefit,
+  awardShares,
+  campLimit,
+} from './baggage';
 import { coverage, wardOrder, wardOrders } from './care';
 import { scoutNotes } from './staff-duty';
 import { campaignLength } from './road';
@@ -14,7 +26,7 @@ import { fieldIndex, maps, ranks } from './world';
 import './camp-office.css';
 import { type Session, el, safe } from './state';
 import { button } from './hud';
-import { eagle, icon } from './insignia';
+import { eagle, icon, companyPortrait } from './insignia';
 import { paintCamp } from './camp-paint';
 import { arms, available, troopCap, workCap, enlisted, type Campaign } from './regiment';
 import { bivouac } from './camp';
@@ -90,12 +102,33 @@ function project(c: Campaign, k: Project) {
   const broken = !standing(c, a.site) || (k === 'walls' && !standing(c, 'east'));
   const needs = missingProject(c, k);
   const status = broken ? 'Repair first' : !cost ? 'Max' : chest + cost;
+  const effect = projectBenefit(c, k, rank || 1);
+  const upcoming = rank && cost ? projectBenefit(c, k, rank + 1) : '';
+  const threshold = (key: Project, n: number) =>
+    key === 'ward' ? 1 + Math.floor(projectPower(key, n)) : key === 'guard' ? towerCount(n) : 0;
+  let milestone = '';
+  if (cost && (k === 'guard' || k === 'ward')) {
+    for (let n = rank + 1; n <= campLimit; n++)
+      if (threshold(k, n) > threshold(k, rank)) {
+        milestone = ' · Next ' + (k === 'ward' ? 'tent' : 'tower pair') + ' at level ' + n;
+        break;
+      }
+  }
+  const reserve = c.baggage!.fractions?.[k] ?? 0;
+  const bank = reserve ? ' · ' + Math.round((100 * reserve) / awardShares) + '% carried' : '';
   const tip = broken
     ? 'Restore the facility in Repairs'
     : !cost
       ? 'Fully equipped'
-      : a.name + ' · ' + cost + ' supplies';
-  return `<div class="camp-item"><canvas data-project="${k}" aria-hidden="true"></canvas><div><strong>${a.name}</strong> <span class="camp-level">${rank}/${a.cost.length}</span><p>${k === 'reserve' && closing(c) ? '+5 immediate treatments at the hospital.' : a.effect}${needs ? '<br><b>Build ' + improvements[needs].name + ' first</b>' : ''}</p></div>${button(broken ? 'camp-tab:repairs' : 'camp-buy:' + k, '', status, tip, broken ? 'damaged' : 'camp-buy', !broken && !funded(c, k))}</div>`;
+      : a.name +
+        ' · ' +
+        cost +
+        ' supplies · At level ' +
+        campLimit +
+        ' · ' +
+        projectBenefit(c, k, campLimit) +
+        milestone;
+  return `<div class="camp-item"><canvas data-project="${k}" aria-hidden="true"></canvas><div><strong>${a.name}</strong> <span class="camp-level">${rank}/${a.cost.length}</span><p>${rank ? '' : 'Build · '}${effect}${bank}${upcoming && effect !== upcoming ? '<br><b class="camp-next">Next · ' + upcoming + '</b>' : ''}${needs ? '<br><b>Build ' + improvements[needs].name + ' first</b>' : ''}</p></div>${button(broken ? 'camp-tab:repairs' : 'camp-buy:' + k, '', status, tip, broken ? 'damaged' : 'camp-buy', !broken && !funded(c, k))}</div>`;
 }
 function repair(c: Campaign, k: Station) {
   const price = repairCost(c, k),
@@ -188,7 +221,9 @@ function support(g: Session) {
         a.name +
         '</strong> <span class="camp-level">' +
         rank +
-        '/4</span><p>' +
+        '/' +
+        campLimit +
+        '</span><p>' +
         detailEffect(k, rank || 1) +
         '</p><p>' +
         fee +
@@ -261,6 +296,7 @@ function staffOrders(g: Session) {
   }
   if (i === 1 && studied(c, 'nursing')) {
     const p = carePlan(c);
+    if (studied(c, 'relays')) notes.push('Idle stretcher teams burn restless piles. Wounded come first.');
     notes.push(`${p.beds} beds · ${p.bearers} teams · ${p.seconds}s per patient`);
   }
   if (i === 2 && studied(c, 'signals')) {
@@ -425,7 +461,8 @@ function hospitalOrders(g: Session) {
   const report = last?.night === c.night - 1 ? last.care : undefined;
   return `<div class="care-orders">
     <strong>${icon('medic')} Stretcher post ${orders ? (flag ? '· ' + ranks[selected!] + ' Company' : '· None') : '· Field nursing required'}</strong>
-    <p>${orders ? 'Choose a starting company. Use Rescue in battle to move the post.' : 'Study Field nursing to mark a collection area.'} Casualties within ${coverage} m get priority on two trips in three. Every third trip goes to the oldest request.</p>
+    <p>${orders ? 'Choose a starting company. Use Rescue in battle to move the post.' : 'Study Field nursing to build aid posts and mark a collection area.'} Casualties within ${coverage} m get priority on two trips in three. Every third trip goes to the oldest request.</p>
+    ${orders ? `<p><b>Battlefield aid posts</b> · ${4 + Math.round(activeRank(c, 'beds'))} beds each · ${Number((8 + carePlan(c).seconds).toFixed(1))} s per patient. Build on the field to shorten stretcher trips.</p>` : ''}
     ${orders ? `<div>${button('aid-cover:none', '', 'None', 'Collect across the field', flag ? '' : 'chosen')}${list}</div>` : ''}
     ${selected !== undefined && !flag ? '<p class="camp-state">Chosen company absent. Choose another company or clear the post.</p>' : ''}
     ${ward ? `<strong>Ward priority</strong><div>${priority}</div><p>Applies within each area, to group treatments and at dawn.</p>` : button('medical-research', 'book', orders ? 'Study Ward rounds · Priorities' : 'Medical corps · Research')}
@@ -435,9 +472,8 @@ function hospitalOrders(g: Session) {
 }
 function goods(g: Session) {
   const { c, b, campTab: tab } = g,
-    t = c.baggage!,
     h = carePlan(c),
-    r = t.rank;
+    r = campRanks(c);
   const items = tabs[tab].goods
     .filter((k) => k !== 'school' || !c.route?.custom)
     .map((k) => {
@@ -490,12 +526,13 @@ function goods(g: Session) {
     return (
       small(
         standing(c, 'ward')
-          ? h.beds +
-              ambulance * 2 +
+          ? tentCount(c) +
+              (tentCount(c) === 1 ? ' tent · ' : ' tents · ') +
+              (h.beds + ambulance * 2) +
               ' beds · ' +
               (h.bearers + ambulance) +
               ' teams · ' +
-              h.seconds +
+              Number(h.seconds.toFixed(1)) +
               's per patient' +
               (ambulance ? ' · Crew included' : '')
           : 'Hospital destroyed · Repairs needed',
@@ -517,15 +554,28 @@ function goods(g: Session) {
       '<div class="camp-garrison"><b>' +
       icon('fort') +
       ' Rear guard</b><p>' +
-      (r.walls ? 'Two works · ' + (200 + r.walls * 130) + ' HP each' : 'No breastworks') +
+      (r.walls
+        ? (c.baggage!.rank.walls >= 15
+            ? 'Four walls'
+            : c.baggage!.rank.walls >= 7
+              ? 'Rear wall at level 15'
+              : 'Side walls at level 7') +
+          ' · ' +
+          Math.round(200 + r.walls * 130) +
+          ' HP each'
+        : 'No breastworks') +
       '</p><p>' +
       (r.guard
-        ? r.guard +
+        ? b.towers.filter((post) => post.life > 0).length +
+          ' / ' +
+          b.towers.length +
+          ' towers · ' +
+          b.towers.reduce((n, post) => n + (post.life ? (post.sentries ?? 0) : 0), 0) +
           ' sentries · ' +
-          (24 + 3 * r.guard) +
+          Number(towerRange(r.guard).toFixed(1)) +
           'm range · ' +
-          (220 + r.guard * 70 + 90 * (r.palisade || 0)) +
-          ' HP'
+          Math.round(220 + r.guard * 70 + 90 * (r.palisade || 0)) +
+          ' HP each'
         : 'No guardhouse') +
       '</p></div>' +
       '<div class="camp-row">' +
@@ -677,8 +727,7 @@ export function showCamp(g: Session, keep: boolean) {
  <p class="${(t.detail && !n.detail) || n.ration !== n.selected ? 'camp-state' : ''}">${message}</p></div>
  </div>
  <div class="camp-ledger"><nav>${tabsHtml}</nav>${inspector()}<div id="camp-orders">${goods(g)}</div>
- <div class="camp-note">${damaged ? button('camp-tab:repairs', 'hammer', damaged + ' damaged · View repairs', '', 'damaged') : closing(c) ? 'No replacements · See March for winter kit and the return.' : g.campTab === 'research' ? 'Spend RP here · Spend renown in Traditions' : 'Facilities can fall in battle. Rebuild here between marches.'}</div></div></div>
- ${reviewBooks(g, true)}
+ <div class="camp-note">${damaged ? button('camp-tab:repairs', 'hammer', damaged + ' damaged · View repairs', '', 'damaged') : closing(c) ? 'No replacements · See March for winter kit and the return.' : g.campTab === 'research' ? 'Spend RP here · Spend renown in Traditions' : 'Facilities can fall in battle. Rebuild here between marches.'}</div>${reviewBooks(g, true)}</div></div>
  ${campFooter(g)}
  </section>`;
 
@@ -700,7 +749,7 @@ export function campTitle(g: Session, review = false) {
   return `<header class="camp-title"><span>${eagle}</span>
  <div class="camp-switch" role="navigation" aria-label="Army headquarters">
  ${button('quarters', 'tent', 'Camp', 'Manage facilities and rations', review ? '' : 'chosen')}
- ${button('review', 'book', 'Review<span> army</span>', 'Review soldiers, skills, equipment, banners and recruitment', review ? 'chosen' : '')}</div>
+ ${button('review', 'book', 'Parade', 'Review soldiers, skills, equipment, banners and recruitment', review ? 'chosen' : '')}</div>
  <small>${c.night} · ${title}</small>
  <div class="camp-purse"><span data-tip="Crowns for regiments and field works">${icon('coin')}${c.stores}</span><span data-tip="Renown for traditions">${icon('award')}${c.glory}</span>${button('research-desk', 'book', researchPoints(c) + ' RP', 'Research points · Open the camp research tree', 'rp-balance')}<b data-tip="Supplies for the march and camp upgrades">${chest}<i>Supplies</i> ${t.supplies}/${carrying(c)}</b></div>
  ${button('leave-camp', 'close', '', g.picking ? 'Return to the field with the confirmed companies' : 'Return to the field', 'square-btn')}</header>`;
@@ -758,16 +807,31 @@ export function reviewGround(g: Session, book: string) {
       ),
     )
     .join('');
+  const batch =
+    ['growth', 'perks', 'banners', 'hire'].includes(g.panel ?? '') && g.companyScope !== 'Company';
+  const ids = batch ? g.memberIds : [i],
+    eligible = batch ? g.recipients().map((s) => s.id) : [];
   const picker = armsAtCamp
     .map((j) => {
-      const n = skills(j);
-      return button(
-        'review-focus:' + j,
-        '',
-        ranks[j] + (n ? '<i class="point-pip"></i>' : ''),
-        safe(c.companies[j].name) + (n ? ' · ' + n + ' points available' : ''),
-        j === i ? 'chosen' : '',
-      );
+      const unit = c.companies[j],
+        n = skills(j),
+        fit = available(c, j).length;
+      const toggle = eligible.includes(j),
+        on = ids.includes(j);
+      const label =
+        (toggle ? (on ? 'Exclude ' : 'Include ') : 'Inspect ') +
+        ranks[j] +
+        ' · ' +
+        unit.name +
+        ' · ' +
+        arms[unit.arm].name +
+        ' · ' +
+        fit +
+        ' fit' +
+        (n ? ' · ' + n + ' points available' : '');
+      return `<button type="button" class="company-card ${j === i ? 'chosen' : ''} ${toggle ? (on ? 'included' : 'excluded') : ''}" aria-pressed="${on}" data-action="${toggle ? 'include' : 'review-focus'}:${j}" data-tip="${safe(label)}">
+      <img src="${companyPortrait(c, j)}" alt=""><b>${ranks[j]}</b><small>${fit}</small>
+      <span>${arms[unit.arm].name}</span>${n ? '<em>+' + n + '</em>' : ''}</button>`;
     })
     .join('');
   return `<div class="army-desk"><div class="camp-office review-trim">${campTitle(g, true)}
@@ -779,7 +843,7 @@ export function reviewGround(g: Session, book: string) {
  <div class="parade-ledger"><div class="parade-name">${button('review-step:-1', 'back', '', 'Previous company · ←', '', single)}
  <div><strong>${ranks[i]} · ${safe(co.name)}</strong><small>${arms[co.arm].name} · ${men.length} fit${g.picking && g.b.party ? (g.lineCompanies!.includes(i) ? ' · Field' : ' · Reserve') : !g.b.onField(i) ? ' · Reserve' : ''}</small></div>
  ${button('review-step:1', 'right', '', 'Next company · →', '', single)}</div>
- <nav class="parade-list">${picker}</nav>
- <nav class="parade-links" aria-label="Company books">${links}</nav></div></aside>
- ${reviewBooks(g, true)}${campFooter(g)}</div>${book}</div>`;
+ <nav class="parade-list" aria-label="Company cards" data-current="${i}">${picker}</nav>
+ ${combatReadout(g, ids)}</div></aside>
+ ${reviewBooks(g, true, links)}${campFooter(g)}</div>${book}</div>`;
 }

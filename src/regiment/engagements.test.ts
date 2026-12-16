@@ -29,7 +29,8 @@ describe('Campaign engagements', () => {
       expect(b.begin()).toBe(true);
       return b.orders!.script.engagement;
     });
-    expect(types.sort()).toEqual(Object.keys(engagements).sort());
+    expect([...new Set(types)].sort()).toEqual(Object.keys(engagements).sort());
+    expect(types.filter((k) => k === 'camp')).toHaveLength(2);
     expect(practiceField('#grand')).toBeUndefined();
   });
   it('opens on opposite approaches and requires simultaneous control', () => {
@@ -159,5 +160,57 @@ describe('Campaign engagements', () => {
     expect(b.men.map((p) => p.man.id).sort()).toEqual(ids);
     expect(new Set(b.men)).toEqual(new Set(initial));
     expect(b.onField(last)).toBe(true);
+  });
+});
+
+it('loses the camp objective but keeps fighting after the baggage train falls', () => {
+  for (const name of ['lobau', 'depot']) {
+    const b = battle(name);
+    expect(b.begin()).toBe(true);
+    const train = b.base.find((s) => s.id === 'wagons')!;
+    expect(train.life).toBeGreaterThan(0);
+    train.life = 0;
+    b.orders!.update(STEP);
+    expect(b.orders!.failed).toContain('Baggage train');
+    b.step(0.25);
+    expect(b.state).toBe('fight');
+  }
+});
+
+describe('Objective-paced counterattacks', () => {
+  it('gives time to manoeuvre after clearing a wave and sends a counterattack after the capture', () => {
+    const b = battle('jemappes');
+    b.begin();
+    const o = b.orders!;
+    b['spawns'].length = 0;
+    expect(o.counterOrder?.action).toBe('take');
+    b.step(8);
+    expect(b.wave).toBe(1);
+    expect(b.countdown).toBe(0);
+    station(b);
+    b.step(5.5);
+    expect(o.index).toBe(1);
+    expect(b.counterWarning).toBeGreaterThan(0);
+    b.step(6);
+    expect(b.wave).toBe(2);
+    expect(b.counterWarning).toBe(0);
+    expect(b.pending).toBeGreaterThan(0);
+  });
+  it('provides a deadline for stalled orders and a normal schedule after failure', () => {
+    const b = battle('almeida');
+    b.begin();
+    b['spawns'].length = 0;
+    b['waveTime'] = 85;
+    b.step(0.1);
+    expect(b.counterWarning).toBe(6);
+    b.step(6.1);
+    expect(b.wave).toBe(2);
+    b.orders!.failed = 'Withdrew';
+    expect(b.orders!.counterOrder).toBeUndefined();
+    for (const name of ['burgos', 'lobau', 'marengo', 'auerstedt', 'bailen']) {
+      const defence = battle(name);
+      defence.begin();
+      expect(defence.orders!.counterOrder).toBeUndefined();
+    }
   });
 });

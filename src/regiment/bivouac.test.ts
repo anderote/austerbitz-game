@@ -1,3 +1,4 @@
+import { visualRank } from './baggage';
 import { describe, expect, it } from 'vitest';
 import { newGrand } from './regiment';
 import { Battle } from './battle';
@@ -51,7 +52,7 @@ describe('The moving camp', () => {
     expect(park.tents.slice(0, before.tents.length)).toEqual(before.tents);
     expect(park.tents.length).toBeGreaterThan(first.tentCount);
     expect(campScale(c).size).toBeGreaterThan(first.size);
-    expect(park.buildings.length).toBe(projects.reduce((n, k) => n + improvements[k].cost.length, 0));
+    expect(park.buildings.length).toBe(projects.reduce((n, k) => n + visualRank(c, k), 0));
     const sites = [...park.tents.map(([x, z]) => ({ x, z })), ...park.buildings];
     for (const p of sites) {
       expect(footway(p.x, p.z, park)).toBe(false);

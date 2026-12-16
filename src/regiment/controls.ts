@@ -359,7 +359,7 @@ export function controls(
     x: 'square',
     l: 'line',
     g: 'rally',
-    f: 'focus',
+    f: 'melee',
     b: 'build',
     y: 'defences',
     r: 'muster',
@@ -412,10 +412,10 @@ export function controls(
       !e.metaKey &&
       !e.ctrlKey &&
       !e.altKey &&
-      (k === 'x' || k === 'f')
+      (k === 'x' || k === 'f' || k === 'g')
     ) {
       e.preventDefault();
-      if (!e.repeat) action(k === 'x' ? 'brace' : 'bayonet');
+      if (!e.repeat) action(k === 'g' ? 'focus' : k === 'x' ? 'brace' : 'bayonet');
       return;
     }
     if (g.panel) {

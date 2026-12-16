@@ -283,7 +283,8 @@ for (const stage of grandBook) {
   const form = f.type,
     base = stage.weather === 'Falling ash' ? 5 : winter ? 9 : f.index % 2 === 0 ? 0 : 2;
   const landscape = countries[base],
-    bounds = theatres[f.id],
+    // Keep the authored landmark grid fixed when the manoeuvre margin grows.
+    bounds = { right: f.w / 2, front: theatres[f.id].rear - f.h },
     features: Feature[] = [];
   const heights: NonNullable<Country['heights']> = [];
   const season = sand

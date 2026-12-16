@@ -1,16 +1,20 @@
 import { coverage, precedence, wardOrder, type CareReport } from './care';
 import { studied } from './studies';
-import { clinicGate } from './camp';
+import { clinicGate, medicalTent } from './camp';
 import type { Battle, Man, Corpse } from './battle';
 import type { Navigation } from './navigation';
-import type { Campaign } from './regiment';
-import { atCamp, carePlan, standing } from './baggage';
+import type { Campaign, Building } from './regiment';
+import { pointAt } from './engineering';
+import { atCamp, carePlan, standing, tentCount, activeRank } from './baggage';
 import { bodyCentre } from './surface';
 import { turnToward } from './drill-motion';
 import { dist2, type Point } from './world';
 
+type Clinic = Point & { work?: Building; capacity: number; seconds: number; used: number; inbound: number };
+type Gate = ReturnType<typeof clinicGate>;
 type Casualty = { man: Man; body: Corpse; retry?: number };
 export type Litter = Point & {
+  clinic?: Clinic;
   casualty: Casualty;
   loaded: boolean;
   lower: number;
@@ -24,7 +28,7 @@ export type Litter = Point & {
   nav?: Navigation;
   revision?: number;
 };
-type Patient = Casualty & { until: number };
+type Patient = Casualty & { until: number; clinic: Clinic };
 
 // A stretcher is two porters, one patient and one path. The wounded stay
 // on the roll of their own regiment during evacuation and surgery.
@@ -42,6 +46,71 @@ export class Hospital {
   private readonly rescued = new Map<number, Man>();
   constructor(c: Campaign) {
     this.plan = carePlan(c);
+  }
+  private rear: Clinic[] = [];
+  private posts = new Map<Building, Clinic>();
+  private online(b: Battle, site: Clinic) {
+    return site.work ? site.work.life > 0 && b.c.works.includes(site.work) : standing(b.c, 'ward');
+  }
+  // Reserve a bed at dispatch, so simultaneous rescues can fan out before
+  // the first stretcher has even reached the dressing station.
+  facilities(b: Battle) {
+    const n = tentCount(b.c),
+      sites: Clinic[] = [];
+    if (standing(b.c, 'ward'))
+      for (let i = 0; i < n; i++) {
+        const capacity = Math.floor(this.plan.beds / n) + Number(i < this.plan.beds % n);
+        const site = (this.rear[i] ??= {
+          ...medicalTent(b.map, i),
+          capacity,
+          seconds: this.plan.seconds,
+          used: 0,
+          inbound: 0,
+        });
+        site.capacity = capacity;
+        site.seconds = this.plan.seconds;
+        if (capacity) sites.push(site);
+      }
+    for (const w of b.c.works) {
+      if (w.kind !== 'aid' || w.life <= 0) continue;
+      let site = this.posts.get(w);
+      if (!site) {
+        site = {
+          x: w.x,
+          z: w.z,
+          work: w,
+          capacity: 4 + Math.round(activeRank(b.c, 'beds')),
+          seconds: 8 + this.plan.seconds,
+          used: 0,
+          inbound: 0,
+        };
+        this.posts.set(w, site);
+      }
+      sites.push(site);
+    }
+    for (const site of sites) site.used = site.inbound = 0;
+    for (const p of this.beds) p.clinic.used++;
+    for (const t of this.teams) if (t.clinic) t.clinic.inbound++;
+    return sites;
+  }
+  capacity(b: Battle) {
+    return this.facilities(b).reduce((n, s) => n + s.capacity, 0);
+  }
+  gate(site: Clinic, id: number, nav: Navigation): Gate {
+    if (!site.work) return clinicGate(site, id);
+    const entrance = nav.space(pointAt(site.work, ((id % 3) - 1) * 0.56, 2.65));
+    return { door: entrance, entrance };
+  }
+  private destination(b: Battle, nav: Navigation, origin: Point, id: number) {
+    const score = (s: Clinic) => Math.sqrt(dist2(origin, s)) + (12 * (s.used + s.inbound)) / s.capacity;
+    for (const clinic of this.facilities(b)
+      .filter((s) => s.used + s.inbound < s.capacity)
+      .sort((a, b) => score(a) - score(b))) {
+      const { entrance, door } = this.gate(clinic, id, nav);
+      const direct = origin.z >= entrance.z && nav.clear(door, origin);
+      const via = direct ? [] : nav.via(entrance, origin);
+      if (via) return { clinic, home: door, path: direct ? [origin] : [entrance, ...via, origin] };
+    }
   }
   eligible(b: Battle, i: number) {
     const squad = b.squads[i];
@@ -67,7 +136,6 @@ export class Hospital {
     return true;
   }
   marker(b: Battle) {
-    if (!standing(b.c, 'ward')) return;
     const assigned = b.c.baggage?.care?.company;
     if (b.state === 'deploy' && assigned !== undefined && this.eligible(b, assigned))
       return { ...b.squads[assigned].at, company: assigned };
@@ -134,25 +202,24 @@ export class Hospital {
     if (index < 0) return;
     const casualty = this.waiting[index];
     const id = casualty.man.man.id;
-    const { entrance, door: home } = clinicGate(b.ward, id);
-    const pickup = nav.space(bodyCentre(casualty.body, 1));
-    const direct = pickup.z >= entrance.z && nav.clear(home, pickup);
-    const path = direct ? [] : nav.via(entrance, pickup);
-    if (!path) {
-      casualty.retry = b.time + 2;
+    const target = this.destination(b, nav, nav.space(bodyCentre(casualty.body, 1)), id);
+    if (!target) {
+      casualty.retry = b.time + 1;
       return;
     }
     this.waiting.splice(index, 1);
     this.trips++;
     if (covered) this.covered++;
+    const { home, clinic, path } = target;
     this.teams.push({
+      clinic,
       casualty,
       x: home.x,
       z: home.z,
       face: 0,
       step: id * 0.12,
       home,
-      path: direct ? [pickup] : [entrance, ...path, pickup],
+      path,
       pause: 0,
       nav,
       revision: nav.revision,
@@ -162,12 +229,22 @@ export class Hospital {
       lifting: false,
     });
   }
-  update(b: Battle, nav: Navigation, dt: number, release: (p: Man) => boolean) {
-    if (!standing(b.c, 'ward')) return;
+  update(b: Battle, nav: Navigation, dt: number, release: (p: Man, gate: Gate) => boolean) {
     for (let i = this.beds.length - 1; i >= 0; i--) {
       const patient = this.beds[i];
+      if (!this.online(b, patient.clinic)) {
+        // A lost post sends its patients back through the transport queue.
+        // They keep their identities and cannot discharge from a ruin.
+        this.beds.splice(i, 1);
+        const { man, body, clinic } = patient;
+        const { door } = this.gate(clinic, man.man.id, nav);
+        body.x = door.x;
+        body.z = door.z;
+        this.waiting.unshift({ man, body });
+        continue;
+      }
       if (patient.until > b.time) continue;
-      if (!release(patient.man)) {
+      if (!release(patient.man, this.gate(patient.clinic, patient.man.man.id, nav))) {
         patient.until = b.time + 1;
         continue;
       }
@@ -186,13 +263,25 @@ export class Hospital {
         t.lifting = false;
       }
       const { man, body } = t.casualty;
+      if (!t.clinic || !this.online(b, t.clinic)) {
+        const target = this.destination(b, nav, t.loaded ? t : body, man.man.id);
+        if (!target) {
+          t.pause = b.time + 1;
+          continue;
+        }
+        t.clinic = target.clinic;
+        t.home = target.home;
+        t.nav = undefined;
+      }
       if (nav !== t.nav || t.revision !== nav.revision) {
         if (nav.solid(t) || b.ice?.open(t.x, t.z, 0.68)) {
           const shore = nav.space({ x: t.x, z: t.z });
           t.x = shore.x;
           t.z = shore.z;
         }
-        const goal = nav.space(t.loaded ? clinicGate(b.ward, man.man.id).entrance : bodyCentre(body, 1));
+        const goal = nav.space(
+          t.loaded ? this.gate(t.clinic, man.man.id, nav).entrance : bodyCentre(body, 1),
+        );
         const direct = t.loaded && t.z >= goal.z && nav.clear(t, t.home);
         const path = direct ? [] : nav.via(t, goal);
         if (!path) {
@@ -214,14 +303,15 @@ export class Hospital {
           t.loaded = true;
           t.nav = undefined;
           t.lifting = true;
-        } else if (this.beds.length < this.plan.beds) {
+        } else {
           this.teams.splice(i, 1);
           const cursed = man.man.curse;
           if (cursed) b.blight?.tend(man);
           this.beds.push({
             man,
             body,
-            until: b.time + this.plan.seconds + (cursed ? 12 - 3 * (b.blight?.isolation ?? 0) : 0),
+            clinic: t.clinic,
+            until: b.time + t.clinic.seconds + (cursed ? 12 - 3 * (b.blight?.isolation ?? 0) : 0),
           });
         }
         continue;

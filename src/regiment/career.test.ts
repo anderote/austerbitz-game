@@ -45,8 +45,8 @@ describe('Grand Campaign', () => {
       const b = new Battle(c),
         bounds = arena(b.map);
       expect(b.map).toBe(fieldIndex(c));
-      expect(bounds.right - bounds.left).toBe(f.w);
-      expect(bounds.rear - bounds.front).toBe(f.h);
+      expect(bounds.right - bounds.left).toBeGreaterThan(f.w);
+      expect(bounds.rear - bounds.front).toBeGreaterThan(f.h);
       maps.add(b.map);
       shapes.add(JSON.stringify(country(b.map).features));
       expect(

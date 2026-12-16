@@ -1,4 +1,5 @@
 import { gradeOf, suitOf, suitNames, type Silk, type Suit, type Worth, valueOfUnit } from './spoils';
+import { colourTiming } from './colour-party';
 import { trained } from './attaches';
 import { setting, studied } from './studies';
 import { assignDuty, SearchParty } from './staff-duty';
@@ -147,7 +148,8 @@ export class FieldKit {
     const n = s.men.length;
     if (!n) return;
     const move = Math.min(1, s.marching / n),
-      base = mounted(this.arm) ? 2.25 : battery(this.arm) ? 2.04 : 1.55;
+      // In clear ground a minute at the walk should leave a company fresh.
+      base = mounted(this.arm) ? 0.62 : battery(this.arm) ? 0.56 : 0.48;
     const hit = this.press > 0;
     const rounds = (s.shots - this.lastFire) / Math.max(1, this.max / Math.max(1, this.carried));
     this.lastFire = s.shots;
@@ -158,18 +160,18 @@ export class FieldKit {
     const running =
       s.order.run && !s.routing && !s.refit && !s.charge && s.steel?.mode !== 'charge' && !battery(this.arm);
     const strain =
-      move * base * (running ? 2.35 : 1) * (1 + this.mud * 0.45) +
-      Number(hit) * 0.86 +
-      (s.surge > 0.1 ? 0.95 : 0);
+      move * base * (running ? 4 : 1) * (1 + this.mud * 0.45) +
+      Number(hit) * 0.38 +
+      (s.surge > 0.1 ? 0.7 : 0);
     const recovery = this.resting
       ? s.refit || b.nearWard(s.at)
-        ? 3.2
-        : 1.35 + 0.18 * s.fifes + 0.16 * s.medics
+        ? 3.8
+        : 2.05 + 0.18 * s.fifes + 0.16 * s.medics
       : 0.12;
     const water = this.resting && b.issue.detail === 'water' ? waterBonus(activeRank(b.c, 'water')) : 0;
     const mount = mounted(this.arm) ? activeRank(b.c, 'remounts') : 0;
     const ration = b.issue.ration === 'hearty' ? 0.83 : b.issue.ration === 'lean' ? 1.14 : 1;
-    const exertion = rounds * (this.arm === 'gatling' ? 0.31 : 1.92) + (2.2 * this.effort) / n + strain * dt;
+    const exertion = rounds * (this.arm === 'gatling' ? 0.15 : 0.95) + (1.15 * this.effort) / n + strain * dt;
     this.effort = 0;
     this.fatigue = clamp(
       this.fatigue +
@@ -186,11 +188,14 @@ export class FieldKit {
       100,
     );
     this.tired ||= this.fatigue >= 78;
-    if (rounds > 0 || s.firing || move > 0.1 || hit) this.readyAt = b.time + 2.6;
+    if (rounds > 0 || s.firing || move > 0.1 || hit) this.readyAt = b.time + 1.6;
     const restore = (s.officer ? 2.15 : 1.08) + 0.45 * s.support + s.drums * 0.65 + s.flags.length * 0.34;
     this.cohesion = clamp(
       this.cohesion +
-        dt * ((hit ? 0.2 : 1) * restore * (1 - move) - move * (s.routing ? 5.5 : 1.12) - this.burden * 0.24),
+        dt *
+          ((hit ? 0.2 : 1) * restore * (1 - move) -
+            move * (s.routing ? 5.5 : running ? 0.95 : 0.42) -
+            this.burden * 0.24),
       0,
       100,
     );
@@ -238,8 +243,8 @@ export class FieldDuty {
       ? Math.ceil((b.party?.ids.length ?? b.squads.length) * (1.05 + 0.16 * (b.plan.waveCounts.length - 2))) +
         3 * trained(b.c, 'cargo') +
         2 * trained(b.c, 'proof') +
-        r * 4 +
-        3 * team +
+        Math.round(r * 4) +
+        Math.round(3 * team) +
         4 * commissioned(b.c, 'drivers') +
         2 * b.c.tech.train
       : 0;
@@ -621,12 +626,12 @@ export class FieldDuty {
       }
       const s = man && b.squads[man.man.company];
       const f = p.colours;
-      const foe = f && b.time - p.at >= 2 ? this.rivals(p, f) : undefined;
+      const foe = f && b.time - p.at >= colourTiming.guardDelay ? this.rivals(p, f) : undefined;
       p.contested = !!(foe && man);
       if (p.guard !== (s?.id ?? -1)) p.held = 0;
       p.guard = s?.id ?? -1;
       if (foe) {
-        if (!man && (p.enemyHeld += dt) >= 3.5) {
+        if (!man && (p.enemyHeld += dt) >= colourTiming.reclaim) {
           this.drops.splice(i, 1);
           this.enemyTakes(foe, f!);
         }
@@ -638,7 +643,7 @@ export class FieldDuty {
         continue;
       }
       p.held += dt;
-      if (p.held < (f ? 3.5 : 0.48)) continue;
+      if (p.held < (f ? colourTiming.capture : 0.48)) continue;
       this.drops.splice(i, 1);
       if (f) {
         const trophy = { ...f, day: b.c.night, company: s.id, man: man.man.id };

@@ -3,7 +3,8 @@ import { mapOffset, grandBook } from './road';
 
 // All positions use the battle's own world coordinates, including the edge
 // used by routed men, the head of the wagon train and the medical tents.
-export const convoyLine = (map: number) => arena(map).rear + 5.5;
+export const campDepth = 33;
+export const convoyLine = (map: number, walls = 0) => arena(map).rear + (walls >= 15 ? campDepth + 1.5 : 5.5);
 
 type Position = [number, number];
 type Camp = {
@@ -161,7 +162,7 @@ export function setCamp(map: number, index: number, name: string) {
 export const bivouac = (map: number): Camp | undefined => camps[map - mapOffset];
 export function medicalTent(map: number, index = 0) {
   const yard = bivouac(map);
-  const x = yard ? yard.ward * (8 + 5.45 * index) : [8, 12.9, 17.8, -8][index];
+  const x = yard ? yard.ward * (8 + 5.45 * index) : ([8, 12.9, 17.8, -8][index] ?? -8 - 5.45 * (index - 3));
   return { x, z: arena(map).rear + 3.75, angle: Math.PI + Math.sign(x) * (yard ? 0.045 : 0.2) };
 }
 // Keep the three lanes from the dressing station to the field clear.

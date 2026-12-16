@@ -104,8 +104,8 @@ describe('The campaign editor', () => {
     const c = customArmy();
     expect(validate(c)).toBe(true);
     expect(rolls(c).ready).toBe(2688);
-    expect(c.baggage?.rank.billets).toBe(8);
-    expect(c.baggage?.rank.wagons).toBe(5);
+    expect(c.baggage?.rank.billets).toBe(14);
+    expect(c.baggage?.rank.wagons).toBe(11);
     expect(campaignLength(c)).toBe(24);
     expect(new Set(c.companies.map((x) => x.order.x + ',' + x.order.z)).size).toBe(24);
   });

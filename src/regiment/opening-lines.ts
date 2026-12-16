@@ -8,7 +8,11 @@ import { arena, clamp, type Point } from './world';
 export function stageWave(o: FieldOrders, entries: Appearance[]) {
   const kind = o.script.engagement;
   const b = o.b;
-  if (!kind || (b.wave > 1 && kind !== 'defence' && kind !== 'heights' && kind !== 'breakout')) return;
+  if (
+    !kind ||
+    (b.wave > 1 && kind !== 'camp' && kind !== 'defence' && kind !== 'heights' && kind !== 'breakout')
+  )
+    return;
   const { right, front } = arena(b.map);
   const sites = o.sites;
   const side = o.number % 2 ? 1 : -1;
@@ -36,6 +40,15 @@ export function stageWave(o: FieldOrders, entries: Appearance[]) {
       for (const m of o.marks) if (!m.goal && !m.waypost && m.z < -20) posts.push(m);
       if (!posts.length) posts.push(sites.upper);
       break;
+    case 'camp': {
+      const wing = (b.wave % 2 ? 1 : -1) * side;
+      posts.push(
+        { x: wing * right * 0.75, z: -41 },
+        { x: -wing * right * 0.72, z: -56, delay: 14 },
+        { x: 0, z: front * 0.6, delay: 25 },
+      );
+      break;
+    }
     case 'defence':
       if (b.wave === 1)
         posts.push(
@@ -60,7 +73,11 @@ export function stageWave(o: FieldOrders, entries: Appearance[]) {
     if (!t) {
       // The late retreat has no formed enemies. Send a file of the risen
       // from the side roads while leaving the main horde intact.
-      if ((kind === 'defence' || kind === 'withdrawal') && a.kind === 'lost' && dead < 64) {
+      if (
+        (kind === 'camp' || kind === 'defence' || kind === 'withdrawal') &&
+        a.kind === 'lost' &&
+        dead < 64
+      ) {
         const p = posts[dead % posts.length];
         a.x = p.x + ((Math.floor(dead / posts.length) % 12) - 5.5) * 1.38;
         a.z = p.z - Math.floor(dead / (12 * posts.length)) * 1.5;

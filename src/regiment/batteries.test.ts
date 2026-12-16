@@ -95,3 +95,65 @@ describe('Opposing batteries', () => {
     expect(b['pickTarget'](s, p, false)).toBe(foot);
   });
 });
+
+describe('Company ammunition orders', () => {
+  function deploy() {
+    const b = new Battle(newMarch(73));
+    const s = b.squads.find((s) => b.c.companies[s.id].arm === 'twelve')!;
+    const p = s.men.find((p) => p.ranged)!;
+    Object.assign(p, { x: 0, z: 18, reach: s.reach });
+    const near = b.revenant({ x: 0, z: 9 }, 'lost', 0);
+    const group = Array.from({ length: 7 }, (_, i) => b.revenant({ x: i - 3, z: -12 }, 'lost', 0));
+    b['hostiles'].update(b.mobs);
+    return { b, s, p, near, group };
+  }
+  it('allows two round-shot skips on clear ground while explosive bursts only once', () => {
+    for (const kind of ['round', 'explosive'] as const) {
+      const { b, s, p } = deploy();
+      b.setShell(s.id, kind);
+      b['fire'](s, p, { x: 25, z: 18 }, false);
+      const shot = b.projectiles[0];
+      for (let i = 0; i < 150; i++) b['advanceShots'](0.025);
+      expect(shot.ball?.skips).toBe(kind === 'round' ? 2 : 0);
+      expect(b.effects.filter((e) => e.kind === 'burst')).toHaveLength(kind === 'explosive' ? 1 : 0);
+      expect(b.projectiles).toHaveLength(0);
+    }
+  });
+  it('prefers the middle of a group, honours a mark and scatters releases', () => {
+    const { b, s, p, near, group } = deploy();
+    expect(b['pickTarget'](s, p, false)?.id).toBe(group[3].id);
+    s.marked = near;
+    expect(b['pickTarget'](s, p, false)?.id).toBe(near.id);
+    for (let i = 0; i < 5; i++) b['fire'](s, p, group[3], false);
+    expect(new Set(b.projectiles.map((shot) => shot.end.z)).size).toBe(5);
+    expect(b.projectiles.every((shot) => shot.shell === 'round')).toBe(true);
+  });
+  it('shortens range by mode, preserves cooldowns and records one attack per spread', () => {
+    const { b, s, p, group } = deploy();
+    const full = s.reach;
+    b['fire'](s, p, group[3], false);
+    const cooldown = p.recovery;
+    expect(b.setShell(s.id, 'explosive')).toBe(true);
+    expect(p.recovery).toBe(cooldown);
+    expect(s.reach).toBeCloseTo(full * 0.78);
+    b['fire'](s, p, group[3], false);
+    const explosive = b.projectiles[1];
+    expect(b.setShell(s.id, 'canister')).toBe(true);
+    expect(s.reach).toBeCloseTo(full * 0.4);
+    expect(explosive.shell).toBe('explosive');
+    expect(b['ballContact'](explosive, group[3])).toBe(false);
+    expect(b.effects.some((e) => e.kind === 'burst')).toBe(true);
+    b.projectiles.length = 0;
+    b['fire'](s, p, group[1], false);
+    expect(b.projectiles).toHaveLength(9);
+    expect(new Set(b.projectiles.map((p) => p.group)).size).toBe(1);
+    expect(s.shots).toBe(3);
+    const before = s.hits;
+    for (let i = 0; i < 40; i++) b['advanceShots'](0.04);
+    expect(s.hits - before).toBeLessThanOrEqual(1);
+    expect(b.projectiles).toHaveLength(0);
+    expect(b.setShell(s.id, 'round')).toBe(true);
+    expect(s.reach).toBeCloseTo(full);
+    expect(b.setShell(0, 'canister')).toBe(false);
+  });
+});

@@ -96,7 +96,9 @@ describe('The night watch', () => {
     expect(b.plan.total).toBe(368);
     // A final isolated straggler can disperse without a kill or a convoy breach.
     expect(result.routed).toBe(b.routed);
-    expect(result.kills + b.escaped + b.routed).toBe(b.plan.total);
+    expect(result.risen).toBe(b.risen);
+    expect(b.risen).toBeGreaterThan(0);
+    expect(result.kills + b.escaped + b.routed).toBe(b.plan.total + b.risen);
     expect(c).toEqual(copy);
     expect(absent.xp).toBe(0);
     expect(absent.served).toBe(0);

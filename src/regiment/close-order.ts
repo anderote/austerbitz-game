@@ -16,7 +16,8 @@ export function infantry(s: Squad) {
 
 export function stance(s: Squad, now: number) {
   const o = s.steel;
-  if (!o || s.routing) return '';
+  if (s.routing) return '';
+  if (!o) return s.melee ? 'Melee' : '';
   if (o.mode === 'charge') return 'Charging';
   if (o.mode === 'clash') return 'Melee';
   return now >= o.started + braceTime ? 'Braced' : 'Bracing';

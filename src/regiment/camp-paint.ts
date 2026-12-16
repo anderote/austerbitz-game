@@ -1,3 +1,4 @@
+import { campRanks, towerCount } from './baggage';
 import { type Campaign } from './regiment';
 import { type Project, improvements, standing } from './baggage';
 import { country } from './geography';
@@ -584,7 +585,7 @@ export function paintCamp(canvas: HTMLCanvasElement, c: Campaign, map: number, k
   tent(103, 75, 11);
   flag(103, 55);
   for (let i = 0; i < 7; i++) man(137 + i * 6, 64 + 2 * i, navy);
-  const rank = c.baggage!.rank;
+  const rank = campRanks(c, true);
   function ruins(x: number, y: number) {
     ellipse(x, y, 18, 4, '#4b4040');
     for (let j = 0; j < 12; j++)
@@ -624,8 +625,14 @@ export function paintCamp(canvas: HTMLCanvasElement, c: Campaign, map: number, k
     crate(61, 134);
     crate(66, 140);
   }
-  if (rank.guard) standing(c, 'guard') ? guard(155, 128) : ruins(155, 127);
-  else {
+  const watch = [155, 120, 191, 78, 224];
+  for (let i = 0; i < towerCount(c.baggage?.rank.guard ?? 0); i++) {
+    const x = watch[i],
+      y = i > 2 ? 137 : 128;
+    if (standing(c, 'guard') && c.baggage!.towers?.[i] !== 0) guard(x, y);
+    else ruins(x, y);
+  }
+  if (!c.baggage?.rank.guard) {
     box(155, 100, 2, 24, bark);
     flag(155, 101);
     man(159, 123);

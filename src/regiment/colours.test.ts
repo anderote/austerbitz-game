@@ -3,7 +3,16 @@ import { newGrand, nextDay, validate, fit } from './regiment';
 import { Battle, movement, protection, squadStats } from './battle';
 import { exchangeColours, carrying } from './baggage';
 import { decorate, raisePennant } from './colours';
-import { trophyDrill, trophies, honoursIncome, strongestSet, setValue, reserveBonus } from './spoils';
+import {
+  reserveRate,
+  honourRate,
+  trophyDrill,
+  trophies,
+  honoursIncome,
+  strongestSet,
+  setValue,
+  reserveBonus,
+} from './spoils';
 import { coloursOf } from './orchard/wardrobe';
 import { service } from './growth';
 
@@ -37,7 +46,22 @@ describe('Colours and custody', () => {
     expect(trophyDrill(c)).toBe(3);
     expect(honoursIncome(c)).toBe(2);
     expect(reserveBonus(1)).toBe(1);
-    expect(reserveBonus(375)).toBe(5);
+    expect(reserveBonus(375)).toBe(26);
+    for (const rate of [reserveRate, honourRate]) {
+      for (let i = 1; i <= 375; i++) {
+        expect(rate(i + 1)).toBeGreaterThan(rate(i));
+        expect(rate(i + 1) - rate(i)).toBeLessThan(rate(i) - rate(i - 1));
+      }
+    }
+    const copy = structuredClone(c);
+    let sum = 0;
+    for (let i = 0; i < 10; i++) {
+      const preview = trophyDrill(copy);
+      expect(trophyDrill(copy, true)).toBe(preview);
+      sum += preview;
+    }
+    expect(sum).toBe(Math.floor(reserveRate(8) * 10));
+    expect(validate(copy)).toBe(true);
     const best = strongestSet(flags);
     expect(setValue(best)).toBe(25);
     expect(setValue([flags[0], flags[0], flags[0]])).toBe(0);

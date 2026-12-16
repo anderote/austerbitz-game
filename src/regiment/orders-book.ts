@@ -574,10 +574,21 @@ const book: DispatchOrders[] = [
     stand('Take your village', 'seat', 18),
     second(relieve('Cross to the other village')),
   ),
-  patrol(
-    pull('Clear the island camp', 'orchard'),
-    carry('Guide three work parties', 'rear', ['sappers', 'sappers', 'sappers'], 'orchard', 'line'),
-    second(relieve('Wake the reserve', 'reserve')),
+  operation(
+    'camp',
+    patrol(
+      link('Hold the two island approaches', 'west', 'east', 20),
+      second(
+        carry(
+          'Bring the island engineers inside',
+          'orchard',
+          ['sappers', 'sappers', 'sappers'],
+          'rear',
+          'line',
+        ),
+      ),
+      second(stand('Defend the baggage gate', 'gate', 30), 3),
+    ),
   ),
   operation(
     'relief',
@@ -648,9 +659,13 @@ const book: DispatchOrders[] = [
     pull('Right the kitchen wagon', 'ford'),
     carts('Extract the kitchen', 'ford', 1),
   ),
-  patrol(
-    carry('Bring in replacement troops', 'upper', detachment, 'line'),
-    second(carry('Clear the sick ward', 'line', rescue)),
+  operation(
+    'camp',
+    patrol(
+      carry('Escort replacements to the depot', 'upper', detachment, 'rear', 'line'),
+      second(stand('Guard the infirmary road', 'seat', 24)),
+      second(link('Defend both depot gates', 'west', 'east', 23), 3),
+    ),
   ),
   operation(
     'withdrawal',

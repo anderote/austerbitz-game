@@ -58,7 +58,7 @@ describe('The travelling camp', () => {
     const fresh = JSON.parse(JSON.stringify(c));
     expect(validate(fresh)).toBe(true);
     expect(carePlan(fresh)).toMatchObject({ beds: 20, bearers: 11 });
-    expect(projectCost(fresh, 'ward')).toBe(36);
+    expect(projectCost(fresh, 'ward')).toBe(23);
     fresh.baggage.rank.ward = 10;
     expect(validate(fresh)).toBe(false);
     expect(validate({ ...c, baggage: { ...t, condition: { ...t.condition, forge: -1 } } })).toBe(false);

@@ -196,7 +196,7 @@ function effects() {
   const explanation =
     lab === 0
       ? (mask & 8
-          ? 'Stretcher post available. Two trips in three favour nearby casualties. '
+          ? 'Stretcher post available. Aid posts add their own beds in battle. '
           : 'No stretcher post. ') +
         (mask & 16 ? 'Three soldiers returning in a victory earn 1 renown. ' : '') +
         description
@@ -228,7 +228,7 @@ function pacing() {
   <div class="sliders">${[
     ['Victories', wins, game.fields, 1],
     ['All orders met', rate, 100, 5],
-    ['Staff college level', college, 4, 1],
+    ['Staff college level', college, game.college.length-1, 1],
   ]
     .map(
       ([t, v, max, step], i) =>
@@ -238,8 +238,8 @@ function pacing() {
   <div class="race"></div>
   <div class="comparison">
   <section><h2>${icon('book')} Previous rules</h2><p>Three branches once cost 111 RP in total. Each active staff college level added 1 RP per victory.</p>
-  <p>At base income the entire tree took 54 victories. A fully upgraded college could cut that to 18.</p></section>
-  <section><h2>${icon('flag')} Grand Campaign</h2><p>Six branches now cost ${game.studyCost} RP. Each active college level adds 1 RP on the first victory in each theatre.</p>
+  <p>At base income the entire tree took 54 victories. The previous college stopped at level four.</p></section>
+  <section><h2>${icon('flag')} Grand Campaign</h2><p>Six branches now cost ${game.studyCost} RP. The college adds 1 to 15 RP on the first victory in each theatre. Fractions carry forward.</p>
   <p>A single branch costs 90 RP. Early investments in one path delay the others. On short campaigns the college pays on every victory.</p></section>
   </div><footer>${icon('quill')}<span>Assumes a fixed college level throughout, intact barracks, no replays and the normal European itinerary. Each theatre counts once. Order bonuses round down. A real college starts at level zero.</span></footer>`,
     'Balance study',
@@ -249,8 +249,8 @@ function chartPace() {
   const theatres = game.stops.filter((n) => n <= wins).length;
   const base = game.startingPoints + 2 * wins + Math.floor((wins * rate) / 100);
   q('.race').innerHTML = [
-    ['Previous', 111, base + college * wins],
-    ['Grand Campaign', game.studyCost, base + college * theatres],
+    ['Previous', 111, base + Math.min(4,college) * wins],
+    ['Grand Campaign', game.studyCost, base + Math.floor(game.college[college] * theatres+1e-8)],
   ]
     .map(
       ([t, target, v]) =>

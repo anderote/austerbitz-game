@@ -1,3 +1,4 @@
+import { award, wardPower } from './baggage';
 import {
   chargeTarget as footTarget,
   contactOrder,
@@ -12,6 +13,8 @@ import {
   type Thrust,
   type CloseOrder,
 } from './close-order';
+import { towerRange } from './baggage';
+import { Pyres } from './pyres';
 import { fieldRole, lowerColours, recoverColours, abandonRun, type FallenColours } from './colour-party';
 import { stageWave } from './opening-lines';
 import { rallyPlaces } from './rally';
@@ -20,6 +23,7 @@ import { Horde, type Call } from './horde';
 import { wheelPlan, advanceWheel, turnToward, rideStep, type Wheel } from './drill-motion';
 import { fieldProfile, marchInContact, enemyBand, rangeAccuracy, volleyInterval } from './exchange';
 import { flagXP, gradeOf, reward, trophyDrill } from './spoils';
+import { ammunition, formationTarget, isShell, piecePower, type Shell } from './battery-orders';
 import { infantryPrecision } from './flight';
 import { fieldParty, type FieldParty } from './field-party';
 import {
@@ -85,7 +89,7 @@ import {
   stationBonus,
   postOrder,
   raisePosition,
-  type Doctrine,
+  type Improvement,
   type Post,
 } from './defences';
 import { convoyLine, medicalTent, clinicGate } from './camp';
@@ -247,6 +251,7 @@ export type Effect = Point & {
   ci?: number;
 };
 export type Mob = Point & {
+  fromPile?: boolean;
   call?: Call;
   dodge?: number;
   pressure?: number;
@@ -330,6 +335,8 @@ export type Squad = {
   wheel?: Wheel;
   kit: FieldKit;
   fireMode: FireMode;
+  melee?: boolean;
+  closeAgain?: number;
   priority: Priority;
   marked?: Mob;
   charge?: Charge;
@@ -493,7 +500,7 @@ function deployMan(c: Campaign, co: Company, man: Soldier, pt: Place, angle: num
       (battery(co.arm) && !man.aide) ||
       (!battery(co.arm) &&
         !mounted(co.arm) &&
-        !['fifer', 'drummer', 'medic', 'bearer', 'officer'].includes(man.role)),
+        !['fifer', 'drummer', 'medic', 'bearer', 'officer', 'torch'].includes(man.role)),
     combat: false,
     energy: man.morale,
     reach: 0,
@@ -684,6 +691,7 @@ export function squadStats(c: Campaign, s: Squad, weather: string, all: Squad[],
   if (band && !battery(co.arm)) s.cycle = volleyInterval(rate, s.cycle, co.gear.muskets >= 4);
   if (distinction(co, 'watch')) s.reach++;
   if (!mounted(co.arm)) s.reach *= s.kit.sight;
+  if (impactRadius(co.arm)) s.reach *= ammunition[co.shell ?? 'round'].reach;
 }
 export const recovery = (c: Campaign, s: Squad) =>
   Math.min(
@@ -694,7 +702,9 @@ export const recovery = (c: Campaign, s: Squad) =>
       (hasPerk(c.companies[s.id], 'aid') ? (benefit.aid * intensity(c.companies[s.id], 'aid')) / 100 : 0) +
       s.medics * 0.1 +
       c.tech.hospital * 0.05 +
-      (standing(c, 'ward') ? hospitals[c.hospital].survival + trainedSurgeons(c) : 0),
+      (standing(c, 'ward')
+        ? (c.baggage ? 0.08 * wardPower(c) : hospitals[c.hospital].survival) + trainedSurgeons(c)
+        : 0),
   );
 export const movement = (c: Campaign, s: Squad) =>
   stride(c.companies[s.id]) *
@@ -775,7 +785,150 @@ export const steadiness = (s: Squad) =>
     (s.flags.includes('eagle') ? 0.5 : 0)) *
   (1 - 0.45 * inMotion(s));
 
+// Both the field and the company book use these calculations. Sampling the
+// book must never consume combat RNG or change a soldier's current orders.
+function attackPower(c: Campaign, s: Squad, p: Man, close: boolean, roll: number, z?: Mob | Point) {
+  const co = c.companies[s.id],
+    arm = arms[co.arm];
+  const drill = 1 + p.xp * 0.069 + s.support * 0.04 + (s.surge > 0 ? 0.22 : 0);
+  return (
+    (p.man.aide ? 1 : arm.power) *
+    (z &&
+    'kind' in z &&
+    (z.kind === 'brute' || z.kind === 'hollow' || z.kind === 'captain' || z.kind === 'marshal') &&
+    hasPerk(co, 'hunters')
+      ? 1 + (benefit.hunters * intensity(co, 'hunters')) / 100
+      : 1) *
+    (s.morale >= 75 && hasPerk(co, 'veterans')
+      ? 1 + (benefit.veterans * intensity(co, 'veterans')) / 100
+      : 1) *
+    (co.training?.hero === 'fury' && s.surge > 0 ? 1 + benefit.fury / 100 : 1) *
+    (s.flags.includes('sun') ? 1.1 : 1) *
+    (s.pennant === 'arm' && mounted(co.arm) && close ? 1.08 : 1) *
+    (1 + bonus(co, 'power')) *
+    (1 + stationBonus(s.position).power) *
+    (distinction(co, 'veterans') ? 1.04 : 1) *
+    drill *
+    (0.92 + roll * 0.36)
+  );
+}
+function contactPower(
+  c: Campaign,
+  s: Squad,
+  p: Man,
+  power: number,
+  impact: number,
+  rush: number,
+  moving: boolean,
+) {
+  const co = c.companies[s.id];
+  return (
+    power *
+    (1 + impact) *
+    (1 + 1.3 * rush) *
+    (1 + 0.25 * quality(co, 'bayonets')) *
+    (mounted(co.arm) && moving
+      ? 1.28 *
+        (1 + bonus(co, 'accuracy')) *
+        (hasPerk(co, 'volley') ? 1 + (benefit.volley * intensity(co, 'volley')) / 100 : 1)
+      : 1) *
+    (hasPerk(co, 'steel') ? 1 + (benefit.steel * intensity(co, 'steel')) / 100 : 1) *
+    (s.formation === 'square' ? 0.88 : 0.68) *
+    (1 - 0.21 * s.kit.burden) *
+    (scar(p.man, 'eye') ? 1.05 : 1) *
+    (scar(p.man, 'burn') ? 1.06 : 1)
+  );
+}
+function projectilePower(c: Campaign, s: Squad, power: number) {
+  const co = c.companies[s.id],
+    arm = arms[co.arm],
+    massed = s.fireMode === 'volley';
+  const shotPower =
+    c.route?.grand && impactRadius(co.arm) ? arm.power * batteryBonus(power / arm.power, 1.25, 0.92) : power;
+  return (
+    shotPower *
+    volleyPower(co) *
+    (massed ? 1.19 * (hasPerk(co, 'volley') ? 1 + (benefit.volley * intensity(co, 'volley')) / 100 : 1) : 1)
+  );
+}
+function shotAccuracy(
+  c: Campaign,
+  s: Squad,
+  p: Man,
+  distance2: number,
+  reach: number,
+  facing: number,
+  veil: number,
+  moving: boolean,
+) {
+  const co = c.companies[s.id],
+    massed = s.fireMode === 'volley';
+  const rating =
+    (battery(co.arm) || mounted(co.arm)
+      ? 0
+      : 0.02 *
+        ((c.tech.footSchool ?? 0) + trained(c, 'gunsmith') + trained(c, 'gauges') + trained(c, 'workshop'))) +
+    extraAccuracy(co) +
+    stationBonus(s.position).aim +
+    bonus(co, 'accuracy') +
+    0.035 * p.xp;
+  const precision =
+    (battery(co.arm)
+      ? 0.9 + rating - (0.32 * distance2) / sq(s.reach)
+      : (c.route ? rangeAccuracy : infantryPrecision)(distance2, reach, rating)) +
+    (s.surge > 0 ? 0.12 : 0) -
+    (facing < 0 ? 0.16 : 0);
+  return (
+    precision +
+    (massed ? (c.route ? 0.025 : 0.08) : 0) -
+    (moving ? march.penalty : 0) -
+    (scar(p.man, 'burn') ? 0.04 : 0) -
+    veil * 0.55 -
+    s.kit.burden * 0.16 -
+    (100 - s.kit.cohesion) * 0.0016
+  );
+}
+export function companyFigures(b: Battle, s: Squad) {
+  // Reserve companies have no live men. Reconstruct only the company being
+  // read and never add its staff to the actual battlefield support radius.
+  if (b.state === 'deploy') {
+    if (!b.onField(s.id)) {
+      s = setup(b.c, s.id, b.roads, new Reservations());
+      s.kit.serving = true;
+      squadStats(b.c, s, b.plan.weather, []);
+    }
+    if (s.men.length) s = { ...s, morale: clamp(s.morale + b.issue.morale, 0, 100) };
+  }
+
+  const c = b.c,
+    co = c.companies[s.id],
+    men = s.men.filter((p) => p.hp > 0),
+    shooters = men.filter((p) => p.ranged);
+  const mean = (list: Man[], fn: (p: Man) => number) =>
+    list.length ? list.reduce((sum, p) => sum + fn(p), 0) / list.length : 0;
+  const guides = b.issue.detail === 'guides' ? activeRank(c, 'guides') : 0;
+  return {
+    shooters: shooters.length,
+    damage:
+      mean(shooters, (p) => projectilePower(c, s, attackPower(c, s, p, false, 0.5))) *
+      (co.shell === 'canister' && impactRadius(co.arm) ? piecePower : 1),
+    melee: mean(men, (p) => contactPower(c, s, p, attackPower(c, s, p, true, 0.5), 0, 0, false)),
+    aim:
+      100 *
+      mean(shooters, (p) => clamp(shotAccuracy(c, s, p, sq(s.reach * 0.5), s.reach, 1, 0, false), 0, 1)),
+    health: mean(men, (p) => p.max),
+    sight: s.reach,
+    cycle: s.cycle,
+    protection: 100 * (1 - protection(c, s) * (s.sheltered ? 0.72 : 1)),
+    march: movement(c, s) * b.issue.pace * s.kit.pace * (guides ? 1 + guideBonus(guides) / 100 : 1),
+    survival: recovery(c, s) * 100,
+    morale: s.morale,
+    depth: firingDepth(co) / 100,
+  };
+}
+
 export class Battle {
+  readonly pyres = new Pyres(this);
   readonly c: Campaign;
   readonly plan: ReturnType<typeof battlePlan>;
   readonly party?: FieldParty;
@@ -789,7 +942,8 @@ export class Battle {
   readonly ice?: Ice;
   readonly base: CampSite[];
   readonly hospital?: Hospital;
-  readonly guard?: CampSite;
+  readonly towers: CampSite[];
+  readonly convoyZ: number;
   issue: ReturnType<typeof issuePlan>;
   private column?: ReturnType<typeof openReturn>;
   readonly mobs: Mob[] = [];
@@ -962,8 +1116,9 @@ export class Battle {
     this.map = fieldIndex(c);
     equipTrain(c);
     this.base = pitch(c, this.map);
+    this.convoyZ = convoyLine(this.map, c.baggage?.rank.walls);
     if (c.route) this.hospital = new Hospital(c);
-    this.guard = this.base.find((w) => w.id === 'guard');
+    this.towers = this.base.filter((w) => w.id === 'guard');
     this.issue = issuePlan(c, this.party?.cost);
     this.surface = new Surface(this.map);
     const sheets = country(this.map)?.lakes;
@@ -1006,6 +1161,7 @@ export class Battle {
   }
   revenant(p: Point, kind: Strain, goal: number) {
     this.spawn({ x: p.x, z: p.z, time: 0, kind, goal, emerge: true });
+    this.mixedWave = true;
     this.risen++;
     return this.mobs[this.mobs.length - 1];
   }
@@ -1365,17 +1521,17 @@ export class Battle {
       this.message(ranks[s.id] + ' • Former post unavailable. Holding at camp.');
     } else this.message(ranks[s.id] + ' • Returning to duty.');
   }
-  private readonly rejoin = (p: Man) => {
+  private readonly rejoin = (p: Man, gate = clinicGate(this.ward, p.man.id)) => {
     const s = this.squads[p.man.company];
     if (s.routing > 0 || p.hp > 0 || p.man.fallen) return false;
     const id = p.man.id,
       index = this.hurt.indexOf(id);
     if (index < 0 || s.men.includes(p)) return false;
-    const { entrance, door } = clinicGate(this.ward, id);
+    const { entrance, door } = gate;
     const reserved = s.men.map((q) => q.goal);
     // Fill a gap in the current formation. It may have moved or been
     // assigned to a fort since this soldier was carried off.
-    const layout = dutyPlaces(postAt(this.c, s.order), this.c.companies[s.id].arm);
+    const layout = dutyPlaces(postAt(this.c, s.order), this.c.companies[s.id].arm, s.men.length + 1);
     const slots = layout && (p.ranged ? layout.line : layout.support);
     let goal = slots?.find((a) => (p.ranged || !a.deck) && !reserved.some((q) => dist2(q, a) < 0.0001));
     if (!goal) {
@@ -1589,7 +1745,7 @@ export class Battle {
     const pending = this.relief.get(s);
     this.relief.delete(s);
     const post = postAt(this.c, s.order),
-      layout = dutyPlaces(post, this.c.companies[s.id].arm);
+      layout = dutyPlaces(post, this.c.companies[s.id].arm, s.men.length);
     if (!post || !layout || !s.men.length) return;
     const taken = new Set<Place>();
     for (const p of s.men) {
@@ -1774,6 +1930,7 @@ export class Battle {
         const s = this.squads[i],
           co = this.c.companies[i];
         if (!s || !co) continue;
+        if (job === 'torch' && !infantry(s)) continue;
         const cap = jobsAvailable[job].limit;
         total += cap;
         let count = 0,
@@ -1904,6 +2061,7 @@ export class Battle {
   }
   protected startWave() {
     this.wave++;
+    this.counterDue = 0;
     this.countdown = 0;
     this.waveTime = 0;
     this.spawns.length = 0;
@@ -2167,7 +2325,7 @@ export class Battle {
     }
     return this.move(i, postOrder(w, arm), queue) ? '' : 'No path to this post';
   }
-  improvePost(w: Post, choice?: Doctrine) {
+  improvePost(w: Post, choice?: Improvement) {
     if (this.state === 'over' || (inTrial(this.c, 'isolated') && this.state === 'fight') || !isPost(w))
       return false;
     const funds = this.c.stores;
@@ -2327,6 +2485,7 @@ export class Battle {
     return { goals, routes };
   }
   private fallBack(s: Squad) {
+    s.melee = false;
     this.standDown(s);
     if (s.fallenColours) abandonRun(s.fallenColours);
     this.wardQueue.delete(s.id);
@@ -2712,7 +2871,7 @@ export class Battle {
       if (!z.troop) {
         const body = this.corpses.at(-1)!;
         this.surface.deposit(body, strains[z.kind].scale);
-        this.blight?.deposit(body);
+        if (!z.fromPile) this.pyres.deposit(body);
       }
     }
     if (z.troop) {
@@ -3038,6 +3197,7 @@ export class Battle {
     if (!this.c.route || day < 4 || (from.ci < 0 && (!from.russian || from.id % 3 !== 1))) {
       from.permanent = true;
       this.surface.deposit(from, 1);
+      this.pyres.deposit(from);
       return;
     }
     from.transient = true;
@@ -3309,7 +3469,7 @@ export class Battle {
                 ? Math.abs(z.x - mid) > span && z.z < brook(mid, this.map) - 1
                   ? -30.3
                   : -11
-                : Math.max(z.z + 6, convoyLine(this.map) - 7);
+                : Math.max(z.z + 6, this.convoyZ - 7);
           const inv = 1 / Math.max(0.1, Math.sqrt(sq(tx - z.x) + sq(tz - z.z)));
           if (checkGround || !z.gradient)
             z.gradient = c.route && !marching ? this.surface.stride(z, tx - z.x, tz - z.z, z.lift ?? 0) : 1;
@@ -3464,7 +3624,7 @@ export class Battle {
       if (!aiming && !z.troop?.target) z.face = turnToward(oldFace, z.face, (cavalry ? 5.2 : 9) * dt);
       const travel = Math.hypot(z.x - prevX, z.z - prevZ);
       z.step += travel * (cavalry ? (travel > 4.4 * dt ? 1.39 : 2.48) : z.troop ? 3.72 : 2.9);
-      if (z.z >= convoyLine(this.map)) {
+      if (z.z >= this.convoyZ) {
         this.escaped++;
         const convoyLost = this.resolve > 0 && this.resolve <= st.weight * 3;
         this.resolve = Math.max(0, this.resolve - st.weight * 3);
@@ -3486,12 +3646,46 @@ export class Battle {
     p.target = undefined;
     p.aim = 0;
   }
+  toggleMelee(ids: number[]) {
+    if (this.state !== 'fight') return;
+    const foot = [...new Set(ids)]
+      .map((i) => this.squads[i])
+      .filter((s) => s?.men.length && infantry(s) && !s.routing && !s.fleeing);
+    if (!foot.length) return;
+    const enabled = !foot.every((s) => s.melee);
+    for (const s of foot) {
+      if (!!s.melee === enabled) continue;
+      // Melee overlays the last fire order. Explicit fire orders take priority.
+      const target = s.marked;
+      if (!enabled && target) this.halt(s.id);
+      this.standDown(s);
+      s.melee = enabled;
+      s.volley = s.firing = s.wait = s.marchUntil = 0;
+      s.fightingMarch = false;
+      for (const p of s.men) this.release(p);
+      if (enabled && target) this.mark(s.id, target);
+    }
+    return enabled;
+  }
+  setShell(i: number, shell: Shell) {
+    const s = this.squads[i],
+      co = this.c.companies[i];
+    if (!s || this.state === 'over' || !impactRadius(co.arm) || !isShell(shell)) return false;
+    if ((co.shell ?? 'round') === shell) return true;
+    co.shell = shell;
+    this.cancelIce(s);
+    for (const p of s.men) this.release(p);
+    squadStats(this.c, s, this.plan.weather, this.squads);
+    return true;
+  }
   setFire(i: number, mode: FireMode) {
     const s = this.squads[i];
     if (!s || this.state === 'over' || !Object.hasOwn(fireModes, mode)) return false;
     if (mounted(this.c.companies[i].arm) && mode === 'volley') mode = 'free';
     if (s.steel?.mode === 'charge') this.halt(i);
     this.standDown(s);
+    if (s.melee && s.marked) this.halt(i);
+    s.melee = false;
     s.fireMode = mode;
     s.signal = 0;
     s.marchUntil = 0;
@@ -3535,7 +3729,8 @@ export class Battle {
       !s?.men.length ||
       s.routing > 0 ||
       !this.ice?.intact(to.x, to.z) ||
-      !impactRadius(this.c.companies[i].arm)
+      !impactRadius(this.c.companies[i].arm) ||
+      this.c.companies[i].shell === 'canister'
     )
       return false;
     let best: Man | undefined,
@@ -3608,7 +3803,10 @@ export class Battle {
       charge.next = this.time + 0.6;
       s.charge = charge;
     }
-    if (s.fireMode === 'hold') this.setFire(i, 'free');
+    if (s.melee) {
+      if (m.z < lineLimit(this.map, true) || !this.move(i, contactOrder(this, s, m))) return false;
+      s.closeAgain = this.time + 1.5;
+    } else if (s.fireMode === 'hold') this.setFire(i, 'free');
     this.cancelIce(s);
     s.marked = m;
     for (const p of s.men) if (p.target !== m) this.release(p);
@@ -3703,7 +3901,13 @@ export class Battle {
     const attention = (Math.imul(p.man.id, 0x85ebca6b) ^ Math.imul(p.attacks + 1, 0x9e3779b9)) >>> 0;
     let best: Mob | undefined,
       score = Infinity;
-    for (const m of this.c.route ? this.hostiles.near(p, nearOnly ? 2.41 : p.reach) : this.mobs) {
+    const crowd = this.c.route ? this.hostiles.near(p, nearOnly ? 2.41 : p.reach) : this.mobs;
+    if (!nearOnly && impactRadius(arm) && !chosen && s.priority === 'nearest') {
+      const contact = crowd.find((m) => m.health > 0 && dist2(p, m) < close && this.nav.clear(p, m));
+      const centre = contact ?? formationTarget(p, crowd, this.cover);
+      if (centre) return centre;
+    }
+    for (const m of crowd) {
       if (m.health <= 0) continue;
       const d = dist2(p, m);
       if (d > limit) continue;
@@ -3748,32 +3952,13 @@ export class Battle {
     return best;
   }
   private fire(s: Squad, p: Man, z: Mob | Point, close: boolean, veil = 0, thrust?: Thrust) {
-    const co = this.c.companies[s.id],
-      arm = arms[co.arm];
+    const co = this.c.companies[s.id];
     if (!mounted(co.arm) || !p.moving) p.face = Math.atan2(z.x - p.x, p.z - z.z);
     s.engagedUntil = this.time + Math.max(4, s.cycle);
     if (!thrust) p.shot = close ? 0.26 : co.arm === 'gatling' ? 0.15 : 0.37;
     p.combat = close;
     if (!thrust) p.stroke = close ? 0.44 : 0;
-    const drill = 1 + p.xp * 0.069 + s.support * 0.04 + (s.surge > 0 ? 0.22 : 0);
-    const power =
-      (p.man.aide ? 1 : arm.power) *
-      ('kind' in z &&
-      (z.kind === 'brute' || z.kind === 'hollow' || z.kind === 'captain' || z.kind === 'marshal') &&
-      hasPerk(co, 'hunters')
-        ? 1 + (benefit.hunters * intensity(co, 'hunters')) / 100
-        : 1) *
-      (s.morale >= 75 && hasPerk(co, 'veterans')
-        ? 1 + (benefit.veterans * intensity(co, 'veterans')) / 100
-        : 1) *
-      (co.training?.hero === 'fury' && s.surge > 0 ? 1 + benefit.fury / 100 : 1) *
-      (s.flags.includes('sun') ? 1.1 : 1) *
-      (s.pennant === 'arm' && mounted(co.arm) && close ? 1.08 : 1) *
-      (1 + bonus(co, 'power')) *
-      (1 + stationBonus(s.position).power) *
-      (distinction(co, 'veterans') ? 1.04 : 1) *
-      drill *
-      (0.92 + this.rng() * 0.36);
+    const power = attackPower(this.c, s, p, close, this.rng(), z);
     if (close && 'kind' in z) {
       if (this.duty) s.kit.engage();
       const momentum = mounted(co.arm) ? (p.gallop ?? 0) : 0;
@@ -3786,21 +3971,7 @@ export class Battle {
         if (z.troop && !z.troop.unit.retreat) z.troop.unit.shock += impact * 0.36;
         z.attack = Math.max(z.attack, 0.16 + impact * 0.21);
       }
-      const force =
-        power *
-        (1 + impact) *
-        (1 + 1.3 * rush) *
-        (1 + 0.25 * quality(co, 'bayonets')) *
-        (mounted(co.arm) && p.moving
-          ? 1.28 *
-            (1 + bonus(co, 'accuracy')) *
-            (hasPerk(co, 'volley') ? 1 + (benefit.volley * intensity(co, 'volley')) / 100 : 1)
-          : 1) *
-        (hasPerk(co, 'steel') ? 1 + (benefit.steel * intensity(co, 'steel')) / 100 : 1) *
-        (s.formation === 'square' ? 0.88 : 0.68) *
-        (1 - 0.21 * s.kit.burden) *
-        (scar(p.man, 'eye') ? 1.05 : 1) *
-        (scar(p.man, 'burn') ? 1.06 : 1);
+      const force = contactPower(this.c, s, p, power, impact, rush, p.moving);
       this.damageMob(z, force, p);
       if (thrust && thrust.momentum >= 0.66 && z.health <= 0) {
         const next = secondContact(this, p, thrust, this.localMobs(p));
@@ -3830,57 +4001,36 @@ export class Battle {
       return;
     }
     const facing = (z.x - p.x) * Math.sin(s.order.angle) - (z.z - p.z) * Math.cos(s.order.angle);
-    const rating =
-      (battery(co.arm) || mounted(co.arm)
-        ? 0
-        : 0.02 *
-          ((this.c.tech.footSchool ?? 0) +
-            trained(this.c, 'gunsmith') +
-            trained(this.c, 'gauges') +
-            trained(this.c, 'workshop'))) +
-      extraAccuracy(co) +
-      stationBonus(s.position).aim +
-      bonus(co, 'accuracy') +
-      0.035 * p.xp;
-    const precision =
-      (battery(co.arm)
-        ? 0.9 + rating - (0.32 * dist2(z, p)) / sq(s.reach)
-        : (this.c.route ? rangeAccuracy : infantryPrecision)(dist2(z, p), p.reach || s.reach, rating)) +
-      (s.surge > 0 ? 0.12 : 0) -
-      (facing < 0 ? 0.16 : 0);
     const massed = s.fireMode === 'volley';
-    const shotPower =
-      this.c.route?.grand && impactRadius(co.arm)
-        ? arm.power * batteryBonus(power / arm.power, 1.25, 0.92)
-        : power;
+    const size = impactRadius(co.arm);
+    const shell = size ? (co.shell ?? 'round') : undefined;
     const shot = launch(
       this.map,
       p,
       z,
-      shotPower *
-        volleyPower(co) *
-        (massed
-          ? 1.19 * (hasPerk(co, 'volley') ? 1 + (benefit.volley * intensity(co, 'volley')) / 100 : 1)
-          : 1),
-      precision +
-        (massed ? (this.c.route ? 0.025 : 0.08) : 0) -
-        (p.moving ? march.penalty : 0) -
-        (scar(p.man, 'burn') ? 0.04 : 0) -
-        veil * 0.55 -
-        s.kit.burden * 0.16 -
-        (100 - s.kit.cohesion) * 0.0016,
+      projectilePower(this.c, s, power),
+      shotAccuracy(this.c, s, p, dist2(z, p), p.reach || s.reach, facing, veil, p.moving),
       this.rng,
-      impactRadius(co.arm),
+      size,
+      shell,
     );
     if ('kind' in z) shot.claim = z;
     this.projectiles.push(shot);
+    if (shell === 'canister') {
+      const group = (shot.group = { counted: false });
+      for (let i = 1; i < 9; i++) {
+        const piece = launch(this.map, p, z, projectilePower(this.c, s, power), 1, this.rng, size, shell, i);
+        piece.group = group;
+        this.projectiles.push(piece);
+      }
+    }
     if (massed && this.c.route && !battery(co.arm) && s.baseReach === undefined) {
       if ((s.signal ?? 0) <= this.time) s.signal = this.time + Math.max(0.7, s.cycle * 0.91);
     }
     s.shots++;
     if (this.duty) {
       s.kit.fire();
-      this.duty.air.cloud(p, !!shot.size);
+      this.duty.air.cloud(p, !!size);
     }
     p.attacks++;
     // The existing claim follows the shot until it lands.
@@ -3906,7 +4056,7 @@ export class Battle {
       angle: p.face,
       to: shot.end,
       ci: s.id,
-      size: shot.size,
+      size,
     });
   }
   private splitIce(hole: IceHole, owner?: Man) {
@@ -3918,6 +4068,7 @@ export class Battle {
     // footing when a new break opens directly under it.
     const inside = (p: Point) => dist2(p, hole) < sq(hole.radius + iceRim);
     this.surface.submerge(hole, hole.radius + iceRim);
+    this.pyres.submerge(hole, hole.radius + iceRim);
     for (let i = this.corpses.length - 1; i >= 0; i--) if (inside(this.corpses[i])) this.corpses.splice(i, 1);
     for (let i = this.sleepers.length - 1; i >= 0; i--)
       if (inside(this.sleepers[i])) this.sleepers.splice(i, 1);
@@ -3992,7 +4143,8 @@ export class Battle {
       mark();
       ball.touched.add(hit.id);
       this.damageMob(hit, shot.power * ball.energy, p, false, angle);
-      ball.energy *= hit.kind === 'brute' || hit.kind === 'marshal' ? 0.34 : 0.78;
+      if (shot.shell === 'explosive') shot.t = 1;
+      else ball.energy *= hit.kind === 'brute' || hit.kind === 'marshal' ? 0.34 : 0.78;
       // Continue on the original arc. Nobody can be hit by the same ball twice.
       if (ball.energy < 0.15) return false;
     }
@@ -4001,12 +4153,14 @@ export class Battle {
       this.effects.push({ kind: 'miss', x: shot.x, z: shot.z, obstacleY: shot.y });
       return false;
     }
-    const radius = shot.size! * Math.sqrt(ball.energy) * (ball.skips ? 0.45 : 1);
-    const hole = this.ice?.intact(shot.x, shot.z) ? this.ice.fracture(shot.x, shot.z, radius) : undefined;
+    const burst = shot.shell === 'explosive';
+    const impact = shot.size! * Math.sqrt(ball.energy) * (ball.skips ? 0.45 : 1);
+    const radius = impact * (burst ? 1.24 : 0.42);
+    const hole = this.ice?.intact(shot.x, shot.z) ? this.ice.fracture(shot.x, shot.z, impact) : undefined;
     const wet = hole || this.ice?.open(shot.x, shot.z) || water(shot.x, shot.z, this.map);
     if (hole && this.splitIce(hole, p)) mark();
     this.effects.push({
-      kind: wet ? 'splash' : ball.skips ? 'bounce' : 'burst',
+      kind: wet ? 'splash' : burst ? 'burst' : 'bounce',
       x: shot.x,
       z: shot.z,
       ci: s.id,
@@ -4060,12 +4214,15 @@ export class Battle {
       }
       const p = shot.owner;
       const s = this.squads[p.man.company];
-      s.hits++;
-      p.hits++;
+      if (!shot.group?.counted) {
+        s.hits++;
+        p.hits++;
+        if (shot.group) shot.group.counted = true;
+      }
       const angle = Math.atan2(shot.end.x - shot.from.x, shot.from.z - shot.end.z);
       this.damageMob(hit, shot.power * smallArmsExposure(hit), p, false, undefined, angle);
       const arm = arms[this.c.companies[s.id].arm];
-      if (arm.power > 1.4) {
+      if (arm.power > 1.4 && !shot.group) {
         let splash = 0;
         for (const other of this.c.route ? this.hostiles.near(hit, 2.15) : this.mobs)
           if (other !== hit && other.health > 0 && dist2(hit, other) < sq(arm.power > 1.7 ? 2.15 : 1.72)) {
@@ -4195,6 +4352,25 @@ export class Battle {
     const co = c.companies[s.id];
     if (s.charge) this.followCharge(s);
     else if (s.marked && s.marked.health <= 0) s.marked = undefined;
+    else if (
+      s.melee &&
+      s.marked &&
+      !s.routing &&
+      !s.steel &&
+      !s.queue.length &&
+      !s.refit &&
+      this.time >= (s.closeAgain ?? 0)
+    ) {
+      const m = s.marked;
+      s.closeAgain = this.time + 1.5;
+      // Keep the formation together. Only replan when its line of contact
+      // moves substantially and no file has already reached the target.
+      if (m.z < lineLimit(this.map, true)) s.marked = undefined;
+      else if (!s.men.some((p) => dist2(p, m) < 4.42)) {
+        const dest = contactOrder(this, s, m);
+        if (dist2(dest, s.order) > 16 && this.move(s.id, dest)) s.marked = m;
+      }
+    }
     if (
       s.iceTarget &&
       (s.iceTarget.crew.hp <= 0 ||
@@ -4287,7 +4463,14 @@ export class Battle {
       for (const p of s.men) if (p.ranged) fusiliers++;
     }
     const rifle = c.route && !battery(co.arm) && !mounted(co.arm) && s.baseReach === undefined;
-    if (!routing && !s.steel && s.fireMode === 'volley' && !s.volley && (s.signal ?? 0) <= this.time) {
+    if (
+      !routing &&
+      !s.steel &&
+      !s.melee &&
+      s.fireMode === 'volley' &&
+      !s.volley &&
+      (s.signal ?? 0) <= this.time
+    ) {
       // The signal opens a single short window to all eligible men. An
       // isolated straggler cannot start another volley while the line reloads.
       const ready = s.ready >= Math.ceil(fusiliers * 0.75);
@@ -4304,7 +4487,7 @@ export class Battle {
     const air = this.duty?.air;
     const rider = mounted(co.arm);
     const foot = !rider && !battery(co.arm) && !routing && !s.refit;
-    const mobile = foot && !s.steel && s.fireMode === 'free' && (!this.duty || s.kit.ammo > 0);
+    const mobile = foot && !s.melee && !s.steel && s.fireMode === 'free' && (!this.duty || s.kit.ammo > 0);
     // An active sighting slows the entire company together, including
     // officers and musicians. No second area search for every soldier.
     s.fightingMarch = mobile && (s.marchUntil ?? 0) > this.time && this.mobs.length > 0;
@@ -4387,7 +4570,7 @@ export class Battle {
               dt *
               (0.08 +
                 0.01 * activeRank(c, 'dispensary') +
-                0.02 * c.hospital +
+                0.02 * wardPower(c) +
                 0.012 * activeRank(c, 'surgeons')),
         );
       if (p.hp < p.max && p.safeFor > 2 && s.position)
@@ -4401,7 +4584,7 @@ export class Battle {
       )
         p.hp = Math.min(
           p.max,
-          p.hp + dt * (0.16 + (standing(c, 'ward') ? 0.045 * c.hospital : 0) + 0.035 * s.medics),
+          p.hp + dt * (0.16 + (standing(c, 'ward') ? 0.045 * wardPower(c) : 0) + 0.035 * s.medics),
         );
       while (!wheel && p.path.length && dist2(p, p.path[0]) < 0.012) p.path.shift();
       const fetching = s.fallenColours?.runner === p ? s.fallenColours : undefined;
@@ -4532,7 +4715,7 @@ export class Battle {
         if (p.target) this.release(p);
         if (s.iceTarget) this.cancelIce(s);
       }
-      const eligible = !s.steel && p.ranged && !(ranked && p.rearRank);
+      const eligible = !s.melee && !s.steel && p.ranged && !(ranked && p.rearRank);
       if (p.target && (!eligible || (ranked && !((p.fireEdges ?? 1) & edgeOf(s, p.target))))) this.release(p);
       if (eligible && stocked) {
         if (!p.recovery && (!p.settle || onMarch)) s.ready++;
@@ -4667,6 +4850,37 @@ export class Battle {
       );
     }
   }
+  private counterDue = 0;
+  get counterWarning() {
+    return this.counterDue ? Math.max(0, Math.ceil(this.counterDue - this.waveTime)) : 0;
+  }
+  private counterattack() {
+    const o = this.orders;
+    const trigger = o?.counterOrder;
+    if (!o || !trigger || this.countdown || this.c.route?.custom) return false;
+    // Handle both the overlap and the empty-field paths. Give time to
+    // manoeuvre, but never make an optional or stalled order mandatory.
+    const captured = o.index >= this.wave;
+    const limit = trigger.action === 'escort' || trigger.action === 'cross' ? 105 : 85;
+    if (
+      !this.counterDue &&
+      !this.pending &&
+      this.mobs.length + this.plan.waveCounts[this.wave] <= 5800 &&
+      (captured || this.waveTime >= limit)
+    ) {
+      this.counterDue = this.waveTime + 6;
+      this.message((captured ? 'Order secured' : 'Enemy regrouped') + ' · Counterattack approaching', true);
+    }
+    if (
+      this.counterDue &&
+      this.waveTime >= this.counterDue &&
+      !this.pending &&
+      this.mobs.length + this.plan.waveCounts[this.wave] <= 5800
+    ) {
+      this.sendWave();
+    }
+    return true;
+  }
   // A long approach can overlap the withdrawal of a defeated column.
   protected readyForReserves(age: number) {
     return (
@@ -4712,6 +4926,7 @@ export class Battle {
         while (this.spawnIndex < this.spawns.length && this.spawns[this.spawnIndex].time <= this.waveTime)
           this.spawn(this.spawns[this.spawnIndex++]);
         this.wake();
+        this.pyres.update();
         if (this.duty) this.blight?.update();
       }
       if (this.c.route) {
@@ -4732,8 +4947,9 @@ export class Battle {
       this.chasers.clear();
       if (this.c.route) this.hostiles.update(this.mobs);
       this.autoRepair(STEP);
-      if (this.guard?.life && this.time >= this.guard.fire)
-        defend(this, this.guard, this.hostiles.near(this.guard, 42), this.cover);
+      for (const tower of this.towers)
+        if (tower.life && this.time >= tower.fire)
+          defend(this, tower, this.hostiles.near(tower, towerRange(tower.rank) + 3), this.cover);
       this.enemyShots(STEP);
       this.advanceShots(STEP);
       for (const s of this.squads)
@@ -4803,6 +5019,7 @@ export class Battle {
         if (this.mobs.length && this.cleanupTime >= (this.mobs.every((m) => m.troop?.unit.retreat) ? 4 : 7))
           this.disperse();
       } else this.cleanupTime = 0;
+      if (this.counterattack()) continue;
       if (this.readyForReserves(this.waveTime)) {
         this.sendWave();
       } else if (
@@ -4960,8 +5177,8 @@ export class Battle {
       });
       const drill =
         won && !c.route?.replay
-          ? activeRank(c, 'school') +
-            trophyDrill(c) +
+          ? award(c, 'school', 1, true) +
+            trophyDrill(c, true) +
             (c.tech.instructors ?? 0) +
             2 * studied(c, 'instructors')
           : 0;

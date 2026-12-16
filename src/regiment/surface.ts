@@ -45,7 +45,7 @@ export class Surface {
   }
   // A small patch of ice can carry a mound. Restore just its cells and
   // retire bodies into the water without resampling the whole landscape.
-  submerge({ x, z }: Point, r: number) {
+  submerge({ x, z }: Point, r: number, keepPatients = false) {
     if (this.heaps && this.height) {
       for (let j = Math.ceil(z - r); j <= z + r; j++)
         for (let i = Math.ceil(x - r); i <= x + r; i++) {
@@ -55,7 +55,8 @@ export class Surface {
           this.height[k] = 0;
         }
     }
-    for (const m of this.pending) if ((m.x - x) ** 2 + (m.z - z) ** 2 <= r * r) this.pending.delete(m);
+    if (!keepPatients)
+      for (const m of this.pending) if ((m.x - x) ** 2 + (m.z - z) ** 2 <= r * r) this.pending.delete(m);
     // Preserve chronological order across a wrap of the resting-body ring.
     const kept: Corpse[] = [];
     for (let i = 0; i < this.remains.length; i++) {
@@ -89,7 +90,7 @@ export class Surface {
     this.left = Math.floor(area.left) - 12;
     this.front = Math.floor(area.front) - 40;
     this.width = Math.ceil(area.right) - this.left + 13;
-    this.depth = Math.ceil(area.rear) - this.front + 16;
+    this.depth = Math.ceil(area.rear) - this.front + 41;
   }
   private sample(a: Float32Array, k: number, x: number, z: number) {
     return a[k] || (a[k] = ground(x + this.left, z + this.front, this.map) + offset);

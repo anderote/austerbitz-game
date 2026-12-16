@@ -25,6 +25,7 @@ export const companies = [
   ['rotary', 'Gatling gun'],
   ['fifer', 'Fifer'],
   ['sapper', 'Sapper'],
+  ['torch', 'Torch bearer'],
   ['medic', 'Stretcher bearer'],
   ['mountedColour', 'Mounted standard'],
   ['kettledrum', 'Mounted drummer'],

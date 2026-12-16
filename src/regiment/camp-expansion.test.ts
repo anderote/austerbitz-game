@@ -57,7 +57,7 @@ it('increases strain for runners, eases it for remounts and improves rest with w
   const walk = measure(false),
     run = measure(true);
   expect(run.strain).toBeGreaterThan(2 * walk.strain);
-  expect(measure(true, true).strain).toBeCloseTo(run.strain * 0.82);
+  expect(measure(true, true).strain).toBeCloseTo(run.strain * (1 - 0.06 * (1 + 14 / 19)));
   expect(measure(false, false, true).rest).toBeCloseTo(walk.rest * 1.25);
 });
 it('keeps repairs behind a ten-second delay, persists condition and cannot revive destroyed sites', () => {
@@ -129,22 +129,23 @@ it('upgrades every workshop, preserves old saves, rejects corrupt ranks and rebu
   const before = issuePlan(c).morale;
   for (const k of ['mess', 'laundry', 'wheels', 'dispensary', 'remounts'] as const) {
     for (const _fee of improvements[k].cost) {
-      t.supplies = 120;
+      t.supplies = 320;
       expect(purchase(c, k)).toBe(true);
     }
     expect(purchase(c, k)).toBe(false);
   }
-  expect(issuePlan(c).morale).toBe(before + 8);
+  expect(issuePlan(c).morale).toBe(before + 22);
+  t.supplies = 120;
   t.condition.billets = 0;
   expect(issuePlan(c).morale).toBe(before);
   expect(restore(c, 'billets')).toBe(true);
-  expect(issuePlan(c).morale).toBe(before + 8);
+  expect(issuePlan(c).morale).toBe(before + 22);
   for (const k of keys) t.rank[k] = 4;
   t.rank.guard = t.rank.walls = 1;
   const art = campPieces(new Battle(c));
   expect(art.index!.count).toBeGreaterThan(100);
   art.dispose();
   expect(validate(structuredClone(c))).toBe(true);
-  t.rank.teamsters = 5;
+  t.rank.teamsters = 51;
   expect(validate(structuredClone(c))).toBe(false);
 });

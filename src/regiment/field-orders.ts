@@ -195,6 +195,26 @@ export class FieldOrders {
   get post() {
     return this.script.posts?.[this.posting]?.[1];
   }
+  // A step scheduled for a later wave must never block that wave.
+  // Marching engagements and breakouts have their own reserve logic.
+  get counterOrder() {
+    const { wave, plan } = this.b;
+    if (!this.enabled || this.failed || !wave || wave >= plan.waveCounts.length) return;
+    switch (this.script.engagement) {
+      case 'march':
+      case 'breakout':
+      case 'defence':
+      case 'relief':
+      case 'camp':
+        return;
+    }
+    const step = this.script.path[wave - 1];
+    if (!step || (step.wave ?? 1) > wave) return;
+    // Leave ordinary timed holds under continuous pressure. A crest,
+    // breach or stolen standard gets a response once secured.
+    if (!this.script.engagement && step.action === 'stand') return;
+    return step;
+  }
   get waiting() {
     return this.b.state === 'fight' && this.wave > this.b.wave;
   }
@@ -206,6 +226,8 @@ export class FieldOrders {
     );
   }
   get detail() {
+    if (this.complete && this.script.engagement === 'camp')
+      return 'Keep the hospital and wagons standing through the last attack.';
     if (this.complete)
       return this.canExtract
         ? 'The column can leave safely. End battle to take the win or stay and fight.'
@@ -235,6 +257,8 @@ export class FieldOrders {
   }
   get objective() {
     if (this.failed) return this.failed;
+    if (this.script.engagement === 'camp' && (this.waiting || this.complete))
+      return 'Protect hospital and wagons';
     if (this.waiting) return 'Hold until wave ' + this.wave;
     if (this.march && this.index === 1) return 'Secure ' + this.march.second.name;
     return this.step?.name ?? (this.canExtract ? 'Extraction ready' : 'Hold the field');
@@ -813,6 +837,15 @@ export class FieldOrders {
       this.imperial?.update();
       this.relief?.update();
     }
+    if (this.enabled && this.script.engagement === 'camp' && !this.failed) {
+      const lost = this.b.base.find((site) => (site.id === 'ward' || site.id === 'wagons') && !site.life);
+      if (lost) {
+        this.failed =
+          (lost.id === 'ward' ? 'Hospital' : 'Baggage train') + ' lost · Repel the remaining enemy';
+        this.b.message(this.failed, true);
+        this.marks.length = 0;
+      }
+    }
     if (!this.enabled || !this.step || this.failed || this.waiting) return;
     if (!this.live) this.activate();
     this.elapsed += dt;
@@ -875,7 +908,7 @@ export class FieldOrders {
     return {
       imperial: this.imperial?.report,
       given: this.count,
-      met: this.index,
+      met: this.failed ? Math.min(this.index, this.count - 1) : this.index,
       post: this.post,
       // Save partial returns on a withdrawal, too.
       crossing: this.crossing

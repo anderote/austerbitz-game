@@ -1,3 +1,4 @@
+import { wardPower } from './baggage';
 import { fieldRole } from './colour-party';
 import { researchBook } from './tradition-book';
 import { regimentalColours, companyColours } from './colour-book';
@@ -142,6 +143,7 @@ function rosterRow(g: Session, m: Soldier, roll?: Soldier[]) {
 const viewPerson = (m: Soldier) =>
   `<button class="text-link" data-action="person:${m.id}">${safe(m.name)}</button>`;
 function switcher(g: Session) {
+  if (g.campReview) return '';
   return `<div class="switcher">${g.c.companies.map((_, i) => button('company:' + i, '', ranks[i] + '<small>' + g.b.groupStrength(g.b.squads[i]) + '</small>', 'Company ' + ranks[i], i === g.id ? 'active' : '')).join('')}</div>`;
 }
 function soldierActivity(p: Man, s: Squad, riders: boolean) {
@@ -233,7 +235,9 @@ function command(g: Session) {
   const riders = mounted(co.arm);
   const mode = riders ? (s.fireMode === 'hold' ? 'Hold position' : 'Pursue') : fireModes[s.fireMode];
   const emitters = s.sources;
-  const staff = s.men.filter((p) => ['officer', 'sergeant', 'sapper', 'medic'].includes(fieldRole(p)));
+  const staff = s.men.filter((p) =>
+    ['officer', 'sergeant', 'sapper', 'torch', 'medic'].includes(fieldRole(p)),
+  );
   const bearer = s.men.find((p) => fieldRole(p) === 'bearer');
   return (
     switcher(g) +
@@ -244,10 +248,10 @@ function command(g: Session) {
       ${badge('shield', Math.round(100 * (1 - protection(c, s))) + '% resist')}
       ${badge('medic', Math.round(100 * recovery(c, s)) + '% survive')}
     </div>
-    <p>${safe(co.name)} · ${s.reach.toFixed(1)}m ${riders ? 'pursuit · I toggles pursuit · F charges' : 'sight · ' + s.cycle.toFixed(2) + 's base cycle · ' + Math.round(100 * volleyPower(co) * (1 + s.support * 0.04)) + '% base volley power'}</p>
+    <p>${safe(co.name)} · ${s.reach.toFixed(1)}m ${riders ? 'pursuit · I toggles pursuit · Shift + G charges' : 'sight · ' + s.cycle.toFixed(2) + 's base cycle · ' + Math.round(100 * volleyPower(co) * (1 + s.support * 0.04)) + '% base volley power'}</p>
     <p class="caption">${mode}${s.position ? ' · ' + postTitle(s.position) + ' · ' + bonuses(s.position.kind, tier(s.position), s.position.path) : ''}${s.sheltered ? ' · Garrison cover +28%' : ''}${s.highGround ? '  ·  ' + s.highGround + ' adds 3.5m of sight' : ''}${s.marked ? '  ·  Priority target · ' + (s.marked.troop ? troopName(s.marked.troop) : strains[s.marked.kind].name) : ''}</p>
     <div class="ribbon target-rules"><small>Target first</small>${(Object.keys(priorities) as Priority[]).map((k) => button('priority:' + k, '', priorities[k], k === 'leaders' ? 'Officers, standards and the Marshal' : k === 'heavy' ? 'Field guns, Gravediggers and the Hollow Guard' : k === 'fast' ? 'Horsemen and Hounds' : 'Prefer the nearest enemy', k === s.priority ? 'primary' : 'minor')).join('')}</div>
-    ${fighting && !riders && !battery(co.arm) ? '<div class="ribbon">' + button('bayonet', 'lance', 'Charge · Shift + F') + button('brace', 'shield', s.steel?.mode === 'brace' ? 'Release · Shift + X' : 'Brace · Shift + X') + '</div><p class="caption">Right-click a target within 40 m, then charge. With no target, infantry rush the nearest enemy. A full run can pierce a second foe. Brace for 1.5 s to resist contact from the front, or all sides in square. Both orders suspend fire. Backspace cancels.</p>' : ''}
+    ${fighting && !riders && !battery(co.arm) ? '<div class="ribbon">' + button('melee', 'lance', 'Melee · F', 'Right-click an enemy to close', s.melee ? 'active' : '') + button('bayonet', 'lance', 'Charge · Shift + F') + button('brace', 'shield', s.steel?.mode === 'brace' ? 'Release · Shift + X' : 'Brace · Shift + X') + '</div><p class="caption">Right-click a target within 40 m, then charge. With no target, infantry rush the nearest enemy. A full run can pierce a second foe. Brace for 1.5 s to resist contact from the front, or all sides in square. Both orders suspend fire. Backspace cancels.</p>' : ''}
     ${fighting ? lineStatus(g, riders) : ''}
     <div class="ribbon">${button('support', 'eye', g.showSupport ? 'Hide support on field' : 'Show support on field', 'Toggle support radius • U', 'minor')}
       ${!fighting ? button('staff', 'book', 'Appointments', '', 'minor') + button('equipment', 'flag', 'Standards', '', 'minor') : ''}</div>
@@ -328,13 +332,19 @@ function staffDetails(g: Session) {
 }
 function infirmary(g: Session) {
   const { c } = g,
-    station = hospitals[c.hospital],
+    station = hospitals[Math.min(c.hospital, hospitals.length - 1)],
     next = hospitals[c.hospital + 1];
   const hurt = wounded(c).sort((a, b) => Number(!!a.curse) - Number(!!b.curse) || rounds(c, a, b));
   const ordinary = hurt.filter((m) => !m.curse).length;
   const left = treatmentLeft(c),
     able = Math.min(ordinary, left, Math.floor(c.stores / 2));
-  const base = Math.round(100 * (0.42 + station.survival + c.tech.hospital * 0.05 + trainedSurgeons(c)));
+  const base = Math.round(
+    100 *
+      (0.42 +
+        (c.baggage?.rank ? 0.08 * wardPower(c) : station.survival) +
+        c.tech.hospital * 0.05 +
+        trainedSurgeons(c)),
+  );
   if (c.baggage && !standing(c, 'ward'))
     return (
       '<p class="blood">The field hospital was destroyed. Repair it to resume treatment.</p>' +
@@ -408,7 +418,7 @@ function muster(g: Session) {
   const preview = draft.orders.map((r) => ranks[r.id] + ' +' + r.add).join(' · ');
   return `<div class="muster-fill"><div><strong>Entire regiment</strong><small>${status}</small></div>
     ${button('recruit-all', 'coin', 'Reinforce all' + (draft.count ? ' · ' + draft.cost + ' crowns' : ''), preview || status, 'primary', !draft.count || g.fighting)}</div>
-    <div class="switcher">${c.companies.map((_, i) => button('company:' + i, '', ranks[i] + '<small>' + available(c, i).length + '</small>', 'Company ' + ranks[i], i === id ? 'active' : '')).join('')}</div>
+    ${g.campReview ? '' : `<div class="switcher">${c.companies.map((_, i) => button('company:' + i, '', ranks[i] + '<small>' + available(c, i).length + '</small>', 'Company ' + ranks[i], i === id ? 'active' : '')).join('')}</div>`}
     <div class="bio"><img src="${companyPortrait(c, id, officer)}" alt=""><div><small class="eyebrow">${stats.name} · ${co.ribbons} nights held</small>
     <h2>${safe(co.name)} ${button('rename', 'edit', '', 'Rename company', 'plain')}</h2><p>${officer ? 'Capt. ' + viewPerson(officer) : absent ? 'Capt. ' + viewPerson(absent) + ' · wounded until day ' + absent.returnDay : 'No captain. Commission a regular from the roll.'}</p></div>
     <div class="bio-stats">${badge('people', active.length + ' fit')}${badge('medic', hurt.length + ' wounded')}${badge('coin', c.stores)}</div></div>
@@ -667,18 +677,18 @@ const manual = (g: Session) => `
   ${g.c.route ? row('tent', 'Headquarters', 'Camp and Review army share the same eight books. Select Parade east of the stables to inspect a company. Use the arrows or company numbers to change it. Drag to turn and scroll to zoom. Camp returns to your buildings. Review remembers your place until the next battle.') : ''}
   ${g.c.route ? row('book', 'Review army', 'Use Muster to reinforce the whole regiment and Staff to fill vacancies. A soldier’s Back button returns you to the same row. Choose Skills, Gear, Banners or Hire under the parade. On detachment orders, choose your companies before deployment. The rest stay in camp to train.') : ''}
   ${row('crown', 'The Hundred Days', 'At the end of the Early Republic up to 96 veterans enter Guard service. They return at Charleroi. At Waterloo, choose one sector for the Guard. When half the veterans you sent reach it, they rally nearby troops. Victory restores the Empire and opens Paris. If defeated, retry or accept your losses and withdraw to the Loire.')}
-  ${row('growth', 'Company sheet', 'Click the selected company’s name or press L with Shift. Click the gold + on a card to spend points. Selecting a company leaves its orders visible. Each company earns stat points on its own kills. Earn a tree point every three levels in Grand Campaign and every two elsewhere. Grand Campaign lets each company reach level 301 and train each skill four times. Equip a heroic ability for free from level two and press F during battle.')}
+  ${row('growth', 'Company sheet', 'Click the selected company’s name or press L with Shift. Click the gold + on a card to spend points. Selecting a company leaves its orders visible. Each company earns stat points on its own kills. Earn a tree point every three levels in Grand Campaign and every two elsewhere. Grand Campaign lets each company reach level 301 and train each skill four times. Equip a heroic ability for free from level two and press Shift + G during battle.')}
   ${g.c.route ? row('flag', 'Captured colours', 'Halt inside a fallen standard’s ring for 3.5 seconds. Keep it safe until victory for experience and renown. In Colours, keep trophies to train reserves or trade three of a kind or one of each arm. Regular, veteran and elite flags bring 5, 8 and 12 supplies. Traded flags stay in the register.') : ''}
   ${row('wheel', 'Artillery service', 'New Grand Campaign batteries earn ten promotions on the infantry schedule. After that, each promotion requires three times as many kills for 6, 12 and 24-pounders. Combined speed and damage bonuses have diminishing returns for these batteries.')}
-  ${row('fort', 'Defences · Y', 'Choose a company, build its position and press Garrison or right-click the courtyard. The bonus starts when most of the company arrives. Click the position for upgrades or move the company out. Choose a path at rank IV and a wing at rank IX. The position keeps its upgrades through rank XII.')}
+  ${row('fort', 'Defences · Y', 'Choose a company, build its position and press Garrison or right-click the courtyard. The bonus starts when most of the company arrives. Click the position for upgrades or move the company out. Walls III opens the first path. Choose another specialty at rank IX. Firing steps cost 6 crowns each for three raised rows. The position keeps its upgrades through rank XII.')}
   ${row('coin', 'Bounties', 'Sixteen bounty marks pay one crown immediately in Russia, five in Seven nights. The lost yield one mark, Hounds two, the Hollow Guard three, Gravediggers five, officers ten and the Marshal fifty. Keep what you do not spend. B opens field construction. Time keeps running until you pause. Repair, build and salvage away from the dead.')}
   ${g.c.route ? row('flag', 'March orders', 'Choose a pace and wagon priority after each victory. Rest helps men recover. Forced marches spare supplies at a cost in readiness. Sending aid and keeping allied promises improves reputation and brings supplies. Camp → March lists the local rule, draft and winter kit. Fund one of two local services for the rest of the chapter. Pay once per rank. The price depends on remaining battles and reputation. Each new theatre keeps half your reputation gain or loss.') + row('scout', 'The Russian march', 'On the chart, ochre marks the advance and black the retreat. Band width records the number fit at deployment. Hatching shows the unfinished route. The cold at each stop affects losses. No companies, guns, specialists or replacements can join you in Russia. Use Service → Reassign to even the ranks or fill one company from the others. Men keep their XP and equipment stays with its company. In the Grand Campaign, recruiting resumes in Saxony.') : ''}
   ${row('horse', 'Reinforcements', 'Hire new companies at camp between battles. Shift + R opens reinforcement orders when drafts are available. In the campaigns, infantry start at 120. In Seven nights, they start at 40. Each barracks adds 216 or 64 places respectively and three field works and travels with you as long as it survives. Wounded soldiers keep their places. Add recruits to a company or hire infantry, cavalry or a battery. New recruits arrive by the rear road. Select a battery to buy guns and crews individually up to eight. Shift + J sends the selection to the medical tent to heal, draw available replacements and return to its post. A new order overrides the return. Riders pursue nearby enemies and return. Hold fire keeps them in place. Only bridges cross the river.')}
   ${row('flag', 'Equipment', 'K opens gear. Upgrade an item, outfit a whole company, or use the top row to upgrade one item for an entire arm. Next issue buys all levels up to the next model. Click a name to inspect progress. Buy a standard or earn one by holding nights. Only a living bearer can share the bonus.')}
   ${row('sun', 'Morning · Prepare', 'Choose a free expedition each day. Use crowns to enlist soldiers or build, and spend renown on traditions. The expedition is optional.')}
   ${row('flag', 'Afternoon · Form the line', 'Left-click a soldier, flag or portrait, or drag a box. Click empty ground to clear. Shift adds or removes companies. Right-click to move. Drag with the right button to form a front. Reverse the drag to face the other way. On touchscreens, tap a unit, then its destination.')}
-  ${row('lance', 'Infantry · Bayonets', 'Shift + F charges a marked or nearby enemy within 40 m. Longer runs build momentum and tire the company. Shift + X braces or releases. Bracing takes 1.5 s and suspends fire. Form square for all-round cover in melee.')}
-  ${row('line', 'March orders', 'Shift and right-click to queue. Backspace halts selected companies. Riders hold here until you press I, mark an enemy or use Charge (F). O restores selected companies. Camp → Form army resets the entire line. Deploy on the blue side and leave the red arrival zone clear. Click the minimap to travel or right-click it to order a march.')}
+  ${row('lance', 'Infantry · Bayonets', 'Shift + Shift + G charges a marked or nearby enemy within 40 m. Longer runs build momentum and tire the company. Shift + X braces or releases. Bracing takes 1.5 s and suspends fire. Form square for all-round cover in melee.')}
+  ${row('line', 'March orders', 'Shift and right-click to queue. Backspace halts selected companies. Riders hold here until you press I, mark an enemy or use Charge (Shift + G). O restores selected companies. Camp → Form army resets the entire line. Deploy on the blue side and leave the red arrival zone clear. Click the minimap to travel or right-click it to order a march.')}
   ${row('people', 'Control groups', 'F1–F9 select companies. Ctrl or Command with a digit saves a group. Alt + digit recalls it. During battle 1 pauses, 2 runs at half speed, 3 at normal speed and 4 at double speed. Double-tap a group to centre it. Save an empty selection to reset a key. Ctrl or Command + A selects everyone.')}
   ${row('scout', 'Marching and morale', 'At will, infantry slow to 60% pace in contact, aim at 30% speed and reload at 25% speed. Moving fire is less accurate. Use Hold fire for a fast advance. Volley and artillery wait for a halt. Backspace stops the selected companies. Moving troops take 25% more damage from direct small-arms hits. Steady companies break at 10% morale, rising to 24% on the move. Companies have 30 seconds to recover after rallying before they can break again.')}
   ${row('flag', 'Rallying the line', 'A broken company falls back. Surviving colours, musicians, officers, sergeants, veterans and nearby standards help it rally and return to its post. A rallied company cannot break again for 30 seconds. Select it to see the next chance. G calls the men back early. If the whole regiment breaks, rally within ten seconds. Without a camp, broken companies flee and rejoin after battle.')}
@@ -691,11 +701,11 @@ const manual = (g: Session) => `
   ${row('aim', 'Target first', 'Use P to set the displayed company’s preference, or Shift + I to cycle it for the selection. Fast favours horsemen and Hounds. Heavy favours field guns, Gravediggers and the Hollow Guard. Officers includes standards and the Marshal. A manual mark takes priority until it falls. Soldiers always defend themselves in close combat. Orders set in camp carry over.')}
   ${row('eye', 'Follow a soldier', 'Double-click a soldier to follow him. You can also select a name from the live roll under P, or choose Find on field in his service record at camp. Orbit or zoom to inspect the action. Pan to detach. Esc or the nameplate returns you to the previous view.')}
   ${g.b.orders ? row('wagon', 'Field service', 'Select a company and open the wagon beside its orders. At half stock a cart sets out automatically. Priority moves a company to the front of the queue. Ride or march past abandoned baggage to pick up ammunition and supplies. Halt for 3.5 seconds by a standard. Protect the soldier carrying it from enemies on the way back. Exchange sets at Camp → Colours. A destroyed wagon park stops dispatches.') + row('horse', 'Reserves and fatigue', 'Choose Reserve on a rested company. It automatically exchanges positions with a tired, scattered or empty company of the same arm within 65 m. A fresh march order cancels reserve duty. Rest out of contact or at the medical tent to regain stamina. Captains, drums and banners help cohesion.') + row('scout', 'Field conditions', 'Smoke and fog reduce sight. Dense friendly ranks screen one another. Rain turns trampled ground to mud. Flank and rear attacks shake the ranks more, except in square or under cover in a defensive post.') : ''}
-  ${row('horn', 'Fire orders', 'I cycles between At will, Volley and Hold fire. Campaign infantry start on Volley. All ranks can fire together for a power bonus. Hold fire keeps the company in close combat only. During battle V toggles Volley and J toggles Hold fire.')}
+  ${row('horn', 'Fire orders', 'I cycles between At will, Volley and Hold fire. Campaign infantry start on Volley. Eligible ranks fire together for a power bonus. Hold fire keeps the company in close combat only. During battle V toggles Volley and J toggles Hold fire.')}
   ${row('scout', 'Tactical map', 'Tab shows the approaches. Hover a bridge or height for details. Amber squares on the minimap mark enemy guns. Marching on roads is 22% faster. Ice and mud slow both armies. Bring a company’s centre to a flagged hill to gain 3.5m of sight.')}
   ${row('star', 'Optional missions', 'Open Orders for the assignment on this field. Shift+O shows the orders, sends an escort home or recalls the company after success. The reward and honour are optional.')}
   ${row('moon', 'Night · Hold the convoy', 'Your companies fight automatically. Watch the red arrow on the map. Move reserves to the next approach. From night two a red circle warns where more dead will rise. A breach costs convoy integrity. Losing the convoy or all three main camp buildings stops rallies. You can still win by keeping troops in the fight, then rebuild at camp.')}
-  ${row('drum', 'Command', 'Time runs through menus and orders. Hold Space to read contour lines, routes and firing arcs. Gold arcs show your selection, blue arcs show other companies. The arc shows the company’s front and typical reach. Individual soldiers can turn and visibility still matters. Riders show their pursuit radius. Press 1 to pause and resume. F triggers Surge for selected companies. G restores morale and recalls companies while camp stands. A square reduces damage in a crowd. A longer line covers a wider approach.')}
+  ${row('drum', 'Command', 'Time runs through menus and orders. Hold Space to read contour lines, routes and firing arcs. Gold arcs show your selection, blue arcs show other companies. The arc shows the company’s front and typical reach. Individual soldiers can turn and visibility still matters. Riders show their pursuit radius. Press 1 to pause and resume. Shift + G triggers Surge for selected companies. G restores morale and recalls companies while camp stands. A square reduces damage in a crowd. A longer line covers a wider approach.')}
   ${row('medic', 'Look after your men', 'Soldiers gain experience through service. Fallen soldiers are gone for good. Wounded men miss one or two nights unless treated. A captain steadies the ranks. A wounded captain returns to command unless you appoint a successor. Gold chevrons on each card show its average grade.')}
   ${row('flag', 'Staff and colours', 'Open Skills → Command to hire a specialist for one company or an entire arm. Choose Banners to buy or raise colours. Use N in camp to promote existing veterans. Press P to check the sources of your bonuses, or U to see them on the field. Musicians and standard-bearers can benefit multiple companies. Keep them within 16m of the company centre. Officers and sergeants lead their own ranks. Specialists on the hospital roll cannot serve until they recover.')}
   ${row('star', 'Veterancy and kit', 'Each kill earns 2 XP. Survive a successful defence for 4 more, plus 1 for each funded rank of the Veteran school. Spend crowns on equipment in Kit. Standards unlock after one, two and three nights held. New recruits inherit company equipment and start with zero XP.')}
@@ -704,9 +714,10 @@ const manual = (g: Session) => `
   ${row('gate', 'Gatehouses', 'Build a gatehouse, then drag walls from its ends. Gates lift for marching troops and drop when clear. Click in battle to hold one open, then click again for automatic operation. Closed gates and towers block shots. The dead can pass under a raised gate.')}
   ${row('fort', 'Redoubts', 'Right-click the courtyard with one company selected to send it inside. The walls stop enemies, but the rear gate stays open. Cover reduces harm by 28% and boosts morale. Repair an inherited redoubt or open Defences to build one. Click to upgrade its firing steps, flanks and elevated galleries. Abandoning inherited ruins yields no crowns.')}
   ${row('tent', 'Army camp', 'Between battles, spend supplies on wagons, barracks, medical staff, the workshop and rear defences. Pick rations for the army. Victories bring fresh stores. Complete the optional mission for 8 extra supplies. Facilities can be destroyed. Repair them in camp.')}
+  ${row('fire', 'Restless dead', 'A heap of 18 dead can rise after 50 seconds. Keep an infantry torch bearer within 12 m for 4 seconds to burn it. Hold Space to see the area. Bearer relays sends spare stretcher teams when no wounded are waiting.')}
   ${row('medic', 'Evacuation', 'In campaign battles, stretcher teams take the wounded back to a bed. After treatment, soldiers march back to their own company. Click the bed count to see the tent. Shift + J or a right-click on the tent sends selected companies to recover and return to post.')}
   ${g.c.route ? row('returned', 'Stretcher post', 'Research Field nursing and choose a company in Camp → Hospital. Select one company and click Rescue to put the post at its current position. Click again to clear. Hold Space to see the area. Two trips in three favour this area. Every third trip goes to the oldest request on the field.') : ''}
-  ${row('medic', 'Aid posts', 'Injured soldiers within 8m heal after three seconds clear of close combat. Surgeons and hospital upgrades help. Wounded men taken off the field still need time or treatment at camp.')}
+  ${row('medic', 'Aid posts', 'Research Field nursing in camp to build aid posts. Each adds at least four beds. Treatment takes eight seconds longer than in the rear tents. Injured soldiers within 8m heal after three seconds clear of close combat. Surgeons and hospital upgrades help. Wounded men taken off the field still need time or treatment at camp.')}
   ${row('eye', 'Camera', 'WASD or Shift + middle-drag pans. Hold middle and drag to orbit. Click middle for isometric. Q / E rotate, wheel zooms, Home resets. Click the map to travel. On a trackpad, pinch or scroll and use the keyboard. Touch supports drag, pinch and two-finger rotation.')}
   ${row('book', 'Quick reference', 'K quartermaster · J hospital at camp, Hold Fire in battle · P command bonuses · R muster at camp · R walk/run in battle · Double right-click to run one leg · V expedition · T traditions · B field works · L line · X square · C centre on selection · H hide interface · M audio · Esc menu. Click + on a company card for quick training. Shift + M opens the music player.')}
   ${row('fort', 'Quick siege', 'At camp, choose Quick siege in the menu to defend Pont des Cendres with a veteran regiment. Your campaign stays separate. Return through the menu or the battle report.')}
@@ -1240,12 +1251,22 @@ export function panel(g: Session, keepScroll = false) {
   const bookHtml = `<section class="folio ${g.panel}" role="dialog" aria-modal="true" aria-label="${title}">
     <div class="binding">${back}<div><small class="eyebrow">${kicker}</small><h1>${icon(windowMarks[g.panel])}${title}</h1></div>${close}</div>
     ${g.campReview ? '' : reviewBooks(g)}${g.panel === 'person' ? button('person-back', 'back', 'Back to ' + returnTitle(g.prevPanel) + '<small>Esc</small>', 'Return to your place', 'person-back') : ''}<div class="paper" id="paper">${body}</div>${g.panel === 'posting' ? postingActions(g) : g.panel === 'report' ? aftermathActions(g) : g.panel === 'march' ? marchActions(g) : g.panel === 'plate' || g.panel === 'army-roll' ? plateActions(g.c, g.panel === 'plate', g.registerCompany) : ''}</section>`;
+  const oldCards = shade.querySelector<HTMLElement>('.parade-list');
+  const previous =
+    oldCards?.dataset.current === String(g.reviewCompany)
+      ? { left: oldCards.scrollLeft, top: oldCards.scrollTop }
+      : undefined;
   shade.innerHTML = g.campReview ? reviewGround(g, bookHtml) : bookHtml;
+  if (g.campReview) {
+    const cards = shade.querySelector<HTMLElement>('.parade-list');
+    if (previous) cards?.scrollTo(previous);
+    else cards?.querySelector('.chosen')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
   if (g.panel === 'command' && g.fighting) {
     const paper = el('paper');
     paper.addEventListener('toggle', () => updateRoll(g, paper), true);
   }
-  if (g.panel === 'deployment' || g.panel==='posting') paintFormationMaps(shade, g.b.map);
+  if (g.panel === 'deployment' || g.panel === 'posting') paintFormationMaps(shade, g.b.map);
   if (g.panel === 'trace') mountTrace(el('paper'), marchHistory(g.c));
   if (g.panel === 'journal' || g.panel === 'report') bindReturns(g, shade, fieldColour);
   if (g.panel === 'opening')

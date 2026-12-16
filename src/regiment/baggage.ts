@@ -28,7 +28,7 @@ import { battery, mounted } from './units';
 
 // The train is part of a campaign save. Crowns still pay the men and the
 // engineers at the front. Supplies buy equipment that marches to the next map.
-import { allowance, rule, receipts, fieldMorale, fieldPace, theatreKey } from './column';
+import { allowance, closing, rule, receipts, fieldMorale, fieldPace, theatreKey } from './column';
 export const stations = {
   ward: 'Field hospital',
   wagons: 'Baggage train',
@@ -50,7 +50,10 @@ export const details = [
 ] as const;
 export type Detail = (typeof details)[number];
 export const isDetail = (k: unknown): k is Detail => details.some((d) => d === k);
-const marksRequired = [0, 2, 6, 12];
+export const campLimit = 50;
+const firstTier = 20;
+// Common denominator for the first 19 and subsequent 30 steps.
+export const awardShares = (firstTier - 1) * (campLimit - firstTier);
 const facilities = [
   'academy',
   'market',
@@ -65,228 +68,276 @@ const facilities = [
   'laundry',
   'dispensary',
 ] as const;
-export const improvements = {
+const designs = {
   water: {
     name: 'Water carriers',
     site: 'wagons',
     cost: [14, 30, 61, 98],
     icon: 'water',
-    effect: 'Resting companies recover fatigue faster.',
   },
   teamsters: {
     name: 'Reserve teamsters',
     site: 'wagons',
     cost: [18, 40, 74, 128],
     icon: 'teamsters',
-    effect: 'Extra supply carts and loads for this battle.',
   },
   musicians: {
     name: 'Marching band',
     site: 'billets',
     cost: [16, 37, 72, 116],
     icon: 'musicians',
-    effect: 'Steady the line with more starting morale.',
   },
   wrights: {
     name: 'Repair party',
     site: 'billets',
     cost: [20, 43, 82, 136],
     icon: 'wrights',
-    effect: 'Restore damaged camp sites after fighting subsides.',
   },
   gabions: {
     name: 'Gabion yard',
     site: 'guard',
     cost: [13, 24, 39, 61],
     icon: 'gabions',
-    effect: 'Both breastworks take 8% less damage per level.',
   },
   bell: {
     name: 'Alarm belfry',
     site: 'guard',
     cost: [18, 34, 58, 89],
     icon: 'bell',
-    effect: 'Reduce the time between rallies by 2 seconds per level.',
   },
   shelter: {
     name: 'Covered storehouses',
     site: 'wagons',
     cost: [15, 28, 44, 70],
     icon: 'shelter',
-    effect: '+60 HP per level to both the hospital and baggage train.',
   },
   palisade: {
     name: 'Timber palisade',
     site: 'guard',
     cost: [16, 30, 51, 82],
     icon: 'palisade',
-    effect: '+90 HP per level to the guardhouse and barracks.',
   },
   remounts: {
     name: 'Remount paddocks',
     site: 'billets',
     cost: [16, 29, 48, 73],
     icon: 'remounts',
-    effect: 'Cavalry gain 6% less fatigue from exertion per level.',
   },
   mess: {
     name: 'Regimental mess',
     site: 'billets',
     cost: [20, 35, 59, 88],
     icon: 'mess',
-    effect: '+2 starting morale per level.',
   },
   wheels: {
     name: 'Wheelwright’s shop',
     site: 'wagons',
     cost: [12, 27, 45, 72],
     icon: 'wheels',
-    effect: 'Supply carts move 0.6 m/s faster per level.',
   },
   laundry: {
     name: 'Laundry yard',
     site: 'ward',
     cost: [14, 26, 43, 64],
     icon: 'laundry',
-    effect: 'Reduce illness on the march by 10% per level.',
   },
   dispensary: {
     name: 'Dispensary',
     site: 'ward',
     cost: [15, 32, 54, 87],
     icon: 'dispensary',
-    effect: 'Recover an extra 1% of health each second while refitting per level.',
   },
   academy: {
     name: 'Staff college',
     site: 'billets',
     icon: 'academy',
     cost: [32, 64, 108, 165],
-    effect: '+1 RP per victory with intact barracks. In Europe, only the first victory per theatre counts.',
   },
   market: {
     name: 'Sutlers’ stalls',
     site: 'wagons',
     icon: 'market',
     cost: [23, 41, 68, 104],
-    effect: '+3 supplies per victory while the train stands.',
   },
   recovery: {
     name: 'Convalescent garden',
     site: 'ward',
     icon: 'recovery',
     cost: [18, 31, 56, 82],
-    effect: '+2 free discharges at dawn while the hospital stands.',
   },
   guides: {
     name: 'Guide patrol',
     site: 'billets',
     icon: 'guides',
     cost: [18, 44, 92, 155],
-    effect: 'Faster marches between positions.',
   },
   pioneers: {
     name: 'Pioneer train',
     site: 'forge',
     icon: 'pioneers',
     cost: [24, 56, 105, 168],
-    effect: 'Field works resist more damage in close combat.',
   },
   ambulances: {
     name: 'Mobile infirmary',
     site: 'ward',
     icon: 'ambulances',
     cost: [22, 52, 98, 160],
-    effect: 'Extra beds and stretcher teams for this battle.',
   },
   wagons: {
     name: 'Supply wagons',
     site: 'wagons',
     icon: 'wagon',
     cost: [20, 32, 46, 65, 90],
-    effect:
-      '+45 storage, +5 supplies per victory, four more ammunition loads and faster carts. An extra team at ranks II and IV.',
   },
   school: {
     name: 'Drill ground',
     site: 'billets',
     icon: 'barracks',
     cost: [14, 28, 46, 72, 112],
-    effect: 'Each rank grants fit reserves 1 XP per victory up to grade III. Requires intact barracks.',
   },
   reserve: {
     name: 'Replacement depot',
     site: 'billets',
     icon: 'guard',
     cost: [17, 25, 36, 50, 70, 93, 124],
-    effect: '+45 reserves at the medical tent.',
   },
   billets: {
     name: 'Travelling barracks',
     site: 'billets',
     icon: 'barracks',
     cost: [13, 17, 21, 25, 29, 33, 37, 41],
-    effect: '+216 troop spaces and 3 field works.',
   },
   kitchen: {
     name: 'Field kitchens',
     site: 'wagons',
     icon: 'kitchen',
     cost: [14, 25, 38, 58, 80, 109],
-    effect: 'Save 2 supplies per march. Minimum cost 3.',
   },
   forge: {
     name: 'Field workshop',
     site: 'forge',
     icon: 'forge',
     cost: [24, 37, 56, 78, 105, 138],
-    effect: 'All companies recover 3% faster after firing.',
   },
   ward: {
     name: 'Hospital tents',
     site: 'ward',
     icon: 'ward',
     cost: [22, 36, 54],
-    effect: '+8% survival, more beds and faster healing. First upgrade lets two companies refit at once.',
   },
   beds: {
     name: 'Hospital beds',
     site: 'ward',
     icon: 'bed',
     cost: [10, 16, 24, 36, 50, 69],
-    effect: '+8 beds in battle and 4 discharges at dawn.',
   },
   bearers: {
     name: 'Stretcher teams',
     site: 'ward',
     icon: 'stretcher',
     cost: [10, 16, 24, 36, 50, 69],
-    effect: '+4 teams and 10% faster evacuation.',
   },
   surgeons: {
     name: 'Surgical staff',
     site: 'ward',
     icon: 'surgeon',
     cost: [16, 25, 38, 52, 70],
-    effect: 'Reduce treatment by 3 seconds. +2% survival.',
   },
   guard: {
     name: 'Guardhouse',
     site: 'guard',
     icon: 'guard',
     cost: [19, 32, 48, 65, 87, 113, 142],
-    effect: 'Pickets watch the rear road. Each rank adds a sentry and 3m of reach.',
   },
   walls: {
     name: 'Breastworks',
     site: 'west',
     icon: 'walls',
     cost: [15, 24, 37, 53, 74, 99, 130],
-    effect: 'Two barricades protect the camp. Each rank adds 130 HP to each wing.',
   },
 } as const;
-export type Project = keyof typeof improvements;
-export const projects = Object.keys(improvements) as Project[];
+export type Project = keyof typeof designs;
+export const projects = Object.keys(designs) as Project[];
+// The original price tables also describe how many distinct models fit in
+// each part of camp. Intermediate levels improve the site without cloning it.
+export const improvements = Object.fromEntries(
+  projects.map((k) => {
+    const d = designs[k],
+      first = d.cost[0],
+      last = d.cost[d.cost.length - 1];
+    const cost = Array.from({ length: campLimit }, (_, i) =>
+      i < firstTier
+        ? first + Math.round((last - first) * Math.pow(i / (firstTier - 1), 1.2))
+        : last + Math.round((last * (i + 1 - firstTier)) / 40),
+    );
+    return [k, { ...d, cost }];
+  }),
+) as { [K in Project]: Omit<(typeof designs)[K], 'cost'> & { cost: number[] } };
+const maximum: Partial<Record<Project, number>> = {
+  ward: 5,
+  surgeons: 6,
+  bearers: 9,
+  beds: 10,
+  kitchen: 10,
+  school: 9,
+  forge: 9,
+  wagons: 9,
+  billets: 12,
+  guard: 11,
+  walls: 11,
+  reserve: 11,
+};
+const imperial: Partial<Record<Project, number>> = {
+  wagons: 26,
+  billets: 24,
+  reserve: 27,
+  guard: 20,
+  walls: 24,
+  ward: 6,
+  surgeons: 7,
+  bearers: 15,
+  beds: 24,
+  kitchen: 18,
+  school: 14,
+  academy: 15,
+  forge: 14,
+  market: 16,
+  recovery: 16,
+  shelter: 18,
+  palisade: 18,
+  pioneers: 10,
+  laundry: 9,
+  gabions: 11,
+  remounts: 13,
+};
+const top = (k: Project) => imperial[k] ?? 11;
+const established = (k: Project) => maximum[k] ?? 8;
+export const projectPower = (k: Project, level: number) =>
+  !level
+    ? 0
+    : level <= firstTier
+      ? 1 + ((level - 1) * (established(k) - 1)) / (firstTier - 1)
+      : established(k) + ((level - firstTier) * (top(k) - established(k))) / (campLimit - firstTier);
+export const towerCount = (level: number) => (level >= 15 ? 5 : level >= 7 ? 3 : level ? 1 : 0);
+export const towerRange = (power: number) => 24 + 3 * power;
+export const levelForPower = (k: Project, value: number) => {
+  for (let n = 0; n <= campLimit; n++) if (projectPower(k, n) >= value) return n;
+  return campLimit;
+};
+export const visualRank = (c: Campaign, k: Project) => {
+  const n = Math.min(firstTier, c.baggage?.rank[k] ?? 0);
+  return n && standing(c, designs[k].site)
+    ? 1 + Math.floor(((n - 1) * (designs[k].cost.length - 1)) / (firstTier - 1))
+    : 0;
+};
+export const campRanks = (c: Campaign, visual = false) =>
+  Object.fromEntries(
+    projects.map((k) => [k, visual ? visualRank(c, k) : projectPower(k, c.baggage?.rank[k] ?? 0)]),
+  ) as Baggage['rank'];
+export const tentCount = (c: Campaign) =>
+  c.baggage ? 1 + Math.floor(projectPower('ward', c.hospital)) : 1 + c.hospital;
+export const wardPower = (c: Campaign) => (c.baggage ? activeRank(c, 'ward') : c.hospital);
+
 export const depots = Object.keys(stations) as Station[];
 export const rations = {
   lean: { name: 'Half', text: 'Half cost, −8 morale and 6% slower movement.' },
@@ -295,6 +346,10 @@ export const rations = {
 };
 export type Ration = keyof typeof rations;
 export type Baggage = {
+  scale?: number;
+  drillCredit?: number;
+  honourCredit?: number;
+  fractions?: Partial<Record<Project, number>>;
   care?: Care;
   attaches?: Appointments;
   research?: Research;
@@ -304,6 +359,7 @@ export type Baggage = {
   ration: Ration;
   rank: Record<Project, number>;
   condition: Record<Station, number>;
+  towers?: number[];
 };
 export type SupplyReport = {
   research?: number;
@@ -316,6 +372,7 @@ export type SupplyReport = {
 };
 export function newBaggage(hospital = 0): Baggage {
   return {
+    scale: campLimit,
     care: { priority: 'regular' },
     supplies: 56,
     ration: 'normal',
@@ -328,6 +385,16 @@ export function equipTrain(c: Campaign) {
   if (c.baggage) {
     c.baggage.rank.school ??= 0;
     for (const k of [...details, ...facilities]) c.baggage.rank[k] ??= 0;
+    if (c.baggage.scale === firstTier) {
+      const bank = c.baggage.fractions;
+      if (bank) for (const k of projects) if (bank[k]) bank[k]! *= campLimit - firstTier;
+      c.baggage.scale = campLimit;
+    }
+    if (c.baggage.scale === undefined) {
+      for (const k of projects) c.baggage.rank[k] = levelForPower(k, c.baggage.rank[k]);
+      c.hospital = c.baggage.rank.ward;
+      c.baggage.scale = campLimit;
+    }
     researchBook(c);
     c.baggage.care ??= { priority: 'regular', inherited: inheritedBeds(c) };
   }
@@ -347,7 +414,20 @@ export function validBaggage(c: Campaign) {
       validResearch(t.research, c.companies?.length ?? 0) &&
       validCare(c, t.care) &&
       validAppointments(t.attaches) &&
-      t.supplies <= 345 + 30 * studied(c, 'packing') + 25 * (c.tech?.wagons ?? 0) &&
+      (t.scale === undefined || t.scale === firstTier || t.scale === campLimit) &&
+      [t.drillCredit, t.honourCredit].every(
+        (v) => v === undefined || (Number.isInteger(v) && v >= 0 && v < 1000000),
+      ) &&
+      (t.fractions === undefined ||
+        (t.fractions &&
+          Object.entries(t.fractions).every(
+            ([k, x]) =>
+              Object.hasOwn(designs, k) &&
+              Number.isInteger(x) &&
+              x >= 0 &&
+              x < (t.scale === firstTier ? firstTier - 1 : awardShares),
+          ))) &&
+      t.supplies <= 120 + 45 * top('wagons') + 30 * studied(c, 'packing') + 25 * (c.tech?.wagons ?? 0) &&
       typeof t.ration === 'string' &&
       Object.hasOwn(rations, t.ration) &&
       t.rank &&
@@ -356,16 +436,33 @@ export function validBaggage(c: Campaign) {
       projects.every(
         (k) =>
           ((k === 'school' || isDetail(k) || facilities.some((f) => f === k)) && t.rank[k] === undefined) ||
-          (Number.isInteger(t.rank[k]) && t.rank[k] >= 0 && t.rank[k] <= improvements[k].cost.length),
+          (Number.isInteger(t.rank[k]) && t.rank[k] >= 0 && t.rank[k] <= (t.scale ?? designs[k].cost.length)),
       ) &&
       t.condition &&
+      (t.towers === undefined ||
+        (Array.isArray(t.towers) &&
+          t.towers.length <= 5 &&
+          t.towers.every((hp) => Number.isInteger(hp) && hp >= 0 && hp <= 100))) &&
       depots.every((k) => Number.isInteger(t.condition[k]) && t.condition[k] >= 0 && t.condition[k] <= 100)
     )
   );
 }
 export const standing = (c: Campaign, k: Station) => !c.baggage || c.baggage.condition[k] > 0;
 export const activeRank = (c: Campaign, k: Project) =>
-  c.baggage && standing(c, improvements[k].site) ? (c.baggage.rank[k] ?? 0) : 0;
+  c.baggage && standing(c, improvements[k].site) ? projectPower(k, c.baggage.rank[k] ?? 0) : 0;
+// Bank fractions of indivisible victory awards without rounding each victory. Preview
+// calls never spend the balance and a destroyed site cannot collect it.
+export function award(c: Campaign, k: Project, scale = 1, collect = false) {
+  const b = c.baggage;
+  if (!b || !activeRank(c, k)) return 0;
+  const shares = Math.round(activeRank(c, k) * scale * awardShares) + (b.fractions?.[k] ?? 0);
+  if (collect) {
+    const rest = shares % awardShares;
+    if (rest) (b.fractions ??= {})[k] = rest;
+    else if (b.fractions) delete b.fractions[k];
+  }
+  return Math.floor(shares / awardShares);
+}
 export function exchangeColours(c: Campaign, indices: number[]) {
   if (!atCamp(c) || indices.length !== 3 || !indices.every((i) => Number.isSafeInteger(i) && i >= 0))
     return 0;
@@ -378,14 +475,18 @@ export function exchangeColours(c: Campaign, indices: number[]) {
   return pay;
 }
 export const carrying = (c: Campaign) =>
-  120 + 30 * studied(c, 'packing') + 45 * activeRank(c, 'wagons') + 25 * (c.tech.wagons ?? 0);
+  120 + 30 * studied(c, 'packing') + Math.round(45 * activeRank(c, 'wagons')) + 25 * (c.tech.wagons ?? 0);
 export const reservesAtCamp = (c: Campaign) =>
-  !c.route ? 40 : !standing(c, 'billets') ? 0 : Math.min(allowance(c), 120 + 45 * activeRank(c, 'reserve'));
+  !c.route
+    ? 40
+    : !standing(c, 'billets')
+      ? 0
+      : Math.min(allowance(c), 120 + Math.round(45 * activeRank(c, 'reserve')));
 export const trainedSurgeons = (c: Campaign) =>
   0.03 * (trained(c, 'surgeon') + trained(c, 'faculty')) +
   (activeRank(c, 'surgeons') + (standing(c, 'ward') ? (c.tech.theatre ?? 0) : 0)) * 0.02;
-export const carePlan = (c: Campaign) => {
-  const tents = c.hospital,
+export const carePlan = (c: Campaign, collect = false) => {
+  const tents = wardPower(c),
     level = c.tech.hospital;
   const teams = activeRank(c, 'bearers'),
     beds = activeRank(c, 'beds');
@@ -395,8 +496,8 @@ export const carePlan = (c: Campaign) => {
       4 * (trained(c, 'wards') + trained(c, 'faculty')) -
       4 * setting(c, 'flying') +
       (c.baggage?.care?.inherited ?? 0) +
-      8 * beds +
-      6 * tents +
+      Math.round(8 * beds) +
+      Math.round(6 * tents) +
       level * 2 +
       (standing(c, 'ward') ? 3 * commissioned(c, 'ambulance') : 0),
     bearers:
@@ -406,18 +507,21 @@ export const carePlan = (c: Campaign) => {
       Number(setting(c, 'carpentry') === 2 && standing(c, 'wagons')) +
       3 * studied(c, 'relays') +
       2 * (c.tech.porters ?? 0) +
-      4 * teams +
-      2 * tents,
+      Math.round(4 * teams) +
+      Math.round(2 * tents),
     pace: 5 * (1 + 0.1 * trained(c, 'runners')) * (1 + teams * 0.1) * (1 + 0.15 * (c.tech.flying ?? 0)),
-    seconds: 22 - 2 * studied(c, 'triage') - activeRank(c, 'surgeons') * 3 - 2 * (c.tech.theatre ?? 0),
+    seconds: Math.max(
+      2,
+      22 - 2 * studied(c, 'triage') - activeRank(c, 'surgeons') * 3 - 2 * (c.tech.theatre ?? 0),
+    ),
     discharge: standing(c, 'ward')
       ? 4 +
         3 * (c.tech.rounds ?? 0) +
-        4 * beds +
-        2 * activeRank(c, 'recovery') +
+        Math.round(4 * beds) +
+        award(c, 'recovery', 2, collect) +
         6 * trained(c, 'rounds') +
         4 * studied(c, 'rounds') +
-        [0, 3, 7, 14][tents] +
+        (c.baggage ? Math.round(3 * tents + Math.max(0, tents - 1) ** 2) : [0, 3, 7, 14][tents]) +
         level * 2 +
         8 * commissioned(c, 'ambulance')
       : 0,
@@ -503,13 +607,13 @@ export function conductResearch(c: Campaign, key: string) {
   book.learned.push(node.key);
   return true;
 }
-export function researchIncome(c: Campaign) {
+export function researchIncome(c: Campaign, collect = false) {
   const college = activeRank(c, 'academy');
   if (college && c.route?.itinerary === 'europe') {
     const here = theatreKey(c);
     if (c.history.some((r) => r.won && r.night < c.night && theatreKey(c, r.night) === here)) return 2;
   }
-  return 2 + college;
+  return 2 + award(c, 'academy', 1, collect);
 }
 // Shared across short campaigns and the Grand Campaign. Service follows the actual
 // return, so a cancelled deployment or a replay cannot train the support crews.
@@ -519,18 +623,19 @@ export const marksEarned = (r: AfterAction) =>
     : 0;
 export const detailMarks = (c: Campaign, k: Detail) =>
   c.history.reduce((marks, r) => marks + (r.supply?.detail === k ? marksEarned(r) : 0), 0);
-export const requiredMarks = (c: Campaign, k: Detail) => marksRequired[c.baggage?.rank[k] ?? 0] ?? 0;
+export const requiredMarks = (c: Campaign, k: Detail) => 2 * (c.baggage?.rank[k] ?? 0);
 export const detailPrice = (k: Detail, rank: number) =>
   ({ guides: 10, pioneers: 14, ambulances: 16, water: 8, teamsters: 12, musicians: 9, wrights: 11 })[k] +
-  (rank - 1) * 3;
-export const guideBonus = (rank: number) => 6 + 4 * rank;
-export const pioneerBonus = (rank: number) => 12 + 8 * rank;
-export const extraTeams = (rank: number) => 2 + rank * 2;
-export const waterBonus = (rank: number) => (rank ? 15 + 10 * rank : 0);
+  Math.round((projectPower(k, rank) - 1) * 3);
+export const guideBonus = (rank: number) => Number((6 + 4 * rank).toFixed(2));
+export const pioneerBonus = (rank: number) => Number((12 + 8 * rank).toFixed(2));
+export const extraTeams = (rank: number) => Math.round(2 + rank * 2);
+export const waterBonus = (rank: number) => Number((rank ? 15 + 10 * rank : 0).toFixed(2));
 export const teamBonus = (rank: number) => Math.ceil(rank / 2);
-export const bandBonus = (rank: number) => (rank ? 4 + 3 * rank : 0);
-export const rebuildPercent = (rank: number) => (rank ? 0.5 + 0.5 * rank : 0);
-export function detailEffect(k: Detail, rank: number) {
+export const bandBonus = (rank: number) => Number((rank ? 4 + 3 * rank : 0).toFixed(2));
+export const rebuildPercent = (rank: number) => Number((rank ? 0.5 + 0.5 * rank : 0).toFixed(2));
+export function detailEffect(k: Detail, level: number) {
+  const rank = projectPower(k, level);
   switch (k) {
     case 'musicians':
       return '+' + bandBonus(rank) + ' starting morale for every company.';
@@ -543,7 +648,7 @@ export function detailEffect(k: Detail, rank: number) {
         ' supply ' +
         (teamBonus(rank) === 1 ? 'cart' : 'carts') +
         ' and +' +
-        rank * 3 +
+        Math.round(rank * 3) +
         ' loads in field service.'
       );
     case 'wrights':
@@ -560,9 +665,69 @@ export function detailEffect(k: Detail, rank: number) {
       return '+' + extraTeams(rank) + ' stretcher teams and +' + 2 * extraTeams(rank) + ' beds.';
   }
 }
+// Report total effects, including the rounded number actually fielded.
+export function projectBenefit(c: Campaign, k: Project, level: number) {
+  const power = projectPower(k, level);
+  const v = (factor: number) => Number((power * factor).toFixed(2));
+  const count = (factor: number) => Math.round(power * factor);
+  switch (k) {
+    case 'guard':
+      return `${towerCount(level)} ${towerCount(level) === 1 ? 'tower' : 'towers'} · ${count(1)} sentries · ${Number(towerRange(power).toFixed(1))} m`;
+    case 'walls':
+      return `${level >= 15 ? 'Four walls' : level >= 7 ? 'Front and sides' : 'Front works'} · ${200 + count(130)} HP per wing`;
+    case 'gabions':
+      return `−${v(8)}% damage to breastworks`;
+    case 'bell':
+      return `−${v(2)} s rally cooldown`;
+    case 'palisade':
+      return `+${count(90)} HP to guardhouse and barracks`;
+    case 'shelter':
+      return `+${count(60)} HP to hospital and wagons`;
+    case 'remounts':
+      return `−${v(6)}% cavalry fatigue`;
+    case 'mess':
+      return `+${v(2)} starting morale`;
+    case 'wheels':
+      return `+${v(0.6)} m/s cart speed`;
+    case 'laundry':
+      return `−${v(10)}% illness on the march`;
+    case 'dispensary':
+      return `+${v(1)}% health/s on refit`;
+    case 'academy':
+      return `+${v(1)} RP per ${c.route?.itinerary === 'europe' ? 'theatre' : 'victory'}`;
+    case 'market':
+      return `+${v(3)} supplies per victory`;
+    case 'recovery':
+      return `+${v(2)} discharges at dawn`;
+    case 'school':
+      return `+${v(1)} reserve XP per win to grade III`;
+    case 'reserve':
+      return closing(c) ? `+${count(5)} immediate treatments` : `+${count(45)} reserves`;
+    case 'billets':
+      return (
+        `+${count(216)} troop spaces · +${count(3)} works` +
+        (level > 20 ? ` · ${144 + 4 * (level - 20)} infantry per company` : '')
+      );
+    case 'kitchen':
+      return `−${v(2)} supplies per march · Min 3`;
+    case 'forge':
+      return `−${v(3)}% firing cycle`;
+    case 'ward':
+      return `${1 + Math.floor(power)} tents · +${v(8)}% survival · +${count(6)} beds`;
+    case 'beds':
+      return `+${count(8)} beds · +${count(4)} dawn discharges`;
+    case 'bearers':
+      return `+${count(4)} teams · +${v(10)}% speed`;
+    case 'surgeons':
+      return `−${v(3)} s treatment · +${v(2)}% survival`;
+    case 'wagons':
+      return `+${count(45)} storage · +${v(5)} per win · +${count(4)} loads`;
+    default:
+      return detailEffect(k, level);
+  }
+}
 export function projectCost(c: Campaign, k: Project) {
   if (!c.baggage || !Object.hasOwn(improvements, k)) return;
-  if (k === 'billets' && troopBillets(c) >= 8) return;
   const price = improvements[k].cost[c.baggage.rank[k] ?? 0];
   return price === undefined
     ? undefined
@@ -612,6 +777,7 @@ export function restore(c: Campaign, k: Station) {
   const price = repairCost(c, k);
   if (!atCamp(c) || !price || price > c.baggage!.supplies) return false;
   c.baggage!.condition[k] = 100;
+  if (k === 'guard') delete c.baggage!.towers;
   c.baggage!.supplies -= price;
   return true;
 }
@@ -657,7 +823,7 @@ export function issuePlan(c: Campaign, attachments = 0, choice = c.baggage?.deta
         3,
         Math.ceil((personnel + horses * 2 + guns * 6 + wounded * 0.5) / 90) -
           trained(c, 'larder') -
-          2 * activeRank(c, 'kitchen') -
+          award(c, 'kitchen', 2) -
           (c.tech.rationing ?? 0) -
           2 * commissioned(c, 'kitchens') +
           (rule(c)?.issue ?? 0),
@@ -673,7 +839,7 @@ export function issuePlan(c: Campaign, attachments = 0, choice = c.baggage?.deta
   const issued = Math.min(supply, Math.ceil(need * (ration === 'hearty' ? 2 : ration === 'lean' ? 0.5 : 1)));
   // Troop attachments and rations always have priority over optional services.
   const rank = choice && !c.route?.replay ? activeRank(c, choice) : 0;
-  const fee = rank && choice ? detailPrice(choice, rank) : 0;
+  const fee = rank && choice ? detailPrice(choice, t!.rank[choice]) : 0;
   const detail = rank && issued + fee <= supply ? choice : undefined;
   const extra = ration === 'hearty' ? 1 : ration === 'normal' ? 0 : -1;
   return {
@@ -692,7 +858,7 @@ export function issuePlan(c: Campaign, attachments = 0, choice = c.baggage?.deta
     ration,
     morale:
       extra * 8 +
-      2 * activeRank(c, 'mess') +
+      Number((2 * activeRank(c, 'mess')).toFixed(2)) +
       (detail === 'musicians' ? bandBonus(rank) : 0) +
       2 * trained(c, 'band') +
       3 * trained(c, 'choir') +
@@ -709,26 +875,27 @@ export function mobiliseTrain(c: Campaign, attachments = 0) {
   const result = issuePlan(c, attachments);
   if (c.baggage && !engaged.has(c)) {
     engaged.add(c);
+    if (!c.route?.replay) award(c, 'kitchen', 2, true);
     c.baggage.detail = result.detail;
     c.baggage.supplies -= result.issued;
   }
   return result;
 }
-export const convoyReturn = (c: Campaign) =>
+export const convoyReturn = (c: Campaign, collect = false) =>
   Math.max(
     3,
     (standing(c, 'wagons')
       ? 30 +
-        3 * activeRank(c, 'market') +
+        award(c, 'market', 3, collect) +
         5 * studied(c, 'ledger') +
-        5 * activeRank(c, 'wagons') +
+        award(c, 'wagons', 5, collect) +
         2 * c.tech.train +
         4 * (c.tech.markets ?? 0)
       : 14) +
       3 * trained(c, 'purveyor') +
       5 * trained(c, 'charter') +
       receipts(c) +
-      honoursIncome(c),
+      honoursIncome(c, collect),
   );
 export function settleTrain(
   c: Campaign,
@@ -741,13 +908,14 @@ export function settleTrain(
 ): SupplyReport | undefined {
   const t = c.baggage;
   if (!t) return;
-  const research = engaged.has(c) && won && !c.route?.replay ? researchIncome(c) + Number(ordersMet) : 0;
+  const research =
+    engaged.has(c) && won && !c.route?.replay ? researchIncome(c, true) + Number(ordersMet) : 0;
   if (research) researchBook(c).points += research;
   const detail = engaged.has(c) ? t.detail : undefined;
   delete t.detail;
   engaged.delete(c);
   const earned = won
-    ? Math.max(0, Math.min(carrying(c) - t.supplies, convoyReturn(c) + relief + (held ? 8 : 0)))
+    ? Math.max(0, Math.min(carrying(c) - t.supplies, convoyReturn(c, true) + relief + (held ? 8 : 0)))
     : 0;
   t.supplies += earned;
   return {

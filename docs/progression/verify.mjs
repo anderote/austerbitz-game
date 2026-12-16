@@ -71,7 +71,7 @@ try {
   const night = await page.locator('.council').innerText();
   for (const phrase of [/Frozen roll book/, /Hussars/, /Discharge eight/]) assert.match(night, phrase);
   await open('pacing');
-  assert.match(await page.locator('.race').innerText(), /501 \/ 540/);
+  assert.match(await page.locator('.race').innerText(), /485 \/ 540/);
   await page.getByRole('slider').first().fill('0');
   assert.match(await page.locator('.race').innerText(), /3 \/ 540/);
   for (const width of [1100, 1024, 760, 390, 340]) {

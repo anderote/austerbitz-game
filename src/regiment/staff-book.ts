@@ -8,7 +8,7 @@ import { button } from './hud';
 import { icon, companyPortrait } from './insignia';
 import './staff-book.css';
 
-const title = (j: Post) => (j === 'bearer' ? 'Colours' : jobs[j]);
+const title = (j: Post) => (j === 'bearer' ? 'Colours' : j === 'torch' ? 'Torch' : jobs[j]);
 
 export function quickPosts(g: Session, m: Soldier, roll: Soldier[]) {
   if (g.fighting || !fit(g.c, m) || g.c.status !== 'camp' || m.role === 'officer') return '';

@@ -1,7 +1,8 @@
 import { atCamp, carrying } from './baggage';
 import {
   reserveBonus,
-  trainingThresholds,
+  reserveRate,
+  honourRate,
   trophies,
   prizeValue,
   gradeOf,
@@ -10,7 +11,6 @@ import {
   suitIcons,
   grades,
   flagXP,
-  honoursIncome,
   strongestSet,
   setValue,
 } from './spoils';
@@ -200,11 +200,13 @@ export function personalDetails(c: Campaign, m: Soldier) {
   );
 }
 const selector = (g: Session) =>
-  '<div class="switcher">' +
-  g.c.companies
-    .map((co, i) => button('company:' + i, '', ranks[i], co.name, g.id === i ? 'active' : ''))
-    .join('') +
-  '</div>';
+  g.campReview
+    ? ''
+    : '<div class="switcher">' +
+      g.c.companies
+        .map((co, i) => button('company:' + i, '', ranks[i], co.name, g.id === i ? 'active' : ''))
+        .join('') +
+      '</div>';
 function officers(g: Session) {
   const c = g.c;
   const captains = c.roster.filter((m) => !m.fallen && m.role === 'officer');
@@ -406,10 +408,11 @@ export function trophiesWall(g: Session) {
   const value = setValue(selected),
     full = value > carrying(c) - (c.baggage?.supplies ?? 0);
   const next = strongestSet(stock);
-  const bank = honoursIncome(c),
+  const bank = Number(honourRate(captures.length).toFixed(2)),
     bonus = reserveBonus(stock.length),
-    after = reserveBonus(stock.length - 3),
-    goal = trainingThresholds[bonus];
+    after = Number(reserveRate(stock.length - 3).toFixed(2)),
+    goal = ((bonus + 1) * (bonus + 2)) / 2;
+  const rate = (n: number) => Number(reserveRate(n).toFixed(2));
   const card = (t: Colours, i: number) => {
     const chosen = g.trade.includes(i);
     const man = roster.get(t.man),
@@ -425,9 +428,9 @@ export function trophiesWall(g: Session) {
   };
   return (
     `<section class="trophy-desk">
-    <div class="trophy-cap"><span>${icon('flag')} ${stock.length} held · ${captures.length} taken</span><span>${icon('wagon')} ${c.baggage?.supplies ?? 0}/${carrying(c)} supplies</span><span data-tip="Every three colours brought home add one supply to future victories, up to ten. Traded flags still count.">${icon('award')} +${bank} per victory</span></div>
-    <div class="keep-or-trade"><div>${icon('drum')}<b>Keep · +${bonus} XP per reservist</b><span>After a victory, fit men left at camp train up to grade III. ${goal ? 'Next bonus at ' + goal + ' held.' : 'Maximum bonus.'}</span></div>
-    <div>${icon('wagon')}<b>${value ? 'Exchange · +' + value + ' supplies' : 'Exchange three colours'}</b><span>${value ? (bonus === after ? 'Reserve drill stays at +' + bonus : 'Reserve drill falls from +' + bonus + ' to +' + after) + ' XP. Your record stays intact.' : 'Choose three of one arm or one of each. Elite standards pay more.'}</span></div></div>
+    <div class="trophy-cap"><span>${icon('flag')} ${stock.length} held · ${captures.length} taken</span><span>${icon('wagon')} ${c.baggage?.supplies ?? 0}/${carrying(c)} supplies</span><span data-tip="Each capture adds a smaller bonus. Traded flags still count toward supplies. Fractions carry over.">${icon('award')} +${bank} per victory</span></div>
+    <div class="keep-or-trade"><div>${icon('drum')}<b>Keep · +${rate(stock.length)} XP per reservist</b><span>Smaller gains with each flag, up to grade III. Fractions carry over. +${bonus + 1} XP at ${goal} held.</span></div>
+    <div>${icon('wagon')}<b>${value ? 'Exchange · +' + value + ' supplies' : 'Exchange three colours'}</b><span>${value ? 'Drill falls from +' + rate(stock.length) + ' to +' + after + ' XP. Supply income stays the same.' : 'Choose three of one arm or one of each. Elite standards pay more.'}</span></div></div>
     ${
       stock.length
         ? `<div class="trade-bar">

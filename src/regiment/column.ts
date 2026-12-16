@@ -336,10 +336,10 @@ export function treatmentLeft(c: Campaign) {
   return Math.max(
     0,
     14 +
-      8 * activeRank(c, 'surgeons') +
-      4 * activeRank(c, 'beds') +
-      5 * activeRank(c, 'ward') +
-      (closing(c) ? 5 * activeRank(c, 'reserve') : 0) +
+      Math.round(8 * activeRank(c, 'surgeons')) +
+      Math.round(4 * activeRank(c, 'beds')) +
+      Math.round(5 * activeRank(c, 'ward')) +
+      (closing(c) ? Math.round(5 * activeRank(c, 'reserve')) : 0) +
       8 * commissioned(c, 'ambulance') -
       c.column!.treated,
   );
@@ -490,7 +490,8 @@ export function prediction(c: Campaign, order: Itinerary = standardMarch()) {
     aid = order.load === 'relief';
   const coats = order.coats && b.winter < 3 ? blanketCost[b.winter] : 0;
   const { ready, survivors } = rolls(c);
-  const standard = Math.max(3, Math.ceil(survivors / 206) - activeRank(c, 'kitchen')) - trained(c, 'bread');
+  const standard =
+    Math.max(3, Math.ceil(survivors / 206) - Math.round(activeRank(c, 'kitchen'))) - trained(c, 'bread');
   const food = force ? 0 : rest ? (here === 'rhine' ? standard + 3 : standard + 9) : standard;
   const draw = order.cache && b.cached ? 8 : 0;
   const deposit = order.cache && !b.cached ? 8 : 0;
@@ -513,7 +514,7 @@ export function prediction(c: Campaign, order: Itinerary = standardMarch()) {
     (!shortage || (!rest && !aid && !coats && !rescue && !extras));
   const capacity = carrying(c);
   const refill = studied(c, 'packing') && here === to && b.respect >= 50 ? 4 : 0;
-  const gained = (kit && !order.sledges ? 9 + activeRank(c, 'wagons') * 2 : 0) + refill;
+  const gained = (kit && !order.sledges ? 9 + Math.round(activeRank(c, 'wagons') * 2) : 0) + refill;
   const supplies = Math.max(0, t.supplies + draw - price);
   const cash = Math.min(gained, Math.max(0, capacity - supplies));
   const protection = 1 - (b.winter + Number(coats > 0)) * 0.244;
@@ -582,12 +583,12 @@ export function prediction(c: Campaign, order: Itinerary = standardMarch()) {
   const abandoned = Math.round(
     wounds *
       (rescue || order.sledges ? 0 : kit ? 0.173 : aid ? 0.072 : 0.043) *
-      (1 - activeRank(c, 'bearers') * 0.11) *
+      Math.max(0.01, 1 - activeRank(c, 'bearers') * 0.11) *
       toll,
   );
   const extra =
-    (rescue ? 18 + 4 * activeRank(c, 'bearers') : 0) +
-    (rest ? 15 + 3 * activeRank(c, 'beds') : 0) +
+    (rescue ? 18 + Math.round(4 * activeRank(c, 'bearers')) : 0) +
+    (rest ? 15 + Math.round(3 * activeRank(c, 'beds')) : 0) +
     (here === 'austria' ? 12 : 0) +
     (order.leave ? 12 : 0) +
     (order.quarters ? 20 : 0);

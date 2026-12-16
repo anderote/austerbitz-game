@@ -15,6 +15,28 @@ function field(rain = false) {
   return { b, d, c, s: b.squads[1], air: d.air };
 }
 describe('Field service', () => {
+  it('keeps ordinary marches sustainable while rewarding rests after running', () => {
+    const { b, s, air } = field();
+    const tick = (seconds: number) => {
+      for (let i = 0; i < seconds * 4; i++) {
+        b.time += 0.25;
+        s.kit.update(b, s, air, 0.25);
+      }
+    };
+    s.order = { ...s.order, run: false };
+    s.marching = s.men.length;
+    tick(60);
+    expect(s.kit.fatigue).toBeLessThan(30);
+    expect(s.kit.cohesion).toBeGreaterThan(70);
+    const afterWalk = s.kit.fatigue;
+    s.order.run = true;
+    tick(20);
+    expect(s.kit.fatigue - afterWalk).toBeGreaterThan(30);
+    expect(s.kit.fatigue).toBeLessThan(78);
+    s.marching = 0;
+    tick(24);
+    expect(s.kit.fatigue).toBeLessThan(25);
+  });
   it('cuts off an empty line, resupplies with a moving cart and returns it to camp', () => {
     const { b, d, s } = field();
     s.kit.ammo = 0;

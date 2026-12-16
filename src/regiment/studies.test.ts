@@ -100,13 +100,13 @@ describe('Regimental research', () => {
       expect(projectCost(c, k)).toBeUndefined();
     }
     t.supplies = 30;
-    expect(researchIncome(c)).toBe(6);
-    expect(convoyReturn(c)).toBe(returning + 17);
+    expect(researchIncome(c)).toBe(17);
+    expect(convoyReturn(c)).toBe(returning + 53);
     expect(carePlan(c)).toMatchObject({
       beds: base.beds, // Field nursing opens a stretcher post. Beds come from camp.
       bearers: base.bearers + 3,
       seconds: base.seconds - 2,
-      discharge: base.discharge + 12,
+      discharge: base.discharge + 36,
     });
     expect(validate(c)).toBe(true);
     t.condition.billets = t.condition.ward = t.condition.wagons = 0;

@@ -1,11 +1,13 @@
+import { dist2 } from './world';
 import { coverage } from './care';
-import { fieldRole } from './colour-party';
+import { colourTiming, fieldRole } from './colour-party';
 import { FieldReview } from './field-review';
 import { impactRadius } from './units';
-import { standing, stations } from './baggage';
+import { torchReach } from './pyres';
+import { towerRange, standing, stations } from './baggage';
 import { lineLimit, flankStart, flankRear } from './deployment';
 import { positions, isPost, isPosition, postTitle } from './defences';
-import { convoyLine, medicalTent } from './camp';
+import { medicalTent } from './camp';
 import { scoutNotes } from './staff-duty';
 import { studied } from './studies';
 import { echoName, originName } from './blight';
@@ -52,7 +54,7 @@ export class Field {
     const atlas = chartFor(b.map),
       limits = arena(b.map),
       land = country(b.map);
-    const line = convoyLine(b.map),
+    const line = b.convoyZ,
       range = limits.right + 4,
       front = land ? limits.front - 30 : -69;
     if (this.last !== b.map) {
@@ -193,7 +195,15 @@ export class Field {
     for (const site of b.base) {
       if (site.id === 'ward' && site.life) continue;
       ctx.fillStyle = !site.life ? '#602b21' : b.time - site.last < 3 ? '#ffb539' : '#9dbfbc';
-      ctx.fillRect(site.x - site.w, site.z - 1.4, site.w * 2, 3);
+      if (site.walls)
+        for (const wall of site.walls)
+          ctx.fillRect(
+            wall.x - wall.w,
+            wall.z - wall.depth,
+            Math.max(1.7, wall.w * 2),
+            Math.max(1.7, wall.depth * 2),
+          );
+      else ctx.fillRect(site.x - site.w, site.z - 1.4, site.w * 2, 3);
     }
     for (const w of b.wings) {
       ctx.fillStyle = '#4ff1cd';
@@ -460,6 +470,26 @@ export class Field {
       a.arc(p.x, p.y, clamp((this.view.w / this.view.width) * 0.19, 2, 7), 0, 6.3);
       a.fill();
     }
+  }
+  // Pin the order to its formation centre, independent of the path a single
+  // soldier happens to take. Future legs use their own facing and pace.
+  private destination(f: Formation, n: number, col: string, text: string) {
+    const centre = this.view.screen(f.x, f.z, 0.28);
+    const left = slot(f, 0, n);
+    const right = slot(f, Math.min(n, f.files) - 1, n);
+    const front = { x: (left.x + right.x) / 2, z: (left.z + right.z) / 2 };
+    const a = this.view.screen(front.x, front.z, 0.3);
+    const ahead = this.view.screen(front.x + Math.sin(f.angle), front.z - Math.cos(f.angle), 0.3);
+    const angle = Math.atan2(ahead.y - a.y, ahead.x - a.x);
+    const wing = (d: number, side: number) => ({
+      x: a.x + Math.cos(angle) * d - Math.sin(angle) * side,
+      y: a.y + Math.sin(angle) * d + Math.cos(angle) * side,
+    });
+    const edge = [this.view.screen(left.x, left.z, 0.3), this.view.screen(right.x, right.z, 0.3)];
+    this.stroke(edge, '#121a29', 4);
+    this.stroke(edge, col, 2);
+    this.stroke([wing(2, -6), wing(14, 0), wing(2, 6)], '#101b25', 1.6, [], col);
+    this.caption({ x: centre.x, y: centre.y + (Math.sin(angle) > 0 ? -22 : 22) }, text, col);
   }
   private drawSupport(g: Session) {
     const s = g.squad;
@@ -774,7 +804,7 @@ export class Field {
             { x: at.x, y: at.y + 22 },
             h.beds.length +
               '/' +
-              h.plan.beds +
+              h.capacity(b) +
               ' beds · ' +
               h.teams.length +
               '/' +
@@ -797,7 +827,9 @@ export class Field {
         const at = view.screen(site.x, site.z, site.id === 'guard' ? 6.2 : 4.9);
         this.caption(
           at,
-          stations[site.id] + ' · ' + (site.life ? Math.ceil(site.life) + ' / ' + site.max : 'Destroyed'),
+          (site.id === 'guard' ? `Tower · ${site.sentries} on duty` : stations[site.id]) +
+            ' · ' +
+            (site.life ? Math.ceil(site.life) + ' / ' + site.max : 'Destroyed'),
           site.life ? '#ffe8ae' : '#ff9b7f',
         );
       }
@@ -844,10 +876,10 @@ export class Field {
         }
         const convoy = view.screen(
           -(Math.sign(b.ward.x) || 1) * Math.min(bounds.right - 12, Math.max(23, 126 / pixels)),
-          convoyLine(b.map),
+          b.convoyZ,
           1.7,
         );
-        if (g.pointer && Math.abs(g.pointer.z - convoyLine(b.map)) < 4)
+        if (g.pointer && Math.abs(g.pointer.z - b.convoyZ) < 4)
           this.caption(convoy, 'Convoy  ·  ' + b.resolve + '%', '#ffe0a5');
         else this.symbol(convoy, 'wagon', '#ffe0a5');
         for (const x of decks[b.map]) {
@@ -1137,12 +1169,58 @@ export class Field {
         if (!g.reviewing && (g.tactical || warm) && active && !g.showSupport && g.selected.length <= 2)
           this.circle(s.at, s.reach, 'rgba(37,61,79,.64)', [7, 6]);
       }
+      const moving =
+        s.queue.length ||
+        s.wheel ||
+        s.marching ||
+        s.men.some((p) => p.moving || p.path.length || dist2(p, p.goal) > 0.16);
+      const target = s.marked ?? s.iceTarget;
+      if (g.reviewing && g.fighting && !s.routing && target) {
+        const at = this.view.screen(target.x, target.z, 0.7);
+        this.caption(
+          { x: at.x, y: at.y - 18 },
+          ranks[id] +
+            ' · ' +
+            (s.charge || s.steel?.mode === 'charge'
+              ? 'Charge'
+              : s.iceTarget
+                ? 'Ice'
+                : s.melee
+                  ? 'Melee'
+                  : 'Attack'),
+          '#ffb18d',
+          '#491d1eef',
+        );
+      }
+      if (g.reviewing && g.fighting && !moving && !target && !s.routing && (active || warm)) {
+        const status =
+          s.steel?.mode === 'brace'
+            ? 'Brace'
+            : s.melee
+              ? 'Melee'
+              : s.fireMode === 'hold'
+                ? 'Hold fire'
+                : s.fireMode === 'volley'
+                  ? 'Volley'
+                  : 'At will';
+        this.caption({ x: pos.x, y: pos.y - 23 }, ranks[id] + ' · ' + status, '#ffe08a');
+      }
       if (g.fighting && (active || g.reviewing) && s.queue.length) {
         for (const p of s.queue) this.ghost(p, s.men.length, '#ffdf8a83');
       }
-      if (!g.watch && g.fighting && (s.queue.length || s.men.some((p) => p.moving))) {
-        const lead = s.men.find((p) => p.path.length);
-        const route = lead ? [lead, ...lead.path, lead.goal] : [s.at, s.order];
+      if (!g.watch && g.fighting && moving) {
+        // Pick the central file so a long line wheeling in place doesn't
+        // draw a detour via the path of the leftmost soldier.
+        const lead =
+          g.reviewing && !s.routing
+            ? s.men.reduce((best, p) => (dist2(p.goal, s.order) < dist2(best.goal, s.order) ? p : best))
+            : s.men.find((p) => p.path.length);
+        const route =
+          g.reviewing && !s.routing
+            ? [s.at, ...(lead?.path ?? []), s.order]
+            : lead
+              ? [lead, ...lead.path, lead.goal]
+              : [s.at, s.order];
         const path = [...route, ...s.queue].map((p) => this.view.screen(p.x, p.z, 0.25));
         if (g.reviewing) {
           const col = s.routing ? '#ff9c77' : active ? '#ffe08a' : '#8ad8ff';
@@ -1161,7 +1239,27 @@ export class Field {
             this.stroke([wing(1), end, wing(-1)], '#172438', 1.4, [], col);
           }
         } else this.stroke(path, active ? '#ffdc80' : '#e5e9e992', active ? 2.4 : 1.3, [5, 4]);
-        this.ghost(s.order, s.men.length, active ? '#ffdc8094' : '#d5e3e44d');
+        if (g.reviewing && !s.routing) {
+          const col = active ? '#ffe08a' : '#8ad8ff';
+          const n = s.men.length;
+          for (let j = 0; j <= s.queue.length; j++) {
+            const f = j ? s.queue[j - 1] : s.order;
+            const verb = !j && s.refit ? 'Refit' : f.station ? 'Garrison' : f.run ? 'Run' : 'March';
+            const text = ranks[id] + (s.queue.length ? ' · ' + (j + 1) : '') + ' · ' + verb;
+            if (!j) {
+              a.fillStyle = active ? '#ffe087c9' : '#8ad8ffb8';
+              a.beginPath();
+              const radius = clamp((this.view.w / this.view.width) * 0.2, 1.6, 6);
+              for (const m of s.men) {
+                const q = this.view.screen(m.goal.x, m.goal.z, 0.08);
+                a.moveTo(q.x + radius, q.y);
+                a.arc(q.x, q.y, radius, 0, Math.PI * 2);
+              }
+              a.fill();
+            }
+            this.destination(f, n, col, text);
+          }
+        } else if (!s.routing) this.ghost(s.order, s.men.length, active ? '#ffdc8094' : '#d5e3e44d');
       }
     }
     if (g.showSupport && !g.tool && g.selected.length) this.drawSupport(g);
@@ -1177,6 +1275,44 @@ export class Field {
         for (const [i, point] of b.duty.depots.entries()) {
           this.caption(this.view.screen(point.x, point.z, 2.8), 'Depot ' + (i + 1), '#ffde89');
         }
+    }
+    if (b.hospital && (g.tactical || g.pointer))
+      for (const s of b.hospital.facilities(b)) {
+        if (!g.tactical && (!g.pointer || dist2(g.pointer, s) > 10)) continue;
+        this.caption(
+          this.view.screen(s.x, s.z, 3.6),
+          '✚ ' +
+            s.used +
+            '/' +
+            s.capacity +
+            (s.inbound ? '  +' + s.inbound + ' inbound' : '') +
+            ' · ' +
+            Number(s.seconds.toFixed(1)) +
+            's',
+          '#bafad5',
+        );
+      }
+    for (const tower of b.towers) {
+      if (!tower.life) continue;
+      const hover = g.pointer && dist2(g.pointer, tower) < 9;
+      if (g.tactical || hover) this.circle(tower, towerRange(tower.rank), '#edcc84ab', [6, 6]);
+    }
+    for (const site of b.pyres.sites) {
+      if (site.phase !== 'warning' || b.victorySeconds) continue;
+      const busy = site.tended > 0,
+        remaining = Math.ceil(site.due - b.time);
+      const hue = busy ? '#ffd46c' : remaining <= 12 ? '#ff9182' : '#deb3ff';
+      const focus = g.tactical || !!(g.pointer && Math.hypot(site.x - g.pointer.x, site.z - g.pointer.z) < 6);
+      if (focus) this.circle(site, torchReach, hue, [5, 6]);
+      const label = busy
+        ? 'Lighting · ' + Math.ceil(4 - site.tended) + 's'
+        : (site.crew ? 'Bearers en route' : focus ? 'Restless dead' : '☠') + ' · ' + remaining + 's';
+      this.caption(
+        this.view.screen(site.x, site.z, 2.6 + b.surface.pile(site.x, site.z)),
+        label,
+        hue,
+        '#2e1b32ef',
+      );
     }
     const aidPost = b.hospital?.marker(b);
     if (
@@ -1249,9 +1385,11 @@ export class Field {
           p.contested
             ? 'Contested'
             : p.held
-              ? 'Recover · ' + Math.max(1, Math.ceil((p.colours ? 3.5 : 0.48) - p.held)) + 's'
+              ? 'Recover · ' +
+                Math.max(1, Math.ceil((p.colours ? colourTiming.capture : 0.48) - p.held)) +
+                's'
               : p.enemyHeld
-                ? 'Enemy recovery · ' + Math.ceil(3.5 - p.enemyHeld) + 's'
+                ? 'Enemy recovery · ' + Math.ceil(colourTiming.reclaim - p.enemyHeld) + 's'
                 : p.colours
                   ? p.name
                   : '+' + p.supplies + ' supplies',

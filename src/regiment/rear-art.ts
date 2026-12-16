@@ -1,3 +1,4 @@
+import { tentCount, campRanks } from './baggage';
 import type { Battle } from './battle';
 import type { CampSite } from './rear';
 import { barracks, infirmary, damageStage } from './forts';
@@ -125,19 +126,34 @@ function rubble(a: Sculpt, s: CampSite, map: number) {
   }
 }
 function breastwork(a: Sculpt, s: CampSite, map: number, damage: number) {
-  for (let i = -20; i <= 20; i++) {
-    const x = s.x + i * 0.58,
-      z = s.z,
-      y = ground(x, z, map);
-    if (Math.abs(Math.abs(x) - 8) < 1.42) continue;
-    const height = 1.36 + s.rank * 0.185 - 0.27 * damage * (1 + Math.sin(i * 81));
-    a.box(x, y + 0.4, z, 0.602, 1.34, 0.77, 0x74533e);
-    a.box(x, y + height * 0.47, z, 0.53, height * 1.12, 0.5, i % 3 ? oak : bar);
-    a.box(x, y + height, z, 0.55, 0.158, 0.54, 0xcd955a);
-    if (i % 4 === 0) {
-      a.box(x, y + 0.63, z + 0.3, 0.18, 2.1, 0.22, bar, 0, 0.23);
-      a.box(x, y + 0.81, z - 0.29, 2.38, 0.18, 0.19, bar);
-      if (s.rank >= 3) a.box(x, y + 1.24, z - 0.31, 2.4, 0.24, 0.15, iron);
+  for (const panel of s.walls ?? []) {
+    const across = panel.w > panel.depth,
+      span = 2 * Math.max(panel.w, panel.depth),
+      n = Math.ceil(span / 0.65);
+    for (let i = 0; i < n; i++) {
+      const d = span * ((i + 0.5) / n - 0.5),
+        x = panel.x + (across ? d : 0),
+        z = panel.z + (across ? 0 : d),
+        y = ground(x, z, map);
+      const height = 1.35 + Math.min(10, s.rank) * 0.145 - 0.24 * damage * (1 + Math.sin(i * 81));
+      const stone = s.rank >= 10;
+      a.local(x, y, z, across ? 0 : Math.PI / 2, () => {
+        a.box(
+          0,
+          height * 0.5,
+          0,
+          span / n + 0.02,
+          height,
+          0.65,
+          stone ? (i % 3 ? 0x887d68 : 0x776a59) : i % 3 ? oak : bar,
+        );
+        a.box(0, height, 0, 0.57, 0.16, 0.69, stone ? 0xb8aa92 : 0xcd955a);
+        if (i % 4 === 0) {
+          a.box(0, 0.67, 0.29, 0.18, 2.1, 0.22, bar, 0, 0.23);
+          if (s.rank >= 5) a.box(0, 1.2, -0.34, Math.min(span, 2.6), 0.16, 0.16, iron);
+          if (stone) a.box(0, height + 0.25, 0, 1.04, 0.5, 0.74, 0xb4a48c);
+        }
+      });
     }
   }
   const x = Math.sign(s.x) * 8,
@@ -160,7 +176,27 @@ export function drawBase(a: Sculpt, b: Battle) {
   const t = b.c.baggage;
   if (!t) return;
   const map = b.map,
-    r = t.rank;
+    r = campRanks(b.c, true);
+  // Quartermaster's yard grows behind the live supply point.
+  const yard = b.base.find((s) => s.id === 'wagons');
+  if (yard?.life) {
+    const sign = Math.sign(yard.x);
+    for (let j = 0; j < Math.ceil(t.rank.wagons / 5); j++) {
+      const x = sign * (7 + (j % 5) * 6.3),
+        z = yard.z + 20 + Math.floor(j / 5) * 5.8;
+      a.local(
+        x,
+        ground(x, z, map),
+        z,
+        0,
+        () => {
+          cart(a, Math.min(5, r.wagons));
+          a.local(2.7, 0, 0, 0, () => crates(a, 3));
+        },
+        0.82,
+      );
+    }
+  }
   for (const s of b.base) {
     const y = ground(s.x, s.z, map),
       d = damageStage(s);
@@ -174,7 +210,7 @@ export function drawBase(a: Sculpt, b: Battle) {
         breastwork(a, s, map, d);
         break;
       case 'ward':
-        for (let i = 0; i <= s.rank; i++) {
+        for (let i = 0; i < tentCount(b.c); i++) {
           const p = medicalTent(map, i);
           a.local(p.x, ground(p.x, p.z, map), p.z, p.angle, () => infirmary(a, d, map), i === 0 ? 1.3 : 1.04);
         }
@@ -191,8 +227,8 @@ export function drawBase(a: Sculpt, b: Battle) {
         a.local(s.x, y, s.z, Math.PI, () => barracks(a, d));
         break;
       case 'wagons':
-        a.local(s.x, y, s.z, 0, () => cart(a, s.rank));
-        a.local(s.x + Math.sign(s.x) * 2.8, y, s.z, Math.PI / 2, () => crates(a, 2 + s.rank));
+        a.local(s.x, y, s.z, 0, () => cart(a, r.wagons));
+        a.local(s.x + Math.sign(s.x) * 2.8, y, s.z, Math.PI / 2, () => crates(a, 2 + r.wagons));
         if (r.kitchen)
           a.local(s.x, y, s.z + 2.83, 0.1, () => {
             a.box(0, 0.38, 0, 3, 0.42, 1.53, bar);

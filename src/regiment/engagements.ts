@@ -21,6 +21,10 @@ export const engagements = {
     'Select a company, then its arrival time. It will march from the rear to its deployment position.',
   ],
   assault: ['Fortress assault', 'The garrison starts in position. Clear the approaches to the stronghold.'],
+  camp: [
+    'Camp defence',
+    'Protect the hospital and wagons until the last wave. Expect attacks from both flanks. Losing a facility costs the mission bonus.',
+  ],
   defence: ['Fortress defence', 'Defend the outer works. Expect a second attack from the flank.'],
   withdrawal: ['Fighting withdrawal', 'Open the evacuation route and cover the column.'],
 } as const;
@@ -36,6 +40,8 @@ export const practiceFields = [
   ['jemappes', 'Jemappes', 'shako'],
   ['almeida', 'Almeida', 'fort'],
   ['burgos', 'Burgos castle', 'fort'],
+  ['lobau', 'Lobau', 'tent'],
+  ['depot', 'Winter depot', 'wagon'],
   ['vyazma', 'Vyazma', 'cart'],
   ['bailen', 'Bailén', 'people'],
 ] as const;

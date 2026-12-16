@@ -345,7 +345,16 @@ export function benefits(k: KitKey, level: number) {
   return lines.join(' · ');
 }
 export const commandRadius = 16;
-export const commandTeam = ['officer', 'sergeant', 'drummer', 'fifer', 'bearer', 'medic', 'sapper'] as const;
+export const commandTeam = [
+  'officer',
+  'sergeant',
+  'drummer',
+  'fifer',
+  'bearer',
+  'medic',
+  'sapper',
+  'torch',
+] as const;
 export const positions = {
   officer: { icon: 'crown', limit: 1, xp: 12, cost: 0 },
   sergeant: { icon: 'guard', limit: 2, xp: 10, cost: 0 },
@@ -353,6 +362,7 @@ export const positions = {
   drummer: { icon: 'drum', limit: 2, xp: 0, cost: 8 },
   fifer: { icon: 'horn', limit: 2, xp: 0, cost: 8 },
   medic: { icon: 'medic', limit: 2, xp: 0, cost: 12 },
+  torch: { icon: 'fire', limit: 1, xp: 0, cost: 8 },
   sapper: { icon: 'hammer', limit: 2, xp: 0, cost: 8 },
 };
 export type Post = keyof typeof positions;
@@ -366,6 +376,7 @@ export const staffPrice: Record<Post, number> = {
   bearer: 12,
   medic: 16,
   sapper: 11,
+  torch: 12,
 };
 
 export const crests: Record<Standard, string[]> = {

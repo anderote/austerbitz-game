@@ -100,3 +100,23 @@ describe('Close orders', () => {
     }
   });
 });
+
+it('toggles infantry melee across moves, closes on a marked enemy and restores the exact fire order', () => {
+  const { s, b, mob } = exercise();
+  const mode = s.fireMode;
+  expect(b.toggleMelee([s.id, 6])).toBe(true);
+  expect(b.squads[6].melee).toBeFalsy();
+  expect(b.move(s.id, { ...s.order, z: s.at.z - 2 })).toBe(true);
+  expect(s.melee).toBe(true);
+  const m = mob(s.at.x, s.at.z - 18);
+  expect(b.mark(s.id, m)).toBe(true);
+  expect(s.order.z).toBeLessThan(s.at.z - 5);
+  b.step(2);
+  expect(s.shots).toBe(0);
+  expect(s.men.every((p) => !p.target)).toBe(true);
+  expect(b.toggleMelee([s.id])).toBe(false);
+  expect(s.fireMode).toBe(mode);
+  expect(b.toggleMelee([s.id])).toBe(true);
+  b.setFire(s.id, 'free');
+  expect(s.melee).toBe(false);
+});

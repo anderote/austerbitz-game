@@ -1,3 +1,4 @@
+import { campRanks } from './baggage';
 // One camp plan serves the terrain painter, construction, the animated parties
 // and the picking surface. The army pitches on a level terrace above the valley.
 import * as T from 'three';
@@ -8,7 +9,7 @@ import { cart, crates, forge, platform } from './rear-art';
 import { infirmary, barracks } from './forts';
 import { colours, enlisted, type Campaign } from './regiment';
 import { randomStream, clamp } from './world';
-import { activeRank, standing, type Project, type Station, improvements } from './baggage';
+import { visualRank, standing, type Project, type Station, improvements } from './baggage';
 
 const wood = 0x8e5135,
   oak = 0x583226,
@@ -318,7 +319,7 @@ export const forges = [
   [-11.2, 8.28],
 ] as const;
 export function smiths(b: Battle) {
-  return !standing(b.c, 'forge') ? 0 : Math.min(forges.length, 1 + Math.floor(b.c.baggage!.rank.forge / 2));
+  return !standing(b.c, 'forge') ? 0 : Math.min(forges.length, 1 + Math.floor(visualRank(b.c, 'forge') / 2));
 }
 export const cots = Array.from(
   { length: 6 },
@@ -353,12 +354,12 @@ function fallen(a: Sculpt, x: number, z: number) {
 // The army pitches its tents in streets. Keep the original central yards and
 // expand outwards so the same landmarks are usable at every stage.
 export function campScale(c: Campaign) {
-  const r = c.baggage!.rank;
+  const r = campRanks(c, true);
   const tentCount = Math.min(
     56,
     Math.max(
       3,
-      Math.ceil(enlisted(c) / 93) + Math.floor(c.companies.length / 3) + activeRank(c, 'billets') * 2,
+      Math.ceil(enlisted(c) / 93) + Math.floor(c.companies.length / 3) + visualRank(c, 'billets') * 2,
     ),
   );
   const size = clamp((tentCount - 10) / 61 + Object.values(r).reduce((sum, v) => sum + v, 0) / 124, 0, 1);
@@ -455,7 +456,7 @@ const streets = tentStreets();
 export const expansionSites = (c: Campaign) => {
   const tents = streets.slice(0, campScale(c).tentCount);
   const buildings = (Object.keys(improvements) as Project[]).flatMap((project) =>
-    Array.from({ length: activeRank(c, project) }, (_, index) => {
+    Array.from({ length: visualRank(c, project) }, (_, index) => {
       const [x, z] = yard(project, index);
       return { project, index, x, z };
     }),
@@ -486,7 +487,7 @@ function outside(a: Sculpt, b: Battle, stripe: number) {
   }
   const projects = Object.keys(improvements) as Project[];
   for (const k of projects)
-    for (let i = 0; i < activeRank(c, k); i++) {
+    for (let i = 0; i < visualRank(c, k); i++) {
       const [x, z] = yard(k, i);
       a.local(
         x,
@@ -700,7 +701,7 @@ function outside(a: Sculpt, b: Battle, stripe: number) {
     }
 }
 function gate(a: Sculpt, b: Battle) {
-  const { rank: r } = b.c.baggage!;
+  const r = campRanks(b.c, true);
   for (const side of [-1, 1]) {
     if (!standing(b.c, side < 0 ? 'west' : 'east')) {
       fallen(a, side * 10, 16.8);
@@ -722,21 +723,38 @@ function gate(a: Sculpt, b: Battle) {
     }
     lamp(a, side * 2.35, 0, 17.75);
   }
-  if (!standing(b.c, 'guard')) {
-    fallen(a, 5, 15);
-    return;
-  }
-  if (r.guard > 0) a.local(4.91, 0, 16, Math.PI, () => platform(a), 0.89);
-  else a.local(4.92, 0, 16, Math.PI, () => tent(a, 0xad3a26), 0.76);
-  if (r.guard >= 3) a.local(-5, 0, 16, Math.PI, () => platform(a), 0.89);
-  if (r.guard === 5) for (const x of [-5, 5]) a.box(x, 4.89, 16, 4.8, 0.19, 3.71, 0x455472, 0, -0.19);
+  const wallLevel = b.c.baggage?.rank.walls ?? 0;
+  if (wallLevel >= 7)
+    for (const flank of [-1, 1]) {
+      if (!standing(b.c, flank < 0 ? 'west' : 'east')) continue;
+      const length = wallLevel >= 15 ? 54 : 17;
+      for (let j = 0; j < length; j++) {
+        const z = 18 - j;
+        a.box(62 * flank, 1, z, 0.76, 2.1, 1.03, oak);
+        a.box(62 * flank, 2.1, z, 0.8, 0.25, 0.84, brass);
+      }
+      for (let x = 22; x <= 62; x++) {
+        a.box(x * flank, 0.96, 18, 1.02, 2, 0.6, oak);
+        if (wallLevel >= 15) a.box(x * flank, 0.96, -36, 1.02, 2, 0.6, oak);
+      }
+    }
+  if (!b.towers.length) a.local(4.92, 0, 16, Math.PI, () => tent(a, 0xad3a26), 0.76);
+  b.towers.forEach((tower, i) => {
+    const x = [4.91, -5, 11, -16.6, 17][i];
+    if (!tower.life) {
+      fallen(a, x, 16);
+      return;
+    }
+    a.local(x, 0, 16, Math.PI, () => platform(a), 0.89);
+    if (r.guard >= 5) a.box(x, 4.89, 16, 4.8, 0.19, 3.71, 0x455472, 0, -0.19);
+  });
 }
 
 export function campPieces(b: Battle) {
   const a = new Sculpt(),
     c = b.c,
     t = c.baggage!,
-    r = t.rank;
+    r = campRanks(c, true);
   const stripe = colours[c.livery].coat,
     winter = country(b.map)?.season === 'winter';
   outside(a, b, stripe);

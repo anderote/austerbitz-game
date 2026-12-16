@@ -27,6 +27,7 @@ export type Figure =
   | 'fifer'
   | 'medic'
   | 'sapper'
+  | 'torch'
   | 'crew'
   | 'officer'
   | 'fanion'
@@ -44,7 +45,7 @@ export type Figure =
   | 'revenant';
 export const gun = (f: Figure) => f === 'piece' || f === 'rotary';
 export const attendant = (f: Figure) =>
-  f === 'crew' || f === 'porter' || f === 'fifer' || f === 'sapper' || f === 'medic';
+  f === 'crew' || f === 'porter' || f === 'fifer' || f === 'sapper' || f === 'torch' || f === 'medic';
 export const saddleStaff = (f: Figure) =>
   f === 'kettledrum' || f === 'mountedFifer' || f === 'mountedMedic' || f === 'mountedSapper';
 export const musician = (f: Figure) =>
@@ -801,6 +802,14 @@ function prop(s: Carve, f: Figure) {
     s.box(0, 0.55, 0, 0.169, 0.313, 0.184, ivory);
     s.box(-0.092, 0.55, 0, 0.023, 0.184, 0.037, 0xc92b28);
     s.box(-0.092, 0.55, 0, 0.023, 0.069, 0.102, 0xc92b28);
+  } else if (f === 'torch') {
+    s.rod([0, -0.36, 0], [0, 0.7, 0], 0.032, 0.024, leather);
+    s.rod([0, 0.53, 0], [0, 0.71, 0], 0.057, 0.079, black);
+    s.rod([0, 0.63, 0], [0, 0.66, 0], 0.078, 0.08, brass);
+    s.rod([0, 0.7, 0], [-0.035, 0.93, -0.03], 0.09, 0.01, 0xff630c);
+    s.rod([0.04, 0.72, 0], [0.073, 0.87, 0.034], 0.062, 0.006, 0xffe074);
+    s.tag = Joint.LeftSleeve;
+    s.box(0, 0.57, 0, 0.17, 0.135, 0.19, 0xdc6016);
   } else if (f === 'sapper') {
     s.rod([0, -0.438, 0], [0, 0.662, 0], 0.028, 0.022, leather);
     s.box(0, 0.59, -0.047, 0.062, 0.128, 0.234, 0x53515a);

@@ -92,7 +92,7 @@ export function road(z: number, map: number) {
 // Simulation, picking, ground textures and the tactical map use the same river,
 // roads and high ground. Distances are game-world units.
 export const bounds = { left: -64, right: 64, front: -54, rear: 13.5 };
-export const armyBounds = { left: -139, right: 139, front: -112, rear: 42 };
+export const armyBounds = { left: -153, right: 153, front: -126, rear: 42 };
 export const arena = (map: number) =>
   map >= grandOffset ? theatres[map - grandOffset] : map >= mapOffset ? armyBounds : bounds;
 const fieldChart = ({ right, front, rear }: (typeof theatres)[number]) => {
@@ -626,7 +626,8 @@ export const columnScale = (day: number, difficulty: Difficulty) =>
 // that line with one to three regiments of the neighbouring army per side.
 // The same posts and enemy totals are used by the chart and the simulation.
 export function wingPosts(map: number) {
-  const x = arena(map).right;
+  // Keep the established complement of allies when adding flanking room.
+  const x = Math.min(arena(map).right, (allStages[map - mapOffset]?.field?.w ?? Infinity) / 2);
   if (map < grandOffset && ![3, 8, 11].includes(map - mapOffset)) return [];
   if (x < 131) return [];
   const setup = allStages[map - mapOffset]?.design;
@@ -744,11 +745,14 @@ export function battlePlan(c: Campaign) {
         : Math.min(0.43, 0.16 + (day - 1) * 0.009)
       : Math.min(1, budget / force)
     : 1;
-  const factor = columnScale(phase(c), c.difficulty) * forces.scale * introductory * detached;
+  // Expand campaign columns without changing individual stats, fixed
+  // editor rosters or the size of the supporting armies on either wing.
+  const reinforcement = c.difficulty === 'story' ? 1.05 : 1.1;
+  const factor = columnScale(phase(c), c.difficulty) * forces.scale * introductory * detached * reinforcement;
   const march = !endless && stage.field && marches[stage.field.name];
   const breakout = !endless && orderBook(c)?.engagement === 'breakout';
   if (march || breakout) {
-    const pressure = levels[c.difficulty].density * forces.scale;
+    const pressure = levels[c.difficulty].density * forces.scale * reinforcement;
     // Breakouts have a divided screen and a pursuing reserve. Size both for
     // the actual posting, not for a full day defending the camp.
     const a = Math.round(breakout ? clamp(405 * pressure, 185, 960) : clamp(212 * pressure, 120, 408)),

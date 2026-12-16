@@ -21,7 +21,7 @@ import {
   battery,
 } from './units';
 import { bannerOrder, bannerPrice, owns, standards, standardKeys } from './quartermaster';
-import { movement, protection } from './battle';
+import { companyFigures } from './battle';
 import { button } from './hud';
 import { icon, companyPortrait } from './insignia';
 import { safe, type Session } from './state';
@@ -36,26 +36,28 @@ function header(g: Session) {
     s = g.b.squads[picked],
     p = progress(co, s.merit);
   const levels = ids.map((i) => progress(g.c.companies[i], g.b.squads[i].merit));
-  const flags = g.c.companies
-    .map((unit, i) => {
-      const q = progress(unit, g.b.squads[i].merit),
-        member = group && corps(unit.arm) === g.companyScope && g.b.groupStrength(g.b.squads[i]) > 0;
-      const selected = ids.includes(i);
-      const hint =
-        (member ? (selected ? 'Exclude ' : 'Include ') : 'Inspect ') +
-        unit.name +
-        ' · ' +
-        arms[unit.arm].name +
-        ' · Lv ' +
-        q.level +
-        ' · ' +
-        q.stats +
-        ' stats · ' +
-        q.perks +
-        ' tree';
-      return `<button type="button" data-arm="${unit.arm}" data-action="${member ? 'include' : 'company'}:${i}" data-tip="${safe(hint)}" class="${member ? 'kit-unit ' : ''}${selected ? 'active' : ''}" aria-pressed="${selected}">${ranks[i]}${q.stats + q.perks ? '<i></i>' : ''}</button>`;
-    })
-    .join('');
+  const flags = g.campReview
+    ? ''
+    : g.c.companies
+        .map((unit, i) => {
+          const q = progress(unit, g.b.squads[i].merit),
+            member = group && corps(unit.arm) === g.companyScope && g.b.groupStrength(g.b.squads[i]) > 0;
+          const selected = ids.includes(i);
+          const hint =
+            (member ? (selected ? 'Exclude ' : 'Include ') : 'Inspect ') +
+            unit.name +
+            ' · ' +
+            arms[unit.arm].name +
+            ' · Lv ' +
+            q.level +
+            ' · ' +
+            q.stats +
+            ' stats · ' +
+            q.perks +
+            ' tree';
+          return `<button type="button" data-arm="${unit.arm}" data-action="${member ? 'include' : 'company'}:${i}" data-tip="${safe(hint)}" class="${member ? 'kit-unit ' : ''}${selected ? 'active' : ''}" aria-pressed="${selected}">${ranks[i]}${q.stats + q.perks ? '<i></i>' : ''}</button>`;
+        })
+        .join('');
   const tabs = [
     ['growth', 'Skills', levels.reduce((n, t) => n + t.stats + t.perks, 0)],
     ['equipment', 'Gear', 0],
@@ -72,13 +74,16 @@ function header(g: Session) {
       ),
     )
     .join('');
-  if (g.panel === 'equipment') return `<nav class="ledger-tabs">${tabs}</nav>`;
+  if (g.panel === 'equipment') return g.campReview ? '' : `<nav class="ledger-tabs">${tabs}</nav>`;
   const total = ids.reduce((sum, i) => sum + g.b.groupStrength(g.b.squads[i]), 0);
   const title = group
     ? g.companyScope + ' · ' + ids.length + ' selected'
     : ranks[picked] + ' · ' + safe(co.name);
   const detail = group
-    ? total + ' fit · Click a number to include or exclude'
+    ? total +
+      (g.campReview
+        ? ' fit · Click a card to include or exclude'
+        : ' fit · Click a number to include or exclude')
     : arms[co.arm].name +
       ' · ' +
       (battery(co.arm)
@@ -91,12 +96,15 @@ function header(g: Session) {
   const bar = levels.reduce((n, t) => n + t.fraction, 0) / Math.max(1, levels.length);
   return (
     (g.bannerReview ? button('return-silk', 'back', 'Back to Colours', '', 'minor') : '') +
-    `<div class="ledger-units${group ? ' batch' : ''}" style="--files:${g.c.companies.length > 12 ? Math.ceil(g.c.companies.length / 2) : g.c.companies.length}" aria-label="Companies in the regiment">${flags}</div>
-    <div class="ledger-title"><img src="${companyPortrait(g.c, picked)}" alt="">
+    (g.campReview
+      ? ''
+      : `<div class="ledger-units${group ? ' batch' : ''}" style="--files:${g.c.companies.length > 12 ? Math.ceil(g.c.companies.length / 2) : g.c.companies.length}" aria-label="Companies in the regiment">${flags}</div>`) +
+    `<div class="ledger-title"><img src="${companyPortrait(g.c, picked)}" alt="">
     <div><h3>${title}</h3><p>${detail}</p></div>
     <div class="merit"><b>${rank}</b><span>${group ? (g.panel === 'growth' ? ready + ' of ' + ids.length + ' with points' : kills + ' company XP') : p.next ? p.kills + ' / ' + p.next + ' company XP' : p.kills + ' XP · Master'}</span>
     <div><i style="width:${bar * 100}%"></i></div></div></div>
-    <nav class="ledger-tabs">${tabs}</nav>`
+    ` +
+    (g.campReview ? '' : `<nav class="ledger-tabs">${tabs}</nav>`)
   );
 }
 function spread(set: number[], precision = 0) {
@@ -105,12 +113,38 @@ function spread(set: number[], precision = 0) {
     b = Math.max(...set).toFixed(precision);
   return a === b ? a : a + '–' + b;
 }
+export function combatReadout(g: Session, ids: number[]) {
+  if (!ids.length) return '<p class="caption">No companies selected</p>';
+  const values = ids.map((i) => companyFigures(g.b, g.b.squads[i]));
+  const arm = g.c.companies[ids[0]].arm;
+  const riders = mounted(arm),
+    guns = battery(arm);
+  const stat = (label: string, key: keyof (typeof values)[number], unit = '', precision = 1, tip = '') =>
+    `<span data-tip="${tip || label}">${label}<b>${spread(
+      values.map((v) => v[key]),
+      precision,
+    )}${unit}</b></span>`;
+  const shot = guns ? 'Shot damage' : 'Damage';
+  return `<section class="combat-readout" aria-label="Effective combat stats">
+ <div><b>${ids.length > 1 ? 'Company ranges' : 'Combat stats'}</b><small>Stationary · Average hit before cover</small></div>
+ <div class="combat-values">
+ ${!riders ? stat(guns ? 'Guns' : 'Shooters', 'shooters', '', 0, 'Fit rank and file eligible for ranged duty before formation limits') : ''}
+ ${!riders ? stat(shot, 'damage', '', 2, 'Average per projectile in the current fire mode, before target effects and shot variation') : ''}
+ ${stat('Melee', 'melee', '', 2, 'Average per soldier in contact, before charge and target modifiers')}
+ ${!riders ? stat('Aim at ½ range', 'aim', '%', 1, 'Chance of an accurate shot at half range in clear air. Actual hits depend on movement and cover.') : ''}
+ ${stat(riders ? 'Pursuit' : 'Range', 'sight', ' m')}
+ ${!riders ? stat('Cycle', 'cycle', ' s', 2, 'Company firing cycle before individual timing variation') : ''}
+ ${!riders && !guns ? stat('Firing ranks', 'depth', '', 1, 'Includes the fraction of the next rank eligible to fire') : ''}
+ ${stat('March', 'march', ' m/s', 2, 'Travel speed before terrain, running and combat')}
+ ${stat('Health', 'health', '', 2, 'Average maximum health per soldier')}
+ ${stat('Protection', 'protection', '%', 1, 'Current damage reduction from equipment, posture and position')}
+ ${stat('Survival', 'survival', '%', 1, 'Company chance of surviving a casualty before individual modifiers')}
+ ${stat('Morale', 'morale', '', 1)}
+ </div></section>`;
+}
 function skillSheet(g: Session) {
-  const squads = g.memberIds.map((i) => g.b.squads[i]);
-  const rider = mounted(g.c.companies[squads[0].id].arm);
-  const span = (read: (s: Session['squad']) => number, precision = 1) => spread(squads.map(read), precision);
   return (
-    `<div class="ledger-facts"><span>${span((s) => s.reach)} m ${rider ? 'pursuit' : 'sight'}</span><span>${span((s) => movement(g.c, s))} m/s</span><span>${rider ? 'Mounted' : span((s) => s.cycle, 2) + ' s cycle'}</span><span>${span((s) => 100 * (1 - protection(g.c, s)), 0)}% protection</span></div>` +
+    (g.campReview ? '' : combatReadout(g, g.memberIds)) +
     course(g) +
     '<p class="caption">' +
     (g.companyScope === 'Company'
@@ -180,7 +214,7 @@ function hire(g: Session) {
     ),
   );
   const atLimit = c.companies.length >= slots(c);
-  const canExpand = barracksCount(c) < 8,
+  const canExpand = barracksCount(c) < (c.route ? 12 : 8),
     free = freePlaces(c);
   const q = g.b.reinforcementOrder(g.memberIds);
   const serving = g.b.squads[i].men.filter((p) => !p.man.aide && p.hp > 0).length,
@@ -265,7 +299,7 @@ export function ledger(g: Session, crest: (k: keyof typeof standards) => string)
       : header(g) +
         scopeSwitch(g) +
         (!g.memberIds.length
-          ? '<p class="caption">Select one or more companies above.</p>'
+          ? '<p class="caption">Select one or more companies.</p>'
           : g.panel === 'growth'
             ? skillSheet(g)
             : g.panel === 'perks'

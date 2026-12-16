@@ -2,12 +2,14 @@
 
 A battle should ask for a decision before the first contact. At Wattignies, should the two wings converge on the lead wagon or wait farther along its route? At Marengo, which two companies can the line spare at the start? At Vyazma, which road will let the rear guard rejoin us?
 
-## Play the ten examples
+## Play the twelve examples
 
 Open **Battles** on the title screen or append the fragment to the local game URL. These drills borrow the campaign map and a fresh regiment. They leave the player's campaign alone.
 
 | Field | First decision | Field orders |
 | --- | --- | --- |
+| Lobau · `#battle-lobau` | Split the force between two approaches. | Cover the evacuation and protect the camp through the last wave. |
+| Winter depot · `#battle-depot` | Choose an escort for the wagons. | Defend the hospital and baggage while reuniting the flanks. |
 | Bailén · `#battle-bailen` | Open one pass. The first pass taken commits the regiment to the exit on that side. | Bring three companies to the exit and hold it for eight seconds. |
 | Auerstedt · `#battle-auerstedt` | Scout Church hill or push straight to Hassenhausen. | Take Hassenhausen for nine seconds, then turn west and secure the reserve’s position for twelve. Bring a company from the first fight. |
 | Wattignies · `#battle-wattignies` | Pick an interception point on the route across the field. | Stop the lead wagon, clear its ring for five seconds and bring it back. If it reaches the striped flag the opportunity is lost. |
@@ -29,17 +31,17 @@ Den Helder, the Pyramids and Bailén each have two roads out. The first approach
 
 Under **Camp → Crews**, build a crew, then pack it for one battle. A change of plans costs nothing until the army departs. Rations and attached companies have first claim on supplies. If the balance falls short, the crew stays home. Repair its parent facility if it falls.
 
-| Crew | Parent facility | Rank I through IV | Supplies per battle |
+| Crew | Parent facility | Level 1 to 50 | Supplies per battle |
 | --- | --- | --- | --- |
-| Guide patrol | Barracks | 10%, 14%, 18%, 22% faster marching out of combat | 10–19 |
-| Pioneer train | Field workshop | 20%, 28%, 36%, 44% less melee damage to field works | 14–23 |
-| Mobile infirmary | Hospital | 4, 6, 8, 10 extra stretcher teams and twice as many extra beds | 16–25 |
-| Water carriers | Supply wagons | 25%, 35%, 45%, 55% faster fatigue recovery at rest | 8–17 |
-| Reserve teamsters | Supply wagons | 1, 1, 2, 2 extra carts and 3, 6, 9, 12 extra loads | 12–21 |
-| Marching band | Barracks | 7, 10, 13, 16 extra starting morale | 9–18 |
-| Repair party | Barracks | After ten seconds of quiet, recover 1%, 1.5%, 2%, 2.5% per second at standing camp sites | 11–20 |
+| Guide patrol | Barracks | 10–50% faster marching out of combat | 10–40 |
+| Pioneer train | Field workshop | 20–92% less melee damage to field works | 14–41 |
+| Mobile infirmary | Hospital | 4–24 extra stretcher teams and twice as many extra beds | 16–46 |
+| Water carriers | Supply wagons | 25–125% faster fatigue recovery at rest | 8–38 |
+| Reserve teamsters | Supply wagons | 1–6 extra carts and 3–33 extra loads | 12–42 |
+| Marching band | Barracks | 7–37 extra starting morale | 9–39 |
+| Repair party | Barracks | After ten seconds of quiet, recover 1–6% per second at standing camp sites | 11–41 |
 
-A deployed crew earns one mark for victory and a second for completing every order. The next three upgrades require 2, 6 and 12 lifetime marks respectively, plus supplies. A company that helps complete orders earns 12 company XP on a successful Grand Campaign field, or 4 on the short progression track. This award requires all orders and victory. It applies once per company per battle and leaves the kill tally unchanged.
+A deployed crew earns one mark for victory and a second for completing every order. Each upgrade requires two lifetime marks per existing level, plus supplies. A company that helps complete orders earns 12 company XP on a successful Grand Campaign field, or 4 on the short progression track. This award requires all orders and victory. It applies once per company per battle and leaves the kill tally unchanged.
 
 ## March and reconnaissance
 
@@ -56,7 +58,9 @@ The reserve occupies one of two hamlets chosen by the campaign seed. Both hamlet
 
 ## Campaign rhythm
 
-The 85 special engagements span all 24 campaigns. Finishing orders earns the service bonus on victory. It leaves enemy troops and reserves in play. On a breakout, ambush, standard raid or withdrawal, completing all the orders also opens **End battle**. You can take the win immediately or keep fighting. You earn no credit for opponents left on the field.
+In objective-led encounters, completing an order can bring on the next counterattack. Once the previous wave has entered and the field has room, the warning gives six seconds to react. An unfinished objective stops delaying reserves after 85 seconds, or 105 seconds for escorts and crossings. The army can still earn the objective. Timed relief and camp and fortress defences keep pressure on the line. Regular campaign columns have grown by about 10% and Story columns by 5%.
+
+The 87 special engagements span all 24 campaigns. Finishing orders earns the service bonus on victory. It leaves enemy troops and reserves in play. On a breakout, ambush, standard raid or withdrawal, completing all the orders also opens **End battle**. You can take the win immediately or keep fighting. You earn no credit for opponents left on the field.
 
 On the four marching fields, take both posts and defeat the defending force. Elsewhere, repelling every wave wins even if an order was missed. Losing the army still means defeat. Once the field is clear and outstanding orders are settled, you have 30 seconds to collect supplies and colours.
 
@@ -64,7 +68,7 @@ On the four marching fields, take both posts and defeat the defending force. Els
 
 The first campaign goes from the familiar line at Valmy to a choice of approaches at Jemappes, two groups of farm pickets at Neerwinden, an extraction through the marsh at Hondschoote and the running ambush at Wattignies. Fleurus retains its observation balloon. Northern Italy mixes a split advance, a standard raid, the existing crossings, a fight over the plateau at Rivoli and a hospital evacuation at Mantua. Castile reverses the player's role between Badajoz, Salamanca, Burgos castle and Vitoria. In Russia the loss of replacements increases the value of an early escape. Borodino, Moscow and the Berezina retain their special events.
 
-The maps keep their existing boundaries. On a 300 m wide field an ambush spans roughly 228 m before detours. The divided deployment aims for 159 m between wings, subject to room for each company and the terrain. The reserve layout remains available as an explicit alternative. Fortresses use existing landmarks, garrisons and works. The assault sites represent openings in the perimeter. This version does not simulate the destruction of masonry.
+The larger maps leave room along the flanks and behind camp. On a 300 m wide field an ambush spans roughly 228 m before detours. The divided deployment aims for 159 m between wings, subject to room for each company and the terrain. The reserve layout remains available as an explicit alternative. Fortresses use existing landmarks, garrisons and works. The assault sites represent openings in the perimeter. This version does not simulate the destruction of masonry.
 
 ## Historical reference and adaptation
 

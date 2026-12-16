@@ -1,3 +1,4 @@
+import { levelForPower } from './baggage';
 import { Navigation } from './navigation';
 import type { Campaign } from './regiment';
 import { addMan, newCampaign, oldForts } from './regiment';
@@ -165,7 +166,7 @@ export function customArmy(difficulty: Difficulty = 'regular', index = 0): Campa
   c.route = { custom: workshop.edition || 'draft', grand: true, mobilised: true, scores: {} };
   c.baggage = newBaggage();
   c.baggage.supplies = a.supplies;
-  c.baggage.rank.wagons = Math.max(0, Math.ceil((a.supplies - 120) / 45));
+  c.baggage.rank.wagons = levelForPower('wagons', Math.max(0, Math.ceil((a.supplies - 120) / 45)));
   c.stores = a.crowns;
   c.name = a.army;
   c.livery = a.livery;
@@ -208,7 +209,7 @@ export function customArmy(difficulty: Difficulty = 'regular', index = 0): Campa
       m.xp = trainingXp[u.veteran];
     }
   }
-  c.baggage.rank.billets = Math.max(0, Math.ceil((c.roster.length - 960) / 216));
+  c.baggage.rank.billets = levelForPower('billets', Math.max(0, Math.ceil((c.roster.length - 960) / 216)));
   if (!deployLine(c))
     throw Error('The deployment is too crowded. Spread the companies out or widen the front.');
   return accompany(c);

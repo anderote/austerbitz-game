@@ -30,7 +30,7 @@ function grid(w: Post, level: number): Board[] {
       // Man the central firing step first, then the ends of the parapet.
       // Rank III and IV open the flanks. Additional inward steps stand above
       // the first file, leaving an unobstructed approach from the rear gate.
-      const rank =
+      const unlock =
         w.kind === 'bastion' && row === 0 && j >= 12
           ? 4
           : w.kind === 'bastion' && row === 2 && j < 8
@@ -60,8 +60,11 @@ function grid(w: Post, level: number): Board[] {
                             : row === 4 && side >= 3
                               ? 12
                               : 99;
-      const face = (w.angle ?? 0) + (side < 2 && row > 0 && rank <= level ? Math.sign(u) * Math.PI * 0.5 : 0);
-      const deck = rank > level ? 0 : base + Math.min(row, side, 3) * 0.71;
+      const stairs = row < (w.steps ?? 0);
+      const rank = stairs ? 1 : unlock;
+      const face =
+        (w.angle ?? 0) + (!stairs && side < 2 && row > 0 && rank <= level ? Math.sign(u) * Math.PI * 0.5 : 0);
+      const deck = rank > level ? 0 : base + (stairs ? row : Math.min(row, side, 2)) * 0.71;
       out.push({ ...pointAt(w, u, v), u, v, rank, deck, look: face, width, depth });
     }
   return out.sort(
@@ -73,9 +76,9 @@ function grid(w: Post, level: number): Board[] {
 }
 export function boards(w: Post) {
   const old = cached.get(w);
-  if (old && old.level === tier(w)) return old.boards;
+  if (old && old.level === tier(w) * 4 + (w.steps ?? 0)) return old.boards;
   const tiles = grid(w, tier(w));
-  cached.set(w, { level: tier(w), boards: tiles });
+  cached.set(w, { level: tier(w) * 4 + (w.steps ?? 0), boards: tiles });
   return tiles;
 }
 export function platforms(w: Post, n = tier(w), arm?: Arm) {
@@ -89,7 +92,7 @@ export function postAt(c: Campaign, f: Formation) {
 }
 // A man's slot is a physical place, not his index in the surviving roster.
 // Keep the full set available for new arrivals and individual reliefs.
-export function dutyPlaces(w: Post | undefined, arm: Arm) {
+export function dutyPlaces(w: Post | undefined, arm: Arm, strength = 144) {
   if (!w || w.compact || mounted(arm)) return;
   if (battery(arm)) {
     const large = w.kind === 'redoubt';
@@ -98,20 +101,37 @@ export function dutyPlaces(w: Post | undefined, arm: Arm) {
       look: w.angle,
     }));
     const line: Place[] = Array.from({ length: 8 }, (_, j) => {
-      const r = j < 6 ? 0 : 1;
+      const stairs = w.steps ?? 0;
+      const r = stairs >= 3 && j >= 6 ? 2 : j < 6 ? 0 : 1;
       const u = (forward(j % 6) + 0.5) * (large ? 3.15 : 2.87);
       const v = r ? (large ? -2.085 : -2.18) : large ? -4.865 : -4.36;
       const raised = j < platformsForGuns(w);
-      return { ...pointAt(w, u, v), look: w.angle, deck: raised ? (large ? 1.38 : 0.94) + r * 1.42 : 0 };
+      return {
+        ...pointAt(w, u, v),
+        look: w.angle,
+        deck: raised ? (large ? 1.38 : 0.94) + (stairs ? Math.min(r, stairs - 1) * 0.71 : r * 1.42) : 0,
+      };
     });
     return { line, support };
   }
   if (!infantry(w)) return;
-  const line: Place[] = boards(w);
+  // Expanded companies keep the original raised positions and form a
+  // reserve behind the work. Leave the centre aisle open for reliefs.
+  const line: Place[] = [...boards(w)];
+  const rows = Math.ceil((strength - line.length) / 16);
+  for (let row = 0; row < rows; row++) {
+    for (let file = 0; file < 16; file++) {
+      const side = file % 2 === 0 ? 1 : -1;
+      line.push({
+        ...pointAt(w, side * (1.65 + Math.floor(file / 2) * 1.05), 7.35 + row * 1.16),
+        look: w.angle,
+      });
+    }
+  }
   return { line, support: [...line].reverse() };
 }
 export function places(w: Post | undefined, arm: Arm, group: Soldier[]): Place[] | undefined {
-  const layout = dutyPlaces(w, arm);
+  const layout = dutyPlaces(w, arm, group.length);
   if (!layout) return;
   let front = 0,
     rear = 0;
@@ -122,7 +142,17 @@ export function places(w: Post | undefined, arm: Arm, group: Soldier[]): Place[]
   );
 }
 const platformsForGuns = (w: Post, n = tier(w)) =>
-  n < 2 ? 2 : n < 4 && w.kind !== 'redoubt' ? 4 : n < (w.kind === 'redoubt' ? 8 : 6) ? 6 : 8;
+  (w.steps ?? 0) >= 3
+    ? 8
+    : w.steps
+      ? 6
+      : n < 2
+        ? 2
+        : n < 4 && w.kind !== 'redoubt'
+          ? 4
+          : n < (w.kind === 'redoubt' ? 8 : 6)
+            ? 6
+            : 8;
 
 export function drawGalleries(a: Sculpt, w: Post, map: number, stage: number) {
   if (stage === 3 || w.compact || w.kind === 'remount') return;

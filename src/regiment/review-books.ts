@@ -91,7 +91,7 @@ const guide: Record<ReviewSection, string> = {
   scout: 'Send an expedition before battle',
   deployment: 'Arrange the companies for the coming battle',
 };
-export function reviewBooks(g: Session, camp = false) {
+export function reviewBooks(g: Session, camp = false, links = '') {
   const active = reviewSection(g.panel === 'person' ? g.prevPanel : g.panel);
   if (!camp && (!g.routeAvailable || !active)) return '';
   const entries = books.map(([key, mark, title]) => {
@@ -109,6 +109,10 @@ export function reviewBooks(g: Session, camp = false) {
       active === key ? 'current' : ready,
     ).replace('type="button"', 'type="button"' + (active === key ? ' aria-current="page"' : ''));
   });
+  if (camp && g.campReview)
+    return `<div class="parade-books">
+  <nav class="army-tabs" aria-label="Regiment">${[2, 4, 5, 6, 7, 8].map((i) => entries[i]).join('')}</nav>
+  <nav class="company-tabs" aria-label="Company">${entries[0]}${entries[1]}${entries[3]}${links}</nav></div>`;
   return (
     '<nav class="' +
     (camp ? (g.campReview ? 'camp-services review-books' : 'camp-services') : 'review-books') +

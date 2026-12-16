@@ -1,3 +1,4 @@
+import { campRanks } from './baggage';
 import * as T from 'three';
 import type { Light } from './light';
 import { Group } from './people';
@@ -6,7 +7,7 @@ import { mounted, battery } from './units';
 import { available, colours, type Campaign, type Soldier } from './regiment';
 import { uniforms } from './career';
 import { type Battle } from './battle';
-import { standing, activeRank } from './baggage';
+import { standing, visualRank } from './baggage';
 import { yard, paradeGround, campHeight, cots, forges, hearths, smiths } from './camp-model';
 import { duties, dutyFrames, type Duty } from './orchard/duties';
 import { Cast, type Paint } from './orchard/pigment';
@@ -140,7 +141,17 @@ export class CampLife {
     const clock = Math.floor(t * 2);
     let state = this.paradeState;
     if (!state || state.id !== id || state.army !== c || state.step !== clock) {
-      const order = ['bearer', 'officer', 'drummer', 'fifer', 'sergeant', 'sapper', 'medic', 'private'];
+      const order = [
+        'bearer',
+        'officer',
+        'drummer',
+        'fifer',
+        'sergeant',
+        'sapper',
+        'torch',
+        'medic',
+        'private',
+      ];
       const files = available(c, id).sort(
         (a, b) => order.indexOf(a.role) - order.indexOf(b.role) || b.xp - a.xp,
       );
@@ -219,10 +230,11 @@ export class CampLife {
       put(kind, x, z, m, forward + 0.025 * Math.sin(m.id * 11 + t), phase);
     }
   }
+  private ranks?: ReturnType<typeof campRanks>;
   update(b: Battle, t: number, parade = false, review?: number) {
     const c = b.c,
       { coat, trim } = colours[c.livery],
-      r = c.baggage!.rank;
+      r = this.battle === b && this.ranks ? this.ranks : (this.ranks = campRanks(c, true));
     if (this.battle !== b) {
       this.battle = b;
       this.trophies = banners(c);
@@ -419,7 +431,7 @@ export class CampLife {
         human('tall', x + 0.88, z + 2.21, rad - 0.3);
       }
     for (const k of ['academy', 'market', 'recovery'] as const) {
-      for (let i = 0; i < activeRank(c, k); i++) {
+      for (let i = 0; i < visualRank(c, k); i++) {
         const [x, z] = yard(k, i);
         if (k === 'academy') human('officer', x, z + 1.68, rad, t, 0, pulse(t + i));
         if (k === 'market') human('cook', x, z - 0.17, rad, t, 0, pulse(t + i));
@@ -438,7 +450,7 @@ export class CampLife {
       'laundry',
       'dispensary',
     ] as const) {
-      for (let i = 0; i < activeRank(c, k); i++) {
+      for (let i = 0; i < visualRank(c, k); i++) {
         const [x, z] = yard(k, i);
         const work = pulse(t * 1.62 + i);
         switch (k) {

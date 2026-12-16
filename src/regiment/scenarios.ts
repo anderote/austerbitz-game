@@ -52,6 +52,18 @@ export function practiceField(hash: string) {
   const field = continental.fields.find((f) => f.name === choice[1])!;
   const c = newExpedition(1812 + field.mapId, 'regular', true, 'europe');
   c.night = field.id + 1;
+  if (choice[0] === 'lobau' || choice[0] === 'depot') {
+    const t = c.baggage!;
+    Object.assign(t.rank, {
+      walls: choice[0] === 'lobau' ? 15 : 26,
+      guard: 15,
+      ward: 8,
+      wagons: 10,
+      billets: 12,
+      forge: 4,
+    });
+    c.hospital = t.rank.ward;
+  }
   c.works = oldForts(fieldIndex(c));
   deployLine(c);
   return c;

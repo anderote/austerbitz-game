@@ -6,6 +6,16 @@ import { dist2, ranks, type Point } from './world';
 // A field appointment belongs to the battle. A wounded regular bearer keeps
 // his place on the roll but cannot bring a second flag back from hospital.
 export const fieldRole = (p: Man) => p.fieldRole ?? p.man.role;
+// Only recovery of your own dropped colours gets the faster response.
+export const colourTiming = {
+  dispatch: 0.225,
+  retry: 0.16,
+  raise: 0.3,
+  guardDelay: 1,
+  reclaim: 1.75,
+  capture: 3.5,
+} as const;
+
 export type FallenColours = Point & {
   lift: number;
   face: number;
@@ -15,7 +25,14 @@ export type FallenColours = Point & {
 };
 
 export function lowerColours(b: Battle, s: Squad | Wing, p: Man) {
-  s.fallenColours = { x: p.x, z: p.z, lift: p.lift ?? 0, face: p.face, searchAt: b.time + 0.45, held: 0 };
+  s.fallenColours = {
+    x: p.x,
+    z: p.z,
+    lift: p.lift ?? 0,
+    face: p.face,
+    searchAt: b.time + colourTiming.dispatch,
+    held: 0,
+  };
   p.fieldRole = p.man.role === 'bearer' ? 'private' : undefined;
   if ('routing' in s) b.message(ranks[s.id] + ' · Colours down!', true);
 }
@@ -52,7 +69,7 @@ export function recoverColours(b: Battle, s: Squad | Wing, dt: number) {
   if (flag.runner && !reachable(b, s, flag.runner, flag)) abandonRun(flag);
   if (!flag.runner) {
     if (b.time < flag.searchAt) return false;
-    flag.searchAt = b.time + 0.32;
+    flag.searchAt = b.time + colourTiming.retry;
     let best = Infinity;
     for (const p of s.men) {
       const score = dist2(p, flag) + (fieldRole(p) === 'private' ? 0 : range * range);
@@ -68,7 +85,7 @@ export function recoverColours(b: Battle, s: Squad | Wing, dt: number) {
     return false;
   }
   flag.held += dt;
-  if (flag.held < 0.6) return false;
+  if (flag.held < colourTiming.raise) return false;
   p.fieldRole = 'bearer';
   p.ranged = false;
   s.fallenColours = undefined;

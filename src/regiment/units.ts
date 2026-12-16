@@ -112,7 +112,14 @@ export const initialSize = (k: Arm, c?: Campaign) =>
             ? 120
             : 40;
 export const capacity = (k: Arm, c?: Campaign) =>
-  mounted(k) ? (c?.route ? 48 : 18) : battery(k) ? 8 : c?.route ? 144 : 52;
+  battery(k)
+    ? 8
+    : !c?.route
+      ? mounted(k)
+        ? 18
+        : 52
+      : // Established companies keep their roll even if their barracks fall.
+        (mounted(k) ? 48 : 144) + (mounted(k) ? 1 : 4) * Math.max(0, (c.baggage?.rank?.billets ?? 0) - 20);
 export const priceEach = (k: Arm, c?: Campaign) =>
   battery(k) || mounted(k) ? Math.ceil(contracts[k as Contract] / initialSize(k, c)) : c?.route ? 1 : 3;
 export const draftSize = (k: Arm, c?: Campaign) =>

@@ -101,8 +101,8 @@ try {
   await p.locator('#motion').click();
   await p.locator('#change-view').click();
   await p.locator('[data-screen="battles"]').click();
-  assert.equal(await p.locator('#front-links a').count(), 17);
-  assert.equal(await p.locator('#front-links a[href^="#battle-"]').count(), 10);
+  assert.equal(await p.locator('#front-links a').count(), 19);
+  assert.equal(await p.locator('#front-links a[href^="#battle-"]').count(), 12);
   await p.locator('#front-links a[href="#battle-marengo"]').click();
   await boot();
   assert.match(await p.locator('.mission-strip').innerText(), /Timed relief/);
@@ -365,6 +365,10 @@ try {
   await key('g');
   await key('Control+a');
   await key('f');
+  await p.waitForSelector('#orders [data-action="melee"][aria-pressed="true"]');
+  await key('f');
+  await p.waitForSelector('#orders [data-action="melee"][aria-pressed="false"]');
+  await key('Shift+g');
   await p.waitForSelector('#rally:disabled');
   await snap('battle');
   await p.waitForSelector('#victory:not([hidden])', { timeout: 120000 });
@@ -630,6 +634,16 @@ try {
   await p.locator('.army-desk').waitFor();
   const chosenCompany = () => p.locator('.parade-list .chosen').getAttribute('data-action');
   const order = await p.locator('.parade-list button').evaluateAll((bs) => bs.map((b) => b.dataset.action));
+  await click('review-ledger:growth');
+  await click('scope:Infantry');
+  assert.equal(await p.locator('.army-desk .ledger-units').count(),0);
+  assert.equal(await p.locator('.company-card').count(),order.length);
+  assert.match(await p.locator('.combat-readout').innerText(),/Damage/);
+  const included=await p.locator('.company-card.included').count();
+  await p.locator('.company-card.included').first().click();
+  assert.equal(await p.locator('.company-card.included').count(),included-1);
+  await click('scope:Company');
+  await click('review:muster');
   await click(order[0]);
   await key('ArrowLeft');
   assert.equal(await chosenCompany(), order.at(-1));
@@ -872,17 +886,17 @@ try {
   await snap('stretcher-post');
   await click('service');
   await click('service-page:ranks');
-  await click('company:0');
+  await click('review-focus:0');
   assert.equal(await p.locator('.post-row').count(), 17);
   assert.equal(await action('post-men').isDisabled(), true);
-  await click('company:6');
+  await click('review-focus:6');
   assert.equal(await p.locator('.post-row').count(), 3);
   await close();
   await click('camp-tab:march');
   await click('winter-issue');
   await p.locator('.march-camp').filter({ hasText: 'Winter kit · 1/3' }).waitFor();
   await click('camp-deploy');
-  assert.equal(await p.locator('#capacity').textContent(), '/2256');
+  assert.equal(await p.locator('#capacity').textContent(), '/2301');
   assert.equal(await p.locator('#fit').textContent(), '2150');
   await p.reload();
   await boot();
@@ -1018,7 +1032,7 @@ try {
     await key('i');
     assert.match(await mode(), /pursue/i);
     await key('Backspace');
-    await key('f');
+    await key('Shift+g');
     assert.match(await mode(), /pursue/i);
     assert.equal(await p.locator('#event.paused').count(), 0);
   }
@@ -1237,7 +1251,7 @@ async function fullMarch({ p, click, key, action, snap, save, close }) {
         if (wave.includes('3 /')) await snap('battle-' + night);
         await key('g');
         await key('Control+a');
-        await key('f');
+        await key('Shift+g');
         await key('F2');
         commandAt = Date.now() + 7250;
       }

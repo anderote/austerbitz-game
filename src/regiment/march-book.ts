@@ -169,7 +169,7 @@ export function routeSheet(g: Session) {
   const force = theatreKey(c, c.night + 1) === 'prussia' ? 4 : 9;
   const pay = blanketCost[b.winter];
   const next = stageAt(c.night + 1, c).name;
-  const treatment = 18 + activeRank(c, 'bearers') * 4;
+  const treatment = 18 + Math.round(activeRank(c, 'bearers') * 4);
   return `<article class="route-sheet">
   <header><div><small>${safe(stageAt(c.night, c).name)} &nbsp; → &nbsp; ${safe(next)}</small>
   <strong>${dest.name}</strong></div><b>${temp(p.temp)}</b></header>
@@ -184,7 +184,7 @@ export function routeSheet(g: Session) {
   <div class="march-lines four">
   ${choice('balanced', 'wagon', loads.balanced, 'Standard care · No extra cost', o.load === 'balanced')}
   ${choice('patients', 'medic', loads.patients, '5 supplies · +' + treatment + ' discharges · Save all patients', o.load === 'patients')}
-  ${choice('stores', 'hammer', loads.stores, 'Up to +' + (9 + 2 * activeRank(c, 'wagons')) + ' supplies · Fewer stretchers', o.load === 'stores')}
+  ${choice('stores', 'hammer', loads.stores, 'Up to +' + (9 + Math.round(2 * activeRank(c, 'wagons'))) + ' supplies · Fewer stretchers', o.load === 'stores')}
   ${choice('relief', 'people', loads.relief, '8 supplies · +6 reputation', o.load === 'relief')}
   </div>
   ${pay ? choice('coats', 'guard', 'Winter kit ' + b.winter + '/3', 'Issue next grade · ' + pay + ' supplies · Reduces exposure', o.coats) : '<p class="issued-kit">' + icon('ok') + ' Winter kit fully issued · 73% less exposure</p>'}

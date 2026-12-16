@@ -16,7 +16,7 @@ const { pictogram } = await game('pictograms');
 const { schools } = await game('traditions');
 const { newExpedition } = await game('regiment');
 const { allFields } = await game('career');
-const { carePlan, carrying, convoyReturn, issuePlan, reservesAtCamp, improvements } = await game('baggage');
+const { carePlan, carrying, convoyReturn, issuePlan, reservesAtCamp, improvements,campLimit,projectPower } = await game('baggage');
 const { treatmentLeft } = await game('column');
 const { reserveBonus } = await game('spoils');
 const { continental } = await game('itinerary');
@@ -82,6 +82,7 @@ assert.equal(draft[1][0], 0);
 assert.equal(draft[3][1] - draft[1][1], 5);
 const studyCost = branches.reduce((sum, b) => sum + b.nodes.reduce((a, t) => a + t.cost, 0), 0);
 const data = {
+  college:Array.from({length:campLimit+1},(_,i)=>projectPower('academy',i)),
   stops: continental.chapters.map((ch) => ch.fields[0].id + 1),
   icons,
   branches,

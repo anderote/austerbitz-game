@@ -1,3 +1,4 @@
+import { piecePower, type Shell } from './battery-orders';
 import type { Cover } from './cover';
 import type { Man, Mob } from './battle';
 import { dist2, ground, Point, water, pace, arena } from './world';
@@ -24,7 +25,7 @@ export type Flight = Point & {
   deflected?: boolean;
 };
 
-export type Projectile = Flight & { owner: Man; claim?: Mob };
+export type Projectile = Flight & { owner: Man; claim?: Mob; shell?: Shell; group?: { counted: boolean } };
 export type Incoming = Flight & { undead: boolean; cursed?: boolean; picket?: boolean; wing?: number };
 
 // This is the chance of getting a tight flight, not a guaranteed hit. A
@@ -42,12 +43,32 @@ export function launch(
   precision: number,
   rng: () => number,
   size = 0,
+  shell: Shell = 'round',
+  index = 0,
 ): Projectile {
+  if (size && shell === 'canister') {
+    const distance = Math.sqrt(dist2(owner, target));
+    const offset =
+      ((index ? (index % 2 ? 1 : -1) * Math.ceil(index / 2) : 0) + rng() - 0.5) *
+      distance *
+      (0.031 + 0.023 * (1 - precision));
+    const point = {
+      ...target,
+      x: target.x + Math.cos(owner.face) * offset,
+      z: target.z + Math.sin(owner.face) * offset,
+    };
+    return { ...arc(map, owner, point, power * piecePower, 1, rng), owner, shell };
+  }
+  if (size && 'kind' in target) {
+    const spread = Math.sqrt(dist2(owner, target)) * (0.024 + 0.024 * (1 - precision));
+    target = { ...target, x: target.x + (rng() - rng()) * spread, z: target.z + (rng() - rng()) * spread };
+  }
   const shot = arc(map, owner, target, power, precision, rng, !!size);
   return size
     ? {
         ...shot,
         owner,
+        shell,
         size,
         ball: { skips: 0, energy: 1, touched: new Set<number>(), counted: false, contact: 1 },
         rise: Math.min(6, Math.sqrt(dist2(shot.from, shot.end)) * 0.105),
@@ -117,7 +138,15 @@ export const heightAt = (shot: Flight, t: number) =>
 // soft ground absorbs speed, water and solid fortifications end the track.
 export function rebound(shot: Projectile, map: number) {
   const a = shot.ball;
-  if (!a || shot.deflected || a.skips >= 2 || a.energy < 0.19 || water(shot.x, shot.z, map)) return false;
+  if (
+    !a ||
+    shot.shell === 'explosive' ||
+    shot.deflected ||
+    a.skips >= 2 ||
+    a.energy < 0.19 ||
+    water(shot.x, shot.z, map)
+  )
+    return false;
   const { x, z } = shot;
   const nx = ground(x - 0.5, z, map) - ground(x + 0.5, z, map);
   const nz = ground(x, z - 0.5, map) - ground(x, z + 0.5, map);
@@ -133,7 +162,7 @@ export function rebound(shot: Projectile, map: number) {
   if (reach < 1.4 || normal >= 0) return false;
   const end = { x: x + dx * duration, z: z + dz * duration };
   const bounds = arena(map);
-  if (Math.abs(end.x) > bounds.right + 5 || end.z < bounds.front - 5 || end.z > 19) return false;
+  if (Math.abs(end.x) > bounds.right + 5 || end.z < bounds.front - 5 || end.z > bounds.rear + 5) return false;
   shot.startY = shot.y = ground(x, z, map) + 0.13;
   shot.endY = ground(end.x, end.z, map) + 0.075;
   shot.rise = Math.min(1.43, reach * 0.115) * Math.sqrt(a.energy);

@@ -1,3 +1,4 @@
+import { aidLocked } from './regiment';
 import { studied } from './studies';
 import { coverage } from './care';
 import { infantry, stance } from './close-order';
@@ -19,6 +20,11 @@ import {
   wings,
   firstBranch,
   secondBranch,
+  stepCost,
+  canStep,
+  maxWalls,
+  wallLevel,
+  wallCost,
   wallGain,
   postTitle,
   upgradeCost,
@@ -32,7 +38,8 @@ import { buildingImage, unitImage } from './miniatures';
 import { billets, markPrice, enlisted, standingWorks, troopCap, workCap } from './regiment';
 import { campaignLength, inTrial, stageDay, trials } from './road';
 import { progress, heroics } from './growth';
-import { mounted, battery, cardOrder, corps } from './units';
+import { ammunition, shells } from './battery-orders';
+import { mounted, battery, cardOrder, corps, impactRadius } from './units';
 import { fireModes } from './battle';
 import { instructions, reward } from './objectives';
 import { eagle, icon, companyPortrait } from './insignia';
@@ -89,11 +96,13 @@ function tools(g: Session) {
           '<span>' +
           fortifications[t].name +
           '<small>' +
-          icon('coin') +
-          expenses(c, t) +
+          (t === 'aid' && aidLocked(c) ? 'Field nursing' : icon('coin') + expenses(c, t)) +
           '</small></span>',
-        (t === 'barracks' ? '+' + billets(c) + ' troops · ' : '') + fortifications[t].desc,
+        t === 'aid' && aidLocked(c)
+          ? 'Research Field nursing in camp to build aid posts'
+          : (t === 'barracks' ? '+' + billets(c) + ' troops · ' : '') + fortifications[t].desc,
         tool === t ? 'active' : '',
+        t === 'aid' && aidLocked(c),
       );
     return (
       '<div class="tray works ' +
@@ -371,14 +380,20 @@ export function hud(g: Session) {
     )
     .join('');
   const riders = selected.length > 0 && selected.every((i) => mounted(c.companies[i].arm));
+  const guns = selected.map((i) => c.companies[i]).filter((co) => impactRadius(co.arm));
+  const shell = guns[0]?.shell ?? 'round';
+  const mixed = guns.some((co) => (co.shell ?? 'round') !== shell);
+  const next = mixed ? 'round' : shells[(shells.indexOf(shell) + 1) % shells.length];
   const marchers = selected.filter((id) => b.canSetPace(id));
-  const fire = selected.every((i) => b.squads[i].fireMode === s.fireMode)
-    ? riders
-      ? s.fireMode === 'hold'
-        ? 'Hold'
-        : 'Pursue'
-      : fireModes[s.fireMode]
-    : 'Mixed';
+  const fire = selected.some((i) => b.squads[i].melee)
+    ? 'Melee'
+    : selected.every((i) => b.squads[i].fireMode === s.fireMode)
+      ? riders
+        ? s.fireMode === 'hold'
+          ? 'Hold'
+          : 'Pursue'
+        : fireModes[s.fireMode]
+      : 'Mixed';
   const heroic = co.training?.hero;
   el('orders').innerHTML = !selected.length
     ? ''
@@ -387,9 +402,10 @@ export function hud(g: Session) {
     <b>${selected.length > 1 ? selected.length + ' companies' : ranks[id] + ' · ' + safe(co.name)}</b><span id="order-note"></span>${selected.length === 1 ? '<i id="xp-bar"></i>' : ''}</button>
     <div class="shapes">${button('line', 'line', '', 'Form a line • L', s.formation === 'line' ? 'active' : '')}${button('square', 'square', '', 'Form square • X', s.formation === 'square' ? 'active' : '')}</div>
     ${marchers.length ? button('pace', '', 'Walk', 'Walk or run · R · Running costs more fatigue. Double right-click to run one leg.', 'pace-order') : ''}
-    ${button('fire', s.fireMode === 'hold' ? 'hold' : s.fireMode === 'volley' ? 'next' : 'aim', fire, (riders ? 'Pursue nearby enemies or hold position · I' : 'Fire orders · I') + '   /   Priority · ' + (selected.every((i) => b.squads[i].priority === s.priority) ? priorities[s.priority] : 'Mixed') + '   /   Shift + I to change', 'fire-order')}
-    ${fighting && g.group.some(infantry) ? button('bayonet', 'lance', '<span>Charge</span>', 'Bayonet charge · Shift + F · Mark an enemy within 40 m or rush the nearest. Costs fatigue.', 'steel-order') + button('brace', 'shield', '<span>Brace</span>', 'Brace · Shift + X · Halt and give up fire to resist contact after 1.5 s. Repeat to release.', 'steel-order') : ''}
-    ${fighting ? button('halt', 'halt', '', riders ? 'Halt and hold • Backspace · I resumes pursuit' : 'Halt and clear the route • Backspace') + '<button data-action="focus" id="focus" data-tip="' + (riders ? 'Charge' : 'Surge') + ' • F' + (heroic ? ' · ' + heroics[heroic].name : '') + '">' + icon('horn') + '<span id="focus-text"></span></button>' : ''}
+    ${button('fire', s.fireMode === 'hold' ? 'hold' : s.fireMode === 'volley' ? 'next' : 'aim', fire, (riders ? 'Pursue nearby enemies or hold position · I' : 'Fire orders · I') + '   /   Priority · ' + (selected.every((i) => b.squads[i].priority === s.priority) ? (guns.length === selected.length && s.priority === 'nearest' ? 'Formation centre' : priorities[s.priority]) : 'Mixed') + '   /   Shift + I to change', 'fire-order')}
+    ${guns.length ? button('shell:' + next, 'aim', '<span>' + (mixed ? 'Mixed ammo' : ammunition[shell].name) + '</span>', (mixed ? 'Selected batteries' : ammunition[shell].hint) + ' · Click for ' + ammunition[next].name + ' · ' + ammunition[next].hint, 'ammo-order') : ''}
+    ${fighting && g.group.some(infantry) ? button('melee', 'lance', '<span>Melee</span>', 'Toggle melee · F · Right-click an enemy to close. Repeat F to restore fire orders.', 'steel-order') + button('bayonet', 'lance', '<span>Charge</span>', 'Bayonet charge · Shift + F · Mark an enemy within 40 m or rush the nearest. Costs fatigue.', 'steel-order') + button('brace', 'shield', '<span>Brace</span>', 'Brace · Shift + X · Halt and give up fire to resist contact after 1.5 s. Repeat to release.', 'steel-order') : ''}
+    ${fighting ? button('halt', 'halt', '', riders ? 'Halt and hold • Backspace · I resumes pursuit' : 'Halt and clear the route • Backspace') + '<button data-action="focus" id="focus" data-tip="' + (riders ? 'Charge' : 'Surge') + ' • Shift + G' + (heroic ? ' · ' + heroics[heroic].name : '') + '">' + icon('horn') + '<span id="focus-text"></span></button>' : ''}
     ${fighting ? button('refit', 'medic', '', 'Return to the medical tent · Shift + J · Heal, take available replacements and return to the same post') : ''}
     ${b.hospital && studied(c, 'nursing') && selected.length === 1 ? button('aid-post', 'returned', 'Rescue', 'Place the stretcher post here · ' + coverage + ' m · Click again to clear · Hold Space for area', (fighting ? b.hospital.post?.company : c.baggage?.care?.company) === id ? 'active' : '', !standing(c, 'ward') || !b.hospital.eligible(b, id)) : ''}
     ${kitButton(g)}
@@ -510,15 +526,22 @@ export function tickHUD(g: Session) {
   txt('plots', standingWorks(c) + ' / ' + workCap(c) + ' works');
   txt('fit', b.fit);
   el('fit').parentElement!.dataset.tip =
-    b.fit + ' fit · ' + used + ' / ' + cap + ' on the rolls · Barracks add ' + billets(c) + ' spaces';
+    b.fit +
+    ' fit · ' +
+    used +
+    ' / ' +
+    cap +
+    ' on the rolls' +
+    (c.route ? ' · Expand barracks at camp' : ' · Barracks add ' + billets(c) + ' spaces');
   txt('capacity', '/' + cap);
   if (fighting && b.hospital) {
     const h = b.hospital,
-      working = standing(c, 'ward');
+      capacity = h.capacity(b),
+      working = capacity > 0;
     const msg = working
       ? h.beds.length +
         '/' +
-        h.plan.beds +
+        capacity +
         ' beds occupied · ' +
         h.teams.length +
         '/' +
@@ -531,10 +554,10 @@ export function tickHUD(g: Session) {
         (h.post ? ' · Stretcher post at ' + ranks[h.post.company] + ' · Hold Space for area' : '') +
         (b.wardQueue.size ? ' · ' + b.wardQueue.size + ' companies waiting' : '')
       : 'Hospital destroyed · Repair between battles';
-    txt('beds', working ? h.beds.length + '/' + h.plan.beds : '×');
+    txt('beds', working ? h.beds.length + '/' + capacity : '×');
     const beds = el('beds')?.parentElement;
     if (beds) {
-      beds.classList.toggle('danger', !working || h.beds.length === h.plan.beds);
+      beds.classList.toggle('danger', !working || h.beds.length === capacity);
       beds.dataset.tip = msg + ' · Click to visit';
     }
     const aid = document.querySelector<HTMLButtonElement>('#orders [data-action="aid-post"]');
@@ -621,6 +644,13 @@ export function tickHUD(g: Session) {
   }
   if (fighting) {
     const foot = selected.filter((p) => infantry(p) && p.men.length && !p.routing);
+    const melee = document.querySelector<HTMLButtonElement>('#orders [data-action="melee"]');
+    if (melee) {
+      const active = foot.length > 0 && foot.every((s) => s.melee);
+      melee.disabled = !foot.length;
+      melee.classList.toggle('active', active);
+      melee.setAttribute('aria-pressed', String(active));
+    }
     for (const action of ['bayonet', 'brace']) {
       const btn = document.querySelector<HTMLButtonElement>('#orders [data-action="' + action + '"]');
       if (!btn) continue;
@@ -719,7 +749,7 @@ export function tickHUD(g: Session) {
   const motion =
     !fighting || !fit || (selected.length === 1 && s.routing)
       ? ''
-      : s.steel
+      : s.steel || s.melee
         ? stance(s, b.time)
         : riders && selected.some((q) => q.charge)
           ? selected.some((q) => q.marked?.troop?.unit.retreat)
@@ -867,13 +897,15 @@ export function tickHUD(g: Session) {
           (river(b.map) ? ' · Cross at bridges' : ' · Flank around buildings') +
           ' · Heights extend sight'
         : fighting
-          ? b.countdown
-            ? 'Next wave in ' + Math.ceil(b.countdown) + 's   ·   ' + fronts[b.plan.fronts[b.wave]]
-            : b.time < 6
-              ? '1 pause · 2 ½× · 3 1× · 4 2×  ·  F surge · G rally'
-              : b.objective === 'open' && b.wave <= 2 && b.time < 24
-                ? 'Optional · ' + (instructions(b.objectiveSite) || b.objectiveSite.text)
-                : ''
+          ? b.counterWarning
+            ? 'Counterattack in ' + b.counterWarning + 's   ·   ' + fronts[b.plan.fronts[b.wave]]
+            : b.countdown
+              ? 'Next wave in ' + Math.ceil(b.countdown) + 's   ·   ' + fronts[b.plan.fronts[b.wave]]
+              : b.time < 6
+                ? '1 pause · 2 ½× · 3 1× · 4 2×  ·  F melee · G rally · Shift + G surge'
+                : b.objective === 'open' && b.wave <= 2 && b.time < 24
+                  ? 'Optional · ' + (instructions(b.objectiveSite) || b.objectiveSite.text)
+                  : ''
           : g.hint
             ? g.practice
               ? g.replay
@@ -964,9 +996,21 @@ function showPosition(g: Session) {
       ? `<div class="joint-stat"><span>${occupant.reach.toFixed(1)} m ${a.arm === 'Cavalry' ? 'pursuit' : 'sight'}</span><span>${occupant.cycle.toFixed(2)} s cycle</span><span>${Math.round(100 * (1 - protection(g.c, occupant) * (occupant.sheltered ? 0.72 : 1)))}% protection</span></div>`
       : '';
   const afford = cost && cost <= g.c.stores && !(g.fighting && inTrial(g.c, 'isolated'));
-  const stamp = [g.c.works.indexOf(w), w.kind, n, w.path, w.wing, who, actual, g.id, permitted, afford].join(
-    '/',
-  );
+  const stamp = [
+    g.c.works.indexOf(w),
+    w.kind,
+    n,
+    w.path,
+    w.wing,
+    w.steps,
+    w.masonry,
+    g.c.stores,
+    who,
+    actual,
+    g.id,
+    permitted,
+    afford,
+  ].join('/');
   item.hidden = false;
   item.style.bottom =
     Math.max(
@@ -987,6 +1031,13 @@ function showPosition(g: Session) {
     const benches = slots
       ? `<div class="post-steps">${icon('wall')}${slots} raised positions${more > 0 ? ' · +' + more + ' next rank' : ''}</div>`
       : '';
+    const locked = g.fighting && inTrial(g.c, 'isolated'),
+      price = wallCost(w, g.c),
+      steps = w.steps ?? 0;
+    const structural = `<div class="post-paths">
+      ${button('post-upgrade:walls', '', `<b>Walls ${wallLevel(w)}/${maxWalls}</b><small>+${wallGain(w.kind)} HP</small><span>${price ? icon('coin') + price : 'Max'}</span>`, 'Increase durability without losing existing repairs. Walls III unlocks company paths.', 'path-gold', locked || !price || g.c.stores < price)}
+      ${canStep(w) ? button('post-upgrade:steps', '', `<b>Firing steps ${steps}/3</b><small>Raised ranks</small><span>${steps === 3 ? 'Max' : icon('coin') + stepCost}</span>`, 'Raise a row of firing positions. Each new row stands above the previous one.', 'path-blue', locked || steps >= 3 || g.c.stores < stepCost) : ''}
+    </div>`;
     const note = choose
       ? `<div class="post-choose">Choose ${n === firstBranch ? 'a path' : 'a second specialty'} · permanent for this site</div>
       <div class="post-paths">${doctrines
@@ -1005,14 +1056,14 @@ function showPosition(g: Session) {
         })
         .join('')}</div>`
       : n < topTier
-        ? `<div class="next-post">Next · ${postTitle(w, n + 1)} · +${wallGain(w.kind)} HP<br>${bonuses(w.kind, n + 1, w.path, w.wing)}</div>`
+        ? `<div class="next-post">Next · ${postTitle(w, n + 1)}<br>${bonuses(w.kind, n + 1, w.path, w.wing)}</div>`
         : '';
     item.innerHTML = `<header><b>${postTitle(w)}</b><span>${n}/${topTier} ◆</span>${button('post-close', 'close', '', 'Close position')}</header>
  <div class="post-body"><div class="post-banner">${buildingImage(w.kind, n, w.path, w.wing)}<div><strong>${who}</strong><small id="post-life"></small>${benches}</div></div>
  <p>${w.path ? '<b>' + paths[w.kind][w.path].name + (w.wing ? ' + ' + wings[w.kind][w.wing].name : '') + ' · </b>' : ''}${(w.kind === 'redoubt' ? '−28% damage inside · ' : '') + bonuses(w.kind, n, w.path, w.wing)}</p>${actual}
- ${note}
+ ${structural}${n < firstBranch ? '<div class="post-choose">Company paths unlock at Walls III</div>' : note}
  <nav>${occupant ? button('post-select', 'flag', 'Select ' + ranks[occupant.id], 'Select this company. Right-click elsewhere to leave.') : button('post-enter', 'flag', permitted ? 'Garrison ' + ranks[g.id] : 'Select ' + a.arm, 'One compatible company at a time', '', !permitted)}
- ${choose ? '' : n < topTier ? button('post-upgrade', 'coin', 'Upgrade · ' + cost, 'Improve the position for any future occupant', 'primary', !afford) : '<span>Fully upgraded</span>'}</nav></div>`;
+ ${n < firstBranch || choose ? '' : n < topTier ? button('post-upgrade', 'coin', 'Company bonus · ' + cost, 'Improve the position for any future occupant', 'primary', !afford) : '<span>Fully upgraded</span>'}</nav></div>`;
   }
   txt('post-life', a.name + ' · ' + Math.ceil(w.life) + ' / ' + w.max);
 }

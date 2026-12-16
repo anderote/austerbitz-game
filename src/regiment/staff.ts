@@ -1,6 +1,7 @@
 import {
   addMan,
   appointment,
+  torchEligible,
   commission,
   fit,
   freePlaces,
@@ -42,6 +43,7 @@ export function reviewStaff(c: Campaign, mode: Staffing) {
       const candidate = vacant && mode === 'promote' ? nominee(c, id, job, roll) : undefined;
       let reason = '';
       if (c.status !== 'camp') reason = 'Closed';
+      else if (job === 'torch' && !torchEligible(c, id)) reason = 'Infantry only';
       else if (!vacant) reason = active === post.limit ? 'Full' : 'In care';
       else if (mode === 'promote') {
         if (!candidate) reason = post.xp ? post.xp + ' XP' : 'No private';

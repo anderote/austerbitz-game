@@ -1457,3 +1457,311 @@ body:has(.camp-office) :is(#overlay, #hud, #restore, #station, #training, #quick
     display: none;
   }
 }
+
+/* Keep the field of view and the book independent as the roster grows. */
+.camp-item b.camp-next {
+  color: #225941;
+  font-weight: 700;
+}
+@media (min-width: 821px) {
+  #shade .camp-office:not(.tour) .camp-body {
+    grid-template-columns: minmax(0, 1fr) clamp(440px, 41vw, 700px);
+  }
+}
+#shade > .army-desk {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+#shade > .army-desk > .folio[role='dialog'] {
+  grid-row: 3;
+}
+.army-desk .parade-view {
+  grid-row: 2/4;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.parade-books {
+  grid-column: 2;
+  grid-row: 2;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  background: #203749;
+  padding: 4px;
+  box-shadow: var(--pressed);
+}
+.parade-books nav {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  overflow: auto;
+}
+#shade .parade-books button {
+  flex: 1 0 auto;
+  font-size: 17px;
+  min-height: 32px;
+  padding: 3px 6px;
+  white-space: nowrap;
+  gap: 4px;
+}
+#shade .parade-books .army-tabs button {
+  background: #41637d;
+  color: #fff3cc;
+}
+#shade .parade-books button:is(.chosen, .current, :hover) {
+  background: #ffcf66;
+  color: #3a2312;
+  box-shadow: var(--pressed);
+}
+#shade .parade-books button.ready:not(.current) {
+  color: #ffdc78;
+}
+#shade .parade-ledger {
+  min-width: 0;
+  container-type: inline-size;
+}
+#shade .parade-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 3px;
+  max-height: 174px;
+  overflow: auto;
+  align-items: stretch;
+  padding: 2px;
+  scroll-padding: 2px;
+  min-width: 0;
+}
+#shade .parade-list button.company-card {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  grid-template-rows: 17px 17px 17px;
+  min-width: 0;
+  align-items: center;
+  position: relative;
+  padding: 3px 4px;
+  background: #91b0cb;
+  color: #122537;
+  font: 700 16px/1 var(--pixels);
+  gap: 0 4px;
+}
+#shade .company-card img {
+  grid-row: 1/3;
+  width: 30px;
+  height: 34px;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+#shade .company-card span {
+  grid-column: 1/-1;
+  text-align: center;
+  font-size: 15px;
+  white-space: nowrap;
+}
+#shade .company-card small {
+  font: 400 16px/1 var(--pixels);
+}
+#shade .company-card em {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #302211;
+  background: #ffcd58;
+  padding: 1px 3px;
+  font: 700 14px/1 var(--pixels);
+  border: 1px solid #5c351e;
+}
+#shade .parade-list button.company-card.included {
+  background: #33654e;
+  color: #fff3d5;
+}
+#shade .parade-list button.company-card.excluded {
+  background: #655655;
+  color: #ffddd5;
+}
+#shade .parade-list button.company-card:is(.chosen:not(.excluded, .included), :hover) {
+  background: #ffcf66;
+  color: #362014;
+}
+#shade .parade-list button.company-card.chosen {
+  outline: 2px solid #ffedb1;
+  outline-offset: -2px;
+}
+.combat-readout {
+  background: #1a3348;
+  color: #cfdfed;
+  padding: 5px 8px 7px;
+  box-shadow: var(--pressed);
+  font: 400 16px/1 var(--pixels);
+  container-type: inline-size;
+}
+.combat-readout > div:first-child {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  color: #fff1c4;
+  padding: 1px 0 5px;
+}
+#shade .combat-readout small {
+  font-size: 14px;
+  color: #b8cddd;
+}
+.combat-values {
+  display: grid;
+  gap: 2px;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+}
+.combat-values span {
+  background: #294861;
+  padding: 4px 6px;
+  white-space: nowrap;
+  text-align: center;
+}
+#shade .combat-values b {
+  display: block;
+  color: #ffdf91;
+  font-size: 18px;
+}
+@container (max-width:490px) {
+  .combat-values {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .combat-values span {
+    padding: 2px;
+    font-size: 14px;
+  }
+  #shade .combat-values b {
+    font-size: 15px;
+  }
+}
+@container (max-width:370px) {
+  .combat-values {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #shade .combat-readout small {
+    white-space: normal;
+    text-align: right;
+  }
+}
+@media (max-height: 750px), (max-width: 1100px) {
+  #shade .parade-list {
+    max-height: 120px;
+  }
+  #shade .parade-books button {
+    min-height: 27px;
+    font-size: 16px;
+  }
+  #shade .parade-books .icon {
+    display: none;
+  }
+  #shade .parade-ledger {
+    max-height: 46vh;
+    overflow: auto;
+  }
+}
+@media (max-width: 939px) {
+  #shade > .army-desk {
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  }
+  .army-desk .parade-view {
+    grid-row: 2;
+    display: flex;
+    min-width: 0;
+  }
+  #shade > .army-desk > .folio[role='dialog'] {
+    grid-row: 4;
+  }
+  .parade-books {
+    grid-row: 3;
+    grid-column: 1;
+  }
+  #shade .parade-ledger {
+    max-height: 29vh;
+  }
+  #shade .parade-list {
+    display: flex;
+    flex-wrap: nowrap;
+    max-height: none;
+  }
+  #shade .parade-list button.company-card {
+    flex: 0 0 88px;
+  }
+  .parade-name small {
+    display: none;
+  }
+}
+
+#shade .parade-ledger {
+  grid-template-rows: auto auto auto;
+}
+#shade .parade-list {
+  grid-auto-rows: 58px;
+  max-height: 185px;
+}
+@media (max-height: 750px), (max-width: 1100px) {
+  #shade .parade-list {
+    max-height: 124px;
+  }
+  #shade .parade-ledger {
+    max-height: 54vh;
+  }
+}
+@media (max-width: 939px) {
+  #shade .parade-ledger {
+    max-height: 29vh;
+  }
+}
+
+#shade .camp-office:not(.review-trim, .tour) {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+#shade .camp-office .camp-ledger > .camp-services {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 2px;
+  gap: 2px;
+  background: #203749;
+  outline: none;
+}
+#shade .camp-office .camp-ledger > .camp-services .book-group {
+  display: contents;
+}
+#shade .camp-office .camp-ledger > .camp-services .book-group small {
+  display: none;
+}
+#shade .camp-office .camp-ledger > .camp-services button {
+  min-width: 0;
+  min-height: 27px;
+  white-space: nowrap;
+  gap: 4px;
+  font-size: 16px;
+  padding: 3px 1px;
+  background: #a6bfd0;
+}
+#shade .camp-office .camp-ledger > .camp-services button:is(.ready, :hover) {
+  background: #f9d68d;
+}
+@media (min-width: 821px) {
+  #shade .camp-office .camp-ledger > .camp-services {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  #shade .camp-office .camp-ledger > .camp-services button:last-child[data-action='deploy-all'] {
+    grid-column: span 2;
+  }
+}
+@media (min-width: 821px) and (max-width: 1480px) {
+  #shade .camp-office .camp-ledger > .camp-services button .icon {
+    display: none;
+  }
+}
+#shade .parade-list {
+  scrollbar-width: thin;
+  scrollbar-color: #ffd574 #1c2c3b;
+  scroll-snap-type: y proximity;
+}
+#shade .parade-list .company-card {
+  scroll-snap-align: start;
+}
+@container (min-width:491px) and (max-width:610px) {
+  .combat-values {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

@@ -37,6 +37,27 @@ describe('Battlefield effects', () => {
     expect(mesh.visible).toBe(true);
     expect(mesh.count).toBe(1);
   });
+  it('separates the blast, settling debris and high smoke and stops them on pause', () => {
+    const { b, effects, frame } = session();
+    b.effects.push({ kind: 'burst', x: 2, z: -5, size: 2 });
+    frame();
+    const live = () => effects['particles'].map((p) => p.type);
+    for (const k of ['blast', 'debris', 'ember', 'smoke']) expect(live()).toContain(k);
+    b.step(0.85);
+    frame();
+    expect(live()).not.toContain('blast');
+    expect(live()).not.toContain('debris');
+    b.step(2.35);
+    frame();
+    const n = live().length;
+    expect(n).toBeGreaterThan(0);
+    expect(live().every((k) => k === 'smoke')).toBe(true);
+    for (let i = 0; i < 20; i++) frame();
+    expect(live().length).toBe(n);
+    b.step(2);
+    frame();
+    expect(live()).toHaveLength(0);
+  });
   it('follows game time during pause and fast forward', () => {
     const { b, effects, frame } = session();
     b.effects.push({ kind: 'shot', x: 1, z: 2, angle: Math.PI / 2 });

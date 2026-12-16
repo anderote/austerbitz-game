@@ -374,3 +374,39 @@ describe('Hold the wall under fire', () => {
     expect(c.companies[s.id].name).toBeTruthy();
   });
 });
+
+it('buys three independent firing steps and leaves further masonry separate from company training', () => {
+  const { b, c, w } = stage('redoubt');
+  expect(b.occupy(1, w)).toBe('');
+  for (let n = 1; n <= 3; n++) {
+    const cash = c.stores,
+      hp = w.max;
+    expect(b.improvePost(w, 'steps')).toBe(true);
+    expect(cash - c.stores).toBe(6);
+    expect(w.max).toBe(hp);
+    const raised = b.squads[1].men.filter((m) => m.lift);
+    expect(raised).toHaveLength(n * 18);
+    expect(new Set(raised.map((m) => m.lift)).size).toBe(n);
+  }
+  expect(b.improvePost(w, 'steps')).toBe(false);
+  for (let n = 1; n <= 9; n++) expect(b.improvePost(w, 'walls')).toBe(true);
+  expect(b.improvePost(w, 'walls')).toBe(false);
+  const max = w.max;
+  expect(b.improvePost(w, 'blue')).toBe(true);
+  expect(w.max).toBe(max);
+  expect(validate(structuredClone(c))).toBe(true);
+});
+
+it('marches an expanded company into a redoubt with extra ranks behind the work', () => {
+  const { c, w } = stage('redoubt');
+  c.baggage!.rank.billets = 50;
+  c.stores = 1000;
+  expect(recruit(c, 1, 144)).toBe(144);
+  const b = new Battle(c);
+  expect(b.begin()).toBe(true);
+  expect(b.occupy(1, w)).toBe('');
+  const goals = b.squads[1].men.map((p) => p.goal);
+  expect(goals).toHaveLength(264);
+  expect(new Set(goals.map((p) => p.x + ',' + p.z)).size).toBe(264);
+  expect(goals.filter((p) => p.deck)).toHaveLength(8);
+});

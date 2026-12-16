@@ -345,10 +345,43 @@ export function describeBonus(kind: Position, a: Partial<Buffs>) {
   ];
   return labels.filter(Boolean).join(' · ');
 }
-export function raisePosition(c: Campaign, w: Post, choice?: Doctrine) {
-  const n = tier(w),
-    cost = upgradeCost(w, c);
-  if (!c.works.includes(w) || c.status !== 'camp' || !cost || w.life <= 0 || cost > c.stores) return false;
+export type Improvement = Doctrine | 'steps' | 'walls';
+export const maxWalls = 10;
+export const wallLevel = (w: Post) => Math.min(tier(w), firstBranch) + (w.masonry ?? 0);
+export const stepCost = 6;
+export const canStep = (w: Post) => !w.compact && w.kind !== 'remount';
+export function wallCost(w: Post, c: Campaign) {
+  return wallLevel(w) >= maxWalls
+    ? 0
+    : tier(w) < firstBranch
+      ? upgradeCost(w, c)
+      : Math.round((9 + wallLevel(w) * 2) * (1 - 0.1 * (c.tech.plans ?? 0)));
+}
+export function raisePosition(c: Campaign, w: Post, choice?: Improvement) {
+  const n = tier(w);
+  if (!c.works.includes(w) || c.status !== 'camp' || w.life <= 0) return false;
+  if (choice === 'steps') {
+    if (!canStep(w) || (w.steps ?? 0) >= 3 || c.stores < stepCost) return false;
+    c.stores -= stepCost;
+    w.cost += stepCost;
+    w.steps = (w.steps ?? 0) + 1;
+    return true;
+  }
+  if (choice === 'walls') {
+    const price = wallCost(w, c);
+    if (!price || price > c.stores) return false;
+    if (n >= firstBranch) {
+      w.masonry = (w.masonry ?? 0) + 1;
+      c.stores -= price;
+      w.cost += price;
+      w.max += wallGain(w.kind);
+      w.life += wallGain(w.kind);
+      return true;
+    }
+    choice = undefined;
+  }
+  const cost = upgradeCost(w, c);
+  if (!cost || cost > c.stores) return false;
   if (n === firstBranch) {
     if (!isDoctrine(choice)) return false;
     w.path = choice;
@@ -360,7 +393,7 @@ export function raisePosition(c: Campaign, w: Post, choice?: Doctrine) {
   w.tier = n + 1;
   w.cost += cost;
   // Upgrades leave existing damage intact.
-  const hp = wallGain(w.kind);
+  const hp = n < firstBranch ? wallGain(w.kind) : 0;
   w.max += hp;
   w.life += hp;
   return true;

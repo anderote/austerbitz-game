@@ -118,7 +118,8 @@ export function troopModel(arm: Arm, role: Job, aide = false): Figure {
   if (battery(arm) && !aide) return arm === 'gatling' ? 'rotary' : 'piece';
   if (role === 'bearer') return 'colour';
   if (role === 'drummer') return 'drum';
-  if (role === 'fifer' || role === 'officer' || role === 'medic' || role === 'sapper') return role;
+  if (role === 'fifer' || role === 'officer' || role === 'medic' || role === 'sapper' || role === 'torch')
+    return role;
   if (arm === 'light') return 'light';
   if (arm === 'guard' || arm === 'grenadier') return 'guard';
   return role === 'sergeant' ? 'sergeant' : 'fusilier';
@@ -317,7 +318,9 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     const size = scalePiece(co.arm);
     // Show the basic field issue while fixed. Keep purchased kit and braid intact.
     const fixed =
-      s.steel && !co.gear.bayonets ? { ...team.uniform, kit: team.uniform.kit | 8 } : team.uniform;
+      (s.steel || s.melee) && !co.gear.bayonets
+        ? { ...team.uniform, kit: team.uniform.kit | 8 }
+        : team.uniform;
     const nco = fixed === team.uniform ? team.nco : { ...team.nco, kit: team.nco.kit | 8 };
     for (const p of s.men) {
       if (p.hp <= 0) continue;
@@ -358,7 +361,14 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
           p,
           c,
           f,
-          actionFrame(p, now, f, sub, !s.routing, s.fallenColours?.runner === p ? undefined : s.steel?.mode),
+          actionFrame(
+            p,
+            now,
+            f,
+            sub,
+            !s.routing,
+            s.fallenColours?.runner === p ? undefined : (s.steel?.mode ?? (s.melee ? 'clash' : undefined)),
+          ),
           x,
           y,
           z,
@@ -384,24 +394,25 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
         w.truce ? truce : allied,
       );
     }
-  if (b.guard?.life) {
-    const { x, z, rank, shot, fire } = b.guard;
-    for (let j = 0; j < rank; j++) {
-      const firing = j === (shot - 1) % rank && b.time - fire + 2.1 / rank < 0.31;
-      c.put(
-        'guard',
-        x + (j - (rank - 1) / 2) * 0.78,
-        h(x, z) + 2.89,
-        z - 0.92,
-        0,
-        firing ? 18 : 12,
-        1,
-        0,
-        1,
-        companies[0]?.uniform,
-      );
+  for (const tower of b.towers)
+    if (tower.life) {
+      const { x, z, sentries: rank = 1, shot } = tower;
+      for (let j = 0; j < rank; j++) {
+        const firing = j === (shot - 1) % rank && b.time - (tower.lastShot ?? -1) < 0.31;
+        c.put(
+          'guard',
+          x + (j - (rank - 1) / 2) * 0.78,
+          h(x, z) + 2.89,
+          z - 0.92,
+          tower.facing ?? 0,
+          firing ? 18 : 12,
+          1,
+          0,
+          1,
+          companies[0]?.uniform,
+        );
+      }
     }
-  }
   for (const m of b.mobs) {
     const { x, z, id, kind, face, troop: t, echo: e } = m;
     const y = h(x, z) + (m.lift ?? 0);
@@ -578,6 +589,16 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       0.95,
       from.echo ? echoTrim(from.echo) : undefined,
     );
+  }
+  for (const site of b.pyres.sites) {
+    const t = site.crew;
+    if (!t || b.victorySeconds) continue;
+    const frame = t.path.length ? period + stepFrame(t.step) : 0;
+    for (const side of [-1, 1]) {
+      const x = t.x + side * 0.42 * Math.cos(t.face),
+        z = t.z - side * 0.42 * Math.sin(t.face);
+      c.put(side < 0 ? 'medic' : 'torch', x, b.surface.level(x, z), z, t.face, frame, 1, 0, 1, dressing);
+    }
   }
   for (const a of litters) {
     const { x, z, dx, dz, face, front, back } = a;

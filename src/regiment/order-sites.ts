@@ -1,3 +1,4 @@
+import { medicalTent } from './camp';
 import { marches } from './march-routes';
 import type { DispatchOrders, Station } from './orders-book';
 import type { Navigation } from './navigation';
@@ -108,6 +109,20 @@ export function orderSites(field: number, number: number, nav: Navigation, scrip
   const reach = Math.round(right * 0.53);
   const depth = Math.round(front * 0.34);
   switch (script.engagement) {
+    case 'camp': {
+      const rear = arena(field).rear;
+      const width = number === 84 ? 45 : 29;
+      sites.west = make(-width, rear - 18);
+      sites.east = make(width, rear - 18);
+      sites.rear = make(0, rear - 7);
+      const wardX = medicalTent(field).x;
+      sites.seat = make(wardX, rear - 14);
+      sites.gate = make(-wardX, rear - 12);
+      sites.line = make(0, rear - 33);
+      sites.upper = make(right * 0.39, -49);
+      sites.orchard = make(-right * 0.38, -40);
+      break;
+    }
     case 'breakout':
       sites.orchard = make(-reach * 0.72, depth + 7);
       sites.gate = make(reach * 0.72, depth - 7);
