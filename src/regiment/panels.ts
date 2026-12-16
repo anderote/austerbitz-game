@@ -1,5 +1,5 @@
 import { wardPower } from './baggage';
-import { fieldRole } from './colour-party';
+import { fieldRole, colourRange } from './colour-party';
 import { researchBook } from './tradition-book';
 import { regimentalColours, companyColours } from './colour-book';
 import { trophiesWall } from './service-book';
@@ -278,7 +278,7 @@ function command(g: Session) {
     <h4>Company staff</h4>
     ${staff.map((p) => row(positions[p.man.role as Post].icon, jobs[p.man.role] + ' · ' + safe(p.man.name), jobsInfo[p.man.role] + (p.man.role === 'officer' && p.man.trait === 'inspiring' ? ' Inspiring • +0.45 morale per second.' : ''))).join('')}
     ${!s.officer ? '<p class="blood">Captain absent · volleys take 12% longer.</p>' : ''}
-    ${s.fallenColours ? '<p class="blood">Colours down · ' + (s.routing ? 'Rally before recovery' : s.fallenColours.runner ? safe(s.fallenColours.runner.man.name) + ' is retrieving the flag' : 'Move this company within 16m of the flag') + '</p>' : !bearer ? '<p class="blood">Colours absent. Check the muster book or hospital.</p>' : ''}</div>
+    ${s.fallenColours ? '<p class="blood">Colours down · ' + (s.routing ? 'Rally before recovery' : s.fallenColours.runner ? safe(s.fallenColours.runner.man.name) + ' is retrieving the flag' : `Move this company within ${colourRange(g.b, s).toFixed(1)}m of the flag`) + '</p>' : !bearer ? '<p class="blood">Colours absent. Check the muster book or hospital.</p>' : ''}</div>
 `
   );
 }
@@ -546,7 +546,9 @@ function aftermathActions(g: Session) {
             ordered(c)
               ? 'March orders'
               : ending
-                ? 'Continue in endless mode'
+                ? c.route?.grand
+                  ? 'Endless march with veterans'
+                  : 'Continue in endless mode'
                 : c.route
                   ? !c.route.custom && c.night < campaignLength(c)
                     ? 'March to ' + safe(stageAt(c.night + 1, c).name)
@@ -679,7 +681,7 @@ const manual = (g: Session) => `
   ${g.c.route ? row('tent', 'Headquarters', 'Camp and Review army share the same eight books. Select Parade east of the stables to inspect a company. Use the arrows or company numbers to change it. Drag to turn and scroll to zoom. Camp returns to your buildings. Review remembers your place until the next battle.') : ''}
   ${g.c.route ? row('book', 'Review army', 'Use Muster to reinforce the whole regiment and Staff to fill vacancies. A soldier’s Back button returns you to the same row. Choose Skills, Gear, Banners or Hire under the parade. On detachment orders, choose your companies before deployment. The rest stay in camp to train.') : ''}
   ${row('crown', 'The Hundred Days', 'At the end of the Early Republic up to 96 veterans enter Guard service. They return at Charleroi. At Waterloo, choose one sector for the Guard. When half the veterans you sent reach it, they rally nearby troops. Victory restores the Empire and opens Paris. If defeated, retry or accept your losses and withdraw to the Loire.')}
-  ${row('growth', 'Company sheet', 'Click the selected company’s name or press L with Shift. Click the gold + on a card to spend points. Selecting a company leaves its orders visible. Each company earns stat points on its own kills. Earn a tree point every three levels in Grand Campaign and every two elsewhere. Grand Campaign lets each company reach level 301 and train each skill four times. Equip a heroic ability for free from level two and press Shift + G during battle.')}
+  ${row('growth', 'Company sheet', 'Click the selected company’s name or press L with Shift. Click the gold + on a card to spend points. Selecting a company leaves its orders visible. Each company earns stat points on its own kills. Earn a tree point every three levels in Grand Campaign and every two elsewhere. Grand Campaign infantry reach level 900. Cavalry and artillery reach 850. Each stat takes 150 points and each skill has 15 ranks. Shift-click to spend up to 10 points at once. Continue in endless mode to keep earning levels with your veterans. Equip a heroic ability for free from level two and press Shift + G during battle.')}
   ${g.c.route ? row('flag', 'Captured colours', 'Keep troops in the ring for 4 seconds. Moving ranks can share the time, even across companies. Keep it safe until victory for experience and renown. In Colours, keep trophies to train reserves or trade three of a kind or one of each arm. Regular, veteran and elite flags bring 5, 8 and 12 supplies plus 1, 2 and 3 crowns respectively. Max sets previews the largest sale that fits in your wagons. Sold flags stay in the register.') : ''}
   ${row('wheel', 'Artillery service', 'New Grand Campaign batteries earn ten promotions on the infantry schedule. After that, each promotion requires three times as many kills for 6, 12 and 24-pounders. Combined speed and damage bonuses have diminishing returns for these batteries.')}
   ${row('fort', 'Defences · Y', 'Choose a company, build its position and press Garrison or right-click the courtyard. The bonus starts when most of the company arrives. Click the position for upgrades or move the company out. Walls III opens the first path. Choose another specialty at rank IX. Firing steps cost 6 crowns each for three raised rows. The position keeps its upgrades through rank XII.')}
@@ -709,22 +711,62 @@ const manual = (g: Session) => `
   ${row('moon', 'Night · Hold the convoy', 'Your companies fight automatically. Watch the red arrow on the map. Move reserves to the next approach. From night two a red circle warns where more dead will rise. A breach costs convoy integrity. Losing the convoy or all three main camp buildings stops rallies. You can still win by keeping troops in the fight, then rebuild at camp.')}
   ${row('drum', 'Command', 'Time runs through menus and orders. Hold Space to read contour lines, routes and firing arcs. Gold arcs show your selection, blue arcs show other companies. The arc shows the company’s front and typical reach. Individual soldiers can turn and visibility still matters. Riders show their pursuit radius. Press 1 to pause and resume. Shift + G triggers Surge for selected companies. G restores morale and recalls companies while camp stands. A square reduces damage in a crowd. A longer line covers a wider approach.')}
   ${row('medic', 'Look after your men', 'Soldiers gain experience through service. Fallen soldiers are gone for good. Wounded men miss one or two nights unless treated. A captain steadies the ranks. A wounded captain returns to command unless you appoint a successor. Gold chevrons on each card show its average grade.')}
-  ${row('flag', 'Staff and colours', 'Open Skills → Command to hire a specialist for one company or an entire arm. Choose Banners to buy or raise colours. Use N in camp to promote existing veterans. Press P to check the sources of your bonuses, or U to see them on the field. Musicians and standard-bearers can benefit multiple companies. Keep them within 16m of the company centre. Officers and sergeants lead their own ranks. Specialists on the hospital roll cannot serve until they recover.')}
+  ${row('flag', 'Staff and colours', 'Open Skills → Command to hire a specialist for one company or an entire arm. On Parade, open Colours → Banners to buy or raise colours. Use N in camp to promote existing veterans. Press P to check the sources of your bonuses, or U to see them on the field. Musicians and standard-bearers can benefit multiple companies. Keep them within 16m of the company centre. Officers and sergeants lead their own ranks. Specialists on the hospital roll cannot serve until they recover.')}
   ${row('star', 'Veterancy and kit', 'Each kill earns 2 XP. Survive a successful defence for 4 more, plus 1 for each funded rank of the Veteran school. Spend crowns on equipment in Kit. Standards unlock after one, two and three nights held. New recruits inherit company equipment and start with zero XP.')}
   ${g.c.route ? row('grave', 'Black fever and the dead', 'Send a company to a violet circle and hold five seconds to seal it. A late arrival can still stop the remaining dead. Cut down black standards to scatter their files. The wounded may carry black fever. Get them to a hospital bed before a shade appears. Isolation tents buy time and clear cases at dawn.') : ''}
   ${row('hammer', 'Field works', 'Press Y for Defences. Right-click successive posts to draw barricades, ramparts or abatis. Left-click to finish. For individual buildings, click to place, Q / E to rotate and right-click to finish. Use dry ground or a bridge. Repair damaged sections between nights. Salvage refunds new work and half the remaining value of older work. Moving villages returns half the value left.')}
   ${row('gate', 'Gatehouses', 'Press B to build a gatehouse. Link barriers to either end under Defences. Gates lift for marching troops and drop when clear. Click in battle to hold one open, then click again for automatic operation. Closed gates and towers block shots. The dead can pass under a raised gate.')}
   ${row('fort', 'Redoubts', 'Right-click the courtyard with one company selected to send it inside. The walls stop enemies, but the rear gate stays open. Cover reduces harm by 28% and boosts morale. Repair an inherited redoubt or open Defences to build one. Click to upgrade its firing steps, flanks and elevated galleries. Abandoning inherited ruins yields no crowns.')}
   ${row('tent', 'Army camp', 'Between battles, spend supplies on wagons, barracks, medical staff, the workshop and rear defences. Pick rations for the army. Victories bring fresh stores. Complete the optional mission for 8 extra supplies. Facilities can be destroyed. Repair them in camp.')}
-  ${row('fire', 'Restless dead', 'Green lights mark a pile of 18 bodies. Dense piles spread and raise groups faster. The dead can rise again after 6 seconds. Explosive hits destroy bodies and break a mound on a direct hit. Violet rot can turn a soldier within 5 m after 12 seconds, or a wounded one in 6. Move out or get them onto a stretcher. Select infantry with a torch bearer and right-click the glow. The bearer moves within 12 m and throws. Fire spreads from body to body, leaving ash. Stretchers only rescue wounded.')}
+  ${row('fire', 'Restless dead', 'Green lights mark a pile of 18 bodies. Dense piles spread and raise groups faster. The dead can rise again after 6 seconds. Only the very centre of an explosion destroys bodies or breaks a mound. Splash still hurts nearby troops. Violet rot can turn a soldier within 5 m after 12 seconds, or a wounded one in 6. Move out or get them onto a stretcher. Select infantry with a torch bearer, press T and click the ground, even before a glow appears. You can also right-click a glow. The bearer moves within 12 m and throws. Fire spreads from body to body, leaving ash. Stretchers only rescue wounded.')}
   ${row('medic', 'Evacuation', 'In campaign battles, stretcher teams take the wounded back to a bed. After treatment, soldiers march back to their own company. Click the bed count to see the tent. Shift + J or a right-click on the tent sends selected companies to recover and return to post.')}
   ${g.c.route ? row('returned', 'Stretcher post', 'Research Field nursing and choose a company in Camp → Hospital. Select one company and click Rescue to put the post at its current position. Click again to clear. Hold Space to see the area. Two trips in three favour this area. Every third trip goes to the oldest request on the field.') : ''}
   ${row('medic', 'Aid posts', 'Research Field nursing in camp to build aid posts. Each adds at least four beds. Treatment takes eight seconds longer than in the rear tents. Injured soldiers within 8m heal after three seconds clear of close combat. Surgeons and hospital upgrades help. Wounded men taken off the field still need time or treatment at camp.')}
   ${row('eye', 'Camera', 'WASD or Shift + middle-drag pans. Hold middle and drag to orbit. Click middle for isometric. Q / E rotate, wheel zooms, Home resets. Click the map to travel. On a trackpad, pinch or scroll and use the keyboard. Touch supports drag, pinch and two-finger rotation.')}
-  ${row('book', 'Quick reference', 'K quartermaster · J hospital at camp, Hold Fire in battle · P command bonuses · R muster at camp · R walk/run in battle · Double right-click to run one leg · V expedition · T traditions · B field works · L line · X square · C centre on selection · H hide interface · M audio · Esc menu. Click + on a company card for quick training. Shift + M opens the music player.')}
+  ${row('book', 'Quick reference', 'K quartermaster · J hospital at camp, Hold Fire in battle · P command bonuses · R muster at camp · R walk/run in battle · Double right-click to run one leg · V expedition · T torch in battle · T traditions before battle · B field works · L line · X square · C centre on selection · H hide interface · M audio · Esc menu. Click + on a company card for quick training. Shift + M opens the music player.')}
   ${row('fort', 'Quick siege', 'At camp, choose Quick siege in the menu to defend Pont des Cendres with a veteran regiment. Your campaign stays separate. Return through the menu or the battle report.')}
   ${row('save', 'Campaign saves', 'Orders and camp changes save on this device. During the night, reloading takes you back to the deployment at dusk. A defeat lets you retry that night.')}
 `;
+function colourTabs(g: Session) {
+  const c = g.c;
+  const flags = trophies(c).filter((f) => !f.exchanged);
+  const current = g.panel === 'banners' ? 'banners' : g.coloursPage;
+  return c.route
+    ? '<nav class="record-nav colour-tabs">' +
+        button(
+          'colours-page:trophies',
+          'award',
+          'Captured · ' + flags.length,
+          'Trade a set or train reserves',
+          current === 'trophies' ? 'primary' : '',
+        ) +
+        button(
+          'colours-page:standard',
+          'flag',
+          'Regimental',
+          'Colours and motto',
+          current === 'standard' ? 'primary' : '',
+        ) +
+        (g.campReview
+          ? button(
+              'banners',
+              'flag',
+              'Banners',
+              'Choose company banners',
+              current === 'banners' ? 'primary' : '',
+            )
+          : '') +
+        button(
+          'colours-page:companies',
+          'shako',
+          g.campReview ? 'Pennants' : 'Companies',
+          'Choose supplementary colours',
+          current === 'companies' ? 'primary' : '',
+        ) +
+        '</nav>'
+    : '';
+}
+
 function page(g: Session): [string, string, string, Panel?] {
   const { b, c, id, prefs } = g;
   const co = c.companies[id];
@@ -744,9 +786,12 @@ function page(g: Session): [string, string, string, Panel?] {
     case 'growth':
     case 'perks':
     case 'hire':
-    case 'banners':
     case 'equipment':
       return ledger(g, fieldColour);
+    case 'banners': {
+      const sheet = ledger(g, fieldColour);
+      return g.campReview ? ['Colours', sheet[1], colourTabs(g) + sheet[2]] : sheet;
+    }
     case 'hospital':
       return ['Field hospital', c.stores + ' crowns available', infirmary(g)];
     case 'service':
@@ -835,33 +880,8 @@ function page(g: Session): [string, string, string, Panel?] {
     case 'traditions':
       return ['Traditions', c.glory + ' renown available', researchBook(g)];
     case 'identity': {
-      const flags = trophies(c).filter((f) => !f.exchanged);
       const current = !c.route ? 'standard' : g.coloursPage;
-      const tabs = c.route
-        ? '<nav class="record-nav colour-tabs">' +
-          button(
-            'colours-page:trophies',
-            'award',
-            'Captured · ' + flags.length,
-            'Trade a set or train reserves',
-            current === 'trophies' ? 'primary' : '',
-          ) +
-          button(
-            'colours-page:standard',
-            'flag',
-            'Regimental',
-            'Colours and motto',
-            current === 'standard' ? 'primary' : '',
-          ) +
-          button(
-            'colours-page:companies',
-            'shako',
-            'Companies',
-            'Choose supplementary colours',
-            current === 'companies' ? 'primary' : '',
-          ) +
-          '</nav>'
-        : '';
+      const tabs = colourTabs(g);
       const draft = g.coloursDraft ?? c;
       const detail = `<form id="identity">
       <label>Name of the regiment<input id="rname" maxlength="32" value="${safe(draft.name)}" required></label>

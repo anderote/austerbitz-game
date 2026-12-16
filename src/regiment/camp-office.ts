@@ -15,7 +15,7 @@ import { scoutNotes } from './staff-duty';
 import { campaignLength } from './road';
 import { branches, findStudy, researchPoints, studied, setting, settings, type Setting } from './studies';
 import { engagements } from './engagements';
-import { progress } from './growth';
+import { progress, companyTitle } from './growth';
 import { reviewBooks } from './review-books';
 import { marchingCamp } from './march-book';
 import { winterAt, closing, lastLeg, onMarch, treatmentLeft } from './column';
@@ -607,6 +607,7 @@ export function showCamp(g: Session, keep: boolean) {
     n = issuePlan(c, b.party?.cost),
     damaged = damages(c).length + Number(c.refugees < 100),
     holder = el('shade');
+  const reading = keep ? holder.querySelector('.post-copy')?.scrollTop : 0;
   const scroll = keep ? el('camp-orders')?.scrollTop : 0,
     top = keep ? el('camp-body')?.scrollTop : 0;
   const focus = (document.activeElement as HTMLElement)?.dataset.action;
@@ -735,8 +736,8 @@ export function showCamp(g: Session, keep: boolean) {
  <div class="camp-food"><div><strong>March rations</strong><span>After issue &nbsp; ${chest} ${t.supplies - n.issued}</span></div><div class="camp-choices">${rationHtml}</div>
  <p class="${(t.detail && !n.detail) || n.ration !== n.selected ? 'camp-state' : ''}">${message}</p></div>
  </div>
- <div class="camp-ledger"><nav>${tabsHtml}</nav>${inspector()}<div id="camp-orders">${goods(g)}</div>
- <div class="camp-note">${damaged ? button('camp-tab:repairs', 'hammer', damaged + ' damaged · View repairs', '', 'damaged') : closing(c) ? 'No replacements · See March for winter kit and the return.' : g.campTab === 'research' ? 'Spend RP here · Spend renown in Traditions' : 'Facilities can fall in battle. Rebuild here between marches.'}</div>${reviewBooks(g, true)}</div></div>
+ <div class="camp-ledger">${headquartersBooks(g)}<nav>${tabsHtml}</nav>${inspector()}<div id="camp-orders">${goods(g)}</div>
+ <div class="camp-note">${damaged ? button('camp-tab:repairs', 'hammer', damaged + ' damaged · View repairs', '', 'damaged') : closing(c) ? 'No replacements · See March for winter kit and the return.' : g.campTab === 'research' ? 'Spend RP here · Spend renown in Traditions' : 'Facilities can fall in battle. Rebuild here between marches.'}</div></div></div>
  ${campFooter(g)}
  </section>`;
 
@@ -747,7 +748,7 @@ export function showCamp(g: Session, keep: boolean) {
   }
   el('camp-orders').scrollTop = scroll ?? 0;
   el('camp-body').scrollTop = top ?? 0;
-  if (g.arrival && canShowLeg(c)) return showLeg(g, holder);
+  if (g.arrival && canShowLeg(c)) return showLeg(g, holder, reading);
   const candidates = Array.from(holder.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
   const selected = keep && focus ? candidates.find((it) => it.dataset.action === focus) : undefined;
   (selected ?? holder.querySelector<HTMLButtonElement>('.camp-deploy'))?.focus({ preventScroll: true });
@@ -779,37 +780,30 @@ function campFooter(g: Session) {
     : button(
         'camp-deploy',
         'flag',
-        b.party
-          ? g.picking
-            ? 'Mission briefing · ' + g.lineCompanies?.length
-            : 'Mission briefing'
-          : 'Deploy at ' + safe(maps[b.map].name),
-        b.party ? b.party.order.name : 'Arrange your companies before battle',
+        'Start next mission',
+        b.party ? 'Mission briefing · ' + b.party.order.name : 'Deploy at ' + safe(maps[b.map].name),
         'camp-deploy',
       );
   return `<footer>${button('road', 'scout', 'Campaign map')}${g.panel === 'base' && canShowLeg(g.c) ? button('leg-open', 'flag', alternateDuty(g.c) ? 'Choose orders' : 'March route') : ''}<span data-tip="${supportNotes[b.support]}">${supportNames[b.support]} · ${b.plan.total.toLocaleString()} attackers · ${b.plan.waveCounts.length} waves</span>${deploy}</footer>`;
 }
-export function reviewGround(g: Session, book: string) {
-  const c = g.c,
-    i = g.reviewCompany,
-    co = c.companies[i],
-    men = available(c, i);
-  const armsAtCamp = cardOrder(c.companies);
-  const single = armsAtCamp.length < 2;
-  const skills = (j: number) => {
-    const q = progress(c.companies[j], g.b.squads[j].merit);
-    return q.stats + q.perks;
-  };
-  const points = g.panel === 'growth' ? g.memberIds.reduce((sum, j) => sum + skills(j), 0) : skills(i);
+function skillPoints(g: Session, j: number) {
+  if (!g.b.squads[j]) return 0;
+  const q = progress(g.c.companies[j], g.b.squads[j].merit);
+  return q.stats + q.perks;
+}
+function headquartersBooks(g: Session) {
+  const points =
+    g.panel === 'growth'
+      ? g.memberIds.reduce((sum, j) => sum + skillPoints(g, j), 0)
+      : skillPoints(g, g.reviewCompany);
   const links = [
     ['growth', 'award', 'Skills'],
     ['equipment', 'shield', 'Gear'],
-    ['banners', 'flag', 'Banners'],
     ['hire', 'people', 'Recruit'],
   ]
     .map(([key, mark, title]) =>
       button(
-        'review-ledger:' + key,
+        g.campReview ? 'review-ledger:' + key : key,
         mark,
         title + (key === 'growth' && points ? ' <strong>' + points + '</strong>' : ''),
         title,
@@ -817,6 +811,17 @@ export function reviewGround(g: Session, book: string) {
       ),
     )
     .join('');
+  return reviewBooks(g, true, links);
+}
+export function reviewGround(g: Session, book: string) {
+  const c = g.c,
+    i = g.reviewCompany,
+    co = c.companies[i],
+    men = available(c, i);
+  const level = progress(co, g.b.squads[i].merit).level;
+  const title = companyTitle(co, level);
+  const armsAtCamp = cardOrder(c.companies);
+  const single = armsAtCamp.length < 2;
   const batch =
     ['growth', 'perks', 'banners', 'hire'].includes(g.panel ?? '') && g.companyScope !== 'Company';
   const ids = batch ? g.memberIds : [i],
@@ -824,7 +829,7 @@ export function reviewGround(g: Session, book: string) {
   const picker = armsAtCamp
     .map((j) => {
       const unit = c.companies[j],
-        n = skills(j),
+        n = skillPoints(g, j),
         fit = available(c, j).length;
       const toggle = eligible.includes(j),
         on = ids.includes(j);
@@ -851,9 +856,9 @@ export function reviewGround(g: Session, book: string) {
  <div class="parade-controls">${button('parade-turn:left', 'back', '', 'Turn left')}${button('parade-turn:out', 'minus', '', 'Zoom out')}${button('parade-turn:reset', 'reset', '', 'Reset view')}${button('parade-turn:in', 'plus', '', 'Zoom in')}${button('parade-turn:right', 'right', '', 'Turn right')}</div>
  </div>
  <div class="parade-ledger"><div class="parade-name">${button('review-step:-1', 'back', '', 'Previous company · ←', '', single)}
- <div><strong>${ranks[i]} · ${safe(co.name)}</strong><small>${arms[co.arm].name} · ${men.length} fit${g.picking && g.b.party ? (g.lineCompanies!.includes(i) ? ' · Field' : ' · Reserve') : !g.b.onField(i) ? ' · Reserve' : ''}</small></div>
+ <div><strong>${ranks[i]} · ${safe(co.name)}${title ? ' · ★ ' + title : ''}</strong><small>Lv ${level} · ${arms[co.arm].name} · ${men.length} fit${g.picking && g.b.party ? (g.lineCompanies!.includes(i) ? ' · Field' : ' · Reserve') : !g.b.onField(i) ? ' · Reserve' : ''}</small></div>
  ${button('review-step:1', 'right', '', 'Next company · →', '', single)}</div>
  <nav class="parade-list" aria-label="Company cards" data-current="${i}">${picker}</nav>
  ${combatReadout(g, ids)}</div></aside>
- ${reviewBooks(g, true, links)}${campFooter(g)}</div>${book}</div>`;
+ ${headquartersBooks(g)}${campFooter(g)}</div>${book}</div>`;
 }

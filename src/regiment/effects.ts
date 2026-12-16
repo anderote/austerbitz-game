@@ -409,6 +409,40 @@ export class Effects {
         });
     }
   }
+  // Small windblown sparks, short streaks and carbon flakes share the
+  // existing particle buffers. No per-ember simulation or gameplay RNG.
+  private cinders(x: number, y: number, z: number, t: number, wind: number, fade: number, close: boolean) {
+    for (let i = 0; i < (close ? 23 : 7); i++) {
+      const seed = i * 7.781 + x * 1.7 + z * 0.9;
+      const life = frac(t * (0.48 + (i % 5) * 0.127) + seed);
+      const ash = i % 5 === 0;
+      const swirl = seed + 4.8 * life;
+      const reach = 0.38 + life * (0.22 + (i % 4) * 0.103);
+      const u = x + Math.sin(swirl) * reach + wind * life * life * 2.2;
+      const v = z + Math.cos(swirl) * reach;
+      const h = y + 0.19 + life * (1.3 + (i % 6) * 0.58) * (1.4 - 0.43 * life);
+      const size = (close ? 0.053 : 0.127) * (1.1 + 0.37 * Math.sin(seed + 18 * life));
+      const a = (1 - life * life) * fade;
+      if (ash) this.dust.put(u, h, v, size * 1.4, size * 2, 0x392922, 0.77 * a, 2);
+      else {
+        const tint = life < 0.28 ? 0xffed99 : life < 0.67 ? 0xffac28 : 0xff5211;
+        this.dust.put(u, h, v, size, size * 1.45, tint, a, 2);
+        this.glow.put(u, h, v, size * 4, size * 4, tint, 0.56 * a);
+        if (close && i % 3 === 1)
+          this.glow.streak(
+            u,
+            h,
+            v,
+            u - wind * life * 0.126,
+            h - 0.14,
+            v + 0.037,
+            size * 0.64,
+            tint,
+            0.92 * a,
+          );
+      }
+    }
+  }
   private fire(
     x: number,
     y: number,
@@ -732,6 +766,7 @@ export class Effects {
       this.glow.put(p.x, y, p.z, 1.16 * flicker, 1.28 * flicker, 0xff7111, 0.49);
       this.glow.put(p.x, y + 0.07, p.z, 0.25, 0.46 * flicker, 0xffd84c, 0.84, 3);
     }
+    let emberBudget = close ? 13 : 23;
     for (const site of b.pyres.sites) {
       const { x, z, phase } = site;
       if (site.toss) {
@@ -808,6 +843,13 @@ export class Effects {
         const f = Math.min(1, 0.3 + (now - h.since) * 2, (h.until - now) / 1.9);
         fade = Math.max(fade, f);
         const height = b.surface.level(h.x, h.z);
+        if (
+          emberBudget &&
+          Math.hypot(h.x - this.target.x, h.z - this.target.z) < 1.3 * this.light.uniforms.viewWidth.value + 6
+        ) {
+          this.cinders(h.x, height, h.z, clock, wind, f, close);
+          emberBudget--;
+        }
         if (flames++ < 12) this.fire(h.x, height + 0.63, h.z, 2.3, clock + h.x * 0.7 + h.z, night, wind, f);
         else this.glow.put(h.x, height + 0.32, h.z, 1.9, 1.35, 0xff660e, f * 0.62);
       }

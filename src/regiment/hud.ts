@@ -3,7 +3,7 @@ import { aidLocked } from './regiment';
 import { studied } from './studies';
 import { coverage } from './care';
 import { infantry, stance } from './close-order';
-import { fieldRole } from './colour-party';
+import { fieldRole, colourRange } from './colour-party';
 import { canResearch } from './traditions';
 import { kitButton, dutyPanel } from './duty-panel';
 import { orderRibbon } from './orders-ribbon';
@@ -38,7 +38,7 @@ import { river } from './world';
 import { buildingImage, unitImage } from './miniatures';
 import { billets, markPrice, enlisted, standingWorks, troopCap, workCap } from './regiment';
 import { campaignLength, inTrial, stageDay, trials } from './road';
-import { progress, heroics } from './growth';
+import { progress, heroics, companyTitle } from './growth';
 import { ammunition, shells } from './battery-orders';
 import { armKeys, mounted, battery, cardOrder, corps, impactRadius } from './units';
 import { fireModes } from './battle';
@@ -429,11 +429,12 @@ export function hud(g: Session) {
     ${button('fire', s.fireMode === 'hold' ? 'hold' : s.fireMode === 'volley' ? 'next' : 'aim', fire, (riders ? 'Pursue nearby enemies or hold position · I' : 'Fire orders · I') + '   /   Priority · ' + (selected.every((i) => b.squads[i].priority === s.priority) ? (guns.length === selected.length && s.priority === 'nearest' ? 'Formation centre' : priorities[s.priority]) : 'Mixed') + '   /   Shift + I to change', 'fire-order')}
     ${guns.length ? button('shell:' + next, 'aim', '<span>' + (mixed ? 'Mixed ammo' : ammunition[shell].name) + '</span>', (mixed ? 'Selected batteries' : ammunition[shell].hint) + ' · Click for ' + ammunition[next].name + ' · ' + ammunition[next].hint, 'ammo-order') : ''}
     ${fighting && g.group.some(infantry) ? button('melee', 'lance', '<span>Melee</span>', 'Toggle melee · F · Right-click an enemy to close. Repeat F to restore fire orders.', 'steel-order') + button('bayonet', 'lance', '<span>Charge</span>', 'Bayonet charge · Shift + F · Mark an enemy within 40 m or rush the nearest. Costs fatigue.', 'steel-order') + button('brace', 'shield', '<span>Brace</span>', 'Brace · Shift + X · Halt and give up fire to resist contact after 1.5 s. Repeat to release.', 'steel-order') : ''}
+    ${fighting && b.pyres.equipped(g.group) ? button('torch', 'fire', '<span>T</span>', 'Throw torch · T then click the ground · Esc cancels', g.aimingTorch ? 'active' : '') : ''}
     ${fighting ? button('halt', 'halt', '', riders ? 'Halt and hold • Backspace · I resumes pursuit' : 'Halt and clear the route • Backspace') + '<button data-action="focus" id="focus" data-tip="' + (riders ? 'Charge' : 'Surge') + ' • Shift + G' + (heroic ? ' · ' + heroics[heroic].name : '') + '">' + icon('horn') + '<span id="focus-text"></span></button>' : ''}
     ${fighting && b.hasCamp ? button('refit', 'medic', '', 'Return to the medical tent · Shift + J · Heal, take available replacements and return to the same post') : ''}
     ${b.hospital && studied(c, 'nursing') && selected.length === 1 ? button('aid-post', 'returned', 'Rescue', 'Place the stretcher post here · ' + coverage + ' m · Click again to clear · Hold Space for area', (fighting ? b.hospital.post?.company : c.baggage?.care?.company) === id ? 'active' : '', !standing(c, 'ward') || !b.hospital.eligible(b, id)) : ''}
     ${kitButton(g)}
-    ${button('command', 'flag', '', 'Active bonuses and standards • P')}
+    ${button('command', 'flag', '', 'Active bonuses and standards • P · Colour recovery ' + colourRange(b, s).toFixed(1) + ' m · Improves with level')}
     `;
   const speeds = [0.5, 1, 2]
     .map((speed, index) =>
@@ -785,6 +786,7 @@ export function tickHUD(g: Session) {
   }
   txt('readyCount', readyCount || '');
   const currentLevel = progress(c.companies[g.id], s.merit);
+  const title = companyTitle(c.companies[g.id], currentLevel.level);
   const marching = selected.reduce((n, q) => n + q.marching, 0);
   const forming = selected.reduce((n, q) => n + q.forming, 0);
   const motion =
@@ -839,7 +841,9 @@ export function tickHUD(g: Session) {
             : 'At tent · ' + b.reserves + ' reserve'
           : motion
             ? motion + ' · ' + morale + '%'
-            : (selected.length === 1 ? 'Lv ' + currentLevel.level + ' · ' : '') + note,
+            : (selected.length === 1
+                ? 'Lv ' + currentLevel.level + ' · ' + (title ? title + ' · ' : '')
+                : '') + note,
   );
   const pace = document.querySelector<HTMLButtonElement>('#orders .pace-order');
   if (pace) {
@@ -913,53 +917,55 @@ export function tickHUD(g: Session) {
   el('event').classList.toggle('on', !!msg);
   el('event').classList.toggle('paused', paused);
   const count = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
-  const guide = g.tool
-    ? barrier(g.tool)
-      ? 'Right-click ' + (g.placing ? 'next post' : 'first post') + ' · Left-click to finish'
-      : isPosition(g.tool)
-        ? positions[g.tool].arm + ' · Click to place · Q / E rotate · Right-click to finish'
-        : g.tool === 'remove'
-          ? 'Select a structure to reclaim crowns'
-          : g.tool === 'repair'
-            ? 'Choose a damaged structure to repair'
-            : g.tool === 'gate'
-              ? 'Opens for marching troops   ·   Q / E to rotate   ·   Join barriers at either end'
-              : 'Click to place   ·   Q / E to rotate   ·   Esc to finish'
-    : g.showSupport
-      ? s.men.length
-        ? 'Support · 16m   /   ' +
-          count(s.drums, 'drum') +
-          ' · ' +
-          count(s.fifes, 'fife') +
-          ' · ' +
-          count(s.flags.length, 'standard') +
-          '   /   U to hide'
-        : 'Choose a company fit for duty'
-      : g.tactical
-        ? (country(b.map)?.name ?? '') +
-          (river(b.map) ? ' · Cross at bridges' : ' · Flank around buildings') +
-          ' · Heights extend sight'
-        : fighting
-          ? b.counterWarning
-            ? 'Counterattack in ' + b.counterWarning + 's   ·   ' + fronts[b.plan.fronts[b.wave]]
-            : b.countdown
-              ? 'Next wave in ' + Math.ceil(b.countdown) + 's   ·   ' + fronts[b.plan.fronts[b.wave]]
-              : b.time < 6
-                ? '1 pause · 2 ½× · 3 1× · 4 2×  ·  F melee · G rally · Shift + G surge'
-                : b.objective === 'open' && b.wave <= 2 && b.time < 24
-                  ? 'Optional · ' + (instructions(b.objectiveSite) || b.objectiveSite.text)
-                  : ''
-          : g.hint
-            ? g.practice
-              ? g.replay
-                ? 'Replay · Only new honours return to camp'
-                : g.c.route
-                  ? maps[b.map].name + ' · ' + (b.orders?.objective ?? 'Defend the convoy')
-                  : 'Hold the crossing · Your campaign is safe'
-              : matchMedia('(pointer: coarse)').matches
-                ? 'Tap a company, then tap to move  ·  Pinch to zoom'
-                : 'Left-click to select   ·   Right-click to walk   ·   Double right-click to run   ·   Right-drag to form'
-            : '';
+  const guide = g.aimingTorch
+    ? 'Throw torch · Left-click the ground · Right-click or Esc to cancel'
+    : g.tool
+      ? barrier(g.tool)
+        ? 'Right-click ' + (g.placing ? 'next post' : 'first post') + ' · Left-click to finish'
+        : isPosition(g.tool)
+          ? positions[g.tool].arm + ' · Click to place · Q / E rotate · Right-click to finish'
+          : g.tool === 'remove'
+            ? 'Select a structure to reclaim crowns'
+            : g.tool === 'repair'
+              ? 'Choose a damaged structure to repair'
+              : g.tool === 'gate'
+                ? 'Opens for marching troops   ·   Q / E to rotate   ·   Join barriers at either end'
+                : 'Click to place   ·   Q / E to rotate   ·   Esc to finish'
+      : g.showSupport
+        ? s.men.length
+          ? 'Support · 16m   /   ' +
+            count(s.drums, 'drum') +
+            ' · ' +
+            count(s.fifes, 'fife') +
+            ' · ' +
+            count(s.flags.length, 'standard') +
+            '   /   U to hide'
+          : 'Choose a company fit for duty'
+        : g.tactical
+          ? (country(b.map)?.name ?? '') +
+            (river(b.map) ? ' · Cross at bridges' : ' · Flank around buildings') +
+            ' · Heights extend sight'
+          : fighting
+            ? b.counterWarning
+              ? 'Counterattack in ' + b.counterWarning + 's   ·   ' + fronts[b.plan.fronts[b.wave]]
+              : b.countdown
+                ? 'Next wave in ' + Math.ceil(b.countdown) + 's   ·   ' + fronts[b.plan.fronts[b.wave]]
+                : b.time < 6
+                  ? '1 pause · 2 ½× · 3 1× · 4 2×  ·  F melee · G rally · Shift + G surge'
+                  : b.objective === 'open' && b.wave <= 2 && b.time < 24
+                    ? 'Optional · ' + (instructions(b.objectiveSite) || b.objectiveSite.text)
+                    : ''
+            : g.hint
+              ? g.practice
+                ? g.replay
+                  ? 'Replay · Only new honours return to camp'
+                  : g.c.route
+                    ? maps[b.map].name + ' · ' + (b.orders?.objective ?? 'Defend the convoy')
+                    : 'Hold the crossing · Your campaign is safe'
+                : matchMedia('(pointer: coarse)').matches
+                  ? 'Tap a company, then tap to move  ·  Pinch to zoom'
+                  : 'Left-click to select   ·   Right-click to walk   ·   Double right-click to run   ·   Right-drag to form'
+              : '';
   const p = g.watch;
   if (p) {
     const mode = b.squads[p.man.company].fireMode;

@@ -92,7 +92,10 @@ const guide: Record<ReviewSection, string> = {
   deployment: 'Arrange the companies for the coming battle',
 };
 export function reviewBooks(g: Session, camp = false, links = '') {
-  const active = reviewSection(g.panel === 'person' ? g.prevPanel : g.panel);
+  const active =
+    g.campReview && g.panel === 'banners'
+      ? 'identity'
+      : reviewSection(g.panel === 'person' ? g.prevPanel : g.panel);
   if (!camp && (!g.routeAvailable || !active)) return '';
   const entries = books.map(([key, mark, title]) => {
     const act = key === 'deployment' ? 'deploy-all' : key;
@@ -109,34 +112,11 @@ export function reviewBooks(g: Session, camp = false, links = '') {
       active === key ? 'current' : ready,
     ).replace('type="button"', 'type="button"' + (active === key ? ' aria-current="page"' : ''));
   });
-  if (camp && g.campReview)
+  if (camp)
     return `<div class="parade-books">
   <nav class="army-tabs" aria-label="Regiment">${[2, 4, 5, 6, 7, 8].map((i) => entries[i]).join('')}</nav>
   <nav class="company-tabs" aria-label="Company">${entries[0]}${entries[1]}${entries[3]}${links}</nav></div>`;
-  return (
-    '<nav class="' +
-    (camp ? (g.campReview ? 'camp-services review-books' : 'camp-services') : 'review-books') +
-    '" aria-label="Review army">' +
-    (camp
-      ? [
-          ['Personnel', 0, 4],
-          ['Regiment', 4, 7],
-          ['Orders', 7, 9],
-        ]
-          .map(
-            ([title, a, b]) =>
-              '<div class="book-group" role="group" aria-label="' +
-              title +
-              '"><small>' +
-              title +
-              '</small>' +
-              entries.slice(+a, +b).join('') +
-              '</div>',
-          )
-          .join('')
-      : entries.join('')) +
-    '</nav>'
-  );
+  return `<nav class="review-books" aria-label="Review army">${entries.join('')}</nav>`;
 }
 
 // Bookmarks belong to this stop on the march. A book may reopen with different

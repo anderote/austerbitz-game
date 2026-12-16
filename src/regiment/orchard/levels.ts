@@ -36,7 +36,7 @@ export function reducedFigure(f: Figure, detail: Detail) {
             : 0xc1ac8c
         : blue;
   const trim = f === 'light' ? 0x62a13a : scarlet;
-  const breeches = dead ? 0x513f35 : 0xe9dfca;
+  const breeches = ragged ? 0x513f35 : dead ? 0x948164 : 0xe9dfca;
   s.tag = Joint.Coat;
   if (small) s.box(0, 1.174, 0, 0.412, 0.615, 0.295, coat);
   else
@@ -76,23 +76,28 @@ export function reducedFigure(f: Figure, detail: Detail) {
       ],
       7,
     );
-  if (f === 'brute') {
+  if (f === 'fallenOfficer') {
+    s.box(0, 0.258, 0, 0.56, 0.15, 0.25, ink);
+    s.box(0, 0.334, 0, 0.31, 0.116, 0.248, ink);
+    s.box(0, 0.273, -0.129, 0.46, 0.027, 0.021, 0xcba64c);
+  } else if (f === 'brute') {
     s.box(0, 0.203, 0.01, 0.291, 0.188, 0.303, 0x43473a);
     s.box(0, 0.107, 0.102, 0.28, 0.194, 0.133, 0x353932);
   } else if (ragged) {
     s.box(0, 0.198, 0.058, 0.234, 0.139, 0.211, f === 'widow' ? ivory : 0x402820);
   } else {
-    if (small) s.box(0, 0.279, -0.009, 0.292, f === 'guard' ? 0.463 : 0.283, 0.307, ink);
+    if (small)
+      s.box(0, 0.279, -0.009, 0.292, f === 'guard' || f === 'fallenGuard' ? 0.463 : 0.283, 0.307, ink);
     else
       s.profile(
         ink,
         [
           [0.15, 0.138, 0.15],
-          [f === 'guard' ? 0.522 : 0.406, 0.164, 0.175],
+          [f === 'guard' || f === 'fallenGuard' ? 0.522 : 0.406, 0.164, 0.175],
         ],
         8,
       );
-    s.box(-0.082, f === 'guard' ? 0.521 : 0.465, -0.129, 0.098, 0.171, 0.092, trim);
+    s.box(-0.082, f === 'guard' || f === 'fallenGuard' ? 0.521 : 0.465, -0.129, 0.098, 0.171, 0.092, trim);
     if (!small) {
       s.box(0, 0.167, -0.167, 0.278, 0.034, 0.094, ink);
       s.box(0, 0.252, -0.161, 0.09, 0.09, 0.024, 0xfcc349, 0.77);
@@ -112,7 +117,7 @@ export function reducedFigure(f: Figure, detail: Detail) {
     s.tag = Joint.LeftSleeve + i;
     s.box(0, 0.431, 0, 0.145, 1.195, 0.151, coat);
     s.tag = Joint.LeftCuff + i;
-    s.box(0, 0.472, 0, 0.114, 1.114, 0.122, dead ? face : coat);
+    s.box(0, 0.472, 0, 0.114, 1.114, 0.122, ragged ? face : coat);
     if (!small && !dead) {
       s.box(0, 0.773, 0, 0.121, 0.29, 0.132, trim);
       s.tag = Joint.LeftHand + i;
@@ -164,7 +169,7 @@ export function reducedFigure(f: Figure, detail: Detail) {
       ],
       6,
     );
-  } else if (f === 'medic') {
+  } else if (f === 'medic' || f === 'fallenMedic') {
     s.tag = Joint.Coat;
     s.box(0.16, 1.128, -0.2, 0.265, 0.24, 0.145, ivory);
     s.box(0.16, 1.128, -0.28, 0.165, 0.052, 0.022, scarlet);
@@ -174,20 +179,17 @@ export function reducedFigure(f: Figure, detail: Detail) {
     s.box(0, 0.478, 0, 0.056, 2.914, 0.052, 0x442a1c);
     s.tag = Joint.Cloth;
     s.box(0.373, 1.597, 0, 0.744, 0.61, 0.022, scarlet);
-  } else if (f === 'colour') {
+  } else if (f === 'colour' || f === 'fallenColour') {
     s.tag = Joint.Prop;
     s.box(0, 0.697, 0, 0.065, 3.367, 0.067, 0x442a1c);
     s.box(0, 2.531, 0, 0.208, 0.173, 0.145, 0xffc54a);
     s.tag = Joint.Cloth;
     for (let i = 0; i < 9; i++)
       s.box(i * 0.183 + 0.093, 1.756, 0, 0.185, 1.18, 0.037, i < 3 ? 0x1e4e9c : i < 6 ? ivory : 0xd42e24);
-  } else if (f === 'drum') {
+  } else if (f === 'drum' || f === 'fallenDrum') {
     s.tag = Joint.Prop;
     s.box(0, 0, 0, 0.41, 0.402, 0.41, 0xd38623);
-  } else if (f === 'fallen') {
-    s.tag = Joint.Prop;
-    s.box(0, 0.201, 0, 0.071, 1.14, 0.072, 0x51301b);
-  } else if (!ragged) longarm(s, detail);
+  } else if (!dead) longarm(s, detail);
   if (!small) additions(s, f, true);
   return s.geometry();
 }

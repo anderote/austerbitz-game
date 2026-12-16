@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { Battle, STEP } from './battle';
 import { newGrand, validate } from './regiment';
 import { dist2 } from './world';
+import { colourRange } from './colour-party';
+import { promotionSchedule } from './growth';
 
 function field(rain = false) {
   const c = newGrand(7712),
@@ -272,6 +274,40 @@ describe('Volunteer colour parties', () => {
     expect(party.volunteer).toBeUndefined();
     expect(dist2(runner, home)).toBeLessThan(0.1);
     expect(runner.goal).toMatchObject(home);
+  });
+  it('extends the run with level but requires contact with only the assigned flag', () => {
+    const { b, d, s, c } = field();
+    const man = s.men.find((p) => p.man.role === 'private')!;
+    const home = { x: man.x, z: man.z };
+    const flag = d.standard({ x: home.x, z: home.z - 19 }, 90)!;
+    b.friends.update([man]);
+    b.time = 1;
+    s.merit = 0;
+    d['salvage'](0.25);
+    expect(colourRange(b, s)).toBe(16);
+    expect(s.volunteer).toBeUndefined();
+    s.merit = promotionSchedule(c.companies[s.id])[10];
+    expect(colourRange(b, s)).toBe(20);
+    d['salvage'](0.25);
+    expect(s.volunteer?.drop).toBe(flag);
+    const other = d.standard({ x: flag.x + 0.2, z: flag.z }, 91)!;
+    man.x = flag.x;
+    man.z = flag.z + 2;
+    b.friends.update([man]);
+    b.time += 5;
+    d['salvage'](5);
+    expect([flag.held, other.held]).toEqual([0, 0]);
+    man.z = flag.z;
+    b.friends.update([man]);
+    b.time += 3.75;
+    d['salvage'](3.75);
+    expect([flag.held, other.held]).toEqual([3.75, 0]);
+    b.time += 0.25;
+    d['salvage'](0.25);
+    expect(d.drops).toEqual([other]);
+    expect(d.carryingPrize(man)).toBe(true);
+    s.merit = promotionSchedule(c.companies[s.id])[40];
+    expect(colourRange(b, s)).toBe(26);
   });
   it('sends a volunteer for loose stores once the field is secure', () => {
     const { b, d, s } = field();

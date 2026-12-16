@@ -403,6 +403,7 @@ export class Session {
   detail: import('./ranks').Detail = 'even';
   servicePage = 'officers' as 'officers' | 'cadre' | 'ranks' | 'honours';
   instructor = 0;
+  aimingTorch = false;
   tool: Tool = null;
   post?: Post;
   defences = false;

@@ -1,11 +1,12 @@
 import { corps } from './units';
 import type { Campaign, Company } from './regiment';
 
-// Every threshold earns a stat point. Every other threshold also earns a
-// choice on the tree. Both budgets come from the company's service record.
+// The Grand Campaign and its endless march share one service record.
+// Even a battery (six attributes) can spend every earned point at the cap.
+export const careerCaps = { infantry: 900, other: 850, stat: 150, skill: 15 } as const;
 export const statLimit = 20;
-export const limitFor = (co: Company) => (co.career ? 50 : statLimit);
-export const treeLimit = (co: Company) => (co.career ? 4 : 1);
+export const limitFor = (co: Company) => (co.career ? careerCaps.stat : statLimit);
+export const treeLimit = (co: Company) => (co.career ? careerCaps.skill : 1);
 export const stats = {
   power: { name: 'Damage', icon: 'fire', step: 5, label: 'damage' },
   rank: { name: 'Rank', icon: 'line', step: 10, label: 'firing depth' },
@@ -27,17 +28,19 @@ while (milestones.length <= attributes.length * statLimit) {
 // A Grand Campaign lasts 180 fields. Pace promotions by lifetime company kills,
 // including the service of fallen members. No free levels for replacements.
 export const longService = [0];
-for (let n = 0; n < attributes.length * 50; n++) {
-  const cost = 24 + Math.min(9, n) * 6 + Math.floor(Math.max(0, n - 9) * 0.85);
+for (let n = 0; n < careerCaps.infantry - 1; n++) {
+  // Preserve every old threshold. After level 351, keep the last promotion
+  // price so a second march earns levels at the same pace as the first finale.
+  const cost = 24 + Math.min(9, n) * 6 + Math.floor(Math.max(0, Math.min(n, 349) - 9) * 0.85);
   longService.push(longService[n] + cost);
 }
 // The three field batteries score several kills per hit. Their first
 // ten promotions use ordinary service, then each further step needs
 // three times as many kills. Older rosters keep their original schedule.
 const batteryService = longService
-  .slice(0, 301)
+  .slice(0, careerCaps.other)
   .map((kills) => kills + 2 * Math.max(0, kills - longService[10]));
-const mountedService = longService.slice(0, 301);
+const mountedService = longService.slice(0, careerCaps.other);
 const shortService = milestones.slice(0, 121);
 export const promotionSchedule = (co?: Company) =>
   co?.career === 'battery'
@@ -49,9 +52,22 @@ export const promotionSchedule = (co?: Company) =>
       : co?.career
         ? longService
         : milestones;
-export const advantage = (k: Attribute, n: number) =>
-  stats[k].step * (Math.min(5, n) + Math.min(15, Math.max(0, n - 5)) * 0.4 + Math.max(0, n - 20) * 0.15);
-export const firingDepth = (co: Company, level = points(co, 'rank')) => 100 + level * (co.career ? 10 : 25);
+export function companyTitle(co: Company, level: number) {
+  if (!co.career || level < 100) return '';
+  if (level >= promotionSchedule(co).length) return 'Immortals';
+  if (level >= 600) return 'Legends';
+  if (level >= 400) return 'Grognards';
+  return level >= 250 ? 'Elite' : 'Veterans';
+}
+export function advantage(k: Attribute, n: number) {
+  const base =
+    Math.min(5, n) + Math.min(15, Math.max(0, n - 5)) * 0.4 + Math.min(30, Math.max(0, n - 20)) * 0.15;
+  // Courage already absorbs 93% of morale loss at 50. Never reverse it.
+  const late = k === 'courage' ? 0.04 : stats[k].step * (k === 'march' ? 0.04 : 0.06);
+  return stats[k].step * base + Math.max(0, n - 50) * late;
+}
+export const firingDepth = (co: Company, level = points(co, 'rank')) =>
+  100 + Math.min(50, level) * (co.career ? 10 : 25) + Math.max(0, level - 50) * 4;
 export function firingLabel(co: Company, level: number) {
   const depth = firingDepth(co, level);
   const full = Math.floor(depth / 100);
@@ -63,8 +79,9 @@ export function firingLabel(co: Company, level: number) {
 }
 // Bonus is a percentage of the original reach. It never multiplies the
 // extra distance from equipment, high ground or a defensive position.
-export const accuracyRange = (level: number) => (Math.min(level, 20) * 5 + Math.max(0, level - 20) * 2) / 10;
-export const nextStep = (k: Attribute, n: number) => +(advantage(k, n + 1) - advantage(k, n)).toFixed(1);
+export const accuracyRange = (level: number) =>
+  (Math.min(level, 20) * 5 + Math.min(30, Math.max(0, level - 20)) * 2 + Math.max(0, level - 50)) / 10;
+export const nextStep = (k: Attribute, n: number) => +(advantage(k, n + 1) - advantage(k, n)).toFixed(2);
 
 // Keep the same learned keys in old campaigns. Effects are expressed as
 // whole percentages, metres, seconds and HP in both the tooltip and simulation.
@@ -246,7 +263,12 @@ export type Training = {
 };
 export const hasPerk = (co: Company, k: Perk) => co.training?.perks.includes(k) ?? false;
 export const perkRank = (co: Company, k: Perk) => (hasPerk(co, k) ? 1 + (co.training?.mastery?.[k] ?? 0) : 0);
-export const intensity = (co: Company, k: Perk) => 1 + 0.12 * (co.training?.mastery?.[k] ?? 0);
+// The first four ranks keep their original values. Smaller subsequent gains
+// leave positive cooldowns, damage taken and movement recovery at rank 15.
+export const masteryPct = (rank: number) =>
+  12 * Math.min(3, Math.max(0, rank - 1)) + 3 * Math.max(0, rank - 4);
+export const intensity = (co: Company, k: Perk) => 1 + masteryPct(perkRank(co, k)) / 100;
+export const lastStandGrace = (rank: number) => Math.max(0, rank - 4) * 0.5;
 export const points = (co: Company, k: Attribute) => co.training?.points[k] ?? 0;
 export const bonus = (co: Company, k: Attribute) => advantage(k, points(co, k)) * 0.01;
 export const rank = (kills: number, co?: Company) => {
@@ -278,6 +300,7 @@ export function progress(co: Company, kills: number) {
   const next = schedule[earned + 1];
   return {
     level: earned + 1,
+    cap: schedule.length,
     earned,
     kills,
     next,

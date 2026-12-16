@@ -1,6 +1,6 @@
 # The regimental post
 
-A fictional clerk keeps the march book. A courier brings news of the war and the politics behind it. In the second paragraph the clerk brings us back to the company on the road. The dates belong to the historical campaigns. The regiment, its conversations and its encounters with the dead belong to Austerbitz. These are original scenes, never quotations. A place on the map can stand for an approach, a garrison or a whole operation. A playable assault need not have happened there.
+A fictional clerk keeps the march book. A courier brings news of the war and the politics behind it. The clerk follows the news through the company, from the first rumour at breakfast to the last names on the evening roll. Each entry holds a headline followed by the paragraphs in reading order. The march window and the atlas print the same letter. The dates belong to the historical campaigns. The regiment, its conversations and its encounters with the dead belong to Austerbitz. These are original scenes, never quotations. A place on the map can stand for an approach, a garrison or a whole operation. A playable assault need not have happened there.
 
 ## The arc
 

@@ -254,7 +254,7 @@ function main() {
     if (!insideHQ && name === 'identity' && g.panel !== 'person' && g.panel !== 'identity')
       g.coloursPage = 'trophies';
     if (!insideHQ && name === 'staff' && g.panel !== 'person' && g.panel !== 'staff') g.staffMode = 'promote';
-    if (name) g.reviewing = false;
+    if (name) g.reviewing = g.aimingTorch = false;
     // Drafts live only while comparing companies at these headquarters.
     // The confirmed party and the rolling save change together on Deploy.
     if (!name || name === 'road' || name === 'report') {
@@ -305,6 +305,7 @@ function main() {
     g.post = undefined;
     dismissTraining(g);
     if (g.selected.length) g.lastSelected = g.selected[0];
+    g.aimingTorch = false;
     const chosen = add ? Array.from(new Set([...g.selected, ...ids])) : ids;
     if (add && ids.length === 1 && g.selected.includes(ids[0]))
       g.selected = g.selected.filter((i) => i !== ids[0]);
@@ -365,6 +366,7 @@ function main() {
     g.servicePage = 'officers';
     g.trade = [];
     g.trophyArchive = false;
+    g.aimingTorch = false;
     g.salvageFocus = 0;
     g.fromCamp = false;
     g.campTab = damages(g.c).length ? 'repairs' : 'train';
@@ -920,7 +922,7 @@ function main() {
         if (
           g.training === id &&
           g.companyScope !== 'Company' &&
-          b.trainCorps(g.companyScope, value, g.memberIds).length
+          b.trainCorps(g.companyScope, value, g.memberIds, shift).length
         )
           g.save();
         updateTraining(g, true);
@@ -928,7 +930,7 @@ function main() {
       case 'field-train': {
         const [index, k] = value.split('-');
         if (g.training !== +index || +index !== id) return;
-        if (b.trainCompany(id, k)) g.save();
+        if (b.trainCompany(id, k, shift)) g.save();
         updateTraining(g, true);
         return;
       }
@@ -970,7 +972,23 @@ function main() {
         )
           g.save();
         break;
+      case 'torch':
+        if (!g.fighting || g.panel) return;
+        if (!g.aimingTorch && !b.pyres.equipped(g.group))
+          return g.toast('Select infantry with a torch bearer');
+        g.aimingTorch = !g.aimingTorch;
+        g.tool = null;
+        g.placing = undefined;
+        g.camp = false;
+        g.preview = [];
+        render();
+        return;
       case 'escape':
+        if (g.aimingTorch) {
+          g.aimingTorch = false;
+          render();
+          return;
+        }
         if (g.panel === 'base' && g.tour) return action('tour:map');
         if (g.post) {
           g.post = undefined;
@@ -1782,7 +1800,7 @@ function main() {
         const company = value === 'all' ? first : n;
         if (!c.companies[company]) return;
         g.selected = [company];
-        g.bannerReview = true;
+        g.bannerReview = !g.campReview;
         open('banners');
         if (value === 'all' && g.silkScope !== 'Army') {
           g.selectScope(g.silkScope);
@@ -1801,9 +1819,11 @@ function main() {
         break;
       }
       case 'colours-page':
-        if (g.panel !== 'identity' || !['trophies', 'standard', 'companies'].includes(value)) return;
+        if (g.panel !== 'identity' && !(g.campReview && g.panel === 'banners')) return;
+        if (!['trophies', 'standard', 'companies'].includes(value)) return;
         bookmarks.remember();
         g.coloursPage = value as typeof g.coloursPage;
+        if (g.panel === 'banners') return open('identity');
         render();
         bookmarks.restore();
         return;
@@ -1923,7 +1943,7 @@ function main() {
         break;
       case 'mass': {
         if (g.panel !== 'growth' || g.companyScope === 'Company') return;
-        const ids = b.trainCorps(g.companyScope, value, g.memberIds);
+        const ids = b.trainCorps(g.companyScope, value, g.memberIds, shift);
         if (ids.length) g.save();
         break;
       }
@@ -1949,7 +1969,7 @@ function main() {
       }
       case 'quick': {
         const [index, k] = value.split('-');
-        if (+index === g.quick && b.trainCompany(+index, k)) g.save();
+        if (+index === g.quick && b.trainCompany(+index, k, shift)) g.save();
         return;
       }
       case 'sheet': {
@@ -1959,7 +1979,7 @@ function main() {
         return;
       }
       case 'improve':
-        if (b.trainCompany(id, value)) g.save();
+        if (b.trainCompany(id, value, shift)) g.save();
         break;
       case 'enlist': {
         if (value !== 'reinforce' && (g.fighting || g.panel !== 'hire' || (c.route && !g.campReview))) return;
@@ -2431,6 +2451,7 @@ function main() {
         break;
       case 'defences':
       case 'build': {
+        g.aimingTorch = false;
         detach(true);
         dismissTraining(g);
         g.post = undefined;
@@ -2444,6 +2465,7 @@ function main() {
       case 'work':
         if (value === 'aid' && aidLocked(c)) return;
         if (c.route && value === 'barracks') return;
+        g.aimingTorch = false;
         g.tool = value as Tool;
         g.placing = undefined;
         break;

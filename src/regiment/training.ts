@@ -12,6 +12,8 @@ import {
   benefit,
   perkRank,
   treeLimit,
+  masteryPct,
+  lastStandGrace,
   perks,
   progress,
   branches,
@@ -113,6 +115,7 @@ export function course(g: Session, field = false) {
       : ' · None eligible';
   };
   const verb = field ? (group ? 'field-mass:' : 'field-train:' + id + '-') : group ? 'mass:' : 'improve:';
+  const bulkHint = ' · Shift-click for up to 10';
   const attr = attributes
     .filter((k) => k !== 'rank' || (!rider && !battery(co.arm)))
     .map((k) => {
@@ -125,7 +128,7 @@ export function course(g: Session, field = false) {
       const disabled = group ? !recipients : maxed || !p.stats;
       const name = rider && k === 'accuracy' ? 'Charge' : rider && k === 'tempo' ? 'Attack rate' : d.name;
       const sign = k === 'courage' ? '−' : '+';
-      const amount = sign + advantage(k, level).toFixed(1).replace(/\.0$/, '') + '%';
+      const amount = sign + Number(advantage(k, level).toFixed(2)) + '%';
       const hint =
         k === 'rank'
           ? (group ? recipients + ' eligible · Lowest · ' : '') +
@@ -144,7 +147,7 @@ export function course(g: Session, field = false) {
               ? ' and +' + (accuracyRange(level + 1) - accuracyRange(level)).toFixed(1) + '% range'
               : '') +
             (group ? targets(k) : '');
-      return `<button data-action="${verb + k}" data-tip="${hint}" aria-label="${name} ${level} of ${statLimit} · ${hint}" class="course-stat" ${disabled ? 'disabled' : ''}>
+      return `<button data-action="${verb + k}" data-tip="${hint}${disabled ? '' : bulkHint}" aria-label="${name} ${level} of ${statLimit} · ${hint}" class="course-stat" ${disabled ? 'disabled' : ''}>
      ${skillMark(d.icon, 3)}<span>${name}</span><small>${range}</small><b>${maxed ? '✓' : group ? (recipients ? '+' + recipients : '–') : '+'}</b>
      <i style="--learned:${(level / statLimit) * 100}%"></i></button>`;
     })
@@ -175,13 +178,22 @@ export function course(g: Session, field = false) {
         const blocked = group ? possible === 0 : learned || !!missing.length || !p.perks;
         const label = rider && k === 'volley' ? 'Shock' : a.name;
         const hint = safe(
-          (co.career ? 'Rank ' + low + (low !== high ? '–' + high : '') + '/4 · Base effect · ' : '') +
+          (co.career
+            ? 'Rank ' + low + (low !== high ? '–' + high : '') + '/' + treeLimit(co) + ' · Base effect · '
+            : '') +
             ((rider && mountedEffects[k]) || a.text) +
             (co.career
-              ? (low > 0 ? ' · +' + (low - 1) * 12 + '% strength' : '') +
+              ? (low > 0 ? ' · +' + masteryPct(low) + '% strength' : '') +
+                (k === 'rally'
+                  ? ' · After rank 4, each rank prevents another rout for 0.5s longer (' +
+                    lastStandGrace(low) +
+                    's)'
+                  : '') +
                 (learned
                   ? ''
-                  : ' · Each further rank adds 12% of the base bonus. Raise linked skills to the same rank first.')
+                  : ' · Next rank +' +
+                    (low ? masteryPct(low + 1) - masteryPct(low) : 100) +
+                    '% of the base bonus. Raise linked skills to the same rank first.')
               : '') +
             ' · ' +
             (learned
@@ -193,16 +205,16 @@ export function course(g: Session, field = false) {
                   : '1 tree point'),
         );
         const state = learned ? 'learned' : !blocked ? 'earnable' : missing.length ? 'locked' : '';
-        return `<button data-action="${verb + k}" data-tip="${hint}" aria-label="${label} · ${hint}" class="skill-node ${state}" ${blocked ? 'disabled' : ''}>${skillMark(a.icon, index)}<span>${label}</span>${group && possible ? '<small class="node-grade recipients">+' + possible + '</small>' : co.career && high ? '<small class="node-grade">' + (high !== low ? '±' : 'ⅠⅡⅢⅣ'[low - 1]) + '</small>' : ''}</button>`;
+        return `<button data-action="${verb + k}" data-tip="${hint}${blocked || !co.career ? '' : bulkHint}" aria-label="${label} · ${hint}" class="skill-node ${state}" ${blocked ? 'disabled' : ''}>${skillMark(a.icon, index)}<span>${label}</span>${group && possible ? '<small class="node-grade recipients">+' + possible + '</small>' : co.career && high ? '<small class="node-grade">' + (high !== low ? '±' : low) + '</small>' : ''}</button>`;
       };
       const fork = (a: Perk, b: Perk) => '<div class="skill-pair">' + node(a) + node(b) + '</div>';
       return `<section><b>${rider && !index ? 'Charge' : name}</b>${node(nodes[0])}${fork(nodes[1], nodes[2])}${node(nodes[3])}${fork(nodes[4], nodes[5])}${node(nodes[6])}</section>`;
     })
     .join('');
-  return `${group ? '<div class="point-summary"><b>' + available('stats') + ' with stat points</b><b>' + available('perks') + ' with tree points</b><span>Each click spends 1 per eligible company.</span></div>' : ''}<div class="course">
+  return `${group ? '<div class="point-summary"><b>' + available('stats') + ' with stat points</b><b>' + available('perks') + ' with tree points</b><span>Click for 1 · Shift-click for up to 10 each.</span></div>' : ''}<div class="course">
  <div><h5>Stats ${budget('stats')}</h5><div class="stat-list">${attr}</div>
  <h5>Heroic <small>Shift + G</small></h5><div class="hero-row">${hero}</div></div>
- <div><h5>Skill tree ${budget('perks')}${group ? '<small>+ = companies</small>' : co.career ? '<small>1 pt per 3 levels · 4 ranks</small>' : ''}</h5><div class="skill-branches">${tree}</div></div>${staffStrip(g, ids)}</div>`;
+ <div><h5>Skill tree ${budget('perks')}${group ? '<small>+ = companies</small>' : co.career ? `<small>1 pt per 3 levels · ${treeLimit(co)} ranks</small>` : ''}</h5><div class="skill-branches">${tree}</div></div>${staffStrip(g, ids)}</div>`;
 }
 
 export function dismissTraining(g: Session) {

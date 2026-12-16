@@ -121,7 +121,7 @@ export function controls(
     g.hoverEnemy = enemy(x, y);
     g.hoverGate = man || g.hoverEnemy ? undefined : gateAt(x, y);
     const next =
-      g.tool || (g.pointer && g.b.pyres.target(g.pointer) && g.b.pyres.equipped(g.group))
+      g.tool || g.aimingTorch || (g.pointer && g.b.pyres.target(g.pointer) && g.b.pyres.equipped(g.group))
         ? 'crosshair'
         : g.hover >= 0 || g.hoverGate
           ? 'pointer'
@@ -535,6 +535,11 @@ export function controls(
       if (!e.repeat) action('rotate', k === 'q' || (k === 'r' && e.shiftKey));
       return;
     }
+    if (k === 't' && g.fighting && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      if (!e.repeat) action('torch');
+      return;
+    }
     if (g.fighting && k === 'r') {
       e.preventDefault();
       if (!e.repeat) action('pace');
@@ -684,15 +689,17 @@ export function controls(
           : 'turn'
         : e.altKey
           ? 'orbit'
-          : g.tool
-            ? 'work'
-            : e.button === 2
-              ? 'order'
-              : e.pointerType === 'touch'
-                ? unit >= 0
-                  ? 'soldier'
-                  : 'touch'
-                : 'box';
+          : g.aimingTorch
+            ? 'torch'
+            : g.tool
+              ? 'work'
+              : e.button === 2
+                ? 'order'
+                : e.pointerType === 'touch'
+                  ? unit >= 0
+                    ? 'soldier'
+                    : 'touch'
+                  : 'box';
     g.pointer = view.pick(x, y);
     drag = {
       x,
@@ -778,6 +785,18 @@ export function controls(
     drag = undefined;
     const simple = Math.hypot(x - d.x, y - d.y) < 6;
     const aim = (g.pointer = view.pick(x, y));
+    if (d.mode === 'torch') {
+      if (!g.aimingTorch) return;
+      if (e.button === 2) return action('escape');
+      if (!simple) return;
+      const message = g.b.pyres.orderAt(aim, g.group);
+      if (message) return g.toast(message);
+      g.aimingTorch = false;
+      g.ping = { x: aim.x, z: aim.z, time: performance.now() };
+      g.toast('Torch ordered');
+      render();
+      return;
+    }
     const gate =
       simple && (d.mode === 'box' || d.mode === 'touch') && d.unit < 0 && !d.shift && !enemy(x, y)
         ? gateAt(x, y)

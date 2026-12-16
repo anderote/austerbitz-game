@@ -102,7 +102,8 @@ describe('Battlefield effects', () => {
       inside: () => true,
       flush() {},
       put(...args) {
-        if (args[0] === 'runner') runners.push(args);
+        // A line soldier keeps his coat even when the simulation assigns the runner strain.
+        if (args[0] === 'fallen') runners.push(args);
       },
     };
     const cloth = effects['remains']['down'];
@@ -124,6 +125,8 @@ describe('Battlefield effects', () => {
     expect(runners.length).toBe(1);
     expect(b.mobs).toHaveLength(0);
     expect(runners[0][1]).toBe(from.x);
+    const uniform = runners[0][9];
+    expect(uniform).toBeDefined();
     const prone = () => runners[0][7]!;
     const first = prone();
     expect(first).toBeLessThan(-0.5);
@@ -142,6 +145,7 @@ describe('Battlefield effects', () => {
     expect(b.corpses).not.toContain(from);
     expect(runners.length).toBe(1);
     expect(prone()).toBe(0);
+    expect(runners[0][9]).toEqual(uniform);
   });
   it('bounds both effects draws during a mass volley and clears stale flashes on restart', () => {
     const { b, effects, frame } = session();

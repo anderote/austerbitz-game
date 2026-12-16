@@ -2,7 +2,7 @@ import type { Battle, Corpse, Man, Mob, Squad } from './battle';
 import { fieldRole } from './colour-party';
 import { offLimits } from './deployment';
 import { PyreFire, visitDead, type Ash, type Toss } from './pyre-fire';
-import { dist2, ground, type Point } from './world';
+import { dist2, ground, water, type Point } from './world';
 
 export const radius = 5;
 const maxBatch = 8,
@@ -16,7 +16,8 @@ export const moundSize = 18,
 export type Victim = Man | Mob | Corpse;
 type Heap = Point & { count: number };
 type Site = Point & {
-  phase: 'warning' | 'burning' | 'active';
+  phase: 'warning' | 'burning' | 'active' | 'ground';
+  manual?: boolean;
   raised: number;
   reach: number;
   core: number;
@@ -59,7 +60,7 @@ export class Pyres {
   }
   constructor(private readonly b: Battle) {}
   deposit(body: Corpse) {
-    if (body.transient || this.sites.some((s) => dist2(s, body) < (radius * 2) ** 2)) return;
+    if (body.transient || this.sites.some((s) => !s.manual && dist2(s, body) < (radius * 2) ** 2)) return;
     const col = Math.floor(body.x / radius),
       row = Math.floor(body.z / radius);
     let nearest: Heap | undefined,
@@ -83,20 +84,29 @@ export class Pyres {
       this.heaps.set(key, cell);
       return;
     }
-    if (++nearest.count < moundSize || this.sites.some((s) => dist2(s, nearest!) < (radius * 2) ** 2)) return;
+    if (
+      ++nearest.count < moundSize ||
+      this.sites.some((s) => !s.manual && dist2(s, nearest!) < (radius * 2) ** 2)
+    )
+      return;
     // Keep the bound on simultaneous sources, never on the number of
     // outbreaks in a long battle. Depleted sites yield to fresh piles.
-    if (this.sites.length >= limit) {
+    if (this.sites.length >= limit && this.sites.filter((s) => !s.manual).length >= limit) {
       const idle = this.sites.findIndex((s) => s.empty && !s.toss && !s.bearer && s.phase !== 'burning');
       if (idle < 0) return;
       this.sites.splice(idle, 1);
     }
     const { x, z } = nearest;
     nearest.count = 0;
-    this.sites.push({
+    this.sites.push(this.site({ x, z }));
+    if (this.sites.length === 1) this.b.message('Restless dead · Select torch infantry and press T', true);
+  }
+  private site({ x, z }: Point, manual = false): Site {
+    return {
       x,
       z,
-      phase: 'warning',
+      manual,
+      phase: manual ? 'ground' : 'warning',
       raised: 0,
       reach: radius,
       core: moundSize,
@@ -106,9 +116,7 @@ export class Pyres {
       due: this.b.time + warningTime,
       lit: 0,
       tended: 0,
-    });
-    if (this.sites.length === 1)
-      this.b.message('Restless dead · Select torch infantry and right-click the glow', true);
+    };
   }
   submerge(hole: Point, r: number) {
     for (let z = Math.floor((hole.z - r) / radius); z <= Math.floor((hole.z + r) / radius); z++)
@@ -129,7 +137,7 @@ export class Pyres {
   blast(at: Point, r: number) {
     const b = this.b;
     const lost: Corpse[] = [];
-    visitDead(b, at, r, (body) => lost.push(body), true);
+    visitDead(b, at, r, (body) => lost.push(body), 'blast');
     for (const body of lost) {
       body.destroyed = true;
       b.surface.unearth(body);
@@ -144,7 +152,7 @@ export class Pyres {
         if (dist2(site.fire.origin, at) <= (8 + r) ** 2) site.fire.refreshHeat();
         continue;
       }
-      if (dist2(site, at) > (site.reach + r) ** 2) continue;
+      if (site.manual || dist2(site, at) > (site.reach + r) ** 2) continue;
       this.survey(site, false);
       if (site.core < severeRot) site.mark = undefined;
       if (site.empty) {
@@ -283,7 +291,7 @@ export class Pyres {
     let best: Site | undefined,
       nearest = Infinity;
     for (const site of this.sites) {
-      if (site.phase === 'burning' || site.empty) continue;
+      if (site.manual || site.phase === 'burning' || site.empty) continue;
       let d = dist2(at, site);
       if (d > radius ** 2) d = Infinity;
       for (const p of site.lights) {
@@ -351,6 +359,26 @@ export class Pyres {
       if (path) return { post, path };
     }
   }
+  // Ground orders can target a single casualty before a mound forms.
+  // They share the throwing animation and fire simulation, never the rot budget.
+  orderAt(point: Point, squads: readonly Squad[]) {
+    const b = this.b;
+    if (water(point.x, point.z, b.map) || b.ice?.open(point.x, point.z)) return 'Choose dry ground';
+    const site = this.target(point);
+    if (site) {
+      let near = false;
+      visitDead(b, point, 1.8, () => {
+        near = true;
+      });
+      if (near) return this.dispatch(site, squads, point);
+    }
+    if (this.sites.some((s) => s.manual && (s.bearer || s.toss) && dist2(point, s) < 1))
+      return 'Torch already ordered';
+    const spot = this.site(point, true);
+    const error = this.dispatch(spot, squads, point);
+    if (!error) this.sites.push(spot);
+    return error;
+  }
   order(site: Site, squads: readonly Squad[], point: Point = site) {
     const b = this.b;
     if (
@@ -362,17 +390,6 @@ export class Pyres {
     )
       return 'No restless dead here';
     if (site.bearer || site.toss) return 'Torch already ordered';
-    const candidates: Man[] = [];
-    for (const s of squads)
-      for (const p of s.men)
-        if (
-          fieldRole(p) === 'torch' &&
-          this.ready(s, p) &&
-          !s.wheel &&
-          !(p.tossUntil && p.tossUntil > b.time)
-        )
-          candidates.push(p);
-    if (!candidates.length) return 'Select infantry with a ready torch bearer';
     // A mature site can have no fuel left at its original centre.
     // Snap to a real casualty near the chosen glow, only once per order.
     let nearest = Infinity;
@@ -386,6 +403,19 @@ export class Pyres {
       }
     });
     if (nearest === Infinity) return 'No restless dead here';
+    return this.dispatch(site, squads, aim);
+  }
+  private dispatch(site: Site, squads: readonly Squad[], point: Point) {
+    const b = this.b;
+    if (b.state !== 'fight') return 'Orders only during battle';
+    if (site.bearer || site.toss) return 'Torch already ordered';
+    const aim = { x: point.x, z: point.z };
+    const candidates: Man[] = [];
+    for (const s of squads)
+      if (!s.wheel)
+        for (const p of s.men)
+          if (this.ready(s, p) && !(p.tossUntil && p.tossUntil > b.time)) candidates.push(p);
+    if (!candidates.length) return 'Select infantry with a ready torch bearer';
     candidates.sort((a, d) => Number(!!a.torchPost) - Number(!!d.torchPost) || dist2(a, aim) - dist2(d, aim));
     for (const p of candidates) {
       const route = this.approach(p, aim);
@@ -408,7 +438,7 @@ export class Pyres {
       if (now < site.toss.end) return;
       const fire = new PyreFire(b, site.toss.to);
       delete site.toss;
-      if (!fire.cells.size) return;
+      if (!fire.lit && !site.manual) return;
       site.phase = 'burning';
       site.fire = fire;
       site.lit = now;
@@ -467,6 +497,10 @@ export class Pyres {
     if (!this.sites.length) return;
     for (let i = this.sites.length - 1; i >= 0; i--) {
       const site = this.sites[i];
+      if (site.manual) {
+        if (site.fire ? !site.fire.update(b, this.ash) : !site.bearer && !site.toss) this.sites.splice(i, 1);
+        continue;
+      }
       if (!site.fire || site.fire.update(b, this.ash)) continue;
       this.survey(site, false);
       if (site.core < moundSize) {
@@ -491,6 +525,10 @@ export class Pyres {
 
     for (const site of this.sites) {
       if (site.phase === 'burning' || b.ice?.open(site.x, site.z, 0.68)) continue;
+      if (site.manual) {
+        this.tend(site, dt);
+        continue;
+      }
       if (clearing) {
         site.mark = undefined;
         site.empty = true;

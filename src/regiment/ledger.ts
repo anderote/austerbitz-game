@@ -1,4 +1,4 @@
-import { fieldRole } from './colour-party';
+import { colourRange, fieldRole } from './colour-party';
 import { fieldProfile } from './exchange';
 import { slots } from './regiment';
 import { course, scopeSwitch } from './training';
@@ -6,7 +6,7 @@ import { gearBook } from './gear-book';
 import './supply.css';
 import { buildingImage, unitImage } from './miniatures';
 import { inTrial } from './road';
-import { progress } from './growth';
+import { progress, companyTitle } from './growth';
 import { arms, billets, strength, troopCap, enlisted, freePlaces, barracksCount, expenses } from './regiment';
 import {
   contracts,
@@ -78,7 +78,10 @@ function header(g: Session) {
   const total = ids.reduce((sum, i) => sum + g.b.groupStrength(g.b.squads[i]), 0);
   const title = group
     ? g.companyScope + ' · ' + ids.length + ' selected'
-    : ranks[picked] + ' · ' + safe(co.name);
+    : ranks[picked] +
+      ' · ' +
+      safe(co.name) +
+      (companyTitle(co, p.level) ? ' · ★ ' + companyTitle(co, p.level) : '');
   const detail = group
     ? total +
       (g.campReview
@@ -92,7 +95,7 @@ function header(g: Session) {
   const range = levels.map((t) => t.level);
   const ready = levels.filter((t) => t.stats > 0 || t.perks > 0).length;
   const kills = levels.reduce((n, t) => n + t.kills, 0);
-  const rank = group ? 'Level ' + spread(range) : 'Level ' + p.level;
+  const rank = group ? 'Level ' + spread(range) : 'Level ' + p.level + ' / ' + p.cap;
   const bar = levels.reduce((n, t) => n + t.fraction, 0) / Math.max(1, levels.length);
   return (
     (g.bannerReview ? button('return-silk', 'back', 'Back to Colours', '', 'minor') : '') +
@@ -149,9 +152,9 @@ function skillSheet(g: Session) {
     '<p class="caption">' +
     (g.companyScope === 'Company'
       ? g.c.route?.grand
-        ? '1 stat point per level · 1 tree point every three levels · Rank 50 in each stat'
-        : 'One stat point per level. One tree point every two levels.'
-      : 'Each eligible company spends one point. Hover to see which companies will improve.') +
+        ? '1 stat point per level · 1 tree point every 3 levels · Shift-click for up to 10'
+        : '1 stat point per level · 1 tree point every 2 levels · Shift-click for up to 10 stat points'
+      : 'Hover to see which companies will improve.') +
     '</p>'
   );
 }
@@ -184,7 +187,7 @@ function standardsSheet(g: Session, crest: (k: keyof typeof standards) => string
   }
   const bearer = g.squad.men.find((p) => p.hp > 0 && fieldRole(p) === 'bearer');
   return (
-    `<p class="caption">${bearer ? safe(bearer.man.name) + ' carries your colours. Each distinct banner helps companies within 16m.' : g.squad.fallenColours ? 'Colours down. Bring this company within 16m to recover them after rallying.' : 'No bearer on duty. Appoint a veteran in camp to restore the aura.'} Switch owned banners for free.</p><div class="flag-shop">` +
+    `<p class="caption">${bearer ? safe(bearer.man.name) + ' carries your colours. Each distinct banner helps companies within 16m.' : g.squad.fallenColours ? `Colours down. Bring this company within ${colourRange(g.b, g.squad).toFixed(1)}m to send a runner after rallying.` : 'No bearer on duty. Appoint a veteran in camp to restore the aura.'} Switch owned banners for free.</p><div class="flag-shop">` +
     standardKeys
       .map((k) => {
         const a = standards[k],

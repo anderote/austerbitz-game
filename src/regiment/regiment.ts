@@ -70,7 +70,7 @@ import {
   battery,
   mounted,
 } from './units';
-import { service, validTraining, type Training } from './growth';
+import { promotionSchedule, service, validTraining, type Training } from './growth';
 import { request } from './objectives';
 import {
   pointAt,
@@ -179,9 +179,9 @@ export const jobsInfo = {
   drummer: 'Adds 0.6 morale per second within 16m. Up to two drum corps can combine.',
   fifer: 'Adds 10% march speed and reduces volley time by 3% within 16m. Two fifes can combine.',
   bearer:
-    'Carries this company’s standard. Its bonus reaches companies within 16m. Losing the colours costs 12 morale. A soldier within 16m can recover them while the company stands.',
+    'Carries this company’s standard. Its bonus reaches companies within 16m. Losing the colours costs 12 morale. Recovery reach starts at 16m and grows with company level. Troops must rally before recovering their colours.',
   torch:
-    'Infantry only. Select this company and right-click a glowing mound. The bearer moves within 12 m, throws a torch and rejoins the ranks.',
+    'Infantry only. Select this company, press T and click the ground, or right-click a glowing mound. The bearer moves within 12 m, throws a torch and rejoins the ranks.',
   sapper: 'Adds 6% durability to new works across the regiment. Up to ten sappers.',
   medic: 'Adds 10 percentage points to this company’s casualty survival chance.',
   sergeant: '+4% company power and +0.25 morale per second per sergeant.',
@@ -1593,12 +1593,12 @@ export function validate(c: Campaign): boolean {
           r.companies.length >= 6 &&
           r.companies.length <= c.companies.length &&
           r.companies.every(
-            (co) =>
+            (co, i) =>
               co &&
               ledger(co) &&
               returns(co.discipline) &&
               whole(co.orderXP ?? 0, 12) &&
-              (co.levels === undefined || whole(co.levels, c.route?.grand ? 300 : 120)) &&
+              (co.levels === undefined || whole(co.levels, promotionSchedule(c.companies[i]).length - 1)) &&
               [co.fielded, co.inCamp ?? 0, co.fallen, co.hurt, co.slain, co.xp, co.advanced, co.held].every(
                 (n) => whole(n),
               ),

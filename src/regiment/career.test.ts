@@ -7,6 +7,11 @@ import { dispatches, chapters, outbreak } from './career';
 import {
   service,
   limitFor,
+  treeLimit,
+  companyTitle,
+  firingDepth,
+  bonus,
+  accuracyRange,
   perkRank,
   spend,
   progress,
@@ -89,7 +94,7 @@ describe('Grand Campaign', () => {
     expect(c.companies[first.company].training?.points.grit).toBe(1);
     expect(validate(JSON.parse(JSON.stringify(c)))).toBe(true);
   }, 30000);
-  it('requires service for four ranks on every branch and preserves old limits in Russia', () => {
+  it('honours all previously earned Grand Campaign ranks and keeps short scenario limits', () => {
     const c = newGrand(13),
       co = c.companies[0],
       legacy = newMarch(13);
@@ -106,8 +111,8 @@ describe('Grand Campaign', () => {
     c.roster.find((p) => p.company === 0)!.kills = n;
     for (const k of attributes) {
       for (let j = 0; j < 50; j++) expect(spend(co, n, k)).toBe(true);
-      expect(spend(co, n, k)).toBe(false);
     }
+    expect(spend(co, n, 'power')).toBe(false);
     for (let r = 1; r <= 4; r++)
       for (const branch of branches) {
         expect(spend(co, n, branch.nodes[1])).toBe(false);
@@ -116,12 +121,88 @@ describe('Grand Campaign', () => {
           expect(perkRank(co, k)).toBe(r);
         }
       }
-    expect(progress(co, n)).toMatchObject({ level: 351, stats: 0, perks: 0 });
+    expect(progress(co, n)).toMatchObject({ level: 351, stats: 0, perks: 32 });
     expect(intensity(co, 'drill')).toBeCloseTo(1.36);
     expect(validTraining(co, n)).toBe(true);
     expect(validate(c)).toBe(true);
     co.training!.mastery!.watch = 1;
     expect(validate(c)).toBe(false);
+  });
+  it('lets old companies spend every promotion through 900 and 850 without changing early XP prices', () => {
+    const c = newGrand(467);
+    expect(longService[350]).toBe(76143);
+    for (const [i, cap] of [
+      [0, 900],
+      [6, 850],
+      [8, 850],
+    ]) {
+      const co = c.companies[i];
+      const list = promotionSchedule(co);
+      expect(list.length).toBe(cap);
+      expect(list.slice(1).every((xp, n) => xp > list[n])).toBe(true);
+      const n = list.at(-1)!;
+      expect(progress(co, n - 1).level).toBe(cap - 1);
+      expect(progress(co, n + 1)).toMatchObject({ level: cap, next: undefined, stats: cap - 1, fraction: 1 });
+      expect(companyTitle(co, cap)).toBe('Immortals');
+      c.roster.find((m) => m.company === i)!.kills = n;
+      expect(limitFor(co)).toBe(150);
+      expect(treeLimit(co)).toBe(15);
+      let spent = 0;
+      for (const k of attributes) {
+        if (k === 'rank' && i !== 0) {
+          expect(spend(co, n, k)).toBe(false);
+          continue;
+        }
+        while (spend(co, n, k)) spent++;
+      }
+      expect(spent).toBe(cap - 1);
+      // Max out one branch before spreading the remaining points between the others.
+      for (const { nodes } of branches) for (let r = 1; r <= 15; r++) for (const k of nodes) spend(co, n, k);
+      expect(progress(co, n)).toMatchObject({ stats: 0, perks: 0 });
+      expect(perkRank(co, 'watch')).toBe(15);
+      expect(intensity(co, 'watch')).toBeCloseTo(1.69);
+      expect(spend(co, n, 'watch')).toBe(false);
+      expect(validTraining(co, n)).toBe(true);
+    }
+    expect(firingDepth(c.companies[0])).toBe(1000);
+    expect(accuracyRange(150)).toBe(26);
+    expect(bonus(c.companies[0], 'power')).toBeGreaterThan(1);
+    expect(bonus(c.companies[0], 'courage')).toBeLessThan(1);
+    expect(validate(JSON.parse(JSON.stringify(c)))).toBe(true);
+    const b = new Battle(c);
+    expect(b.squads.slice(0, 9).every((s) => s.cycle > 0 && s.reach > 0)).toBe(true);
+    c.companies[0].training!.points.power = 151;
+    expect(validate(c)).toBe(false);
+  });
+  it('validates promotions in the after-action report against each arm’s full career', () => {
+    const c = newGrand(488);
+    const battle = new Battle(c);
+    for (const i of [0, 6, 8]) {
+      const xp = promotionSchedule(c.companies[i]).at(-1)!;
+      c.roster.find((m) => m.company === i)!.kills = xp;
+      battle.squads[i].merit = battle.squads[i].kills = xp;
+    }
+    battle['finish'](true);
+    const report = c.history[0].companies!;
+    expect([report[0].levels, report[6].levels, report[8].levels]).toEqual([899, 849, 849]);
+    expect(validate(JSON.parse(JSON.stringify(c)))).toBe(true);
+    report[6].levels = 850;
+    expect(validate(c)).toBe(false);
+  });
+  it('spends up to ten ranks independently per company, stopping at prerequisites or the last point', () => {
+    const c = newGrand(489);
+    c.roster.find((m) => m.company === 0)!.kills = longService[50];
+    c.roster.find((m) => m.company === 1)!.kills = longService[4];
+    const b = new Battle(c);
+    expect(b.trainCorps('Infantry', 'power', [0, 1, 2], true)).toEqual([0, 1]);
+    expect(c.companies[0].training!.points.power).toBe(10);
+    expect(c.companies[1].training!.points.power).toBe(4);
+    expect(b.trainCompany(0, 'watch', true)).toBe(true);
+    expect(perkRank(c.companies[0], 'watch')).toBe(10);
+    expect(b.trainCompany(0, 'drill', true)).toBe(true);
+    expect(perkRank(c.companies[0], 'drill')).toBe(6);
+    expect(b.trainCompany(0, 'drill', true)).toBe(false);
+    expect(validate(c)).toBe(true);
   });
   it('paces new field batteries over the full campaign while preserving trained veteran saves', () => {
     const c = newGrand(971),

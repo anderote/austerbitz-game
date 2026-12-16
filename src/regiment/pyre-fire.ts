@@ -7,10 +7,17 @@ export type Toss = { from: Point & { y: number }; to: Point & { y: number }; sta
 
 // The surface archive is indexed in 12 m patches. Include both fresh and
 // archived losses, even if they changed lists since the previous tick.
-export function visitDead(b: Battle, at: Point, reach: number, visit: (body: Corpse) => void, blast = false) {
+export function visitDead(
+  b: Battle,
+  at: Point,
+  reach: number,
+  visit: (body: Corpse) => void,
+  mode: 'rot' | 'fire' | 'blast' = 'rot',
+) {
   const consider = (body: Corpse) => {
     if (
-      (!blast && (body.transient || body.stirring || body.burn)) ||
+      (mode !== 'blast' &&
+        ((body.transient && !(mode === 'fire' && body.sleeping)) || body.stirring || body.burn)) ||
       body.destroyed ||
       body.patient ||
       dist2(at, body) > reach * reach ||
@@ -20,6 +27,7 @@ export function visitDead(b: Battle, at: Point, reach: number, visit: (body: Cor
     visit(body);
   };
   for (const body of b.corpses) consider(body);
+  if (mode === 'fire') for (const body of b.surface.pending) consider(body);
   for (let z = Math.floor((at.z - reach) / 12); z <= Math.floor((at.z + reach) / 12); z++)
     for (let x = Math.floor((at.x - reach) / 12); x <= Math.floor((at.x + reach) / 12); x++) {
       const patch = b.surface.patches.get(x + z * 4096);
@@ -39,6 +47,7 @@ export class PyreFire {
   private burning: Corpse[] = [];
   private tick = 0;
   private survey = 0;
+  readonly lit: boolean;
   constructor(
     b: Battle,
     readonly origin: Point,
@@ -46,18 +55,37 @@ export class PyreFire {
     this.gather(b);
     let first: Hearth | undefined;
     for (const h of this.cells.values()) if (!first || dist2(h, origin) < dist2(first, origin)) first = h;
-    if (first) this.light(b, first);
+    if (first && dist2(first, origin) < 2.5 ** 2 && b.roads.clear(origin, first)) this.light(b, first);
+    this.lit = this.burning.length > 0;
+    // A torch in bare earth smoulders briefly. Only connected fuel can
+    // turn that short flare into a sustained fire.
+    if (!this.lit)
+      this.cells.set(cell(origin), {
+        x: origin.x,
+        z: origin.z,
+        fuel: [],
+        next: 0,
+        hot: 0,
+        since: b.time,
+        until: b.time + 2.5,
+      });
   }
   private gather(b: Battle) {
     this.survey = b.time + 0.65;
     for (const h of this.cells.values()) h.fuel.length = 0;
-    visitDead(b, this.origin, 8, (body) => {
-      const at = bodyCentre(body, 1),
-        k = cell(at);
-      let h = this.cells.get(k);
-      if (!h) this.cells.set(k, (h = { ...at, fuel: [], next: 0, hot: 0, since: 0, until: 0 }));
-      h.fuel.push(body);
-    });
+    visitDead(
+      b,
+      this.origin,
+      8,
+      (body) => {
+        const at = bodyCentre(body, 1),
+          k = cell(at);
+        let h = this.cells.get(k);
+        if (!h) this.cells.set(k, (h = { ...at, fuel: [], next: 0, hot: 0, since: 0, until: 0 }));
+        h.fuel.push(body);
+      },
+      'fire',
+    );
     // Burn downwards from exposed bodies, keeping buried layers in place.
     for (const h of this.cells.values()) h.fuel.sort((a, d) => (a.lift ?? 0) - (d.lift ?? 0));
   }
@@ -69,7 +97,7 @@ export class PyreFire {
         body.destroyed ||
         body.burn ||
         body.stirring ||
-        body.transient ||
+        (body.transient && !body.sleeping) ||
         body.patient ||
         b.ice?.open(body.x, body.z, 0.68)
       )
@@ -79,10 +107,11 @@ export class PyreFire {
       h.z = at.z;
       if (h.until <= now) h.since = now;
       const variation = (Math.imul(body.id, 2654435761) >>> 0) / 4294967296;
-      body.burn = { start: now, end: now + 4.2 + variation * 1.7 };
+      if (body.sleeping) b.cancelRise(body);
+      body.burn = { start: now, end: now + 6.4 + variation * 2.2 };
       this.burning.push(body);
       h.until = Math.max(h.until, body.burn.end);
-      h.next = now + Math.max(0.12, (0.35 + variation * 0.29) / (1 + h.fuel.length * 0.055));
+      h.next = now + Math.max(0.2, (0.5 + variation * 0.35) / (1 + h.fuel.length * 0.055));
       return;
     }
   }
@@ -135,6 +164,7 @@ export class PyreFire {
         continue;
       }
       if (b.ice?.open(body.x, body.z, 0.68)) continue;
+      b.surface.pending.delete(body);
       b.surface.unearth(body);
       const i = b.corpses.indexOf(body);
       if (i >= 0) b.corpses.splice(i, 1);
@@ -147,6 +177,6 @@ export class PyreFire {
       }
     }
     this.burning.length = n;
-    return n > 0;
+    return n > 0 || (!this.lit && this.cells.get(cell(this.origin))!.until > now);
   }
 }

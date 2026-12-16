@@ -1,5 +1,5 @@
 import { gradeOf, suitOf, suitNames, type Silk, type Suit, type Worth, valueOfUnit } from './spoils';
-import { colourTiming, fieldRole } from './colour-party';
+import { colourTiming, fieldRole, colourRange } from './colour-party';
 import { trained } from './attaches';
 import { setting, studied } from './studies';
 import { assignDuty, SearchParty } from './staff-duty';
@@ -594,11 +594,15 @@ export class FieldDuty {
   }
   // One volunteer per settled company. Share the movement loop with
   // recovery of our own colours so the original file stays reserved.
+  private readonly reaches: number[] = [];
   private volunteer(drop: Recovery) {
     const b = this.b;
-    let best = 16 ** 2,
+    if (drop.colours && !this.reaches.length)
+      for (const s of b.squads) this.reaches[s.id] = colourRange(b, s);
+    const range = drop.colours ? Math.max(16, ...this.reaches) : 16;
+    let best = Infinity,
       runner: Man | undefined;
-    for (const q of b.friends.near(drop, 16)) {
+    for (const q of b.friends.near(drop, range)) {
       if (
         q.wing ||
         q.hp <= 0 ||
@@ -616,6 +620,7 @@ export class FieldDuty {
         d = dist2(q, drop);
       if (
         d >= best ||
+        d > (drop.colours ? this.reaches[s.id] : range) ** 2 ||
         s.volunteer ||
         s.routing ||
         s.fleeing ||
@@ -642,6 +647,7 @@ export class FieldDuty {
   private salvage(dt: number, cleanup = false) {
     const { b } = this;
     this.seekers.clear();
+    this.reaches.length = 0;
     const outbound = new Map<Recovery, Squad>();
     // Search for ordinary stores only after victory and assign colours first.
     const stores: Recovery[] = [];
@@ -692,11 +698,22 @@ export class FieldDuty {
           q.wing ||
           (this.search.seconds > 0 && this.search.busy && q.man.company === this.search.company) ||
           q.hp <= 0 ||
-          (p.colours && (this.laden.has(q) || b.squads[q.man.company]?.fallenColours?.runner === q)) ||
+          q.fled ||
+          (p.colours &&
+            (this.laden.has(q) ||
+              b.squads[q.man.company]?.fallenColours?.runner === q ||
+              q.torchPost ||
+              q.pursuit)) ||
           b.squads[q.man.company]?.routing
         )
           continue;
         const d = dist2(q, p);
+        if (p.colours) {
+          const squad = b.squads[q.man.company];
+          if (squad.volunteer?.runner === q) {
+            if (squad.volunteer.drop !== p || d > colourTiming.touch ** 2) continue;
+          } else if (q.awayFromFile || (squad.men.length === 1 && d > colourTiming.touch ** 2)) continue;
+        }
         if (d < best && b.roads.clear(p, q)) {
           best = d;
           man = q;

@@ -576,7 +576,7 @@
 #shade .folio.identity {
   width: min(780px, 100%);
 }
-#shade .identity .colour-tabs button,
+#shade :is(.identity, .banners) .colour-tabs button,
 #shade .trophy-desk .trade-bar button {
   width: auto;
 }
@@ -614,7 +614,7 @@
   width: auto;
   min-width: 118px;
 }
-#shade .folio.identity .record-nav button {
+#shade .folio:is(.identity, .banners) .record-nav button {
   flex: 1;
   margin: 0;
 }
@@ -622,15 +622,15 @@
   .keep-or-trade {
     grid-template-columns: 1fr;
   }
-  #shade .identity .colour-tabs button {
+  #shade :is(.identity, .banners) .colour-tabs button {
     padding: 5px 1px;
     font-size: 15px;
   }
-  #shade .identity .colour-tabs {
+  #shade :is(.identity, .banners) .colour-tabs {
     display: flex;
     gap: 2px;
   }
-  #shade .identity .colour-tabs .icon {
+  #shade :is(.identity, .banners) .colour-tabs .icon {
     display: none;
   }
 }

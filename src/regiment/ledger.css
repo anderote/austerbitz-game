@@ -55,9 +55,10 @@
 }
 .ledger-title .merit {
   margin-left: auto;
-  display: grid;
-  gap: 3px;
-  grid-template-columns: auto auto;
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: right;
   width: min(37%, 262px);
   font: 600 15px/1.15 var(--sans);
   text-transform: uppercase;
@@ -65,11 +66,7 @@
 .merit b {
   color: #7b2e22;
 }
-.merit span {
-  text-align: right;
-}
 .merit > div {
-  grid-column: span 2;
   background: #bca780;
   border-radius: 2px;
   overflow: hidden;
@@ -313,12 +310,7 @@
     padding: 4px 7px;
   }
   .ledger-title .merit {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    text-align: right;
     width: 30%;
-    flex-shrink: 0;
   }
   .ledger-facts {
     font-size: 12px;
@@ -429,9 +421,6 @@
 .ledger-title h3 {
   white-space: normal;
   overflow-wrap: anywhere;
-}
-.ledger-title .merit {
-  flex: none;
 }
 .ledger-facts {
   display: grid;

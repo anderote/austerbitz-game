@@ -713,7 +713,26 @@ try {
   await click('review');
   assert.equal(await p.locator('.kit-matrix tbody tr').count(), 6);
   await click('review:identity');
+  const checkHQ = async preview => {
+    const nav = await p.locator('.parade-books').boundingBox();
+    const scene = await p.locator(preview).boundingBox();
+    const next = await action('camp-deploy').boundingBox();
+    assert.ok(nav.y < 90 && nav.x + nav.width <= scene.x);
+    assert.ok(next.x > 720 && next.y > 800);
+    assert.match(await action('camp-deploy').innerText(), /Start next mission/i);
+    return p.locator('.parade-books button').allTextContents();
+  };
+  const tabs = await checkHQ('#review-art');
+  assert.equal(tabs.filter(t => /Colours|Banners/.test(t)).length, 1);
+  await click('banners');
+  assert.equal(await action('review:identity').getAttribute('aria-current'),'page');
+  await p.locator('.flag-shop').waitFor();
+  await click('colours-page:companies');
+  await click('colours-page:standard');
+  await p.locator('#motto').waitFor();
+  await click('colours-page:trophies');
   await click('quarters');
+  assert.deepEqual(await checkHQ('#camp-art'), tabs);
   await p.locator('#camp-orders [data-action="camp-buy:ward"]').waitFor();
   await click('tour:walk');
   await p.locator('.camp-office.on-foot').waitFor();
@@ -1192,7 +1211,11 @@ try {
   const route = p.locator('.leg-window');
   await route.waitFor();
   assert.match(await route.innerText(), /Jemappes/i);
-  assert.equal(await route.locator('.leg-letter p').count(), 2);
+  assert.ok(await route.locator('.leg-letter p').count() >= 4);
+  const reader = route.locator('.post-copy');
+  await route.locator('.post-turn').click();
+  const place = await reader.evaluate(e => e.scrollTop);
+  assert.ok(place > 0);
   assert.equal(await route.locator('.march-standard').evaluate((n) =>
     matchMedia('(prefers-reduced-motion: reduce)').matches || getComputedStyle(n).animationDuration === '12s'
   ), true);
@@ -1201,6 +1224,7 @@ try {
   assert.match(await action('leg-duty:main').innerText(), /two camps/i);
   assert.match(await action('leg-duty:other').innerText(), /fixed force/i);
   await click('leg-duty:other');
+  assert.equal(await reader.evaluate(e => e.scrollTop), place);
   await snap('jemappes-march');
   await click('leg-atlas');
   await p.waitForSelector('.campaign-pin.number');

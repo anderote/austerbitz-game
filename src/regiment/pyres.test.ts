@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Battle, type Mob, type Corpse } from './battle';
 import { newMarch, newGrand, validate } from './regiment';
+import { risenModel } from './orchard/field';
 import { launch } from './flight';
 import { moundSize, warningTime } from './pyres';
 import { researchBook } from './studies';
@@ -39,6 +40,99 @@ function advance(b: Battle, seconds: number) {
   }
 }
 describe('Restless ground', () => {
+  it('returns military casualties in their own dress even after a second death', () => {
+    const b = new Battle(newGrand(42));
+    b.begin();
+    const cases = [
+      [{ job: 'drummer' }, 'fallenDrum'],
+      [{ job: 'medic' }, 'fallenMedic'],
+      [{ job: 'officer' }, 'fallenOfficer'],
+      [{ ci: -1, russian: true, enemyRole: 'guard' }, 'fallenGuard'],
+      [{ mounted: true }, 'revenant'],
+    ] as const;
+    for (const [dress, figure] of cases) {
+      const body: Corpse = { x: 0, z: -9, id: 30000, time: b.time, kind: 'man', ci: 0, angle: 0, ...dress };
+      b.stirFromPile(body);
+      for (let life = 0; life < 2; life++) {
+        advance(b, 2);
+        const z = b.mobs.at(-1)!;
+        expect(z.dress).toMatchObject(dress);
+        expect(risenModel(b, z.kind, z.id, z.echo, z.dress)).toBe(figure);
+        expect(z.echo).toBeUndefined();
+        if (!life) {
+          b['damageMob'](z, 999);
+          b.stirFromPile(b.corpses.at(-1)!);
+        }
+      }
+    }
+  });
+  it('throws onto ordinary ground before a mound forms and lets the fire burn down', () => {
+    const c = newMarch(11);
+    c.stores = 222;
+    const torch = fillPosts(c, 'promote', 'torch', 0)[0],
+      b = new Battle(c);
+    b.begin();
+    const s = b.squads[0],
+      p = s.men.find((q) => q.man === torch)!;
+    const body: Corpse = {
+      x: p.x,
+      z: p.z - 5,
+      id: 30000,
+      time: b.time,
+      kind: 'man',
+      ci: 0,
+      angle: 0,
+      permanent: true,
+    };
+    b.corpses.push(body);
+    b.surface.deposit(body, 1);
+    expect(b.pyres.sites).toHaveLength(0);
+    expect(b.pyres.orderAt({ x: body.x, z: body.z }, [s])).toBe('');
+    advance(b, 5);
+    expect(body.burn).toBeDefined();
+    expect(b.corpses).toContain(body);
+    advance(b, 12);
+    expect(b.corpses).not.toContain(body);
+    expect(b.pyres.ash.length).toBeGreaterThan(0);
+    expect(b.pyres.sites).toHaveLength(0);
+    expect(b.pyres.orderAt({ x: body.x, z: body.z }, [s])).toBe('');
+    advance(b, 12);
+    expect(b.pyres.sites).toHaveLength(0);
+  });
+  it('can burn an archived sleeper during field cleanup without lighting a patient', () => {
+    const c = newMarch(11);
+    c.stores = 222;
+    const torch = fillPosts(c, 'promote', 'torch', 0)[0],
+      b = new Battle(c);
+    b.begin();
+    b['secureField']();
+    const s = b.squads[0],
+      p = s.men.find((q) => q.man === torch)!;
+    const body: Corpse = {
+      x: p.x,
+      z: p.z - 5,
+      id: 7000,
+      ci: 0,
+      kind: 'man',
+      transient: true,
+      sleeping: true,
+      time: 0,
+      angle: 0,
+    };
+    const wounded: Corpse = { ...body, id: 7001, patient: 'friendly', sleeping: undefined };
+    b['sleepers'].push(body);
+    b.surface.archive(body);
+    b.surface.archive(wounded);
+    expect(b.pyres.orderAt(body, [s])).toBe('');
+    b.step(5);
+    expect(body.burn).toBeDefined();
+    expect(b['sleepers']).not.toContain(body);
+    b.step(10);
+    expect(b.surface.pending.has(body)).toBe(false);
+    expect(b.surface.pending.has(wounded)).toBe(true);
+    expect(wounded.burn).toBeUndefined();
+    expect(b.risen).toBe(0);
+  });
   it('accelerates after the first rise, waits when empty and accepts fresh casualties', () => {
     const b = new Battle(newGrand(64));
     b.begin();
@@ -258,6 +352,8 @@ describe('Restless ground', () => {
     expect(b.surface.pile(p.x, p.z)).toBe(before);
     expect(b.corpses.length + b.surface.remains.length).toBe(moundSize);
     advance(b, 5.7);
+    expect(b.corpses.length + b.surface.remains.length).toBe(moundSize);
+    advance(b, 3);
     const left = b.corpses.length + b.surface.remains.length;
     expect(left).toBeGreaterThan(0);
     expect(left).toBeLessThan(moundSize);
@@ -415,6 +511,25 @@ describe('Guard towers', () => {
 });
 
 describe('Blast and rot', () => {
+  it('hits living targets across the splash but only clears remains at the centre', () => {
+    const b = new Battle(newGrand(42));
+    b.begin();
+    const site = mound(b, { x: 0, z: -9 }, 25);
+    const at = { x: 1.6, z: -9 };
+    const body: Corpse = { ...at, id: 30000, time: 0, kind: 'man', ci: 0, angle: 0, permanent: true };
+    b.surface.deposit(body, 1);
+    b.corpses.push(body);
+    const target = b.revenant({ x: 2.85, z: -9 }, 'lost', 0);
+    const hp = target.health;
+    b.hostiles.update(b.mobs);
+    const shot = launch(b.map, b.squads[0].men[0], at, 5, 1, () => 0.5, 3, 'explosive');
+    Object.assign(shot, at, { t: 1 });
+    b['ballContact'](shot, undefined);
+    expect(target.health).toBeLessThan(hp);
+    expect(b.corpses).not.toContain(body);
+    expect(b.pyres.sites).toContain(site);
+    expect(b.surface.pile(0, -9)).toBeGreaterThan(0);
+  });
   it.each(['round', 'explosive'] as const)('resolves %s against a mixed live and archived mound', (shell) => {
     const b = new Battle(newGrand(42));
     b.begin();

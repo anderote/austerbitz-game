@@ -24,6 +24,7 @@ import {
   STEP,
   fallDuration,
   riseKind,
+  type FallenDress,
   riseDuration,
   strains,
   type Battle,
@@ -140,10 +141,10 @@ export function enemyModel(role: Trooper['role'], heavy = false, light = false):
 }
 export function foe(kind: Strain, id: number, echo?: Echo['role']): Figure {
   if (echo === 'horse') return 'revenant';
-  if (echo === 'flag') return 'colour';
-  if (echo === 'drum') return 'drum';
-  if (echo === 'captain') return 'armoured';
-  if (echo === 'line') return 'fallen';
+  if (echo === 'flag') return 'fallenColour';
+  if (echo === 'drum') return 'fallenDrum';
+  if (echo === 'captain') return 'fallenOfficer';
+  if (echo === 'line' || echo === 'straggler') return 'fallen';
   if (kind === 'marshal') return 'armoured';
   if (kind === 'brute') return 'brute';
   if (kind === 'runner') return 'runner';
@@ -303,6 +304,20 @@ function echoTrim(e: Echo): Uniform {
     kit: (e.medals ? braid : 0) | (e.role === 'flag' ? 6 << 11 : 0),
   };
 }
+// Resolve the same uniform during the rise, on the march and after the
+// next fall. A dropped standard remains a pickup, never a second flag.
+export function risenModel(b: Battle, kind: Strain, id: number, e?: Echo, dress?: FallenDress): Figure {
+  if (e?.role === 'flag' || e?.role === 'horse') return foe(kind, id, e.role);
+  const co = dress ? b.c.companies[dress.ci] : e?.person && b.c.companies[e.person.company];
+  const job = dress?.job ?? e?.person?.role;
+  if (dress?.mounted) return 'revenant';
+  if (job === 'medic') return 'fallenMedic';
+  if (job === 'officer' || dress?.enemyRole === 'officer') return 'fallenOfficer';
+  if (job === 'drummer' || job === 'fifer' || e?.role === 'drum') return 'fallenDrum';
+  if (dress?.heavy || dress?.enemyRole === 'guard' || co?.arm === 'guard' || co?.arm === 'grenadier')
+    return 'fallenGuard';
+  return dress ? 'fallen' : foe(kind, id, e?.role);
+}
 function lossModel(b: Battle, m: Corpse): Figure {
   if (m.kind === 'man') {
     const co = b.c.companies[m.ci];
@@ -313,12 +328,28 @@ function lossModel(b: Battle, m: Corpse): Figure {
     return m.enemyRole === 'crew'
       ? 'crew'
       : enemyModel(m.enemyRole ?? (m.mounted ? 'horse' : 'line'), m.heavy, m.light);
-  return foe(m.kind, m.id, m.remnant);
+  return risenModel(b, m.kind, m.id, m.echo, m.dress);
 }
 export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, litters = fieldLitters(b)) {
   const sub = b.fraction * STEP;
   const now = b.time + sub;
   const companies = b.c.companies.map((co, i) => regiment(b, co, i));
+  const uniformOf = (d: FallenDress) => {
+    if (d.job === 'medic' && d.ci < 0) return d.colours ? foreign(d.colours) : dressing;
+    if (d.russian) return foreign(d.colours);
+    const team = companies[d.ci];
+    return team ? (d.job === 'sergeant' ? team.nco : team.uniform) : d.coat === truce.coat ? truce : allied;
+  };
+  const risenTint = (kind: Strain, e?: Echo, d?: FallenDress) =>
+    e?.role === 'flag'
+      ? echoTrim(e)
+      : d
+        ? uniformOf(d)
+        : e
+          ? echoTrim(e)
+          : kind === 'marshal'
+            ? marshalDress
+            : undefined;
   const h = (x: number, z: number) => ground(x, z, b.map);
   c.begin();
   for (const s of b.squads) {
@@ -494,7 +525,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
         moving && frame !== stride ? stride : 0,
       );
     } else {
-      const f = foe(kind, id, e?.role);
+      const f = risenModel(b, kind, id, e, m.dress);
       const stride = (mounted(f) && charge ? gallopStart : period) + stepFrame(m.step);
       const frame = m.hit
         ? stagger(1 - m.hit / 0.2)
@@ -515,7 +546,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
         strains[kind].scale * sizeOf(id),
         0,
         (m.frenzy ? 1.11 : 0.865) + (id % 5) * 0.03 + m.hit,
-        e ? echoTrim(e) : kind === 'marshal' ? marshalDress : undefined,
+        risenTint(kind, e, m.dress),
         undefined,
         moving && frame !== stride ? stride : 0,
       );
@@ -543,21 +574,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     const weight = clamp((depth - lift - 0.4) * 0.06, 0, 0.1);
     const restingY = h(centre.x, centre.z) + Math.min(depth, lift * (1 - weight));
     const startY = y + (m.fallLift ?? m.lift ?? 0) - (m.lift ?? 0);
-    const tint =
-      m.job === 'medic' && m.ci === -1
-        ? m.colours
-          ? foreign(m.colours)
-          : dressing
-        : m.russian
-          ? foreign(m.colours)
-          : m.kind === 'man'
-            ? ((m.job === 'sergeant' ? companies[m.ci]?.nco : companies[m.ci]?.uniform) ??
-              (m.coat === truce.coat ? truce : allied))
-            : m.echo
-              ? echoTrim(m.echo)
-              : m.kind === 'marshal'
-                ? marshalDress
-                : undefined;
+    const tint = m.kind === 'man' || m.russian ? uniformOf(m) : risenTint(m.kind, m.echo, m.dress);
     const turn = -bodyAngle(m) - m.angle;
     const face = m.angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * progress;
     c.put(
@@ -589,7 +606,8 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       y = h(x, z) + (from.lift ?? 0);
     if (!c.inside(x, y, z)) continue;
     const kind = riseKind(from),
-      f = foe(kind, from.id, from.echo?.role);
+      dress = from.dress ?? (from.kind === 'man' || from.russian ? from : undefined),
+      f = risenModel(b, kind, from.id, from.echo, dress);
     const prone = clamp((due - now) / riseDuration, 0, 1);
     const start = -bodyAngle(from);
     const turn = Math.atan2(Math.sin(Math.PI - start), Math.cos(Math.PI - start));
@@ -604,7 +622,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       1 + (strains[kind].scale - 1) * (1 - prone),
       -prone,
       0.95,
-      from.echo ? echoTrim(from.echo) : undefined,
+      risenTint(kind, from.echo, dress),
     );
   }
   for (const p of b.bearers.returning) {

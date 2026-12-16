@@ -74,7 +74,7 @@ export function joints(
   const dead = risen(f),
     horse = mounted(f),
     officer = staff(f),
-    music = f === 'drum',
+    music = f === 'drum' || f === 'fallenDrum',
     kettle = f === 'kettledrum',
     flag = hasColour(f),
     crew = attendant(f),
@@ -361,7 +361,8 @@ export function joints(
               -0.4 - 0.18 * blow,
             )
         : at(body, 0.147, 1.303, -0.491);
-    else if (officer)
+    else if (f === 'fallenColour' && right) hand = at(prop, 0, 0.29, 0);
+    else if (officer && !dead)
       hand = right
         ? at(
             body,

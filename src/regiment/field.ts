@@ -1371,14 +1371,25 @@ export class Field {
       const hover = g.pointer && dist2(g.pointer, tower) < 9;
       if (g.tactical || hover) this.circle(tower, towerRange(tower.rank), '#edcc84ab', [6, 6]);
     }
+    if (g.aimingTorch && g.pointer) {
+      const point = g.pointer;
+      this.circle(point, 1.8, '#ffd05f', [4, 3]);
+      this.caption(
+        this.view.screen(point.x, point.z, 2.1 + b.surface.pile(point.x, point.z)),
+        'Throw torch',
+        '#ffe6a2',
+        '#402614ef',
+      );
+    }
     for (const site of b.pyres.sites) {
       if (site.phase === 'burning' || site.empty || b.fieldSecured) continue;
-      const hover = g.pointer && b.pyres.target(g.pointer) === site;
+      const hover = !g.aimingTorch && g.pointer && b.pyres.target(g.pointer) === site;
       if (!g.tactical && !g.reviewing && !hover && !site.bearer && !site.toss) continue;
       const active = site.phase === 'active',
         lethal = active && site.core >= severeRot;
       const hue = site.bearer || site.toss ? '#ffdc87' : lethal ? '#f6b1ff' : '#a0ffcd';
-      this.circle(site, active ? site.reach : torchReach, '#85ffc1', [6, 4]);
+      if (site.manual) this.circle(site, 1.8, hue, [4, 3]);
+      else this.circle(site, active ? site.reach : torchReach, '#85ffc1', [6, 4]);
       if (lethal) this.circle(site, rotRadius, '#ea8bff', [4, 3]);
       const equipped = b.pyres.equipped(g.group);
       if (hover && equipped) this.circle(site, rotRadius, '#ffd690', [3, 3]);
@@ -1460,7 +1471,7 @@ export class Field {
         const urgent = !!runner || p.held > 0 || p.mark === g.salvageFocus;
         const screen = this.view.screen(p.x, p.z, 2.4);
         const tint = p.contested ? '#ff874b' : p.held ? '#90facd' : p.colours ? '#fff0bb' : '#ecc17d';
-        if (urgent || service) this.circle(p, 5.5, tint, [4, 5]);
+        if (urgent || service) this.circle(p, runner && p.colours ? colourTiming.touch : 5.5, tint, [4, 5]);
         if (runner && !p.held && (g.tactical || service || g.selected.includes(runner.id))) {
           const man = runner.volunteer!.runner;
           this.stroke(

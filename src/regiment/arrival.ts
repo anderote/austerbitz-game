@@ -195,7 +195,7 @@ function orders(g: Session) {
   return `<div class="leg-duties">${other ? '<div>Choose your assignment <small>The other column takes the remaining duty.</small></div>' : ''}${item(main, false)}${other ? item(other, true) : ''}</div>`;
 }
 let observer: ResizeObserver | undefined;
-export function showLeg(g: Session, holder: HTMLElement) {
+export function showLeg(g: Session, holder: HTMLElement, reading = 0) {
   const { c } = g;
   const here = stageAt(c.night, c),
     prev = stageAt(c.night - 1, c);
@@ -249,8 +249,31 @@ export function showLeg(g: Session, holder: HTMLElement) {
       );
     } else arrivalMap(c, host);
   };
-  observer = new ResizeObserver(paint);
+  const copy = holder.querySelector<HTMLElement>('.leg-letter .post-copy')!;
+  const turn = holder.querySelector<HTMLButtonElement>('.post-turn')!;
+  const atEnd = () => copy.scrollTop + copy.clientHeight >= copy.scrollHeight - 2;
+  const progress = () => {
+    const pct = Math.min(100, Math.round((100 * (copy.scrollTop + copy.clientHeight)) / copy.scrollHeight));
+    turn.style.setProperty('--read', pct + '%');
+    turn.textContent = atEnd() ? '↑ Back to top' : 'Read on ↓';
+  };
+  const fit = () => {
+    if (!copy.isConnected) return;
+    // Measure the available text area before reserving a row for Read on.
+    turn.hidden = copy.scrollHeight <= copy.clientHeight + turn.offsetHeight + 1;
+    progress();
+  };
+  fit();
+  copy.scrollTop = reading;
+  progress();
+  turn.onclick = () => copy.scrollTo(0, atEnd() ? 0 : copy.scrollTop + Math.max(1, copy.clientHeight - 32));
+  copy.onscroll = progress;
+  observer = new ResizeObserver((entries) => {
+    if (entries.some((e) => e.target === host)) paint();
+    fit();
+  });
   observer.observe(host);
+  observer.observe(copy);
   const select = holder.querySelector<HTMLElement>(
     duty ? '[data-action^="leg-duty:"][aria-pressed="true"]' : '.enter-leg',
   );

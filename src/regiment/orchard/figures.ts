@@ -40,6 +40,11 @@ export type Figure =
   | 'russian'
   | 'runner'
   | 'fallen'
+  | 'fallenGuard'
+  | 'fallenOfficer'
+  | 'fallenMedic'
+  | 'fallenDrum'
+  | 'fallenColour'
   | 'brute'
   | 'armoured'
   | 'revenant';
@@ -49,7 +54,7 @@ export const attendant = (f: Figure) =>
 export const saddleStaff = (f: Figure) =>
   f === 'kettledrum' || f === 'mountedFifer' || f === 'mountedMedic' || f === 'mountedSapper';
 export const musician = (f: Figure) =>
-  f === 'drum' || f === 'fifer' || f === 'kettledrum' || f === 'mountedFifer';
+  f === 'drum' || f === 'fallenDrum' || f === 'fifer' || f === 'kettledrum' || f === 'mountedFifer';
 export const mounted = (f: Figure) =>
   saddleStaff(f) ||
   f === 'bay' ||
@@ -59,9 +64,10 @@ export const mounted = (f: Figure) =>
   f === 'hussar' ||
   f === 'cuirassier' ||
   f === 'revenant';
-export const staff = (f: Figure) => f === 'rider' || f === 'officer';
-export const flag = (f: Figure) => f === 'colour' || f === 'fanion' || f === 'mountedColour';
-export const dressedDead = (f: Figure) => f === 'fallen' || f === 'armoured' || f === 'revenant';
+export const staff = (f: Figure) => f === 'rider' || f === 'officer' || f === 'fallenOfficer';
+export const flag = (f: Figure) =>
+  f === 'colour' || f === 'fallenColour' || f === 'fanion' || f === 'mountedColour';
+export const dressedDead = (f: Figure) => f.startsWith('fallen') || f === 'armoured' || f === 'revenant';
 export const infantryman = (f: Figure) =>
   !risen(f) &&
   !mounted(f) &&
@@ -101,7 +107,7 @@ function face(s: Carve, f: Figure, bare = false) {
   const dead = risen(f),
     widow = f === 'widow',
     officer = staff(f),
-    old = f === 'guard' || officer;
+    old = f === 'guard' || f === 'fallenGuard' || officer;
   const flesh = dead ? 0xb49878 : skin;
   s.tag = Joint.Head;
   // Origin at the base of the neck, with a projecting chin and brow.
@@ -225,7 +231,7 @@ function face(s: Carve, f: Figure, bare = false) {
     s.rod([-0.14, 0.173, -0.042], [-0.146, 0.393, -0.05], 0.032, 0.049, scarlet);
     return;
   }
-  if (f === 'guard') {
+  if (f === 'guard' || f === 'fallenGuard') {
     const fur = 0x27212a;
     s.profile(
       black,
@@ -286,7 +292,7 @@ function face(s: Carve, f: Figure, bare = false) {
       s.beam(j * 0.135, 0.374, -0.083, 0, 0.371, -0.169, 0.013, brass);
     }
   }
-  const y = f === 'guard' ? 0.509 : 0.381;
+  const y = f === 'guard' || f === 'fallenGuard' ? 0.509 : 0.381;
   s.rod([-0.085, y - 0.047, -0.123], [-0.099, y + 0.109, -0.114], 0.019, 0.046, red, 7);
   s.oval(-0.101, y + 0.113, -0.116, 0.047, 0.059, 0.042, scarlet);
   s.oval(-0.084, y - 0.021, -0.141, 0.026, 0.031, 0.025, gilt, 6);
@@ -297,7 +303,7 @@ function coat(s: Carve, f: Figure, equipped = true, apron = false) {
     colour = flag(f),
     drum = musician(f),
     crew = f === 'crew';
-  const blue = crew ? 0x243854 : f === 'guard' ? 0x172546 : navy;
+  const blue = crew ? 0x243854 : f === 'guard' || f === 'fallenGuard' ? 0x172546 : navy;
   s.tag = Joint.Coat;
   const shirt =
     f === 'widow'
@@ -444,7 +450,7 @@ function coat(s: Carve, f: Figure, equipped = true, apron = false) {
     }
     const edge = officer || colour ? brass : drum ? gilt : red;
     s.box(j * 0.222, 1.417, 0, 0.1, 0.036, 0.192, edge, -j * 0.171);
-    if (officer || f === 'guard' || drum) {
+    if (officer || f === 'guard' || f === 'fallenGuard' || drum) {
       for (let k = -2; k <= 2; k++) s.box(j * 0.267, 1.379, k * 0.037, 0.029, 0.076, 0.03, edge);
     }
     if (f === 'hussar' || f === 'kettledrum' || f === 'mountedFifer') {
@@ -456,6 +462,24 @@ function coat(s: Carve, f: Figure, equipped = true, apron = false) {
     }
     if ((!mounted(f) && drum) || officer)
       for (let i = 0; i < 4; i++) s.box(j * 0.081, 1.144 + i * 0.065, -0.146, 0.135, 0.014, 0.021, brass);
+  }
+  if (dead && dressedDead(f)) {
+    // Uneven cloth tails, a split shoulder and a stained crossbelt
+    // survive the per-company dye pass.
+    for (let i = 0; i < 4; i++) {
+      s.box(
+        -0.14 + i * 0.089,
+        0.714 - (i % 3) * 0.043,
+        0.145,
+        0.081,
+        0.2,
+        0.065,
+        i === 1 ? 0x5b332b : blue,
+        0.14 * i - 0.18,
+      );
+    }
+    s.box(-0.198, 1.397, -0.103, 0.105, 0.083, 0.113, 0x562922, 0.29);
+    s.box(0.101, 1.107, -0.165, 0.062, 0.122, 0.025, 0x774234, -0.58);
   }
   if (dead)
     for (let i = 0; i < 4; i++)
@@ -674,7 +698,7 @@ function prop(s: Carve, f: Figure) {
       s.box(-0.098, 0.509, 0, 0.019, 0.235, 0.04, 0xc92b28);
       s.box(-0.098, 0.509, 0, 0.019, 0.079, 0.135, 0xc92b28);
     }
-  } else if (f === 'drum') {
+  } else if (f === 'drum' || f === 'fallenDrum') {
     s.profile(
       0xc68329,
       [
@@ -793,7 +817,7 @@ function prop(s: Carve, f: Figure) {
       s.rod([x, 0, 0], [x + 0.013, 0, 0], 0.023, 0.022, gilt);
     s.rod([-0.433, 0, 0], [-0.437, 0, 0], 0.013, 0.013, black);
     s.rod([-0.342, 0, 0], [-0.316, 0, 0], 0.021, 0.021, black);
-  } else if (f === 'medic') {
+  } else if (f === 'medic' || f === 'fallenMedic') {
     s.tag = Joint.Coat;
     s.box(0.196, 1.053, -0.181, 0.269, 0.195, 0.156, ivory);
     s.box(0.196, 1.053, -0.267, 0.143, 0.04, 0.02, 0xc92b28);
@@ -1030,7 +1054,7 @@ export function makeFigure(f: Figure) {
   if (gun(f)) carriage(s, f === 'rotary');
   if (mounted(f)) mount(s);
   const out = s.geometry();
-  const dye = liveries[f];
+  const dye = liveries[f] ?? (f.startsWith('fallen') ? liveries.fallen : undefined);
   if (dye) {
     const c = out.getAttribute('color').array;
     for (let i = 0; i < c.length; i += 3) {

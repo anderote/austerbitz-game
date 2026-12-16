@@ -129,6 +129,9 @@ import {
   points,
   benefit,
   intensity,
+  perkRank,
+  lastStandGrace,
+  heroics,
   bonus,
   hasPerk,
   rank,
@@ -254,7 +257,20 @@ export type Effect = Point & {
   to?: Point;
   ci?: number;
 };
+// A small visual snapshot, separate from the campaign curse and its
+// combat abilities. Never retain the whole corpse or its terrain cells.
+export type FallenDress = Pick<
+  Corpse,
+  'ci' | 'job' | 'enemyRole' | 'colours' | 'mounted' | 'heavy' | 'light' | 'coat' | 'russian'
+>;
+export function fallenDress(body: Corpse): FallenDress | undefined {
+  if (body.dress) return body.dress;
+  if (body.kind !== 'man' && !body.russian) return;
+  const { ci, job, enemyRole, colours, mounted, heavy, light, coat, russian } = body;
+  return { ci, job, enemyRole, colours, mounted, heavy, light, coat, russian };
+}
 export type Mob = Point & {
+  dress?: FallenDress;
   treated?: boolean;
   fromPile?: boolean;
   recycled?: boolean;
@@ -299,6 +315,7 @@ export type Man = Point & {
   lift?: number;
   man: Soldier;
   goal: Place;
+  awayFromFile?: boolean;
   torchPost?: Place;
   tossAt?: number;
   tossUntil?: number;
@@ -428,6 +445,7 @@ export const riseKind = (m: Corpse) =>
             ? 'runner'
             : 'lost';
 export type Corpse = Point & {
+  dress?: FallenDress;
   /** Visual identity at the instant of loss, independent of later transfers. */
   job?: Soldier['role'];
   enemyRole?: Trooper['role'];
@@ -438,6 +456,7 @@ export type Corpse = Point & {
   aide?: boolean;
   echo?: Echo;
   stirring?: boolean;
+  sleeping?: boolean;
   moundCells?: number[];
   burn?: { start: number; end: number };
   destroyed?: boolean;
@@ -2079,15 +2098,19 @@ export class Battle {
       );
     });
   }
-  trainCorps(scope: ReturnType<typeof corps>, key: string, ids?: number[]) {
+  trainCorps(scope: ReturnType<typeof corps>, key: string, ids?: number[], bulk = false) {
     return this.eligibleCompanies(scope, key, ids)
-      .filter((s) => this.trainCompany(s.id, key))
+      .filter((s) => this.trainCompany(s.id, key, bulk))
       .map((s) => s.id);
   }
-  trainCompany(i: number, key: string) {
+  trainCompany(i: number, key: string, bulk = false) {
     const s = this.squads[i],
       co = this.c.companies[i];
     if (!s || this.state === 'over' || !spend(co, s.merit, key)) return false;
+    // Each extra point still needs XP and prerequisites. Refresh the men once.
+    if (bulk && !Object.hasOwn(heroics, key)) {
+      for (let n = 1; n < 10; n++) if (!spend(co, s.merit, key)) break;
+    }
     const prior = s.cycle;
     squadStats(this.c, s, this.plan.weather, this.squads);
     for (const p of s.men) {
@@ -3079,9 +3102,13 @@ export class Battle {
         light: z.troop?.unit.flankGuard,
         heavy: z.troop?.unit.cavalry ? z.troop.unit.number % 2 === 0 : z.troop?.unit.guard,
         remnant: z.echo?.role,
+        dress: z.dress,
         impact,
-        mounted: z.troop?.role === 'horse' || z.echo?.role === 'horse',
-        coat: z.echo?.coat ?? (z.troop?.unit.rival ? uniforms[z.troop.unit.rival].coat : undefined),
+        mounted: z.troop?.role === 'horse' || z.echo?.role === 'horse' || !!z.dress?.mounted,
+        coat:
+          z.dress?.coat ??
+          z.echo?.coat ??
+          (z.troop?.unit.rival ? uniforms[z.troop.unit.rival].coat : undefined),
         echo: this.blight && z.troop ? formerEnemy(this, z.troop) : z.echo,
       });
       if (!z.troop) {
@@ -3436,10 +3463,18 @@ export class Battle {
       this.pyres.deposit(from);
       return;
     }
-    from.transient = true;
+    from.transient = from.sleeping = true;
     const first = day === 4 && this.wave === 1;
     if (first) this.sleepers.push(from);
     else this.restless.push({ from, due: this.time + 3.4 + (from.id % 7) * 0.23 });
+  }
+  // A sleeping casualty may be burned before the scheduled rise begins.
+  cancelRise(body: Corpse) {
+    const i = this.sleepers.indexOf(body);
+    if (i >= 0) this.sleepers.splice(i, 1);
+    const j = this.restless.findIndex((r) => r.from === body);
+    if (j >= 0) this.restless.splice(j, 1);
+    delete body.sleeping;
   }
   stirFromPile(from: Corpse) {
     // Claim the actual casualty before any adjacent site can select it.
@@ -3469,8 +3504,9 @@ export class Battle {
         echo: from.echo,
         emerge: true,
       });
+      const zombie = this.mobs.at(-1)!;
+      zombie.dress = fallenDress(from);
       if (rising.pile) {
-        const zombie = this.mobs.at(-1)!;
         zombie.fromPile = true;
         zombie.recycled = from.kind !== 'man' && !from.russian;
         this.mixedWave = true;
@@ -4333,7 +4369,10 @@ export class Battle {
       size,
     });
   }
-  private clearBlast(at: Point, r: number) {
+  private clearBlast(at: Point, splash: number) {
+    // Only the small impact crater consumes remains. The surrounding
+    // shock still reaches troops and stretcher crews at the full radius.
+    const r = Math.min(0.85, splash * 0.2);
     const inside = (p: Corpse) => !p.patient && dist2(at, p) <= r * r;
     // A body can already have left its patch for the rising animation.
     // Cancel that pending rise too, even if there is no mesh in the archive.
@@ -4454,7 +4493,7 @@ export class Battle {
     });
     if (wet) return false;
     if (burst) this.clearBlast(shot, radius);
-    if (this.surface.pile(shot.x, shot.z) > 0.32) ball.energy *= 0.47;
+    if (!burst && this.surface.pile(shot.x, shot.z) > 0.32) ball.energy *= 0.47;
     this.bearers.burst(shot, radius, shot.power * ball.energy * 0.43, 0.055 / 0.43);
     for (const other of this.c.route ? this.hostiles.near(shot, radius) : this.mobs) {
       if (other.health <= 0 || ball.touched.has(other.id)) continue;
@@ -4896,6 +4935,10 @@ export class Battle {
       const next =
         fetching ??
         (rider ? this.ride(p, s, s.reach + (s.surge ? 3 : 0)) : (p.path[0] ?? p.torchPost ?? p.goal));
+      // Detached runners stay detached on the way home, even after
+      // their objective disappears or another company picks it up.
+      if (fetching || p.torchPost || p.pursuit) p.awayFromFile = true;
+      else if (p.awayFromFile && dist2(p, p.goal) < 0.36) delete p.awayFromFile;
       const wasMoving = p.moving;
       if (rider) p.press = encirclement(p, this.localMobs(p), this.nav);
       const dx = next.x - p.x,
@@ -5141,15 +5184,19 @@ export class Battle {
       if (hasPerk(co, 'rally') && !s.standUsed) {
         s.standUsed = true;
         s.morale = Math.min(100, Math.max(0, s.morale) + benefit.rally * intensity(co, 'rally'));
+        const grace = lastStandGrace(perkRank(co, 'rally'));
+        if (grace) s.ralliedUntil = this.time + grace;
         this.message(ranks[s.id] + ' • Last stand!', true);
         return;
       }
       s.discipline.breaks++;
       s.attempts = 0;
-      s.routing =
+      s.routing = Math.max(
+        0.4,
         6.5 -
-        2 * Math.max(0, quality(co, 'boots') - 1) -
-        (hasPerk(co, 'guides') ? benefit.regroup * intensity(co, 'guides') : 0);
+          2 * Math.max(0, quality(co, 'boots') - 1) -
+          (hasPerk(co, 'guides') ? benefit.regroup * intensity(co, 'guides') : 0),
+      );
       this.fallBack(s);
       this.message(
         ranks[s.id] + '  •  ' + co.name + (s.fleeing ? ' is fleeing the field!' : ' is breaking!'),

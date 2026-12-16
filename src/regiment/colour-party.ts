@@ -1,3 +1,4 @@
+import { rank } from './growth';
 import type { Wing } from './wings';
 import type { Battle, Man, Squad } from './battle';
 import { battery } from './units';
@@ -8,6 +9,7 @@ import { dist2, ranks, type Point } from './world';
 export const fieldRole = (p: Man) => p.fieldRole ?? p.man.role;
 // Only recovery of your own dropped colours gets the faster response.
 export const colourTiming = {
+  touch: 0.55,
   dispatch: 0.225,
   retry: 0.16,
   raise: 0.3,
@@ -42,9 +44,14 @@ export function abandonRun(flag: FallenColours) {
   flag.held = 0;
 }
 
-const range = 16,
-  reach = 0.55;
-function reachable(b: Battle, s: Squad | Wing, p: Man, flag: FallenColours) {
+// Early promotions count most. A long-serving company approaches 36 m.
+export function colourRange(b: Battle, s: Squad | Wing) {
+  if (!('routing' in s)) return 16;
+  const earned = rank(s.merit, b.c.companies[s.id]);
+  return 16 + (20 * earned) / (earned + 40);
+}
+const reach = colourTiming.touch;
+function reachable(b: Battle, s: Squad | Wing, p: Man, flag: FallenColours, range: number) {
   if (p.hp <= 0 || p.fled || p.torchPost || p.pursuit || (p.combat && p.shot > 0) || b.duty?.carryingPrize(p))
     return false;
   if (Math.abs((p.lift ?? 0) - flag.lift) > 1.2 || dist2(p, flag) > range * range) return false;
@@ -67,14 +74,15 @@ export function recoverColours(b: Battle, s: Squad | Wing, dt: number) {
     abandonRun(flag);
     return false;
   }
-  if (flag.runner && !reachable(b, s, flag.runner, flag)) abandonRun(flag);
+  const range = colourRange(b, s);
+  if (flag.runner && !reachable(b, s, flag.runner, flag, range)) abandonRun(flag);
   if (!flag.runner) {
     if (b.time < flag.searchAt) return false;
     flag.searchAt = b.time + colourTiming.retry;
     let best = Infinity;
     for (const p of s.men) {
       const score = dist2(p, flag) + (fieldRole(p) === 'private' ? 0 : range * range);
-      if (score >= best || !reachable(b, s, p, flag)) continue;
+      if (score >= best || !reachable(b, s, p, flag, range)) continue;
       best = score;
       flag.runner = p;
     }
