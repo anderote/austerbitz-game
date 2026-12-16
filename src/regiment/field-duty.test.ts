@@ -151,3 +151,25 @@ describe('Field service', () => {
     expect(s.kit.cohesion).toBeCloseTo(100);
   });
 });
+it('locks a victory for thirty seconds to collect supplies and colours before settling once', () => {
+  const { b, s, d, c } = field();
+  b['secureField']();
+  const p = s.men[2];
+  d.drop(p, 'Crate', true, 3);
+  d.standard(p, 7);
+  b.step(1);
+  expect(b.victorySeconds).toBe(29);
+  expect(b.withdraw()).toBe(false);
+  expect(d.recovered).toBe(1);
+  b.step(28.9);
+  expect(d.citations.colours).toHaveLength(1);
+  expect(b.report).toBeUndefined();
+  expect(b.mobs).toHaveLength(0);
+  expect(b.victorySeconds).toBe(1);
+  b.step(0.1);
+  expect(b.report?.outcome).toBe('held');
+  expect(b.report?.duty?.salvaged).toBe(1);
+  expect(b.report?.citations?.colours).toHaveLength(1);
+  expect(b.conclude()).toBe(false);
+  expect(validate(c)).toBe(true);
+});

@@ -208,6 +208,10 @@ describe('The night watch', () => {
       const b = new Battle(c);
       expect(b.begin()).toBe(true);
       while (b.state === 'fight' && b.time < 240) {
+        if (b.victorySeconds) {
+          expect(b.conclude()).toBe(true);
+          break;
+        }
         if (b.mobs.some((m) => m.kind === 'marshal')) marshal = true;
         if (b.mobs.some((m) => m.z > -8) && !b.rally) b.soundRally();
         for (const s of b.squads)

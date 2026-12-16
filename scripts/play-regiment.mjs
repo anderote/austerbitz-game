@@ -319,7 +319,11 @@ try {
   await key('f');
   await p.waitForSelector('#rally:disabled');
   await snap('battle');
-  await p.waitForSelector('.folio.report', { timeout: 120000 });
+  await p.waitForSelector('#victory:not([hidden])', { timeout: 120000 });
+  assert.match(await p.locator('#victory-clock').innerText(), /^(29|30)s$/);
+  await snap('victory');
+  await click('end-field');
+  await p.waitForSelector('.folio.report');
   const audio = await p.evaluate(() => window.fieldAudio);
   assert.ok(
     audio.peaks > 1 && audio.maxOutput > 0 && audio.maxOutput < 1.01,

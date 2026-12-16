@@ -680,6 +680,14 @@ export class FieldDuty {
       cart.duration = 0;
     }
   }
+  // During recovery leave all points of supply on the ground and let
+  // existing escorts finish. No new dispatches or automatic relief orders.
+  collect(dt: number) {
+    this.tick += dt;
+    if (this.tick < 0.24) return;
+    this.salvage(this.tick);
+    this.tick = 0;
+  }
   update(dt: number) {
     const { b } = this;
     this.tick += dt;

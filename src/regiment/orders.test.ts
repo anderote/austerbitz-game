@@ -95,6 +95,8 @@ describe('Headquarters', () => {
       for (const s of b.squads) for (const p of s.men) p.z = 21;
       o.grace = 0.01;
       b.step(STEP);
+      expect(b.victorySeconds).toBe(30);
+      expect(b.conclude()).toBe(true);
       // Unmet orders cost the bonus. With no enemy left and the army
       // still standing, they do not independently end a campaign.
       expect(b.report?.won).toBe(true);

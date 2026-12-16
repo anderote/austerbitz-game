@@ -1073,7 +1073,27 @@ export class Battle {
   // Final survivors are not a new wave. Never skip an undeployed wave,
   // a commander, a live contact or a reinforcement still due to rise.
   private cleanupTime = 0;
-  private salvageTime = 0;
+  private securedUntil = 0;
+  get victorySeconds() {
+    return this.securedUntil ? Math.max(0, Math.ceil((this.securedUntil - this.clock) * STEP)) : 0;
+  }
+  private secureField() {
+    // A decisive victory may leave uncommitted enemies in the scenario.
+    // They depart without yielding free kills, colours, or a second wave.
+    this.securedUntil = this.clock + Math.round(30 / STEP);
+    this.mobs.length = this.incoming.length = this.projectiles.length = this.restless.length = 0;
+    this.spawnIndex = this.spawns.length;
+    this.countdown = 0;
+    this.breachSite = undefined;
+    for (const s of this.squads) {
+      if (s.charge || s.steel || s.marked) this.halt(s.id);
+      for (const p of s.men) {
+        this.release(p);
+        p.thrust = undefined;
+        p.pursuit = undefined;
+      }
+    }
+  }
   private wonField() {
     if (this.orders?.march) return false;
     if (
@@ -1105,16 +1125,17 @@ export class Battle {
     return steady >= active * 5;
   }
   get fieldSecured() {
-    return this.cleanupTime > 0 || this.salvageTime > 0 || !!this.orders?.grace;
+    return this.cleanupTime > 0 || this.securedUntil > 0 || !!this.orders?.grace;
   }
   get canConclude() {
-    return this.fieldSecured && this.wonField();
+    return this.state === 'fight' && (!!this.securedUntil || (this.fieldSecured && this.wonField()));
   }
   get collecting() {
     return !!this.duty?.drops.some((p) => p.colours);
   }
   get fieldNote() {
     if (!this.canConclude) return '';
+    if (this.securedUntil) return 'Finish now';
     if (this.orders?.active && !this.orders.complete && !this.orders.failed) return 'Orders unfinished';
     if (this.collecting) return 'Colours to recover';
     if (this.objective === 'open' && this.sortie.second) return this.sortie.text;
@@ -1134,7 +1155,7 @@ export class Battle {
     return true;
   }
   withdraw() {
-    if (!this.orders?.active || this.state !== 'fight') return false;
+    if (this.securedUntil || !this.orders?.active || this.state !== 'fight') return false;
     this.orders.withdrawal = true;
     this.orders.failed = 'Orderly withdrawal';
     this.finish(false);
@@ -1144,6 +1165,7 @@ export class Battle {
     return this.squads.reduce((n, s) => n + s.men.length, 0);
   }
   get pending() {
+    if (this.securedUntil) return 0;
     return this.spawns.length - this.spawnIndex + (this.orders?.march?.pending ?? 0);
   }
   get remaining() {
@@ -4598,12 +4620,14 @@ export class Battle {
       this.alertLife -= STEP;
       this.cooldown -= STEP;
       this.rally = Math.max(0, this.rally - STEP);
-      if (this.duty) this.command?.update();
-      this.orders?.march?.observe(STEP, (a) => this.spawn(a));
-      while (this.spawnIndex < this.spawns.length && this.spawns[this.spawnIndex].time <= this.waveTime)
-        this.spawn(this.spawns[this.spawnIndex++]);
-      this.wake();
-      if (this.duty) this.blight?.update();
+      if (!this.securedUntil) {
+        if (this.duty) this.command?.update();
+        this.orders?.march?.observe(STEP, (a) => this.spawn(a));
+        while (this.spawnIndex < this.spawns.length && this.spawns[this.spawnIndex].time <= this.waveTime)
+          this.spawn(this.spawns[this.spawnIndex++]);
+        this.wake();
+        if (this.duty) this.blight?.update();
+      }
       if (this.c.route) {
         this.friends.update(this.men, this.allies);
         // Before movement only opposing soldiers query this grid. A rising
@@ -4617,7 +4641,7 @@ export class Battle {
           if (targets.length) this.hostiles.update(targets);
         }
       }
-      if (this.duty) this.command?.army.update(this, STEP);
+      if (!this.securedUntil && this.duty) this.command?.army.update(this, STEP);
       this.updateMobs(STEP);
       this.chasers.clear();
       if (this.c.route) this.hostiles.update(this.mobs);
@@ -4648,6 +4672,11 @@ export class Battle {
       if (this.corpses.length > corpseLimit)
         for (const body of this.corpses.splice(0, this.corpses.length - corpseLimit))
           this.surface.archive(body);
+      if (this.securedUntil) {
+        this.duty?.collect(STEP);
+        if (this.clock >= this.securedUntil) this.conclude();
+        continue;
+      }
       this.orders?.update(STEP);
       this.duty?.update(STEP);
       this.sortie.update(STEP);
@@ -4676,8 +4705,8 @@ export class Battle {
       // A successful operation can end with enemy troops still in the field.
       // Leave their casualties, colours and spoils unclaimed.
       if (this.orders?.decisive) {
-        this.finish(true);
-        break;
+        this.secureField();
+        continue;
       }
       if (this.orders?.march) {
         if (this.wave === 1 && this.orders.index === 1) this.startWave();
@@ -4691,7 +4720,7 @@ export class Battle {
         // offer the normal objective window, even if no pursuit was ordered.
         if (this.mobs.length && this.cleanupTime >= (this.mobs.every((m) => m.troop?.unit.retreat) ? 4 : 7))
           this.disperse();
-      } else this.cleanupTime = this.salvageTime = 0;
+      } else this.cleanupTime = 0;
       if (this.readyForReserves(this.waveTime)) {
         this.sendWave();
       } else if (
@@ -4704,9 +4733,8 @@ export class Battle {
         if (this.wave === this.plan.waveCounts.length) {
           if (this.orders && !this.orders.clearField(STEP)) continue;
           if (this.sortie.waitingForReturn && this.cleanupTime < 28) continue;
-          if (this.collecting && (this.salvageTime += STEP) < 14 && this.cleanupTime < 18) continue;
-          this.finish(true);
-          break;
+          this.secureField();
+          continue;
         }
         if (!this.countdown) {
           this.countdown = scene(this.map)?.design?.waves[this.wave - 1]?.delay ?? 5;
@@ -4716,6 +4744,7 @@ export class Battle {
     }
   }
   private finish(won: boolean) {
+    this.securedUntil = 0;
     this.state = 'over';
     this.projectiles.length = 0;
     this.incoming.length = 0;

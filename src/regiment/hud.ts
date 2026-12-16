@@ -797,6 +797,22 @@ export function tickHUD(g: Session) {
             ? ranks[promotion.id] + ' · Level ' + promotion.level + ' · Skills available'
             : ''
     : '';
+  const victory = el('victory');
+  victory.hidden = !b.victorySeconds;
+  if (b.victorySeconds) {
+    const drops = b.duty?.drops ?? [];
+    const flags = drops.filter((p) => p.colours).length;
+    txt('victory-clock', b.victorySeconds + 's');
+    txt(
+      'victory-loot',
+      paused
+        ? 'Paused'
+        : drops.length
+          ? drops.length - flags + ' packs · ' + flags + ' colours'
+          : 'Gather your companies',
+    );
+    el('victory-track').style.width = (100 * b.victorySeconds) / 30 + '%';
+  }
   txt('event', msg);
   el('event').classList.toggle('on', !!msg);
   el('event').classList.toggle('paused', paused);

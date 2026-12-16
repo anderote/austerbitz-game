@@ -46,9 +46,12 @@ describe('Campaign engagements', () => {
     expect(o.index).toBe(1);
     station(b, 0);
     o.update(20);
-    b.step(STEP);
-    expect(b.report).toMatchObject({ won: true, kills: 0, routed: 0, orders: { given: 2, met: 2 } });
     expect(b.pending).toBeGreaterThan(0);
+    b.step(STEP);
+    expect(b.victorySeconds).toBe(30);
+    expect(b.pending).toBe(0);
+    expect(b.conclude()).toBe(true);
+    expect(b.report).toMatchObject({ won: true, kills: 0, routed: 0, orders: { given: 2, met: 2 } });
     expect(b.wave).toBe(1);
   });
   it('uses a real column guard and lets the train escape without ending the battle', () => {
@@ -99,6 +102,9 @@ describe('Campaign engagements', () => {
       o.update(0.5);
     }
     b.step(STEP);
+    expect(b.victorySeconds).toBe(30);
+    expect(b.pending).toBe(0);
+    expect(b.conclude()).toBe(true);
     expect(b.report?.orders?.decisive).toBe(true);
     expect(b.report?.citations?.colours).toMatchObject([{ company: 0, suit: 'foot', grade: 2 }]);
     expect(b.c.companies[0].standardXP).toBeGreaterThan(0);
