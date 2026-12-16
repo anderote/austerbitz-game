@@ -1505,6 +1505,7 @@ export function validate(c: Campaign): boolean {
       (r.supply === undefined ||
         (r.supply &&
           (r.supply.detail === undefined || isDetail(r.supply.detail)) &&
+          (r.supply.research === undefined || whole(r.supply.research)) &&
           [r.supply.issued, r.supply.earned, r.supply.returned].every((n) => whole(n)) &&
           [r.supply.destroyed, r.supply.damaged].every(
             (a) => Array.isArray(a) && a.length <= 7 && a.every((k) => own(stations, k)),

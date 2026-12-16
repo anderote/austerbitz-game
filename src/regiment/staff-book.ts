@@ -71,7 +71,7 @@ function postCell(g: Session, t: Vacancy, job: Post) {
 export function staffBook(g: Session, detail: () => string) {
   const c = g.c,
     mode = g.staffMode;
-  const nav = `<div class="staff-mode">${button('staff-mode:promote', 'guard', 'Promote', 'Appoint men already on the roll', mode === 'promote' ? 'active' : '')}${button('staff-mode:hire', 'plus', 'Hire', 'Add new soldiers to the roll', mode === 'hire' ? 'active' : '')}${button('staff-mode:detail', 'book', 'Details', 'Inspect this company’s staff', mode === 'detail' ? 'active' : '')}<strong>${icon('coin')}${c.stores}</strong></div>`;
+  const nav = `<div class="staff-mode">${button('staff-mode:promote', 'guard', 'Promote', 'Appoint men already on the roll', mode === 'promote' ? 'active' : '')}${button('staff-mode:hire', 'plus', 'Hire staff', 'Hire new specialists for the regiment', mode === 'hire' ? 'active' : '')}${button('staff-mode:detail', 'book', 'Details', 'Inspect this company’s staff', mode === 'detail' ? 'active' : '')}<strong>${icon('coin')}${c.stores}</strong></div>`;
   if (mode === 'detail') return nav + detail();
   const columns = reviewStaff(c, mode);
   const label = mode === 'promote' ? 'Promote' : 'Hire';

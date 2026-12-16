@@ -52,6 +52,7 @@ import {
 import { FieldKit, FieldDuty } from './field-duty';
 import { FieldOrders } from './field-orders';
 import { Wing, wingBlue, wingSize } from './wings';
+import { studied } from './studies';
 import { Hospital } from './hospital';
 import {
   activeRank,
@@ -3596,7 +3597,7 @@ export class Battle {
         const m = footTarget(this, s);
         if (!m || !this.move(s.id, contactOrder(this, s, m))) continue;
         s.marked = m;
-        s.chargeReady = this.time + 18;
+        s.chargeReady = this.time + 18 - 4 * studied(this.c, 'drill');
         s.kit.fatigue = Math.min(100, s.kit.fatigue + 8);
       }
       s.steel = { mode, started: this.time, until: mode === 'charge' ? this.time + 10 : Infinity };
@@ -4820,6 +4821,7 @@ export class Battle {
           (this.duty?.supplies ?? 0) +
           4 * (this.blight?.report.sealed ?? 0) +
           (this.command ? 6 * (this.command.report.allied - this.command.report.paid) : 0),
+        !!this.orders?.complete,
       ),
       seals,
       support: this.wings.length
@@ -4870,7 +4872,12 @@ export class Battle {
         xp: 0,
       });
       const drill =
-        won && !c.route?.replay ? activeRank(c, 'school') + trophyDrill(c) + (c.tech.instructors ?? 0) : 0;
+        won && !c.route?.replay
+          ? activeRank(c, 'school') +
+            trophyDrill(c) +
+            (c.tech.instructors ?? 0) +
+            2 * studied(c, 'instructors')
+          : 0;
       if (drill) {
         for (const m of c.roster) {
           if (!rest.includes(m.company) || !fit(c, m)) continue;

@@ -6,8 +6,8 @@ import { mounted, battery } from './units';
 import { available, colours, type Campaign, type Soldier } from './regiment';
 import { uniforms } from './career';
 import { type Battle } from './battle';
-import { standing } from './baggage';
-import { paradeGround, campHeight, cots, forges, hearths, smiths } from './camp-model';
+import { standing, activeRank } from './baggage';
+import { yard, paradeGround, campHeight, cots, forges, hearths, smiths } from './camp-model';
 import { duties, dutyFrames, type Duty } from './orchard/duties';
 import { Cast, type Paint } from './orchard/pigment';
 import { musician, type Figure } from './orchard/figures';
@@ -366,7 +366,7 @@ export class CampLife {
     human('marcher', 19.11, 8.18, -1.64);
 
     if (standing(c, 'ward')) {
-      const beds = 1 + r.beds;
+      const beds = Math.min(cots.length, 1 + r.beds);
       for (let i = 0; i < beds; i++) {
         const [x, z] = cots[i];
         this.groups.patient.put(x, -0.154, z, 0, 0, 0, 0, 1, coat, trim);
@@ -400,10 +400,10 @@ export class CampLife {
     }
     if (standing(c, 'billets')) {
       for (let j = 0; j < r.school; j++) {
-        const x = 26 + j * 5.9;
-        human('officer', x, -10.84, rad + 0.28 * Math.sin(t), t, 0, 0, 0.53);
+        const [x, z] = yard('school', j);
+        human('officer', x, z + 0.06, rad + 0.28 * Math.sin(t), t, 0, 0, 0.53);
         for (let k = 0; k < 4; k++)
-          human('line', x - 1.3 + k * 0.91, -8.66, 0, t, 0.15, 0.23 * pulse(t * 0.97 + j));
+          human('line', x - 1.3 + k * 0.91, z + 2.24, 0, t, 0.15, 0.23 * pulse(t * 0.97 + j));
       }
       for (let i = 0; i < r.billets; i++) {
         const x = -23 + (i % 5) * 5.52,
@@ -414,7 +414,18 @@ export class CampLife {
     if (standing(c, 'ward'))
       for (let i = 0; i < r.surgeons; i++) human('medic', 11.6 + i * 5.8, -19.87, rad, t, 0.125, 0.07);
     if (standing(c, 'guard'))
-      for (let i = 0; i < r.guard; i++) human('tall', 11.88 + i * 5.17, 24.91, rad - 0.3);
+      for (let i = 0; i < r.guard; i++) {
+        const [x, z] = yard('guard', i);
+        human('tall', x + 0.88, z + 2.21, rad - 0.3);
+      }
+    for (const k of ['academy', 'market', 'recovery'] as const) {
+      for (let i = 0; i < activeRank(c, k); i++) {
+        const [x, z] = yard(k, i);
+        if (k === 'academy') human('officer', x, z + 1.68, rad, t, 0, pulse(t + i));
+        if (k === 'market') human('cook', x, z - 0.17, rad, t, 0, pulse(t + i));
+        if (k === 'recovery') human('medic', x, z + 0.44, rad - 0.3, t, 0, pulse(t + i), 0, linen, red);
+      }
+    }
     // Stable hand, campaigning cooks and file leaders between the two columns.
     if (standing(c, 'wagons')) human('cook', -4.05, 11.62, 0, t, 0, pulse(t * 2.12));
     if (parade) {

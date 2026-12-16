@@ -37,7 +37,7 @@ export const campExtent = 192;
 export const campHeight = (x: number, z: number) => {
   const d = Math.max(0, Math.abs(x) - 21, Math.abs(z) - 14);
   return (
-    clamp((d - 25) / 29, 0, 1) *
+    clamp((d - 28) / 29, 0, 1) *
     (Math.sin(0.107 * x + 1.8) * 2.6 +
       Math.sin(0.15 * z - 0.04 * x) * 1.7 +
       Math.cos(0.19 * x + 0.12 * z) * 1.2 +
@@ -310,7 +310,7 @@ export const forges = [
   [-11.2, 8.28],
 ] as const;
 export function smiths(b: Battle) {
-  return !standing(b.c, 'forge') ? 0 : 1 + Math.floor(b.c.baggage!.rank.forge / 2);
+  return !standing(b.c, 'forge') ? 0 : Math.min(forges.length, 1 + Math.floor(b.c.baggage!.rank.forge / 2));
 }
 export const cots = Array.from(
   { length: 6 },
@@ -358,6 +358,12 @@ export function campScale(c: Campaign) {
 }
 export const yard = (key: Project, i: number): [number, number] => {
   switch (key) {
+    case 'academy':
+      return [11 + i * 6, -38.8];
+    case 'market':
+      return [-12 - i * 6, 39.6];
+    case 'recovery':
+      return [12 + i * 6, 40];
     case 'guides':
       return [12 + i * 6, 29];
     case 'pioneers':
@@ -369,12 +375,15 @@ export const yard = (key: Project, i: number): [number, number] => {
     case 'wagons':
       return [-12.2 - i * 4.4, 21.3];
     case 'reserve':
+      if (i >= 5) return [-36 - (i - 5) * 5, -37.3];
       return [-30.4 + i * 5.38, -37.3];
     case 'kitchen':
       return [-12 - i * 5.13, 27];
     case 'forge':
+      if (i >= 4) return [-35 - (i - 4) * 5, 21.3];
       return [-30 - i * 4.1, 6.68];
     case 'school':
+      if (i >= 3) return [35 + (i - 3) * 5, 29];
       return [26 + i * 5.9, -10.9];
     case 'ward':
       return [10.22 + i * 5.7, -15.93];
@@ -385,6 +394,7 @@ export const yard = (key: Project, i: number): [number, number] => {
     case 'bearers':
       return [11 + i * 5.8, -33.15];
     case 'guard':
+      if (i >= 5) return [35.7 + (i - 5) * 4.4, 22.7];
       return [11 + i * 5.17, 22.7];
     case 'walls':
       return [13.7 + i * 4.12, 18.54];
@@ -450,6 +460,48 @@ function outside(a: Sculpt, b: Battle, stripe: number) {
         0,
         () => {
           switch (k) {
+            case 'academy':
+              tent(a, 0x264d88, true, snow);
+              a.box(0, 0.46, 2.29, 2.1, 0.92, 0.78, oak);
+              a.box(0, 0.94, 2.29, 1.7, 0.04, 0.7, linen);
+              for (let j = 0; j < 6; j++)
+                a.box(-0.69 + j * 0.24, 0.97, 2.16 + 0.18 * Math.sin(j), 0.25, 0.02, 0.07, 0x8b331d);
+              lamp(a, -1.67, 0, 2.36);
+              break;
+            case 'market':
+              for (const s of [-1, 1])
+                for (const d of [-1, 1]) a.box(s * 1.51, 1.11, d * 0.87, 0.13, 2.22, 0.13, oak);
+              for (let j = -3; j <= 3; j++) {
+                const fabric = j % 2 ? linen : 0xa53924;
+                a.box(j * 0.54, 2.32, 0, 0.55, 0.12, 2.52, fabric, 0, -0.12);
+                a.box(j * 0.54, 2.02, 1.21, 0.55, 0.38, 0.09, fabric);
+              }
+              a.box(0, 0.53, 0.65, 3.48, 1.06, 0.73, wood);
+              for (let j = -2; j <= 2; j++)
+                a.box(j * 0.56, 1.18, 0.7, 0.51, 0.3, 0.49, j % 2 ? brass : 0x62833b);
+              barrel(a, -1.99, 1.21);
+              break;
+            case 'recovery':
+              for (const s of [-1, 1]) {
+                a.box(s * 1.46, 0.21, 0, 0.92, 0.42, 3.22, wood);
+                a.box(s * 1.46, 0.49, 0, 0.82, 0.21, 3.1, snow ? 0xdbe0dd : 0x597341);
+                for (let j = -3; j <= 3; j++)
+                  a.box(
+                    s * 1.46 + 0.21 * Math.sin(j),
+                    0.67,
+                    j * 0.43,
+                    0.18,
+                    0.19,
+                    0.21,
+                    j % 2 ? brass : linen,
+                  );
+              }
+              a.box(0, 0.29, -0.81, 1.91, 0.58, 0.59, oak);
+              a.box(0, 0.87, -1.04, 1.91, 0.62, 0.13, wood);
+              a.box(0, 1.51, -1.58, 0.09, 3.02, 0.1, oak);
+              a.box(0, 2.54, -1.54, 0.95, 0.95, 0.12, linen);
+              for (const span of [0.22, 0.73]) a.box(0, 2.54, -1.46, span, 0.95 - span, 0.075, 0xbf3029);
+              break;
             case 'billets':
               if (i % 3 === 0) barracks(a, 0);
               else tent(a, stripe, false, snow);
@@ -625,7 +677,7 @@ export function campPieces(b: Battle) {
     a.local(r.wagons >= 2 ? -21 : -10.8, 0, r.wagons >= 2 ? 9.6 : 11.46, -0.22, () =>
       crates(a, 4 + r.wagons),
     );
-    for (let j = 0; j <= r.kitchen; j++) barrel(a, -4.54 + j * 0.97, 12.14, true);
+    for (let j = 0; j <= Math.min(4, r.kitchen); j++) barrel(a, -4.54 + j * 0.97, 12.14, true);
     if (r.kitchen) rack(a, -3.76, 8.56, r.kitchen);
   } else fallen(a, -15, 12);
   if (standing(c, 'forge')) {

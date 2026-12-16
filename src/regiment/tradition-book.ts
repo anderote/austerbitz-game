@@ -106,7 +106,7 @@ export function researchBook(g: Session) {
     )
     .join('');
   return `<div class="academy">
- <nav aria-label="Research branches">${tabs}</nav>
+ <nav aria-label="Tradition branches">${tabs}</nav>
  <div class="study-heading"><b>${family.label} · ${progress(nodes)} / 12</b><span>${total} / ${schools.length * 12} ranks learned</span></div>
  <div class="study-chart">
  <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">

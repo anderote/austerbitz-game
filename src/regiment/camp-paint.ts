@@ -326,6 +326,32 @@ export function paintCamp(canvas: HTMLCanvasElement, c: Campaign, map: number, k
     box(0, 23, w, 15, grass[2]);
     for (let i = 0; i < 55; i++) box(roll(w), 15 + roll(23), 1 + roll(4), 1, grass[roll(3) + 1]);
     switch (improvements[k].icon) {
+      case 'academy':
+        tent(18, 26, 11);
+        flag(33, 20, false);
+        box(10, 26, 19, 7, bark);
+        box(11, 25, 17, 3, cream);
+        man(34, 33);
+        break;
+      case 'market':
+        box(11, 14, 2, 16, bark);
+        box(33, 14, 2, 16, bark);
+        box(9, 22, 28, 10, bark);
+        for (let j = 0; j < 7; j++) {
+          box(8 + j * 4, 10, 4, 8, j % 2 ? cream : '#ad352b');
+          box(10 + j * 4, 22, 3, 3, j % 2 ? wheat : '#7fa440');
+        }
+        crate(37, 34);
+        break;
+      case 'recovery':
+        flag(12, 21, true);
+        man(25, 27, cream, false);
+        for (const x of [6, 30]) {
+          box(x, 28, 12, 6, bark);
+          box(x, 26, 12, 5, '#527340');
+          for (let j = 0; j < 3; j++) box(x + 2 + j * 3, 26 + (j % 2), 2, 2, j % 2 ? wheat : cream);
+        }
+        break;
       case 'guides':
         tent(15, 27, 9);
         flag(27, 22, false);

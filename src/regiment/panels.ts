@@ -390,8 +390,8 @@ function muster(g: Session) {
     ${button('treat-all', 'medic', 'Treat wounded', '2 crowns per soldier, up to available crowns', 'minor', !hurt.some((m) => !m.curse) || !treatmentLeft(c) || c.stores < 2)}
     ${c.route && !battery(co.arm) ? button('redistribute', 'people', 'Reassign', 'Rebalance survivors within one arm', 'minor') : ''}
     ${button('transfer', 'guard', 'Reform', 'Change company speciality', 'minor')}
-    ${c.route ? button('service', 'award', 'Service', 'Officers, transfers, traditions and trophies', 'minor') : ''}
-    ${button('staff', 'flag', 'Staff', 'Review vacancies and appointments • N', 'minor')}
+    ${c.route && !g.campReview ? button('service', 'award', 'Service', 'Officers, transfers and honours', 'minor') : ''}
+    ${g.campReview ? '' : button('staff', 'flag', 'Staff', 'Review vacancies and appointments • N', 'minor')}
     ${button('memorial', 'grave', 'Fallen', '', 'minor')}</div>
     ${co.honours.length ? '<p class="honours">' + icon('award') + co.honours.slice(-2).map(safe).join('   /   ') + '</p>' : ''}
     <h4>Company roll · ${group.length} / ${max}</h4>

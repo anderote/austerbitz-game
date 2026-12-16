@@ -541,8 +541,7 @@ const pages = {
   officers: ['Officers', 'shako'],
   cadre: ['Teachers', 'book'],
   ranks: ['Reassign', 'people'],
-  honours: ['Traditions', 'award'],
-  trophies: ['Trophies', 'flag'],
+  honours: ['Honours', 'award'],
 };
 export function serviceBook(g: Session) {
   const t = g.servicePage;
@@ -558,8 +557,6 @@ export function serviceBook(g: Session) {
         ? cadre(g)
         : t === 'ranks'
           ? redistribution(g)
-          : t === 'honours'
-            ? traditions(g)
-            : trophiesWall(g))
+          : traditions(g))
   );
 }

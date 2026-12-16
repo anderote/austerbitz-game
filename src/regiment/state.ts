@@ -311,6 +311,7 @@ export class Session {
   showDuty = false;
   camp = false;
   campTab: CampTab = 'train';
+  studyBranch = 0;
   campPost?: import('./camp-model').CampPost;
   tour = false;
   onFoot = false;
@@ -389,7 +390,7 @@ export class Session {
   watchReturn?: string;
   prevPanel: Panel = 'muster';
   detail: import('./ranks').Detail = 'even';
-  servicePage = 'officers' as 'officers' | 'cadre' | 'ranks' | 'honours' | 'trophies';
+  servicePage = 'officers' as 'officers' | 'cadre' | 'ranks' | 'honours';
   instructor = 0;
   tool: Tool = null;
   post?: Post;

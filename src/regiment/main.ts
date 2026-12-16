@@ -32,9 +32,11 @@ import {
 import { CampView } from './bivouac-view';
 import { posts, postFor, stationFor } from './camp-model';
 import { purge, expandIsolation } from './blight';
+import { findStudy, branches as studyBranches } from './studies';
 import { damages, validTab } from './camp-office';
 import {
   issuePlan,
+  conductResearch,
   purchase,
   improvements,
   chooseRation,
@@ -601,6 +603,7 @@ function main() {
         'camp',
         'camp-tab',
         'camp-buy',
+        'camp-study',
         'camp-pack',
         'camp-fix',
         'camp-deploy',
@@ -1694,22 +1697,15 @@ function main() {
         return;
       case 'spoils':
         if (!c.route || g.fighting) return;
-        g.servicePage = 'trophies';
-        open('service');
+        g.coloursPage = 'trophies';
+        open('identity');
         return;
       case 'trade-flag':
       case 'trade-best':
       case 'trade-history':
       case 'trade-clear':
       case 'trade-set': {
-        if (
-          g.fighting ||
-          !(
-            (g.panel === 'service' && g.servicePage === 'trophies') ||
-            (g.panel === 'identity' && g.coloursPage === 'trophies')
-          )
-        )
-          return;
+        if (g.fighting || g.panel !== 'identity' || g.coloursPage !== 'trophies') return;
         const flags = trophies(c);
         if (key === 'trade-history') g.trophyArchive = !g.trophyArchive;
         else if (key === 'trade-clear') g.trade = [];
@@ -1729,10 +1725,12 @@ function main() {
         return;
       }
       case 'service-page':
-        if (g.panel !== 'service' || !['officers', 'cadre', 'ranks', 'honours', 'trophies'].includes(value))
-          return;
+        if (g.panel !== 'service' || !['officers', 'cadre', 'ranks', 'honours'].includes(value)) return;
+        bookmarks.remember();
         g.servicePage = value as typeof g.servicePage;
-        break;
+        render();
+        bookmarks.restore();
+        return;
       case 'vacancy':
         if (g.panel !== 'service' || !c.companies[n]) return;
         select([n]);
@@ -2087,6 +2085,21 @@ function main() {
         b.issue = issuePlan(c, b.party?.cost);
         g.save();
         break;
+      case 'research-desk':
+        if (g.panel !== 'base' && !g.campReview) return;
+        if (g.panel !== 'base') open('base');
+        g.onFoot = g.tour = false;
+        return action('camp-tab:research');
+      case 'research-branch':
+        if (g.panel !== 'base' || g.campTab !== 'research' || !studyBranches[n]) return;
+        g.studyBranch = n;
+        render(true);
+        return;
+      case 'camp-study':
+        if (g.panel !== 'base' || g.campTab !== 'research' || !conductResearch(c, value)) return;
+        g.refresh();
+        g.toast(findStudy(value)!.name + ' · Researched');
+        break;
       case 'camp-buy':
         if (g.panel !== 'base' || !purchase(c, value as Project)) return;
         g.campPost = postFor(value as Project);
@@ -2218,8 +2231,12 @@ function main() {
       case 'commission-tent':
         if (c.route) {
           if (g.routeAvailable) {
-            g.campTab = 'train';
             open('base');
+            action('inspect:billets');
+            el('camp-orders')
+              .querySelector('[data-project="billets"]')
+              ?.closest('.camp-item')
+              ?.scrollIntoView({ block: 'nearest' });
           }
           return;
         }

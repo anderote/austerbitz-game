@@ -141,6 +141,7 @@ describe('Support crews', () => {
     expect(o.complete).toBe(true);
     b['finish'](true);
     expect(detailMarks(c, 'guides')).toBe(2);
+    expect(b.report?.supply?.research).toBe(3);
     expect(b.report?.kills).toBe(0);
     expect(b.report?.companies?.[0]).toMatchObject({ orderXP: 12, slain: 0 });
     expect(service(c, 0)).toBe(12);

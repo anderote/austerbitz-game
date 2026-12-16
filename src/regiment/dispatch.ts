@@ -116,6 +116,7 @@ export function fieldReturns(c: Campaign, r: AfterAction, practice: boolean) {
       r.won ? (marksEarned(r) === 2 ? '+2 marks' : '+1 mark') : 'Served',
     ]);
   if (supply && !practice) camp.push(['Supplies issued', supply.issued], ['Recovered', supply.earned]);
+  if (supply?.research && !practice) camp.push(['Research', '+' + supply.research + ' RP']);
   const lines = [
     row('skull', 'Enemy', [
       ['Slain', r.kills],

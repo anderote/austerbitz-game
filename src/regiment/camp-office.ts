@@ -1,3 +1,4 @@
+import { branches, findStudy, researchPoints, studied } from './studies';
 import { engagements } from './engagements';
 import { progress } from './growth';
 import { reviewBooks } from './review-books';
@@ -16,6 +17,7 @@ import { arms, available, troopCap, workCap, enlisted, type Campaign } from './r
 import { bivouac } from './camp';
 import {
   carePlan,
+  researchIncome,
   improvements,
   projectCost,
   funded,
@@ -41,15 +43,16 @@ export const chest =
   '<svg class="camp-chest" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#312332" d="M0 3h2V2h12v1h2v11H0z"/><path fill="#a7582b" d="M1 4h14v9H1z"/><path fill="#6f3922" d="M1 7h14v1H1zm0 3h14v1H1z"/><path fill="#e8963a" d="M1 4h14v2H1zm0 8h14v1H1z"/><path fill="#ffd776" d="M1 4h14v1H1zm1 1h2v8H2zm10 0h2v8h-2z"/><path fill="#312332" d="M6 6h4v4H6z"/><path fill="#ffe684" d="M7 7h2v2H7z"/></svg>';
 const tabs = {
   train: {
-    title: 'Train',
+    title: 'Buildings',
     icon: 'tent',
-    goods: ['wagons', 'billets', 'school', 'reserve', 'kitchen', 'forge'],
+    goods: ['wagons', 'market', 'kitchen', 'billets', 'reserve', 'school', 'academy', 'forge'],
   },
-  support: { title: 'Support', icon: 'wagon', goods: [] },
-  hospital: { title: 'Hospital', icon: 'medic', goods: ['ward', 'beds', 'bearers', 'surgeons'] },
+  hospital: { title: 'Hospital', icon: 'medic', goods: ['ward', 'recovery', 'beds', 'bearers', 'surgeons'] },
   defences: { title: 'Defences', icon: 'fort', goods: ['walls', 'guard'] },
-  march: { title: 'March', icon: 'flag', goods: [] },
   repairs: { title: 'Repairs', icon: 'hammer', goods: [] },
+  support: { title: 'Crews', icon: 'wagon', goods: [] },
+  march: { title: 'March', icon: 'flag', goods: [] },
+  research: { title: 'Research', icon: 'book', goods: [] },
 } as const;
 export type CampTab = keyof typeof tabs;
 export const validTab = (s: string): s is CampTab => Object.hasOwn(tabs, s);
@@ -177,6 +180,59 @@ function support(g: Session) {
     rows
   );
 }
+function researchPanel(g: Session) {
+  const { c, studyBranch } = g,
+    points = researchPoints(c);
+  const menu = branches
+    .map(({ title, nodes }, index) => {
+      const count = nodes.filter((n) => studied(c, n.key)).length;
+      return button(
+        'research-branch:' + index,
+        '',
+        title + '<small>' + count + ' / ' + nodes.length + '</small>',
+        title,
+        index === studyBranch ? 'chosen' : '',
+      );
+    })
+    .join('');
+  const tree = branches[studyBranch].nodes
+    .map(({ key, name, icon: mark, needs, effect, cost }) => {
+      const missing = needs.filter((k) => !studied(c, k)).map((k) => findStudy(k)!.name);
+      const done = !!studied(c, key);
+      const locked = missing.length > 0;
+      const tip = done
+        ? 'In service'
+        : locked
+          ? 'Requires ' + missing.join(' and ')
+          : points < cost
+            ? 'Need ' + (cost - points) + ' more RP'
+            : 'Spend ' + cost + ' RP';
+      const label = done ? '✓ Learned' : locked ? 'Locked · ' + cost + ' RP' : cost + ' RP';
+      return button(
+        'camp-study:' + key,
+        '',
+        '<b>' +
+          icon(mark) +
+          safe(name) +
+          '</b><span>' +
+          safe(effect) +
+          '</span><strong>' +
+          label +
+          '</strong>',
+        name + ' · ' + tip,
+        'study-node ' + (done ? 'learned' : locked ? 'locked' : points < cost ? 'saving' : 'ready'),
+        done || locked || points < cost,
+      );
+    })
+    .join('');
+  return `<section class="research-book">
+    <div class="camp-detail">${icon('book')} ${points} research points · +${researchIncome(c)} per victory</div>
+    <p>Complete all orders for 1 extra point. Upgrade the staff college in Buildings to earn more.</p>
+    <div class="branch-tabs">${menu}</div>
+    <div class="branch-tree">${tree}</div>
+    <p>Learn both middle studies to unlock the final one. Research lasts for the campaign.</p>
+  </section>`;
+}
 function goods(g: Session) {
   const { c, b, campTab: tab } = g,
     t = c.baggage!,
@@ -184,9 +240,20 @@ function goods(g: Session) {
     r = t.rank;
   const items = tabs[tab].goods
     .filter((k) => k !== 'school' || !c.route?.custom)
-    .map((k) => project(c, k))
+    .map((k) => {
+      const category =
+        k === 'wagons'
+          ? 'Supply train'
+          : k === 'billets'
+            ? 'Quarters & training'
+            : k === 'forge'
+              ? 'Workshop'
+              : '';
+      return (category ? '<div class="yard-heading">' + category + '</div>' : '') + project(c, k);
+    })
     .join('');
   const small = (msg: string) => '<div class="camp-detail">' + msg + '</div>';
+  if (tab === 'research') return researchPanel(g);
   if (tab === 'support') return support(g);
   if (tab === 'march' && onMarch(c)) return marchingCamp(c, chest);
   if (tab === 'repairs') {
@@ -304,7 +371,7 @@ export function showCamp(g: Session, keep: boolean) {
             : post === 'ward'
               ? button('hospital', 'medic', 'Triage')
               : post === 'billets'
-                ? button('hire', 'people', 'Hire')
+                ? button('hire', 'people', 'Recruit')
                 : '';
     return (
       '<div class="visiting-post"><b>' +
@@ -327,8 +394,22 @@ export function showCamp(g: Session, keep: boolean) {
       march.recovered +
       ' returned to duty'
     : report
-      ? 'Last battle · ' + report.returned + ' returned to duty · +' + report.earned + ' supplies'
+      ? 'Last battle · ' +
+        report.returned +
+        ' returned to duty · +' +
+        report.earned +
+        ' supplies' +
+        (report.research ? ' · +' + report.research + ' RP' : '')
       : (scene?.title ?? 'Army camp');
+  const guides: Record<CampTab, string> = {
+    train: 'Build up the wagon train, quarters and training grounds',
+    hospital: 'Care for casualties and improve the hospital',
+    defences: 'Protect the rear of the camp',
+    repairs: 'Restore damaged facilities',
+    support: 'Pack one support crew for the next battle',
+    march: 'Plan the next march and fund local services',
+    research: 'Spend research points on permanent campaign bonuses',
+  };
   const tabsHtml = (Object.keys(tabs) as CampTab[])
     .filter((k) => k !== 'march' || onMarch(c))
     .map((k) =>
@@ -336,7 +417,7 @@ export function showCamp(g: Session, keep: boolean) {
         'camp-tab:' + k,
         tabs[k].icon,
         tabs[k].title + (k === 'repairs' && damaged ? ' ' + damaged : ''),
-        '',
+        guides[k],
         k === g.campTab ? 'chosen' : k === 'repairs' && damaged ? 'damaged' : '',
       ),
     )
@@ -379,7 +460,7 @@ export function showCamp(g: Session, keep: boolean) {
  <p class="${(t.detail && !n.detail) || n.ration !== n.selected ? 'camp-state' : ''}">${message}</p></div>
  </div>
  <div class="camp-ledger"><nav>${tabsHtml}</nav>${inspector()}<div id="camp-orders">${goods(g)}</div>
- <div class="camp-note">${damaged ? button('camp-tab:repairs', 'hammer', damaged + ' damaged · View repairs', '', 'damaged') : closing(c) ? 'No replacements · See March for winter kit and the return.' : 'Facilities can fall in battle. Rebuild here between marches.'}</div></div></div>
+ <div class="camp-note">${damaged ? button('camp-tab:repairs', 'hammer', damaged + ' damaged · View repairs', '', 'damaged') : closing(c) ? 'No replacements · See March for winter kit and the return.' : g.campTab === 'research' ? 'Spend RP here · Spend renown in Traditions' : 'Facilities can fall in battle. Rebuild here between marches.'}</div></div></div>
  ${reviewBooks(g, true)}
  ${campFooter(g)}
  </section>`;
@@ -402,9 +483,9 @@ export function campTitle(g: Session, review = false) {
   return `<header class="camp-title"><span>${eagle}</span>
  <div class="camp-switch" role="navigation" aria-label="Army headquarters">
  ${button('quarters', 'tent', 'Camp', 'Manage facilities and rations', review ? '' : 'chosen')}
- ${button('review', 'book', 'Review<span> army</span>', 'Inspect the regiment', review ? 'chosen' : '')}</div>
+ ${button('review', 'book', 'Review<span> army</span>', 'Review soldiers, skills, equipment, banners and recruitment', review ? 'chosen' : '')}</div>
  <small>${c.night} · ${title}</small>
- <div class="camp-purse"><span data-tip="Crowns for regiments and field works">${icon('coin')}${c.stores}</span><span data-tip="Renown for traditions">${icon('award')}${c.glory}</span><b data-tip="Supplies for the march and camp upgrades">${chest}<i>Supplies</i> ${t.supplies}/${carrying(c)}</b></div>
+ <div class="camp-purse"><span data-tip="Crowns for regiments and field works">${icon('coin')}${c.stores}</span><span data-tip="Renown for traditions">${icon('award')}${c.glory}</span>${button('research-desk', 'book', researchPoints(c) + ' RP', 'Research points · Open the camp research tree', 'rp-balance')}<b data-tip="Supplies for the march and camp upgrades">${chest}<i>Supplies</i> ${t.supplies}/${carrying(c)}</b></div>
  ${button('leave-camp', 'close', '', g.picking ? 'Return to the field with the confirmed companies' : 'Return to the field', 'square-btn')}</header>`;
 }
 function campFooter(g: Session) {
@@ -450,7 +531,7 @@ export function reviewGround(g: Session, book: string) {
     ['growth', 'award', 'Skills'],
     ['equipment', 'shield', 'Gear'],
     ['banners', 'flag', 'Banners'],
-    ['hire', 'people', 'Hire'],
+    ['hire', 'people', 'Recruit'],
   ]
     .map(([key, mark, title]) =>
       button(

@@ -10,6 +10,16 @@ Between battles, walk the camp, review the troops, promote veterans and decide w
 
 Open **Battles** to try ten [campaign operations](docs/BATTLE-DESIGN.md), including the breakout at Bailén, the two-stage march at Auerstedt, a moving column, timed relief and a standard raid. Practice leaves your campaign untouched.
 
+## Headquarters
+
+Use **Camp** to build facilities, pack a support crew and set rations. In **Review army**, select a company to manage its skills, kit, banners and recruits. **Personnel** covers the muster roll, staff appointments and service records. **Regiment** includes Traditions, Colours and the campaign journal. **Orders** covers expeditions and deployment.
+
+* **Supplies** pay for facilities and the march. The staff college, sutlers’ stalls and convalescent garden depend on the barracks, train and hospital respectively.
+* **Research points** buy campaign bonuses in Camp → Research. Start with 3 RP and earn 2 per win, plus 1 for completing orders and 1 per staff college level. The two middle studies in each branch can be learned in either order.
+* **Renown** buys Traditions. Company skill points and soldier experience stay with the troops that earn them.
+
+Campaign maps use [NOAA ETOPO1](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO1/data/ice_surface/grid_registered/binary/) relief and [Natural Earth](https://www.naturalearthdata.com/downloads/10m-physical-vectors/) geography. The tracks between battle sites illustrate travel over the terrain. See [the atlas generator](scripts/atlas-terrain.py) for source files.
+
 ## Run locally
 
 Use Node.js 22.13 LTS or Node.js 24+ and npm. The game runs in a WebGL 2 browser.

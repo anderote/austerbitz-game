@@ -322,7 +322,7 @@ try {
   await p.waitForSelector('#victory:not([hidden])', { timeout: 120000 });
   assert.match(await p.locator('#victory-clock').innerText(), /^(29|30)s$/);
   await snap('victory');
-  await click('end-field');
+  await p.locator('#victory [data-action="end-field"]').click();
   await p.waitForSelector('.folio.report');
   const audio = await p.evaluate(() => window.fieldAudio);
   assert.ok(
@@ -563,6 +563,15 @@ try {
   await click('camp');
   await p.locator('[data-action="review-ground"]').waitFor();
   await snap('at-headquarters');
+  await click('camp-tab:research');
+  assert.equal(await action('camp-study:contracts').isDisabled(), true);
+  await click('camp-study:ledger');
+  assert.equal(await p.locator('.study-node.learned').count(), 1);
+  assert.match(await p.locator('.research-book').innerText(), /0 research points/);
+  await click('research-branch:1');
+  assert.equal(await action('camp-study:nursing').isDisabled(), true);
+  await snap('research');
+  await click('camp-tab:train');
   await click('review-ground');
   await click('quarters');
   await click('inspect:ward');
@@ -594,6 +603,11 @@ try {
   assert.equal(await p.locator('.kit-matrix tbody tr').count(), 6);
   assert.ok(await p.locator('.gear-settings .active[data-action="gear-mode:pattern"]').isVisible());
   await snap('parade-equipment');
+  await click('research-desk');
+  assert.equal(await action('camp-study:nursing').isDisabled(), true);
+  await click('camp-tab:hospital');
+  await click('review');
+  assert.equal(await p.locator('.kit-matrix tbody tr').count(), 6);
   await click('review:identity');
   await click('quarters');
   await p.locator('#camp-orders [data-action="camp-buy:ward"]').waitFor();

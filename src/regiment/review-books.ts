@@ -5,12 +5,12 @@ import './review-books.css';
 
 const books = [
   ['muster', 'book', 'Muster'],
-  ['service', 'shako', 'Service'],
   ['staff', 'drum', 'Staff'],
-  ['scout', 'scout', 'Expedition'],
+  ['service', 'shako', 'Service'],
   ['traditions', 'award', 'Traditions'],
   ['identity', 'flag', 'Colours'],
   ['journal', 'quill', 'Journal'],
+  ['scout', 'scout', 'Expedition'],
   ['deployment', 'line', 'Form army'],
 ] as const;
 export const reviewSection = (panel: Panel | null) => {
@@ -79,6 +79,16 @@ export function markRecord(g: Session, paper: HTMLElement | null) {
   };
 }
 
+const guide: Record<ReviewSection, string> = {
+  muster: 'Inspect soldiers, treat wounds and fill vacancies',
+  staff: 'Promote veterans or hire specialist staff',
+  service: 'Officers, teachers, transfers and company honours',
+  traditions: 'Spend renown on regimental traditions',
+  identity: 'Regimental colours, company pennants and captured flags',
+  journal: 'Review past battles, casualties and dispatches',
+  scout: 'Send an expedition before battle',
+  deployment: 'Arrange the companies for the coming battle',
+};
 export function reviewBooks(g: Session, camp = false) {
   const active = reviewSection(g.panel === 'person' ? g.prevPanel : g.panel);
   if (!camp && (!g.routeAvailable || !active)) return '';
@@ -88,12 +98,12 @@ export function reviewBooks(g: Session, camp = false) {
       camp && ((key === 'scout' && g.c.expedition < 0) || (key === 'traditions' && canResearch(g.c)))
         ? 'ready'
         : '';
-    if (camp && !g.campReview) return button(act, mark, title, '', ready);
+    if (camp && !g.campReview) return button(act, mark, title, guide[key], ready);
     return button(
       'review:' + key,
       mark,
       '<span>' + title + '</span>',
-      title,
+      guide[key],
       active === key ? 'current' : ready,
     ).replace('type="button"', 'type="button"' + (active === key ? ' aria-current="page"' : ''));
   });
@@ -101,7 +111,24 @@ export function reviewBooks(g: Session, camp = false) {
     '<nav class="' +
     (camp ? (g.campReview ? 'camp-services review-books' : 'camp-services') : 'review-books') +
     '" aria-label="Review army">' +
-    entries.join('') +
+    (camp
+      ? [
+          ['Personnel', 0, 3],
+          ['Regiment', 3, 6],
+          ['Orders', 6, 8],
+        ]
+          .map(
+            ([title, a, b]) =>
+              '<div class="book-group" role="group" aria-label="' +
+              title +
+              '"><small>' +
+              title +
+              '</small>' +
+              entries.slice(+a, +b).join('') +
+              '</div>',
+          )
+          .join('')
+      : entries.join('')) +
     '</nav>'
   );
 }
@@ -134,7 +161,13 @@ export function headquartersBookmarks(g: Session) {
         : g.panel +
           '/' +
           g.reviewCompany +
-          (g.panel === 'identity' ? '/' + g.coloursPage : g.panel === 'staff' ? '/' + g.staffMode : '');
+          (g.panel === 'identity'
+            ? '/' + g.coloursPage
+            : g.panel === 'staff'
+              ? '/' + g.staffMode
+              : g.panel === 'service'
+                ? '/' + g.servicePage
+                : '');
   const areas = () =>
     document.querySelectorAll<HTMLElement>(
       '#camp-orders,#camp-body,#paper,.army-desk .staff-table,.army-desk .kit-matrix,.army-desk .trophy-wall,.army-desk .service-scroll',

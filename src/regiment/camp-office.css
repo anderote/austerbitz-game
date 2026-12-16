@@ -1148,3 +1148,207 @@ body:has(.camp-office) :is(#overlay, #hud, #restore, #station, #training, #quick
     padding: 6px;
   }
 }
+
+#shade .camp-ledger > nav {
+  flex-wrap: wrap;
+}
+#shade .camp-ledger > nav button {
+  flex: 1 1 auto;
+  padding-inline: 4px;
+}
+.research-book {
+  padding: 0 7px 5px;
+  background: var(--paper-bg);
+  color: #382618;
+}
+.research-book .camp-detail {
+  margin-inline: -7px;
+  gap: 6px;
+}
+.research-book p {
+  margin: 6px 2px;
+  font: 400 16px/1.13 var(--pixels);
+}
+.branch-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+#shade .branch-tabs button {
+  display: grid;
+  gap: 2px;
+  padding: 5px 1px;
+  font: 700 16px/1 var(--pixels);
+  white-space: normal;
+}
+#shade .branch-tabs button.chosen {
+  background: #ffd579;
+  box-shadow: var(--pressed);
+}
+.branch-tabs small {
+  color: #413b32;
+  font: 400 15px/1 var(--pixels);
+}
+.branch-tree {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 10px;
+  padding: 9px 3px;
+  position: relative;
+}
+#shade .branch-tree .study-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 82px;
+  padding: 6px;
+  border: 1px solid #51371e;
+  color: #202739;
+  font: 400 16px/1.02 var(--pixels);
+  white-space: normal;
+  text-shadow: none;
+  opacity: 1;
+  filter: none;
+  box-shadow: var(--raised);
+}
+.branch-tree b {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 18px;
+}
+.branch-tree strong {
+  background: #253653;
+  color: #ffdf8c;
+  padding: 2px 9px;
+  margin-top: auto;
+}
+#shade .branch-tree .study-node.ready {
+  background: #ffcc69;
+}
+#shade .branch-tree .study-node.ready:hover {
+  background: #ffeb95;
+}
+#shade .branch-tree .study-node.learned {
+  background: #aec895;
+}
+#shade .branch-tree .study-node.learned strong {
+  background: #284c34;
+  color: #fff7c3;
+}
+#shade .branch-tree .study-node.locked {
+  background: #dac7a5;
+  color: #4c4132;
+}
+#shade .branch-tree .study-node.locked strong {
+  background: #6d5540;
+  color: #f8ead5;
+}
+#shade .branch-tree .study-node.saving {
+  background: #a9c3d9;
+}
+.branch-tree .study-node:is(:first-child, :last-child) {
+  grid-column: 1/-1;
+  width: 78%;
+  justify-self: center;
+}
+.branch-tree .study-node:is(:first-child, :last-child)::after {
+  content: '';
+  position: absolute;
+  width: 66%;
+  height: 18px;
+  top: calc(100% + 1px);
+  border-inline: 3px solid #765135;
+}
+.branch-tree .study-node:last-child::after {
+  top: auto;
+  bottom: calc(100% + 1px);
+}
+@media (max-width: 1080px) {
+  #shade .camp-ledger > nav .icon {
+    display: none;
+  }
+}
+.yard-heading {
+  padding: 4px 9px;
+  background: #465f74;
+  font: 700 16px/1 var(--pixels);
+  color: #fff1cb;
+}
+#shade .camp-office .rp-balance {
+  padding: 2px 5px;
+  min-height: 25px;
+  background: #19334a;
+  color: #ffe1a1;
+  white-space: nowrap;
+  font: 700 16px/1 var(--pixels);
+}
+#shade .camp-office .rp-balance:hover {
+  background: #275377;
+}
+#shade .camp-office .book-group {
+  flex: 3;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+}
+#shade .camp-office .book-group:last-child {
+  flex: 2;
+}
+#shade .camp-office .book-group small {
+  display: flex;
+  align-items: center;
+  padding-inline: 8px;
+  background: #233d56;
+  color: #ffe7ab;
+  font: 700 16px/1 var(--pixels);
+}
+#shade .camp-office .camp-services {
+  gap: 5px;
+}
+#shade .camp-office .camp-ledger > nav button {
+  padding-inline: 2px;
+  min-width: max-content;
+}
+@media (min-width: 940px) {
+  #shade .army-desk .folio .paper .ledger-units:not(.batch) {
+    display: none;
+  }
+}
+@media (max-width: 1120px) {
+  #shade .camp-office .book-group small {
+    display: none;
+  }
+}
+@media (max-width: 820px), (max-height: 510px) {
+  #shade .camp-office .book-group {
+    display: contents;
+  }
+  #shade .camp-office .book-group small {
+    display: none;
+  }
+  #shade .camp-office .camp-services {
+    gap: 2px;
+  }
+}
+@media (max-width: 600px) {
+  #shade .camp-office .rp-balance .icon {
+    display: none;
+  }
+  #shade .camp-office .rp-balance {
+    font-size: 14px;
+    padding: 1px 3px;
+  }
+}
+@media (max-width: 490px) {
+  #shade .camp-office .camp-ledger > nav button {
+    flex: 1 1 22%;
+    min-height: 27px;
+  }
+  #shade .camp-office .camp-purse .rp-balance {
+    display: none;
+  }
+}

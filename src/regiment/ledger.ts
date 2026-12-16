@@ -60,7 +60,7 @@ function header(g: Session) {
     ['growth', 'Skills', levels.reduce((n, t) => n + t.stats + t.perks, 0)],
     ['equipment', 'Gear', 0],
     ['banners', 'Banners', 0],
-    ['hire', g.fighting ? 'Refit' : 'Hire', 0],
+    ['hire', g.fighting ? 'Refit' : 'Recruit', 0],
   ]
     .map(([key, name, n]) =>
       button(
@@ -91,7 +91,7 @@ function header(g: Session) {
   const bar = levels.reduce((n, t) => n + t.fraction, 0) / Math.max(1, levels.length);
   return (
     (g.bannerReview ? button('return-silk', 'back', 'Back to Colours', '', 'minor') : '') +
-    `<div class="ledger-units" style="--files:${g.c.companies.length > 12 ? Math.ceil(g.c.companies.length / 2) : g.c.companies.length}" aria-label="Companies in the regiment">${flags}</div>
+    `<div class="ledger-units${group ? ' batch' : ''}" style="--files:${g.c.companies.length > 12 ? Math.ceil(g.c.companies.length / 2) : g.c.companies.length}" aria-label="Companies in the regiment">${flags}</div>
     <div class="ledger-title"><img src="${companyPortrait(g.c, picked)}" alt="">
     <div><h3>${title}</h3><p>${detail}</p></div>
     <div class="merit"><b>${rank}</b><span>${group ? (g.panel === 'growth' ? ready + ' of ' + ids.length + ' with points' : kills + ' company XP') : p.next ? p.kills + ' / ' + p.next + ' company XP' : p.kills + ' XP · Master'}</span>
@@ -206,7 +206,7 @@ function hire(g: Session) {
     );
   const reinforce =
     g.companyScope === 'Company'
-      ? `<div class="choice draft">${unitImage(arm)}<div><h3>Reinforce ${ranks[i]} · ${serving} ${battery(arm) ? 'guns' : 'fit'}${recovering ? ' · ' + recovering + ' wounded' : ''} / ${capacity(arm, c)}</h3><p>${g.fighting ? 'Shift + J to recover at the tent. Fresh recruits march up the rear road.' : 'All recruits begin with 0 XP.'} ${priceEach(arm, c)} crowns per ${mounted(arm) ? 'rider' : battery(arm) ? 'gun and crew' : 'soldier'}.</p></div>
+      ? `<div class="choice draft">${unitImage(arm)}<div><h3>Reinforce ${ranks[i]} · ${serving} ${battery(arm) ? 'guns' : 'fit'}${recovering ? ' · ' + recovering + ' wounded' : ''} / ${capacity(arm, c)}</h3><p>${g.fighting ? 'Shift + J to recover at the tent. Fresh recruits march up the rear road.' : 'All recruits begin with 0 XP.'} ${priceEach(arm, c)} ${priceEach(arm, c) === 1 ? 'crown' : 'crowns'} per ${mounted(arm) ? 'rider' : battery(arm) ? 'gun and crew' : 'soldier'}.</p></div>
   ${button('enlist:reinforce', 'coin', n ? (battery(arm) ? 'Buy gun' : 'Add ' + n) + ' · ' + n * priceEach(arm, c) : strength(c, i) === capacity(arm, c) ? (recovering ? 'In care' : 'Full') : !free ? 'At cap' : 'No funds', '', 'minor', !n || !!g.squad.routing)}</div>`
       : `<div class="choice draft">${unitImage(c.companies[g.memberIds[0]].arm)}<div><h3>Reinforce ${g.companyScope.toLowerCase()}</h3><p>${q.count ? q.count + ' recruits across ' + q.targets.length + (q.targets.length === 1 ? ' company' : ' companies') : 'At full strength or routing'}${q.count > free ? ' · Need ' + (q.count - free) + ' spaces' : ''}</p></div>
   ${button('reinforce-group', 'coin', q.count ? 'Add ' + q.count + ' · ' + q.cost : 'Full', '', 'minor', !q.ready)}</div>`;
