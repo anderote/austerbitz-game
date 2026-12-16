@@ -1457,7 +1457,7 @@ function main() {
         view.focus(next, 1.18);
         g.toast(
           next.colours
-            ? next.name + ' · Halt in the ring for 3.5s'
+            ? next.name + ' · Keep troops in the ring for 4s · Marching counts'
             : next.name + ' · Pass through to collect +' + next.supplies + ' supplies',
         );
         break;

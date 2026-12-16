@@ -599,7 +599,7 @@ export class FieldDuty {
     for (const [f, m] of this.prizes) {
       const rival = this.rivals(m, f, m);
       const held = rival ? (this.rallyAt.get(f) ?? 0) + dt : 0;
-      if (held >= 2) this.lose(f, m, rival);
+      if (held + 1e-8 >= colourTiming.reclaim) this.lose(f, m, rival);
       else this.rallyAt.set(f, held);
     }
     for (const [m] of this.recaptured) if (m.health <= 0 || m.troop?.unit.retreat) this.reclaim(m);
@@ -616,8 +616,7 @@ export class FieldDuty {
           q.wing ||
           (this.search.seconds > 0 && this.search.busy && q.man.company === this.search.company) ||
           q.hp <= 0 ||
-          ((q.moving || this.laden.has(q) || b.squads[q.man.company]?.fallenColours?.runner === q) &&
-            p.colours) ||
+          (p.colours && (this.laden.has(q) || b.squads[q.man.company]?.fallenColours?.runner === q)) ||
           b.squads[q.man.company]?.routing
         )
           continue;
@@ -631,22 +630,21 @@ export class FieldDuty {
       const f = p.colours;
       const foe = f && b.time - p.at >= colourTiming.guardDelay ? this.rivals(p, f) : undefined;
       p.contested = !!(foe && man);
-      if (p.guard !== (s?.id ?? -1)) p.held = 0;
+      // The ring belongs to the troops passing through it. Successive ranks
+      // or companies can take over as long as friendly coverage never breaks.
+      if (!man || (!f && p.guard !== s?.id)) p.held = 0;
       p.guard = s?.id ?? -1;
       if (foe) {
-        if (!man && (p.enemyHeld += dt) >= colourTiming.reclaim) {
+        if (!man && (p.enemyHeld += dt) + 1e-8 >= colourTiming.reclaim) {
           this.drops.splice(i, 1);
           this.enemyTakes(foe, f!);
         }
         continue;
       }
       p.enemyHeld = 0;
-      if (!man || !s) {
-        p.held = 0;
-        continue;
-      }
-      p.held += dt;
-      if (p.held < (f ? colourTiming.capture : 0.48)) continue;
+      if (!man || !s) continue;
+      p.held += f ? Math.min(dt, b.time - p.at) : dt;
+      if (p.held + 1e-8 < (f ? colourTiming.capture : 0.48)) continue;
       this.drops.splice(i, 1);
       if (f) {
         const trophy = { ...f, day: b.c.night, company: s.id, man: man.man.id };

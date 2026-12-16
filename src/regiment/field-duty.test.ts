@@ -56,6 +56,60 @@ describe('Field service', () => {
     expect(s.ready).toBeGreaterThan(0);
     expect(s.ready).toBe(s.men.filter((p) => p.ranged && !p.rearRank).length);
   });
+  it('lets marching ranks share a four-second flag pickup during battle and cleanup', () => {
+    for (const cleanup of [false, true]) {
+      const { b, d, s } = field();
+      if (cleanup) b['secureField']();
+      const lead = s.men[1],
+        rear = b.squads[2].men[2];
+      const flag = d.standard(lead, 15)!;
+      const tick = (n: number) => {
+        for (let i = 0; i < n; i++) {
+          b.time += STEP;
+          lead.x = flag.x - 4 + 4 * b.time;
+          rear.x = lead.x - 8;
+          rear.z = lead.z = flag.z;
+          lead.moving = rear.moving = true;
+          b.friends.update([lead, rear]);
+          if (cleanup) d.collect(STEP);
+          else d.update(STEP);
+        }
+      };
+      tick(95);
+      expect(d.prizes.size).toBe(0);
+      expect(flag.held).toBeCloseTo(3.75);
+      tick(1);
+      expect(d.prizes.size).toBe(1);
+      expect(d.citations.colours[0]).toMatchObject({
+        number: 15,
+        company: rear.man.company,
+        man: rear.man.id,
+      });
+      expect(d.carryingPrize(rear)).toBe(true);
+      expect(d.drops).toHaveLength(0);
+    }
+  });
+  it('resets an uncovered pickup and ignores routing troops', () => {
+    const { b, d, s } = field(),
+      p = s.men[1];
+    const flag = d.standard(p, 21)!;
+    p.moving = true;
+    b.time += 3;
+    b.friends.update([p]);
+    d['salvage'](3);
+    expect(flag.held).toBe(3);
+    b.friends.update([]);
+    d['salvage'](0.25);
+    expect(flag.held).toBe(0);
+    b.friends.update([p]);
+    s.routing = 6;
+    b.time += 4;
+    d['salvage'](4);
+    expect(d.prizes.size).toBe(0);
+    s.routing = 0;
+    d['salvage'](1);
+    expect(flag.held).toBe(1);
+  });
   it('takes a priority request first and makes lost loads recoverable', () => {
     const { b, d, s, c } = field();
     b.squads[2].kit.ammo = 0;

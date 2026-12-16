@@ -460,7 +460,7 @@ export function trophiesWall(g: Session) {
       .map((t, i) => (t.exchanged ? '' : card(t, i)))
       .reverse()
       .join('')}</div>
-    ${!stock.length ? '<div class="no-record">' + icon('flag') + 'Halt for 3.5 seconds beside a fallen flag. Guard the carrier until victory.</div>' : ''}
+    ${!stock.length ? '<div class="no-record">' + icon('flag') + 'Keep troops inside a fallen flag’s ring for 4 seconds, even on the march. Guard the carrier until victory.</div>' : ''}
     ${captures.length > stock.length ? button('trade-history', 'book', (g.trophyArchive ? 'Hide' : 'Show') + ' traded standards · ' + (captures.length - stock.length)) : ''}
     ${
       g.trophyArchive

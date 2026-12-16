@@ -172,6 +172,8 @@ describe('Retrieving the company standard', () => {
     d['salvage'](1.5);
     expect(d.seek(m)).toBe(drop);
     d['salvage'](0.25);
+    expect(d.recaptured.has(m)).toBe(false);
+    d['salvage'](0.25);
     expect(d.recaptured.get(m)).toBe(drop.colours);
   });
   it('interrupts an enemy colour guard as soon as its detachment breaks', () => {

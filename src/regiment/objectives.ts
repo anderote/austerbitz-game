@@ -152,7 +152,7 @@ export function request(day: number, march: boolean | Campaign = false): Mission
         ...mission,
         kind,
         name: 'A trophy for the regiment',
-        text: 'Capture an enemy standard and keep it until victory. Halt in its ring for 3.5 seconds and protect the bearer.',
+        text: 'Capture an enemy standard and keep it until victory. Keep troops in its ring for 4 seconds, even on the march, then protect the bearer.',
       };
     case 'signal':
       return {

@@ -12,8 +12,8 @@ export const colourTiming = {
   retry: 0.16,
   raise: 0.3,
   guardDelay: 1,
-  reclaim: 1.75,
-  capture: 3.5,
+  reclaim: 2,
+  capture: 4,
 } as const;
 
 export type FallenColours = Point & {

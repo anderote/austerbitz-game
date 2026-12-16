@@ -33,7 +33,7 @@ export function kitButton(g: Session) {
           'Ammunition',
           !g.b.hasCamp
             ? 'No supply wagons. Recover dropped chests on the field.'
-            : 'At half stock a team sets out from the wagon park. Halt near a lost chest to recover it.',
+            : 'At half stock a team sets out from the wagon park. Pass near a lost chest to recover it.',
         ) +
         bar(
           'energy',
@@ -48,7 +48,7 @@ export function kitButton(g: Session) {
         '<p id="kit-field"></p><div class="kit-orders">' +
         '<button data-action="kit-cart" data-tip="Give this company priority for the next ammunition wagon.">Priority</button>' +
         '<button data-action="kit-reserve" data-tip="A rested reserve takes the place of an exhausted company of the same arm within 65 m. A new march order cancels reserve duty.">Reserve</button>' +
-        '<button data-action="kit-salvage" data-tip="Cycle through fallen colours, then supplies. Halt for 3.5 seconds by a flag or pass a crate to collect it.">Salvage</button></div></aside>')
+        '<button data-action="kit-salvage" data-tip="Cycle through fallen colours, then supplies. Keep troops in a flag’s ring for 4 seconds, even on the march. Pass a crate to collect it.">Salvage</button></div></aside>')
   );
 }
 

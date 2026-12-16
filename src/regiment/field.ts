@@ -1466,7 +1466,7 @@ export class Field {
             ? 'Contested'
             : p.held
               ? 'Recover · ' +
-                Math.max(1, Math.ceil((p.colours ? colourTiming.capture : 0.48) - p.held)) +
+                Math.max(1, Math.ceil((p.colours ? colourTiming.capture : 0.48) - p.held - 1e-8)) +
                 's'
               : p.enemyHeld
                 ? 'Enemy recovery · ' + Math.ceil(colourTiming.reclaim - p.enemyHeld) + 's'
