@@ -12,7 +12,7 @@ import { corps } from './units';
 
 import { canEnter, campaignLength, type Trial } from './road';
 import { fieldIndex, type Difficulty } from './world';
-import { design } from './engineering';
+import { barrier, design } from './engineering';
 import { Battle, Man, Mob } from './battle';
 import { Building, Campaign, newCampaign, newExpedition, oldForts, validate, Work } from './regiment';
 import type { Move } from './formation';
@@ -377,6 +377,8 @@ export class Session {
   ping?: Point & { time: number };
   get construction() {
     if (!this.tool || this.tool === 'remove' || this.tool === 'repair' || !this.pointer) return [];
+    if (barrier(this.tool))
+      return this.placing ? design(this.c.works, this.tool, this.placing, this.pointer) : [];
     return this.b.fitWorks(
       design(
         this.c.works,

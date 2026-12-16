@@ -2,7 +2,7 @@ import { isPosition } from './defences';
 import type { Building, Work } from './regiment';
 import { clamp, dist2, Point } from './world';
 
-export type Site = Point & { angle?: number; compact?: true };
+export type Site = Point & { angle?: number; compact?: true; span?: number };
 export type Footprint = Site & { kind: Work };
 export const section = 7.2;
 
@@ -29,7 +29,7 @@ export function dimensions(kind: Work, site?: Site) {
   if (kind === 'beacon') return { w: 1, d: 1 };
   if (kind === 'barracks') return { w: 2.95, d: 2.12 };
   if (kind === 'aid') return { w: 1.92, d: 1.7 };
-  return { w: section * 0.5, d: kind === 'rampart' ? 0.91 : 0.68 };
+  return { w: (site?.span ?? section) * 0.5, d: kind === 'rampart' ? 0.91 : 0.68 };
 }
 
 export function pointAt(site: Site, along: number, across = 0) {
@@ -134,42 +134,67 @@ export function postWall(site: Footprint, p: Point, margin = 0) {
 export function garrison(site: Site) {
   return { x: site.x, z: site.z, angle: site.angle ?? 0, files: site.compact ? 9 : 18, station: true };
 }
-export function linear(kind: Work) {
-  return kind === 'gate' || kind === 'wire' || kind === 'barricade' || kind === 'rampart';
+export function barrier(kind: unknown): kind is 'barricade' | 'wire' | 'rampart' {
+  return kind === 'wire' || kind === 'barricade' || kind === 'rampart';
 }
-// Click to drop one section at its centre. Drag a run from endpoint to
-// endpoint, snapping to the nearest existing joint when it is in reach.
-export function design(works: Building[], kind: Work, start: Point, end?: Point, angle = 0): Footprint[] {
-  if (!linear(kind) || !end || dist2(start, end) < 1.6) {
-    return [{ kind, x: start.x, z: start.z, angle }];
-  }
-  let anchor = start,
-    join: Building | undefined,
-    best = 2.1 ** 2;
-  for (const other of works) {
-    if (!linear(other.kind)) continue;
+export function linear(kind: Work) {
+  return kind === 'gate' || barrier(kind);
+}
+const shortest = 2;
+// A little tolerance for a click one pixel past a full section.
+const longest = section + 0.15;
+export function validSpan(site: Footprint) {
+  return (
+    site.span === undefined ||
+    (barrier(site.kind) && Number.isFinite(site.span) && site.span >= shortest && site.span <= longest)
+  );
+}
+export const endpoint = (site: Footprint, side = 1) => pointAt(site, side * dimensions(site.kind, site).w);
+export function snapPost(works: Building[], p: Point) {
+  let nearest = p,
+    best = 1.6 ** 2;
+  for (const w of works) {
+    if (!linear(w.kind) || w.life <= 0) continue;
     for (const side of [-1, 1]) {
-      const tip = pointAt(other, side * section * 0.5),
-        d = dist2(start, tip);
-      if (d < best) {
-        anchor = tip;
-        join = other;
-        best = d;
+      const tip = endpoint(w, side),
+        distance = dist2(p, tip);
+      if (distance < best) {
+        nearest = tip;
+        best = distance;
       }
     }
   }
-  angle = Math.atan2(end.z - anchor.z, end.x - anchor.x);
-  if (join) {
-    const old = join.angle || 0;
-    const turn = angle - old;
-    if (Math.abs(Math.sin(turn)) < 0.13) angle = old + (Math.cos(turn) < 0 ? Math.PI : 0);
-  }
-  const count = kind === 'gate' ? 1 : clamp(Math.round(Math.sqrt(dist2(anchor, end)) / section), 1, 14);
-  // Leave room at an angled joint for the two inner corners.
-  const gap = join ? Math.abs(Math.sin(angle - (join.angle || 0))) * dimensions(join.kind).d : 0;
+  return nearest;
+}
+
+// Permit the inside faces of two adjoining sections to meet at a post.
+// Doubling back along the last span or crossing another wall still fails.
+export function sharesPost(a: Footprint, b: Footprint) {
+  if (!linear(a.kind) || !linear(b.kind)) return false;
+  const cosine = Math.cos((a.angle ?? 0) - (b.angle ?? 0));
+  for (const i of [-1, 1])
+    for (const j of [-1, 1])
+      if (cosine * i * j <= 0.500001 && dist2(endpoint(a, i), endpoint(b, j)) < 1e-8) return true;
+  return false;
+}
+
+// Divide the actual distance evenly so the preview, path grid, saved
+// sections and the next turn all end at exactly the same point.
+export function design(works: Building[], kind: Work, start: Point, end?: Point, angle = 0): Footprint[] {
+  if (!linear(kind) || !end) return [{ kind, x: start.x, z: start.z, angle }];
+  const anchor = snapPost(works, start),
+    tip = snapPost(works, end);
+  const distance = Math.sqrt(dist2(tip, anchor));
+  if (distance < shortest || !Number.isFinite(distance))
+    return kind === 'gate' ? [{ kind, x: start.x, z: start.z, angle }] : [];
+  angle = Math.atan2(tip.z - anchor.z, tip.x - anchor.x);
+  if (kind === 'gate') return [{ ...pointAt({ ...anchor, angle }, section / 2), kind, angle }];
+  const count = Math.ceil(distance / longest);
+  const span = distance / count;
   return Array.from({ length: count }, (_, i) => ({
-    ...pointAt({ ...anchor, angle }, section * (0.5 + i) + gap),
-    angle,
+    ...pointAt({ ...anchor, angle }, span * (i + 0.5)),
     kind,
+    angle,
+    span,
   }));
 }

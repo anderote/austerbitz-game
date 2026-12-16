@@ -72,7 +72,17 @@ import {
 } from './units';
 import { service, validTraining, type Training } from './growth';
 import { request } from './objectives';
-import { pointAt, dimensions, corners, touches, overlaps, Site, Footprint } from './engineering';
+import {
+  pointAt,
+  dimensions,
+  corners,
+  touches,
+  overlaps,
+  sharesPost,
+  validSpan,
+  Site,
+  Footprint,
+} from './engineering';
 import { landmarks } from './geography';
 import { arena, water, onLake, existingForts, signalHills } from './world';
 import {
@@ -954,6 +964,7 @@ export const expenses = (c: Campaign, k: Work) =>
       2 * commissioned(c, 'pioneers'),
   );
 export const closestBuilding = (c: Campaign, p: Point) =>
+  c.works.find((w) => w.life > 0 && touches(w, p)) ??
   c.works.find((w) => w.life > 0 && touches(w, p, 0.5));
 export function occupiedBy(site: Footprint, p: Point) {
   return site.kind === 'redoubt' ? parapet(site, p) : touches(site, p, 0.16);
@@ -966,6 +977,7 @@ function checkSite(c: Campaign, site: Footprint, fighting = false) {
     !Number.isFinite(site.x) ||
     !Number.isFinite(site.z) ||
     !Number.isFinite(site.angle ?? 0) ||
+    !validSpan(site) ||
     corners(site).some((p) => Math.abs(p.x) > bounds.right || p.z < bounds.front || p.z > bounds.rear)
   )
     return 'Build inside the clearing';
@@ -1000,7 +1012,8 @@ function checkSite(c: Campaign, site: Footprint, fighting = false) {
         if (water(p.x, p.z, fieldIndex(c), 0.07)) return 'Choose dry ground or a bridge';
       }
   }
-  if (c.works.some((w) => w.life > 0 && overlaps(w, site))) return 'Too close to another work';
+  if (c.works.some((w) => w.life > 0 && overlaps(w, site) && !sharesPost(w, site)))
+    return 'Too close to another work';
   return '';
 }
 
@@ -1044,13 +1057,14 @@ export function buildRun(c: Campaign, sites: Footprint[], positions?: Point[], f
   const sappers = available(c).filter((m) => m.role === 'sapper').length;
   const scale = worksStrength(c.tech.works, sappers) + 0.08 * (c.tech.foundations ?? 0);
   if (c.works.some((w) => w.life <= 0)) c.works = c.works.filter((w) => w.life > 0);
-  for (const { x, z, kind, angle = 0 } of sites) {
+  for (const { x, z, kind, angle = 0, span } of sites) {
     const life = Math.round(fortifications[kind].life * scale);
     c.works.push({
       x,
       z,
       angle,
       kind,
+      ...(span !== undefined ? { span } : {}),
       ...(!c.route && kind === 'redoubt' ? { compact: true as const } : {}),
       life,
       max: life,
@@ -1481,6 +1495,7 @@ export function validate(c: Campaign): boolean {
       (w) =>
         place(w) &&
         (w.angle === undefined || Number.isFinite(w.angle)) &&
+        validSpan(w) &&
         own(fortifications, w.kind) &&
         (w.compact === undefined || (w.kind === 'redoubt' && w.compact === true)) &&
         whole(w.max, maxWorkLife(w)) &&

@@ -2,7 +2,7 @@ import { mounted, impactRadius } from './units';
 import { fitMoves, offLimits } from './deployment';
 import { isPost, positions, admits } from './defences';
 import { hoverSkills } from './hover';
-import { touches } from './engineering';
+import { barrier, touches } from './engineering';
 import { closestBuilding } from './regiment';
 import { Session, el } from './state';
 import { Table } from './view';
@@ -685,7 +685,7 @@ export function controls(
       shift: e.shiftKey,
       mark: mode === 'order' || mode === 'touch' ? enemy(x, y) : undefined,
     };
-    if (mode === 'work' && e.button === 0) g.placing = g.pointer;
+    if (mode === 'work' && !barrier(g.tool) && e.button === 0) g.placing = g.pointer;
     if (mode === 'soldier' && !g.selected.includes(unit)) select([unit]);
     if (g.camp) action('camp');
   }
@@ -723,6 +723,13 @@ export function controls(
     } else if (drag.mode === 'orbit') view.orbit(dx * 0.006, dy * 0.005);
     else if (drag.mode === 'pan' || drag.mode === 'touch') pan(dx, dy);
     else if (Math.hypot(x - drag.x, y - drag.y) >= 6) {
+      if (
+        drag.mode === 'work' &&
+        barrier(g.tool) &&
+        !g.placing &&
+        (e.buttons === 2 || e.pointerType === 'touch')
+      )
+        g.placing = drag.origin;
       if (drag.mode === 'box') g.marquee = { x: drag.x, y: drag.y, w: x - drag.x, h: y - drag.y };
       if (drag.mode === 'order' || drag.mode === 'soldier') {
         g.preview = orders(
@@ -769,9 +776,16 @@ export function controls(
       if (!displaced && simple) resetAngle();
     } else if (gate) g.b.toggleGate(gate);
     else if (d.mode === 'work') {
-      if (simple) g.placing = undefined;
-      action(e.button === 2 ? (g.defences ? 'defences' : 'build') : 'place');
-      g.placing = undefined;
+      if (barrier(g.tool)) {
+        if (e.button === 2 || e.pointerType === 'touch') {
+          if (!simple && !g.placing) g.placing = d.origin;
+          action('place');
+        } else action('defences');
+      } else {
+        if (simple) g.placing = undefined;
+        action(e.button === 2 ? (g.defences ? 'defences' : 'build') : 'place');
+        g.placing = undefined;
+      }
     } else if (simple && (d.mode === 'soldier' || d.mode === 'box')) {
       if (d.unit >= 0) {
         const same = g.c.companies[d.unit].arm;

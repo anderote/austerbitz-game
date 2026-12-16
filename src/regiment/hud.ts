@@ -1,3 +1,4 @@
+import { barrier } from './engineering';
 import { aidLocked } from './regiment';
 import { studied } from './studies';
 import { coverage } from './care';
@@ -110,7 +111,8 @@ function tools(g: Session) {
       '"><div class="capacity-line"><span id="billets"></span><span id="plots"></span></div>' +
       (Object.keys(fortifications) as Work[])
         .filter((k) => g.b.hasCamp || k !== 'aid')
-        .filter((k) => isPosition(k) === g.defences && (!c.route || k !== 'barracks'))
+        .filter((k) => (isPosition(k) || barrier(k)) === g.defences && (!c.route || k !== 'barracks'))
+        .sort((a, b) => Number(barrier(b)) - Number(barrier(a)))
         .map(work)
         .join('') +
       button('work:repair', 'hammer', 'Repair', 'Restore a damaged work', tool === 'repair' ? 'active' : '') +
@@ -127,7 +129,7 @@ function tools(g: Session) {
         'Rotate <small>Q/E</small>',
         'Rotate left or right • Q / E',
         '',
-        tool === 'repair' || tool === 'remove' || tool === 'beacon',
+        barrier(tool) || tool === 'repair' || tool === 'remove' || tool === 'beacon',
       ) +
       button(g.defences ? 'defences' : 'build', 'close', 'Done', 'Finish placing works · Esc', 'stow-tools') +
       '</div>'
@@ -356,7 +358,7 @@ export function hud(g: Session) {
       'defences',
       'fort',
       label('Defences'),
-      'Build upgradeable garrisons · Y',
+      'Draw barriers or place upgradeable garrisons · Y',
       g.tool && g.defences ? 'active' : '',
     ) +
     (fighting
@@ -900,15 +902,17 @@ export function tickHUD(g: Session) {
   el('event').classList.toggle('paused', paused);
   const count = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
   const guide = g.tool
-    ? isPosition(g.tool)
-      ? positions[g.tool].arm + ' · Click to place · Q / E rotate · Right-click to finish'
-      : g.tool === 'remove'
-        ? 'Select a structure to reclaim crowns'
-        : g.tool === 'repair'
-          ? 'Choose a damaged structure to repair'
-          : g.tool === 'gate'
-            ? 'Opens for marching troops   ·   Q / E to rotate   ·   Drag walls from either end'
-            : 'Click to place   ·   Drag a wall   ·   Q / E to rotate   ·   Esc to finish'
+    ? barrier(g.tool)
+      ? 'Right-click ' + (g.placing ? 'next post' : 'first post') + ' · Left-click to finish'
+      : isPosition(g.tool)
+        ? positions[g.tool].arm + ' · Click to place · Q / E rotate · Right-click to finish'
+        : g.tool === 'remove'
+          ? 'Select a structure to reclaim crowns'
+          : g.tool === 'repair'
+            ? 'Choose a damaged structure to repair'
+            : g.tool === 'gate'
+              ? 'Opens for marching troops   ·   Q / E to rotate   ·   Join barriers at either end'
+              : 'Click to place   ·   Q / E to rotate   ·   Esc to finish'
     : g.showSupport
       ? s.men.length
         ? 'Support · 16m   /   ' +

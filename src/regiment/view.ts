@@ -332,7 +332,7 @@ export class Table {
     const key =
       b.c.works
         .map((w) =>
-          [w.kind, w.x, w.z, w.angle, w.tier, w.steps, w.masonry, w.path, w.wing, damageStage(w)].join(),
+          [w.kind, w.x, w.z, w.angle, w.span, w.tier, w.steps, w.masonry, w.path, w.wing, damageStage(w)].join(),
         )
         .join(';') +
       '/' +

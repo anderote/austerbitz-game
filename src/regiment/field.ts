@@ -21,7 +21,7 @@ import { seizureRadius, seizureTime } from './rival-camp';
 import { Session, el } from './state';
 import { Table } from './view';
 import { clamp, Formation, Point, road, slot } from './world';
-import { corners, pointAt, fortOutline } from './engineering';
+import { barrier, corners, endpoint, pointAt, fortOutline, snapPost } from './engineering';
 import { strains } from './battle';
 import { country } from './geography';
 import { arena, chartFor, signalHills, heightsRadius, brook, decks, fork, river, bridgeWidth } from './world';
@@ -682,6 +682,29 @@ export class Field {
       return;
     }
     const works = g.construction;
+    const post = (pt: Point, color: string) => {
+      const foot = this.view.screen(pt.x, pt.z),
+        head = { x: foot.x, y: foot.y - 13 };
+      this.stroke([foot, head], '#171e21', 5);
+      this.stroke([foot, head], color, 2.5);
+      this.stroke(
+        [
+          { x: head.x - 4, y: head.y - 3 },
+          { x: head.x + 4, y: head.y - 3 },
+          { x: head.x + 4, y: head.y + 3 },
+          { x: head.x - 4, y: head.y + 3 },
+        ],
+        '#171e21',
+        1.5,
+        [],
+        color,
+      );
+    };
+    if (barrier(g.tool) && !works.length) {
+      post(g.placing ?? snapPost(g.c.works, p), '#ffda70');
+      this.caption(at, g.placing ? 'Next post · 2 m minimum' : 'First post', '#ffda70');
+      return;
+    }
     const { cost, reason } = g.b.construction(works);
     const col = reason ? '#ed7052' : '#a8ffdc';
     for (const site of works) {
@@ -720,6 +743,10 @@ export class Field {
       }
       if (site.kind === 'beacon' || site.kind === 'aid')
         this.circle(site, site.kind === 'beacon' ? 10 : 8, '#155550', [5, 5]);
+    }
+    if (barrier(g.tool)) {
+      post(endpoint(works[0], -1), '#ffda70');
+      post(endpoint(works[works.length - 1]), col);
     }
     this.caption(
       at,

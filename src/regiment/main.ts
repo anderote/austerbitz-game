@@ -1,3 +1,4 @@
+import { barrier, endpoint, snapPost } from './engineering';
 import { aidLocked } from './regiment';
 import { schools, traditions, isTradition } from './traditions';
 import { decorate, raisePennant, type Pennant } from './colours';
@@ -2436,7 +2437,7 @@ function main() {
         const defence = key === 'defences';
         g.placing = undefined;
         g.camp = false;
-        g.tool = g.tool && g.defences === defence ? null : defence ? 'riflePit' : 'barricade';
+        g.tool = g.tool && g.defences === defence ? null : defence ? 'barricade' : 'gate';
         g.defences = defence;
         break;
       }
@@ -2447,19 +2448,21 @@ function main() {
         g.placing = undefined;
         break;
       case 'rotate':
-        if (g.tool) g.buildAngle = (g.buildAngle + ((shift ? -1 : 1) * Math.PI) / 12) % (2 * Math.PI);
+        if (g.tool && !barrier(g.tool))
+          g.buildAngle = (g.buildAngle + ((shift ? -1 : 1) * Math.PI) / 12) % (2 * Math.PI);
         return;
       case 'place': {
         if (!g.pointer || !g.tool) return;
-        if (g.fighting) {
-          const message =
-            g.tool === 'remove' || g.tool === 'repair'
-              ? b.maintain(g.pointer, g.tool)
-              : b.build(g.construction);
-          if (message) g.toast(message);
+        if (barrier(g.tool) && !g.placing) {
+          g.placing = snapPost(c.works, g.pointer);
           break;
         }
         if (g.tool === 'remove' || g.tool === 'repair') {
+          if (g.fighting) {
+            const message = b.maintain(g.pointer, g.tool);
+            if (message) g.toast(message);
+            break;
+          }
           const w = closestBuilding(c, g.pointer);
           if (!w) return g.toast('Choose a field work');
           if (g.tool === 'repair') {
@@ -2468,11 +2471,18 @@ function main() {
           } else if (!dismantle(c, g.pointer)) return g.toast('Barracks still in use');
         } else {
           const sites = g.construction;
-          const { reason } = plan(c, sites, b.men);
-          if (reason) return g.toast(reason);
-          if (!buildRun(c, sites, b.men)) return;
+          if (!sites.length) return g.toast('Place the next post at least 2 m away');
+          if (g.fighting) {
+            const reason = b.build(sites);
+            if (reason) return g.toast(reason);
+          } else {
+            const { reason } = plan(c, sites, b.men);
+            if (reason) return g.toast(reason);
+            if (!buildRun(c, sites, b.men)) return;
+          }
+          if (barrier(g.tool)) g.placing = endpoint(sites[sites.length - 1]);
         }
-        g.refresh();
+        if (!g.fighting) g.refresh();
         break;
       }
       case 'line':

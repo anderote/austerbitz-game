@@ -32,6 +32,8 @@ Hold **Space** to see company orders, their destinations and facing, numbered wa
 
 Select a battery and click the ammunition name beside its fire orders. **Round shot** has full range and can bounce twice. **Explosive** bursts on impact at 78% range. **Canister** spreads out at 40% range. The order applies to all selected cannons and keeps their current reload progress. Automatic fire looks for the centre of a formation. An explicit target or priority overrides it.
 
+Open **Defences** with **Y** and select Barricade, Rampart or Abatis. Right-click the first post, then each bend or endpoint. Check the price on the preview before placing each span. Left-click to finish. On touchscreens, tap each post and use **Done**. Gatehouses stay under **Build** and accept barriers at both ends.
+
 A garrison can buy **Firing steps** for six crowns each, up to three raised rows. **Walls** add durability independently. At wall level III choose a company bonus path. Play **Lobau** or **Winter depot** to defend the camp. Keep the wagons and hospital standing for the mission bonus.
 
 Campaign armies can grow to **50 companies** as you expand the barracks. Returning Guard companies have their own places. Most battles call for a detachment or a field army of up to 24 companies. With a larger army at Austerlitz, Jena, Eylau, Borodino or Waterloo, pick up to 20 for the opening line. The other cards show when each column will arrive. Up to 6,000 troops can take part across as many as 12 waves.

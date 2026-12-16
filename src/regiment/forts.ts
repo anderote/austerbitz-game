@@ -293,8 +293,9 @@ export function drawWorks(a: Sculpt, w: Building, map: number) {
     return;
   }
   const stone = w.kind === 'rampart';
-  const n = stone ? 9 : w.kind === 'aid' ? 7 : 15;
-  const width = stone ? 0.8 : 0.48;
+  const spacing = stone ? 0.8 : 0.48;
+  const n = w.span ? Math.round(w.span / spacing) : stone ? 9 : w.kind === 'aid' ? 7 : 15;
+  const width = w.span ? w.span / n : spacing;
   for (let i = 0; i < n; i++) {
     const offset = (i - (n - 1) * 0.5) * width;
     const pt = pointAt(w, offset);
@@ -331,7 +332,7 @@ export function drawWorks(a: Sculpt, w: Building, map: number) {
           );
           if (j === levels - 1) a.box(0, j * 0.49 + 0.42, 0, width + 0.024, 0.104, d + 0.04, cap(map));
         }
-        if (i === 1 || i === 7) {
+        if (i === 1 || (n >= 6 && i === n - 2)) {
           a.box(0, 0.62, 0.92, 0.11, 1.58, 0.12, iron);
           a.tag = 1;
           a.box(0, 1.53, 0.92, 0.3, 0.36, 0.33, 0xffc16b);
@@ -340,18 +341,18 @@ export function drawWorks(a: Sculpt, w: Building, map: number) {
         }
       } else if (w.kind === 'barricade') {
         const ht = (damaged ? 0.71 : 1.46) + Math.sin(i * 32) * 0.21;
-        a.box(0, ht * 0.5 - 0.13, 0, 0.437, ht, 0.375, i % 2 ? oak : 0x99603e);
+        a.box(0, ht * 0.5 - 0.13, 0, width * 0.91, ht, 0.375, i % 2 ? oak : 0x99603e);
         a.cone(0, ht - 0.13, 0, 0.311, 0, 0.44, 4, 0xc18b5b, 0.785);
-        a.box(0, 0.52, 0.23, 0.49, 0.145, 0.12, beam);
+        a.box(0, 0.52, 0.23, width + 0.01, 0.145, 0.12, beam);
         if (!damaged) {
-          a.box(0, 1, 0.23, 0.49, 0.13, 0.12, beam);
-          a.box(0, 1.09, 0.23, 0.49, 0.05, 0.15, cap(map));
+          a.box(0, 1, 0.23, width + 0.01, 0.13, 0.12, beam);
+          a.box(0, 1.09, 0.23, width + 0.01, 0.05, 0.15, cap(map));
         }
         if (i % 4 === 1) a.beam(0, 1.08, 0.21, 0, -0.06, 0.82, 0.16, oak);
       } else {
         a.beam(-0.08, -0.2, -0.63, 0.09, 1.08, 0.61, 0.145, oak);
         if (!damaged) a.beam(0.09, -0.2, 0.63, -0.08, 1.08, -0.61, 0.144, 0x885942);
-        a.box(0, 0.45, 0, 0.5, 0.14, 0.22, beam);
+        a.box(0, 0.45, 0, width + 0.02, 0.14, 0.22, beam);
       }
     });
   }

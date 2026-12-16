@@ -215,17 +215,31 @@ try {
   assert.equal((await save()).companies[1].order.x, fort.x);
   await key('o');
   await click('build');
-  await drag(u(-14), v(-7), u(7.65), v(-6.75));
+  assert.equal(await p.locator('#tools [data-action="work:barricade"]').count(), 0);
+  await click('defences');
+  const post = (x, z) => p.mouse.click(u(x), v(z), { button: 'right' });
+  await click('work:barricade');
+  await post(-14, -7);
+  assert.equal((await save()).stores, 82);
+  await post(7.65, -6.75);
   const walls = (await save()).works.filter((w) => w.built);
   assert.equal(walls.length, 3);
   assert.equal((await save()).stores, 58);
+  await post(-14, -7); // Reversing over the line fails without losing the corner.
+  assert.equal((await save()).stores, 58);
+  await post(7.65, -1);
+  assert.equal((await save()).stores, 50);
   await snap('works');
+  await p.mouse.click(u(13), v(-1));
+  await p.waitForSelector('#tools .works', { state: 'hidden' });
+  assert.equal((await save()).stores, 50);
+  await click('defences');
   await click('work:remove');
-  for (const w of walls) await p.mouse.click(u(w.x), v(w.z));
+  for (const w of (await save()).works.filter((w) => w.built)) await p.mouse.click(u(w.x), v(w.z));
   assert.equal((await save()).stores, 82);
   await click('work:rampart');
-  await key('r');
-  await p.mouse.click(u(-0.2), v(-6.7));
+  await post(-3.2, -7.7);
+  await post(2.8, -5.7);
   assert.equal((await save()).works.at(-1).kind, 'rampart');
   assert.ok((await save()).works.at(-1).angle > 0.2);
   await click('work:remove');
@@ -235,9 +249,11 @@ try {
   await click('build');
   await click('work:gate');
   await p.mouse.click(u(0), v(-6));
+  await click('defences');
   await click('work:barricade');
-  await drag(u(3.6), v(-6), u(10.8), v(-6));
-  await drag(u(-3.6), v(-6), u(-10.8), v(-6));
+  await drag(u(3.6), v(-6), u(10.8), v(-6), 'right');
+  await click('work:barricade');
+  await drag(u(-3.6), v(-6), u(-10.8), v(-6), 'right');
   assert.deepEqual(
     (await save()).works.filter((w) => w.built).map((w) => w.kind),
     ['gate', 'barricade', 'barricade'],
@@ -246,7 +262,7 @@ try {
   await click('work:remove');
   for (const x of [0, 7.2, -7.2]) await p.mouse.click(u(x), v(-6));
   assert.equal((await save()).stores, 82);
-  await click('build');
+  await click('defences');
   await key('Tab');
   await key('Home');
   await key('Shift+i');
@@ -1275,9 +1291,9 @@ async function fullMarch({ p, click, key, action, snap, save, close }) {
       await close();
     }
     if (night > 1 && current.stores >= 34) {
-      await click('build');
+      await click('defences');
       await click('work:rampart');
-      await p.mouse.click(854, 352);
+      await drag(831, 352, 877, 352, 'right');
       await close();
     }
     await key('Tab');

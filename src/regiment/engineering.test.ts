@@ -14,7 +14,7 @@ import {
   repairPrice,
   validate,
 } from './regiment';
-import { garrison, parapet, section, design, overlaps, pointAt, touches } from './engineering';
+import { garrison, parapet, endpoint, design, overlaps, pointAt, touches } from './engineering';
 import {
   bounds,
   brook,
@@ -78,9 +78,11 @@ describe('Field engineering', () => {
     expect(buildRun(c, pieces)).toBe(true);
     expect(c.stores).toBe(58);
     expect(validate(c)).toBe(true);
-    const tip = pointAt(pieces[2], section / 2);
-    const extension = design(c.works, 'wire', { x: tip.x + 0.2, z: tip.z - 0.22 }, pointAt(pieces[2], 12));
-    const butt = pointAt(extension[0], -section / 2);
+    const tip = endpoint(pieces[2]);
+    expect(tip.x).toBeCloseTo(end.x);
+    expect(tip.z).toBeCloseTo(end.z);
+    const extension = design(c.works, 'wire', { x: tip.x + 0.2, z: tip.z - 0.22 }, pointAt(pieces[2], 10.4));
+    const butt = endpoint(extension[0], -1);
     expect(butt.x).toBeCloseTo(tip.x);
     expect(butt.z).toBeCloseTo(tip.z);
     expect(buildRun(c, extension)).toBe(true);
@@ -89,6 +91,25 @@ describe('Field engineering', () => {
     expect(dismantle(c, point)).toBe(true);
     expect(c.works.filter((w) => w.built)).toHaveLength(3);
     expect(c.stores).toBe(61);
+  });
+  it('turns a connected corner, refuses a reversal or crossing, and keeps exact lengths on reload', () => {
+    const c = newCampaign(15);
+    const a = { x: -20, z: -8 },
+      b = { x: -9, z: -8 },
+      d = { x: -9, z: 1 };
+    expect(design(c.works, 'wire', a, a)).toHaveLength(0);
+    const first = design(c.works, 'barricade', a, b);
+    expect(buildRun(c, first)).toBe(true);
+    expect(buildRun(c, design(c.works, 'rampart', b, a))).toBe(false);
+    const next = design(c.works, 'wire', { ...b, x: b.x + 0.3 }, d);
+    expect(endpoint(next[0], -1).x).toBeCloseTo(b.x);
+    expect(buildRun(c, next)).toBe(true);
+    expect(buildRun(c, design(c.works, 'wire', { x: -13, z: -4 }, { x: -5, z: -4 }))).toBe(false);
+    const copy = JSON.parse(JSON.stringify(c));
+    expect(validate(copy)).toBe(true);
+    expect(endpoint(copy.works.at(-1)).z).toBeCloseTo(d.z);
+    copy.works.at(-1).span = -2;
+    expect(validate(copy)).toBe(false);
   });
   it('can load a save with fully upgraded redoubts and ten serving sappers', () => {
     const c = newCampaign(481);
