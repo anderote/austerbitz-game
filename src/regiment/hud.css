@@ -1073,3 +1073,22 @@ body:has(#shade:not([hidden])) #notice {
 #end-field[hidden] {
   display: none !important;
 }
+
+#hud #orders .steel-order {
+  font: 700 16px/1 var(--pixels);
+  gap: 4px;
+}
+@media (max-width: 1060px) {
+  #hud #orders .steel-order span {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  #hud.combat #orders {
+    overflow-x: auto;
+    max-width: calc(100vw - 10px);
+  }
+  #hud #orders .steel-order {
+    flex-shrink: 0;
+  }
+}

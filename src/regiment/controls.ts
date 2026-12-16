@@ -336,6 +336,20 @@ export function controls(
       if (!e.repeat) action(times[digit] ?? 'pause');
       return;
     }
+    if (
+      g.fighting &&
+      (!g.panel || g.panel === 'command') &&
+      !g.tool &&
+      e.shiftKey &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      (k === 'x' || k === 'f')
+    ) {
+      e.preventDefault();
+      if (!e.repeat) action(k === 'x' ? 'brace' : 'bayonet');
+      return;
+    }
     if (g.panel) {
       if (
         g.panel === 'command' &&

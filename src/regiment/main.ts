@@ -2161,6 +2161,34 @@ function main() {
           );
         break;
       }
+      case 'bayonet':
+      case 'brace': {
+        if (!g.fighting) return;
+        const foot = g.group.filter((s) => corps(c.companies[s.id].arm) === 'Infantry' && !s.routing);
+        if (!foot.length) return g.toast('Select steady infantry');
+        const n = b.orderSteel(
+          foot.map((s) => s.id),
+          key === 'brace' ? 'brace' : 'charge',
+        );
+        if (!n) {
+          const wait = Math.min(...foot.map((s) => (s.chargeReady ?? 0) - b.time));
+          g.toast(
+            wait > 0
+              ? 'Charge ready in ' + Math.ceil(wait) + ' s'
+              : foot.every((s) => s.kit.fatigue >= 90)
+                ? 'Infantry exhausted · Rest before charging'
+                : 'Mark an enemy within 40 m · Check the route',
+          );
+        } else
+          g.toast(
+            key === 'brace'
+              ? foot.some((s) => s.steel?.mode === 'brace')
+                ? 'Bracing · Fire suspended'
+                : 'Stand down · Fire orders restored'
+              : 'Bayonet charge · ' + n + ' of ' + foot.length + ' · Backspace to halt',
+          );
+        break;
+      }
       case 'halt':
         if (g.fighting) {
           const cancel = g.group.some((s) => s.refit || b.wardQueue.has(s.id));

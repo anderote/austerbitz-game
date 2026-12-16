@@ -1,3 +1,4 @@
+import { infantry, stance } from './close-order';
 import { fieldRole } from './colour-party';
 import { canResearch } from './traditions';
 import { kitButton, dutyPanel } from './duty-panel';
@@ -383,6 +384,7 @@ export function hud(g: Session) {
     <b>${selected.length > 1 ? selected.length + ' companies' : ranks[id] + ' · ' + safe(co.name)}</b><span id="order-note"></span>${selected.length === 1 ? '<i id="xp-bar"></i>' : ''}</button>
     <div class="shapes">${button('line', 'line', '', 'Form a line • L', s.formation === 'line' ? 'active' : '')}${button('square', 'square', '', 'Form square • X', s.formation === 'square' ? 'active' : '')}</div>
     ${button('fire', s.fireMode === 'hold' ? 'hold' : s.fireMode === 'volley' ? 'next' : 'aim', fire, (riders ? 'Pursue nearby enemies or hold position · I' : 'Fire orders · I') + '   /   Priority · ' + (selected.every((i) => b.squads[i].priority === s.priority) ? priorities[s.priority] : 'Mixed') + '   /   Shift + I to change', 'fire-order')}
+    ${fighting && g.group.some(infantry) ? button('bayonet', 'lance', '<span>Charge</span>', 'Bayonet charge · Shift + F · Mark an enemy within 40 m or rush the nearest. Costs fatigue.', 'steel-order') + button('brace', 'shield', '<span>Brace</span>', 'Brace · Shift + X · Halt and give up fire to resist contact after 1.5 s. Repeat to release.', 'steel-order') : ''}
     ${fighting ? button('halt', 'halt', '', riders ? 'Halt and hold • Backspace · I resumes pursuit' : 'Halt and clear the route • Backspace') + '<button data-action="focus" id="focus" data-tip="' + (riders ? 'Charge' : 'Surge') + ' • F' + (heroic ? ' · ' + heroics[heroic].name : '') + '">' + icon('horn') + '<span id="focus-text"></span></button>' : ''}
     ${fighting ? button('refit', 'medic', '', 'Return to the medical tent · Shift + J · Heal, take available replacements and return to the same post') : ''}
     ${kitButton(g)}
@@ -602,6 +604,31 @@ export function tickHUD(g: Session) {
   } else {
     txt('glory', c.glory);
   }
+  if (fighting) {
+    const foot = selected.filter((p) => infantry(p) && p.men.length && !p.routing);
+    for (const action of ['bayonet', 'brace']) {
+      const btn = document.querySelector<HTMLButtonElement>('#orders [data-action="' + action + '"]');
+      if (!btn) continue;
+      const charge = action === 'bayonet';
+      const on = foot.some((s) => s.steel?.mode === (charge ? 'charge' : 'brace'));
+      const wait = Math.ceil(Math.min(...foot.map((s) => (s.chargeReady ?? 0) - b.time)));
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', String(on));
+      btn.disabled =
+        !foot.length || (charge && foot.every((s) => (s.chargeReady ?? 0) > b.time || s.kit.fatigue >= 90));
+      const label = btn.querySelector('span')!;
+      const text = charge
+        ? on
+          ? 'Rush'
+          : foot.length && wait > 0
+            ? 'In ' + wait + 's'
+            : 'Charge'
+        : on
+          ? 'Release'
+          : 'Brace';
+      if (label.textContent !== text) label.textContent = text;
+    }
+  }
   let readyCount = 0;
   for (const p of b.squads) {
     const i = p.id;
@@ -618,31 +645,33 @@ export function tickHUD(g: Session) {
         ? ''
         : p.routing
           ? 'Rout'
-          : p.charge
-            ? p.marked?.troop?.unit.retreat
-              ? 'Chase'
-              : 'Rush'
-            : p.marching >= p.men.length * 0.5
-              ? mounted(c.companies[i].arm)
-                ? 'Ride'
-                : 'Move'
-              : p.forming >= p.men.length * 0.5
-                ? 'Form'
-                : b.wardQueue.has(i)
-                  ? 'Wait'
-                  : p.refit && b.resting(p)
-                    ? 'Heal'
-                    : p.kit.max && !p.kit.ammo
-                      ? 'Dry'
-                      : p.kit.reserve
-                        ? 'Res'
-                        : p.kit.fatigue >= 78
-                          ? 'Tired'
-                          : p.kit.rear > 0
-                            ? 'Rear'
-                            : p.kit.flank > 0
-                              ? 'Side'
-                              : '';
+          : p.steel
+            ? stance(p, b.time)
+            : p.charge
+              ? p.marked?.troop?.unit.retreat
+                ? 'Chase'
+                : 'Rush'
+              : p.marching >= p.men.length * 0.5
+                ? mounted(c.companies[i].arm)
+                  ? 'Ride'
+                  : 'Move'
+                : p.forming >= p.men.length * 0.5
+                  ? 'Form'
+                  : b.wardQueue.has(i)
+                    ? 'Wait'
+                    : p.refit && b.resting(p)
+                      ? 'Heal'
+                      : p.kit.max && !p.kit.ammo
+                        ? 'Dry'
+                        : p.kit.reserve
+                          ? 'Res'
+                          : p.kit.fatigue >= 78
+                            ? 'Tired'
+                            : p.kit.rear > 0
+                              ? 'Rear'
+                              : p.kit.flank > 0
+                                ? 'Side'
+                                : '';
     if (token.dataset.motion !== state) token.dataset.motion = state;
     if (fighting) {
       const mark = Math.round(breakAt) + '%';
@@ -675,19 +704,21 @@ export function tickHUD(g: Session) {
   const motion =
     !fighting || !fit || (selected.length === 1 && s.routing)
       ? ''
-      : riders && selected.some((q) => q.charge)
-        ? selected.some((q) => q.marked?.troop?.unit.retreat)
-          ? 'Pursuing'
-          : 'Charging'
-        : marching >= fit * 0.5
-          ? riders
-            ? 'Riding'
-            : selected.some((q) => q.fightingMarch)
-              ? 'Marching fire'
-              : 'Marching'
-          : forming >= fit * 0.5
-            ? 'Forming line'
-            : '';
+      : s.steel
+        ? stance(s, b.time)
+        : riders && selected.some((q) => q.charge)
+          ? selected.some((q) => q.marked?.troop?.unit.retreat)
+            ? 'Pursuing'
+            : 'Charging'
+          : marching >= fit * 0.5
+            ? riders
+              ? 'Riding'
+              : selected.some((q) => q.fightingMarch)
+                ? 'Marching fire'
+                : 'Marching'
+            : forming >= fit * 0.5
+              ? 'Forming line'
+              : '';
   const note = !fit
     ? s.fleeing
       ? 'Left the field'
@@ -818,27 +849,29 @@ export function tickHUD(g: Session) {
     const mode = b.squads[p.man.company].fireMode;
     const activity = !fighting
       ? jobs[fieldRole(p)]
-      : b.squads[p.man.company].fallenColours?.runner === p
-        ? 'Recovering colours'
-        : p.target
-          ? 'Aiming ' + Math.floor(p.aim * 100) + '%'
-          : p.shot > 0
-            ? p.combat
-              ? 'In contact'
-              : 'Firing'
-            : p.moving
-              ? 'Marching'
-              : p.ranged && p.settle
-                ? 'Halting · ' + p.settle.toFixed(1) + 's'
-                : !p.ranged
-                  ? jobs[fieldRole(p)]
-                  : p.recovery > 0
-                    ? 'Ready in ' + p.recovery.toFixed(1) + 's'
-                    : mode === 'hold'
-                      ? 'Holding fire'
-                      : mode === 'volley'
-                        ? 'Awaiting volley'
-                        : 'Ready';
+      : p.thrust
+        ? 'Thrust'
+        : b.squads[p.man.company].fallenColours?.runner === p
+          ? 'Recovering colours'
+          : p.target
+            ? 'Aiming ' + Math.floor(p.aim * 100) + '%'
+            : p.shot > 0
+              ? p.combat
+                ? 'In contact'
+                : 'Firing'
+              : p.moving
+                ? 'Marching'
+                : p.ranged && p.settle
+                  ? 'Halting · ' + p.settle.toFixed(1) + 's'
+                  : !p.ranged
+                    ? jobs[fieldRole(p)]
+                    : p.recovery > 0
+                      ? 'Ready in ' + p.recovery.toFixed(1) + 's'
+                      : mode === 'hold'
+                        ? 'Holding fire'
+                        : mode === 'volley'
+                          ? 'Awaiting volley'
+                          : 'Ready';
     const record = fighting
       ? (p.ranged ? ' · ' + p.hits + '/' + p.attacks + ' hits' : '') + ' · ' + p.kills + ' slain'
       : '';

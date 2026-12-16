@@ -1,3 +1,4 @@
+import { strokeTime } from '../close-order';
 import { fieldRole } from '../colour-party';
 import { fieldLitters } from '../litter';
 import { servicePose } from './battery';
@@ -191,9 +192,25 @@ function drillFrame(
     return 23 + 40 * (1 - clamp((recovery - sub) / Math.max(0.001, span - duration), 0, 1));
   return aim > 0 ? 1 + 13 * clamp(aim, 0, 1) : 0;
 }
-export function actionFrame(p: Man, time: number, f: Figure, sub = 0, playing = true) {
+export function actionFrame(
+  p: Man,
+  time: number,
+  f: Figure,
+  sub = 0,
+  playing = true,
+  steel?: 'brace' | 'charge' | 'clash',
+) {
   if (p.combat && (p.stroke || p.shot > 0))
-    return strike(f, 1 - (p.stroke ? (p.stroke - sub) / 0.44 : (p.shot - sub) / 0.26), p.attacks + p.man.id);
+    return strike(
+      f,
+      1 -
+        (p.stroke
+          ? (p.stroke - sub) / (infantryman(f) && p.ranged && !p.wing ? strokeTime : 0.44)
+          : (p.shot - sub) / 0.26),
+      p.closeVariant ?? p.man.id,
+    );
+  if (steel && p.ranged && infantryman(f) && !p.hit && !p.shot)
+    return steel === 'brace' ? alternateStart(f) : clash;
   if (playing && !p.hit && musician(f))
     return ((time * (112 / 60) * period) / 10 + (p.man.id % 3) * 0.22) % period;
   if (p.moving) {
@@ -298,6 +315,10 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     const co = b.c.companies[s.id],
       team = companies[s.id];
     const size = scalePiece(co.arm);
+    // Show the basic field issue while fixed. Keep purchased kit and braid intact.
+    const fixed =
+      s.steel && !co.gear.bayonets ? { ...team.uniform, kit: team.uniform.kit | 8 } : team.uniform;
+    const nco = fixed === team.uniform ? team.nco : { ...team.nco, kit: team.nco.kit | 8 };
     for (const p of s.men) {
       if (p.hp <= 0) continue;
       const { x, z, man } = p;
@@ -308,7 +329,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
         s.id,
         co.pennant || b.c.standardRank ? 1 : section,
       );
-      const uniform = fieldRole(p) === 'sergeant' ? team.nco : team.uniform;
+      const uniform = fieldRole(p) === 'sergeant' ? nco : fixed;
       if (gun(f)) {
         const rapid = f === 'rotary';
         const frame = batteryFrame(
@@ -332,7 +353,17 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
           1 + p.hit * 0.6,
           batteryLead(co.arm, man.role),
         );
-      } else gait(p, c, f, actionFrame(p, now, f, sub, !s.routing), x, y, z, uniform);
+      } else
+        gait(
+          p,
+          c,
+          f,
+          actionFrame(p, now, f, sub, !s.routing, s.fallenColours?.runner === p ? undefined : s.steel?.mode),
+          x,
+          y,
+          z,
+          uniform,
+        );
     }
   }
   for (const w of b.wings)
@@ -414,13 +445,20 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       const frame =
         swing >= 0
           ? strike(f, swing, id)
-          : moving && !t.shot && !(infantryman(f) && (t.aim || (t.delay && t.reloadSpan)))
-            ? stride
-            : m.hit && !t.shot
-              ? stagger(1 - m.hit / 0.2)
-              : mounted(f) || f === 'officer' || f === 'colour'
-                ? idle(now, id)
-                : drillFrame(t.shot, 0.28, t.delay, t.reloadSpan, t.aim, sub);
+          : infantryman(f) &&
+              !t.unit.retreat &&
+              t.unit.drill?.motion === 'close' &&
+              !t.shot &&
+              !t.aim &&
+              !m.hit
+            ? clash
+            : moving && !t.shot && !(infantryman(f) && (t.aim || (t.delay && t.reloadSpan)))
+              ? stride
+              : m.hit && !t.shot
+                ? stagger(1 - m.hit / 0.2)
+                : mounted(f) || f === 'officer' || f === 'colour'
+                  ? idle(now, id)
+                  : drillFrame(t.shot, 0.28, t.delay, t.reloadSpan, t.aim, sub);
       c.put(
         f,
         x,

@@ -1,3 +1,17 @@
+import {
+  chargeTarget as footTarget,
+  contactOrder,
+  infantry,
+  meetsCharge,
+  runUp,
+  secondContact,
+  strokeTime,
+  touchTime,
+  touchesFoe,
+  windUp,
+  type Thrust,
+  type CloseOrder,
+} from './close-order';
 import { fieldRole, lowerColours, recoverColours, abandonRun, type FallenColours } from './colour-party';
 import { stageWave } from './opening-lines';
 import { rallyPlaces } from './rally';
@@ -264,6 +278,9 @@ export type Mob = Point & {
   bridge?: number;
 };
 export type Man = Point & {
+  impetus?: number;
+  thrust?: Thrust;
+  closeVariant?: number;
   fieldRole?: 'bearer' | 'private';
   wing?: Wing;
   lift?: number;
@@ -314,6 +331,8 @@ export type Squad = {
   priority: Priority;
   marked?: Mob;
   charge?: Charge;
+  steel?: CloseOrder;
+  chargeReady?: number;
   iceTarget?: Point & { crew: Man };
   marching: number;
   forming: number;
@@ -2161,6 +2180,7 @@ export class Battle {
     for (const [s, to] of pending) {
       if (!live) this.c.companies[s.id].order = { ...to };
       const way = paths.get(s);
+      this.standDown(s);
       s.wheel = way?.wheel;
       s.men.forEach((p, k) => {
         p.pursuit = undefined;
@@ -2235,6 +2255,7 @@ export class Battle {
     return { goals, routes };
   }
   private fallBack(s: Squad) {
+    this.standDown(s);
     if (s.fallenColours) abandonRun(s.fallenColours);
     this.wardQueue.delete(s.id);
     this.cancelIce(s);
@@ -3166,6 +3187,11 @@ export class Battle {
                 target,
                 0.94 *
                   st.power *
+                  (!target.wing && meetsCharge(this.squads[target.man.company], target, z, this.time)
+                    ? z.troop?.role === 'horse' || z.echo?.role === 'horse'
+                      ? 0.38
+                      : 0.64
+                    : 1) *
                   (z.echo?.role === 'horse' ? 2.3 : 1) *
                   (!z.troop && target.gallop !== undefined ? undeadContact(target) : 1),
                 z.face,
@@ -3391,6 +3417,8 @@ export class Battle {
     const s = this.squads[i];
     if (!s || this.state === 'over' || !Object.hasOwn(fireModes, mode)) return false;
     if (mounted(this.c.companies[i].arm) && mode === 'volley') mode = 'free';
+    if (s.steel?.mode === 'charge') this.halt(i);
+    this.standDown(s);
     s.fireMode = mode;
     s.signal = 0;
     s.marchUntil = 0;
@@ -3494,6 +3522,8 @@ export class Battle {
     const s = this.squads[i];
     if (this.state !== 'fight' || !s?.men.length || s.routing > 0 || m.health <= 0) return false;
     if (!this.mobs.includes(m)) return false;
+    if (s.steel?.mode === 'charge') this.halt(i);
+    this.standDown(s);
     if (mounted(this.c.companies[i].arm)) {
       const front = lineLimit(this.map, true);
       if (m.z < front) return false;
@@ -3512,11 +3542,58 @@ export class Battle {
     s.firing = s.men.filter((p) => p.target).length;
     return true;
   }
+  private standDown(s: Squad) {
+    if (!s.steel) return;
+    s.steel = undefined;
+    for (const p of s.men) {
+      p.impetus = 0;
+      p.thrust = undefined;
+    }
+  }
+  // Charge is a single formation order. It ends at first contact or at
+  // the destination and never turns into unlimited cavalry pursuit.
+  orderSteel(ids: number[], mode: 'brace' | 'charge') {
+    if (this.state !== 'fight') return 0;
+    const files = [...new Set(ids)]
+      .map((i) => this.squads[i])
+      .filter((s) => s?.men.length && !s.routing && infantry(s) && !s.fleeing);
+    if (!files.length) return 0;
+    const release = mode === 'brace' && files.every((s) => s.steel?.mode === 'brace');
+    let count = 0;
+    for (const s of files) {
+      if (release) {
+        this.standDown(s);
+        count++;
+        continue;
+      }
+      if (mode === 'brace') {
+        if (s.steel?.mode === 'brace') continue;
+        this.halt(s.id);
+      } else {
+        if ((s.chargeReady ?? 0) > this.time || s.steel?.mode === 'charge' || s.kit.fatigue >= 90) continue;
+        const m = footTarget(this, s);
+        if (!m || !this.move(s.id, contactOrder(this, s, m))) continue;
+        s.marked = m;
+        s.chargeReady = this.time + 18;
+        s.kit.fatigue = Math.min(100, s.kit.fatigue + 8);
+      }
+      s.steel = { mode, started: this.time, until: mode === 'charge' ? this.time + 10 : Infinity };
+      s.volley = s.wait = s.marchUntil = s.firing = 0;
+      for (const p of s.men) {
+        this.release(p);
+        p.impetus = 0;
+      }
+      this.effects.push({ kind: mode === 'charge' ? 'rally' : 'march', ...s.at, ci: s.id });
+      count++;
+    }
+    return count;
+  }
   halt(i: number) {
     const s = this.squads[i];
     if (!s || this.state !== 'fight' || !s.men.length || s.routing > 0) return false;
     s.marked = undefined;
     s.charge = undefined;
+    this.standDown(s);
     s.kit.reserve = false;
     this.cancelIce(s);
     delete s.refit;
@@ -3526,6 +3603,10 @@ export class Battle {
     // back out of line. Hold only for this battle, until ordered to pursue.
     if (mounted(this.c.companies[i].arm)) this.setFire(i, 'hold');
     delete s.rallyHome;
+    this.stopLine(s);
+    return true;
+  }
+  private stopLine(s: Squad) {
     const haltedAngle = s.wheel?.angle ?? s.order.angle;
     s.wheel = undefined;
     if (s.order.station && s.men.every((p) => dist2(p, p.goal) < 0.1)) return true;
@@ -3592,14 +3673,14 @@ export class Battle {
     }
     return best;
   }
-  private fire(s: Squad, p: Man, z: Mob | Point, close: boolean, veil = 0) {
+  private fire(s: Squad, p: Man, z: Mob | Point, close: boolean, veil = 0, thrust?: Thrust) {
     const co = this.c.companies[s.id],
       arm = arms[co.arm];
     if (!mounted(co.arm) || !p.moving) p.face = Math.atan2(z.x - p.x, p.z - z.z);
     s.engagedUntil = this.time + Math.max(4, s.cycle);
-    p.shot = close ? 0.26 : co.arm === 'gatling' ? 0.15 : 0.37;
+    if (!thrust) p.shot = close ? 0.26 : co.arm === 'gatling' ? 0.15 : 0.37;
     p.combat = close;
-    p.stroke = close ? 0.44 : 0;
+    if (!thrust) p.stroke = close ? 0.44 : 0;
     const drill = 1 + p.xp * 0.069 + s.support * 0.04 + (s.surge > 0 ? 0.22 : 0);
     const power =
       (p.man.aide ? 1 : arm.power) *
@@ -3625,23 +3706,32 @@ export class Battle {
       if (mounted(co.arm)) this.effects.push({ kind: 'clash', x: p.x, z: p.z, ci: s.id });
       const rush =
         momentum * (!z.troop ? 1 : z.troop.unit.retreat ? 0.93 : co.arm === 'cuirassier' ? 0.52 : 0.31);
-      this.damageMob(
-        z,
+      const impact = thrust ? thrust.momentum * 1.18 + thrust.guard : 0;
+      if (thrust && impact > 0.25) {
+        this.effects.push({ kind: 'clash', x: z.x, z: z.z, ci: s.id });
+        if (z.troop && !z.troop.unit.retreat) z.troop.unit.shock += impact * 0.36;
+        z.attack = Math.max(z.attack, 0.16 + impact * 0.21);
+      }
+      const force =
         power *
-          (1 + 1.44 * rush) *
-          (1 + 0.25 * quality(co, 'bayonets')) *
-          (mounted(co.arm) && p.moving
-            ? 1.42 *
-              (1 + bonus(co, 'accuracy')) *
-              (hasPerk(co, 'volley') ? 1 + (benefit.volley * intensity(co, 'volley')) / 100 : 1)
-            : 1) *
-          (hasPerk(co, 'steel') ? 1 + (benefit.steel * intensity(co, 'steel')) / 100 : 1) *
-          (s.formation === 'square' ? 0.88 : 0.68) *
-          (1 - 0.21 * s.kit.burden) *
-          (scar(p.man, 'eye') ? 1.05 : 1) *
-          (scar(p.man, 'burn') ? 1.06 : 1),
-        p,
-      );
+        (1 + impact) *
+        (1 + 1.44 * rush) *
+        (1 + 0.25 * quality(co, 'bayonets')) *
+        (mounted(co.arm) && p.moving
+          ? 1.42 *
+            (1 + bonus(co, 'accuracy')) *
+            (hasPerk(co, 'volley') ? 1 + (benefit.volley * intensity(co, 'volley')) / 100 : 1)
+          : 1) *
+        (hasPerk(co, 'steel') ? 1 + (benefit.steel * intensity(co, 'steel')) / 100 : 1) *
+        (s.formation === 'square' ? 0.88 : 0.68) *
+        (1 - 0.21 * s.kit.burden) *
+        (scar(p.man, 'eye') ? 1.05 : 1) *
+        (scar(p.man, 'burn') ? 1.06 : 1);
+      this.damageMob(z, force, p);
+      if (thrust && thrust.momentum >= 0.66 && z.health <= 0) {
+        const next = secondContact(this, p, thrust, this.localMobs(p));
+        if (next) this.damageMob(next, force * 0.42, p);
+      }
       if (rush > 0.5 && !z.troop) {
         // Carry the attack past one more nearby undead figure. Damage and
         // experience follow the usual individual casualty path.
@@ -4095,6 +4185,12 @@ export class Battle {
       } else s.routing -= dt;
     }
     const routing = s.routing > 0;
+    if (s.steel && (routing || s.steel.until <= this.time)) {
+      if (!routing && s.steel.mode === 'charge') this.halt(s.id);
+      else this.standDown(s);
+    }
+    const rushing = s.steel?.mode === 'charge';
+    let contact = false;
     const glow = lit(c, s.at);
     let mx = 0,
       mz = 0,
@@ -4111,7 +4207,7 @@ export class Battle {
       for (const p of s.men) if (p.ranged) fusiliers++;
     }
     const rifle = c.route && !battery(co.arm) && !mounted(co.arm) && s.baseReach === undefined;
-    if (!routing && s.fireMode === 'volley' && !s.volley && (s.signal ?? 0) <= this.time) {
+    if (!routing && !s.steel && s.fireMode === 'volley' && !s.volley && (s.signal ?? 0) <= this.time) {
       // The signal opens a single short window to all eligible men. An
       // isolated straggler cannot start another volley while the line reloads.
       const ready = s.ready >= Math.ceil(fusiliers * 0.75);
@@ -4128,7 +4224,7 @@ export class Battle {
     const air = this.duty?.air;
     const rider = mounted(co.arm);
     const foot = !rider && !battery(co.arm) && !routing && !s.refit;
-    const mobile = foot && s.fireMode === 'free' && (!this.duty || s.kit.ammo > 0);
+    const mobile = foot && !s.steel && s.fireMode === 'free' && (!this.duty || s.kit.ammo > 0);
     // An active sighting slows the entire company together, including
     // officers and musicians. No second area search for every soldier.
     s.fightingMarch = mobile && (s.marchUntil ?? 0) > this.time && this.mobs.length > 0;
@@ -4146,7 +4242,11 @@ export class Battle {
             dist2(s.at, m) < sq(s.reach),
         );
     }
-    const contactPace = foot && s.advancing && rifle ? marchInContact / 4.15 : 1;
+    const contactPace = rushing
+      ? 1 + 0.38 * clamp((this.time - s.steel!.started) / 1.4, 0, 1)
+      : foot && s.advancing && rifle
+        ? marchInContact / 4.15
+        : 1;
     const guides =
       this.issue.detail === 'guides' &&
       !s.fightingMarch &&
@@ -4281,6 +4381,7 @@ export class Battle {
         if (!rider && !p.target && !p.shot)
           p.face = turnToward(p.face, wheel?.turn ? wheel.angle : p.bearing, dt * 8);
         // A footfall follows travelled distance even on slopes or in a queue.
+        if (rushing && p.ranged && !fetching) runUp(p, s, sx, sz, dt);
         p.walk += Math.hypot(sx, sz) * (rider ? 2.48 - 1.09 * (p.gallop ?? 0) : 3.72);
         if (rider) p.gallop = gallop(p.gallop ?? 0, Math.hypot(sx, sz) / dt, p.press ?? 0, dt);
       } else {
@@ -4312,16 +4413,22 @@ export class Battle {
       if (!p.moving || (foot && p.ranged))
         p.recovery = Math.max(0, p.recovery - dt * (p.moving ? march.reload : 1));
       if (p.energy <= 0) p.energy += dt;
-      if (routing || fetching) {
+      if (routing || fetching || p.hp <= 0) {
+        p.thrust = undefined;
         this.release(p);
         continue;
+      }
+      if (p.thrust && (p.stroke ?? 0) <= strokeTime - touchTime) {
+        const t = p.thrust;
+        p.thrust = undefined;
+        if (touchesFoe(this, p, t)) this.fire(s, p, t.foe, true, 0, t);
       }
       const stocked = !this.duty || s.kit.ammo > 0;
       if (!stocked) {
         if (p.target) this.release(p);
         if (s.iceTarget) this.cancelIce(s);
       }
-      const eligible = p.ranged && !(ranked && p.rearRank);
+      const eligible = !s.steel && p.ranged && !(ranked && p.rearRank);
       if (p.target && (!eligible || (ranked && !((p.fireEdges ?? 1) & edgeOf(s, p.target))))) this.release(p);
       if (eligible && stocked) {
         if (!p.recovery && (!p.settle || onMarch)) s.ready++;
@@ -4340,9 +4447,9 @@ export class Battle {
         (!p.settle || onMarch) &&
         s.fireMode !== 'hold' &&
         !p.recovery &&
-        (!p.shot || p.combat) &&
+        (!p.shot || (p.combat && !foot)) &&
         (!!ice || s.fireMode === 'free' || s.volley > 0);
-      const scan = (rider && p.energy > 0 && !p.shot) || this.clock % 3 === p.man.id % 3;
+      const scan = ((rider || rushing) && p.energy > 0 && !p.shot) || this.clock % 3 === p.man.id % 3;
       const enemy = scan
         ? rider && p.pursuit && dist2(p, p.pursuit) <= 5.76
           ? p.pursuit
@@ -4353,8 +4460,12 @@ export class Battle {
         p.safeFor = 0;
         pressure +=
           (p.man.trait === 'resolute' ? 0.35 : 1) * shock(p) * (rider && !enemy.troop ? undeadContact(p) : 1);
+        if (rushing) contact = true;
         if (!p.shot && p.energy > 0) {
-          this.fire(s, p, enemy, true);
+          if (foot && p.ranged) {
+            windUp(p, s, enemy, this.time);
+            s.engagedUntil = this.time + 4;
+          } else this.fire(s, p, enemy, true);
           p.energy =
             (-(0.88 - 0.19 * Math.max(0, quality(co, 'bayonets') - 1)) *
               (mounted(co.arm)
@@ -4413,6 +4524,11 @@ export class Battle {
     s.cool /= Math.max(1, fusiliers);
     s.at.x = mx / s.men.length;
     s.at.z = mz / s.men.length;
+    if (rushing && (contact || !s.marching)) {
+      this.stopLine(s);
+      s.marked = undefined;
+      s.steel = { mode: 'clash', started: this.time, until: this.time + (contact ? 2.5 : 0.7) };
+    }
     s.morale = clamp(
       s.morale +
         dt *

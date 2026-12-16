@@ -49,7 +49,7 @@ export function joints(
   blow = 0,
   flinch = 0,
   late = false,
-  { fast = false, attack = 0, alternate = false, carry = -1 } = {},
+  { fast = false, attack = 0, alternate = false, carry = -1, steel = false } = {},
 ) {
   const m = Array.from({ length: Joint.Count }, () => new Matrix4());
   if (f === 'old') return m;
@@ -91,6 +91,8 @@ export function joints(
 
   const carrying = carry >= 0;
   const lower = Math.max(0, carry);
+  // Both infantry clips start and end at their own guard. Their first
+  // pose also layers over the ordinary walking cycle during a rush.
   const wind = smooth(0, 0.16, attack) * (1 - smooth(0.16, 0.34, attack));
   const sweep = smooth(0.18, 0.48, attack) * (1 - smooth(0.55, 1, attack));
   const sideCut = alternate ? -1 : 1;
@@ -109,8 +111,20 @@ export function joints(
     work * (smooth(34, 40, i) - smooth(41, 45, i) + 0.77 * (smooth(45, 48, i) - smooth(48, 52, i)));
   const gather = work * (smooth(22, 26, i) - smooth(28, 32, i));
   const settle = work * (smooth(29, 33, i) - smooth(34, 39, i));
-  const brace = armed && !march ? (attack ? guard : smooth(1, 9, i) * (1 - smooth(53, 62, i))) : 0;
-  const present = armed && !march ? (attack ? guard : smooth(0, 6, i) * (1 - smooth(56, 63, i))) : 0;
+  const brace = steel
+    ? 1
+    : armed && !march
+      ? attack
+        ? guard
+        : smooth(1, 9, i) * (1 - smooth(53, 62, i))
+      : 0;
+  const present = steel
+    ? 1
+    : armed && !march
+      ? attack
+        ? guard
+        : smooth(0, 6, i) * (1 - smooth(56, 63, i))
+      : 0;
   const rock = horse
     ? march
       ? horseStride(m, gait, fast)
@@ -128,14 +142,14 @@ export function joints(
     (service ? 0.128 * lean + 0.061 * flinchCrew : 0) -
     0.079 * blow -
     0.04 * flinch -
-    0.045 * brace +
+    (steel && alternate ? 0.115 : 0.045) * brace +
     0.013 * heave;
   const yaw =
     0.28 * flinch +
     0.195 * flinchCrew -
     0.15 * forward -
     0.292 * blow +
-    sideCut * (0.41 * wind - 0.36 * sweep) +
+    (steel ? 0.24 - 0.32 * blow : sideCut * (0.41 * wind - 0.36 * sweep)) +
     (dead
       ? 0.171 * step
       : horse
@@ -145,7 +159,7 @@ export function joints(
     flinch * 0.245 +
     0.14 * wind -
     0.64 * lower -
-    (fast ? 0.34 : 0) -
+    (fast ? 0.34 : steel ? 0.13 : 0) -
     blow * 0.257 -
     (service ? 0.518 * lean - 0.296 * flinchCrew : 0) +
     (dead
@@ -225,7 +239,20 @@ export function joints(
       player ? -0.59 : 0.25,
       player ? 0.074 * sway : 1.44,
     );
-  else if (music) prop = pivot(v(), v(0.053, 0.952 + up, -0.342), 0.129, 0, -0.097);
+  else if (steel) {
+    const lift = alternate ? 0.12 : -0.08;
+    prop = pivot(
+      v(),
+      v(
+        -0.12 + sideCut * 0.04 * blow,
+        1.15 + up + lift * (1 - blow) + 0.058 * wind,
+        -0.24 + 0.093 * wind - 0.37 * blow,
+      ),
+      -pi * 0.5 - lift * (1 - blow) + 0.048 * blow,
+      sideCut * 0.064 * (1 - blow),
+      -0.025,
+    );
+  } else if (music) prop = pivot(v(), v(0.053, 0.952 + up, -0.342), 0.129, 0, -0.097);
   else {
     const incline = late ? -0.951 : -0.053;
     const pitch =
@@ -364,7 +391,7 @@ export function joints(
       hand = right ? carrying : at(body, 0.25, 0.759, -0.071 + step * 0.264);
       if (present > 0) {
         const grip = at(prop, right ? 0.031 : -0.033, right ? 0.005 : 0.303, 0.072);
-        hand.lerp(grip, right ? aim : present);
+        hand.lerp(grip, steel ? 1 : right ? aim : present);
       }
       if (work > 0) {
         if (right) {
@@ -428,7 +455,7 @@ export function poseTable(f: Figure) {
       const alternate = i >= alternateStart(f);
       const t = (i - (alternate ? alternateStart(f) : clash)) / (footfall - 1);
       const reach = smooth(0.15, 0.34, t) * (1 - smooth(0.37, 0.84, t));
-      frame = joints(f, 0, false, reach, 0, false, { attack: t, alternate });
+      frame = joints(f, 0, false, reach, 0, false, { attack: t, alternate, steel: infantryman(f) });
     } else if (i < fallStart) {
       const t = (i - hitStart) / (fallStart - hitStart - 1);
       frame = joints(f, 0, false, 0, Math.sin(t * pi));
