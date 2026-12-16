@@ -1,7 +1,7 @@
 import type { IceHole } from './ice';
 import { isPosition } from './defences';
 import { landmarks } from './geography';
-import { arena, clamp, dist2, Point, water } from './world';
+import { arena, bankWidth, bridgeWidth, brook, decks, clamp, dist2, Point, water } from './world';
 import { corners, fortSize, postWall, local, touches, gateHalfWidth } from './engineering';
 import type { Building } from './regiment';
 
@@ -242,6 +242,118 @@ export class Navigation {
     }
     turns.push(prior);
     return turns;
+  }
+  // Cache the tight path once. Offset its bends toward open ground, leaving
+  // the original waypoints untouched for the next file. Moving one bend at a
+  // time keeps both legs passable, even at a narrow gate or an S turn.
+  private fileRoute(from: Point, goal: Point, paths: Point[][], file: number, last: number, spacing: number) {
+    const turns = this.formationRoute(from, goal, paths);
+    if (!turns?.length) return turns;
+    if (!paths.some((p) => p.length === turns.length && p[0] === turns[0])) paths.push(turns);
+    const result: Point[] = [];
+    for (let i = 0; i < turns.length; i++) {
+      const a = turns[i - 1] ?? from,
+        p = turns[i],
+        b = turns[i + 1] ?? goal;
+      const u = Math.hypot(p.x - a.x, p.z - a.z) || 1,
+        v = Math.hypot(b.x - p.x, b.z - p.z) || 1;
+      const ax = (p.x - a.x) / u,
+        az = (p.z - a.z) / u,
+        bx = (b.x - p.x) / v,
+        bz = (b.z - p.z) / v;
+      let sign = ax * bz - az * bx > 0 ? -1 : 1;
+      // A diagonal wall produces short collinear bends on the half-metre
+      // grid. Use the open side of the wall when the turn is ambiguous.
+      if (this.solid({ x: p.x - sign * (az + bz) * 0.5, z: p.z + sign * (ax + bx) * 0.5 })) sign *= -1;
+      const scale = sign / Math.max(0.85, 1 + ax * bx + az * bz);
+      let next = p;
+      for (let j = sign > 0 ? file : last - file; j > 0; j--) {
+        const d = j * spacing * scale;
+        const q = { x: p.x - (az + bz) * d, z: p.z + (ax + bx) * d };
+        if (!this.solid(q) && this.clear(p, q) && this.clear(result.at(-1) ?? from, q) && this.clear(q, b)) {
+          next = q;
+          break;
+        }
+      }
+      result.push(next);
+    }
+    return result;
+  }
+  // Allocate files by lateral position along the march, independent of
+  // roster order. On open ground everyone retains their direct path.
+  marchFiles(map: number, men: readonly Point[], from: Point, to: Point, riding: boolean) {
+    const bridge = this.bridgeFiles(map, men, from, to, riding);
+    const dx = to.x - from.x,
+      dz = to.z - from.z;
+    const order = men.slice().sort((a, b) => (a.z - b.z) * dx - (a.x - b.x) * dz);
+    const count = Math.min(riding ? 5 : 7, men.length);
+    const files = new Map(order.map((p, i) => [p, Math.floor((i * count) / men.length)]));
+    // The two sides can pass opposite ends of a long work. Otherwise a
+    // route found by the leftmost soldier can pull the entire right wing
+    // across the front of a fort before it even starts to turn.
+    const paths: Point[][][] = [[], []];
+    return (man: Point, goal: Point) => {
+      const file = files.get(man) ?? 0;
+      return (
+        bridge?.(man, goal) ??
+        this.fileRoute(man, goal, paths[Number(file >= count / 2)], file, count - 1, riding ? 1.25 : 0.86)
+      );
+    };
+  }
+  // Form files before the bank. Pick a deck for the company, not whichever
+  // span happens to suit the first soldier in the roster. Each rider needs
+  // more turning room than a foot soldier. All lanes still use the live grid.
+  bridgeFiles(map: number, men: readonly Point[], from: Point, to: Point, riding: boolean) {
+    if (
+      !decks[map]?.length ||
+      men.length < 2 ||
+      (from.z - brook(from.x, map)) * (to.z - brook(to.x, map)) >= 0
+    )
+      return;
+    const direction = Math.sign(to.z - from.z);
+    let centre = 0,
+      best = Infinity;
+    for (const x of decks[map]) {
+      const z = brook(x, map);
+      const cost = Math.hypot(x - from.x, z - from.z) + Math.hypot(x - to.x, z - to.z);
+      if (cost < best) {
+        best = cost;
+        centre = x;
+      }
+    }
+    const width = bridgeWidth(centre) - 1.9;
+    const count = 1 + Math.floor(width / (riding ? 1.22 : 0.83));
+    const lanes: Point[][] = [];
+    const span = bankWidth[map] + 1.45;
+    const near = brook(centre, map) - direction * span,
+      far = near + direction * 2 * span;
+    for (let i = 0; i < count; i++) {
+      const x = centre + width * (i / (count - 1) - 0.5);
+      const entry = { x, z: near },
+        exit = { x, z: far };
+      if (this.clear(entry, exit) && !this.solid(entry) && !this.solid(exit)) lanes.push([entry, exit]);
+    }
+    if (!lanes.length) return;
+    const sorted = men.slice().sort((a, b) => a.x - b.x || direction * (b.z - a.z));
+    const places = new Map(sorted.map((p, i) => [p, Math.floor((i * lanes.length) / men.length)]));
+    const approaches: Point[][][] = [[], []],
+      departures: Point[][][] = [[], []];
+    return (man: Point, goal: Point) => {
+      if ((man.z - near) * direction > 0 || (goal.z - far) * direction < 0) return;
+      const lane = places.get(man)!;
+      const [entry, exit] = lanes[lane];
+      const last = lanes.length - 1,
+        file = direction < 0 ? lane : last - lane;
+      const spacing = riding ? 1.22 : 0.83;
+      // Keep the assigned lane when a fort masks the bank. Walking the far
+      // leg backwards lets us share its turns between the destination slots.
+      const side = Number(lane >= lanes.length / 2);
+      const nearPath = this.fileRoute(man, entry, approaches[side], file, last, spacing);
+      if (!nearPath) return;
+      const farPath = this.fileRoute(goal, exit, departures[side], last - file, last, spacing);
+      if (!farPath) return;
+      return [...nearPath, entry, exit, ...farPath.reverse()];
+    };
   }
   // Reuse the open stretch through a common bridge or gate for successive
   // members of a formation, but check the unique first and last legs.

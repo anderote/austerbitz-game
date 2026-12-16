@@ -1,3 +1,4 @@
+import { atlasReport } from './briefing';
 import { postingAt, quotaText } from './field-party';
 import { showWorkshopRoute } from './workshop-route';
 import { openSurvey } from './survey-view';
@@ -109,7 +110,7 @@ export function showAtlas(g: Session) {
     : button(
         'road-go',
         revisit ? 'reset' : 'flag',
-        postingAt(c, day) ? 'Choose companies' : (revisit ? 'Replay' : 'Deploy at') + ' ' + stage.name,
+        postingAt(c, day) ? 'Mission briefing' : (revisit ? 'Replay' : 'Deploy at') + ' ' + stage.name,
         quotaText(postingAt(c, day)),
         'primary',
         !possible,
@@ -141,6 +142,7 @@ export function showAtlas(g: Session) {
           ${current === 1 && c.roster.length < 2150 ? '<p class="caption">Saved detachment · Start fresh for a full army of 2,150.</p>' + button('new', 'reset', 'New march') : ''}
           <p>${stage.text}</p><p><b>${ordersBrief(russianStart + day - 1)}</b></p>
           <div class="weather-line"><b>${icon(opposition === 'Russians' ? 'people' : 'skull')}${foes.toLocaleString()} ${opposition}</b><b>${stage.columns.length} waves</b><b>${trial === 'blackout' ? 'Freezing fog' : stage.weather}</b></div>
+          ${!locked ? atlasReport(c, plan, day) : ''}
           <div class="chart-subtitle">Difficulty</div>
           <div class="level-switch">${levelsPanel}</div>
           ${revisit ? '<div class="chart-subtitle">Challenges</div><div class="level-switch">' + tests + '</div>' : ''}

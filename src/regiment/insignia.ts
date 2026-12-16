@@ -149,7 +149,14 @@ const cache = new Map<string, string>();
 export function companyPortrait(c: Campaign, ci: number, soldier?: Soldier) {
   return portrait(c.companies[ci].arm, ci, c.livery, soldier, !!guardGroup(c, ci));
 }
-export function portrait(arm: Arm, ci: number, livery: Livery, soldier?: Soldier, imperial = false) {
+export function portrait(
+  arm: Arm,
+  ci: number,
+  livery: Livery,
+  soldier?: Soldier,
+  imperial = false,
+  specialist?: number,
+) {
   const id = soldier?.id ?? [7, 2, 29, 4, 5, 12][ci] ?? ci * 13 + 3;
   const key = [
     id,
@@ -158,6 +165,7 @@ export function portrait(arm: Arm, ci: number, livery: Livery, soldier?: Soldier
     ci % 2,
     imperial,
     soldier?.role,
+    specialist,
     soldier?.personal?.scars?.join(','),
     soldier?.personal?.medals?.join(','),
   ].join('-');
@@ -177,7 +185,7 @@ export function portrait(arm: Arm, ci: number, livery: Livery, soldier?: Soldier
     white = '#fff0c2',
     light = '#55617a';
   const tall = imperial || arm === 'grenadier' || arm === 'guard';
-  const officer = soldier?.role === 'officer';
+  const officer = soldier?.role === 'officer' || specialist === 2 || specialist === 3;
   const trim = arm === 'light' ? '#b0ce5b' : arm === 'guard' || officer ? gold : '#ef4935';
   const coat = imperial
     ? '#19376b'
@@ -407,6 +415,71 @@ export function portrait(arm: Arm, ci: number, livery: Livery, soldier?: Soldier
       rect(x + 1, 39, 1, 3, white);
       rect(x, 42, 3, 2, gold);
       rect(x + 1, 44, 1, 1, brass);
+    }
+  }
+  if (specialist !== undefined) {
+    if (specialist < 2) {
+      // Wool cap, rolled brim, shirt, apron and brass buckle.
+      ctx.clearRect(0, 0, 40, 19);
+      const wool = specialist ? '#7d2e25' : '#405065';
+      rect(10, 12, 20, 8, black);
+      rect(13, 9, 14, 5, black);
+      rect(14, 10, 12, 4, wool);
+      rect(11, 13, 18, 6, wool);
+      rect(9, 16, 22, 4, black);
+      rect(10, 17, 20, 2, specialist ? '#bf5941' : '#778498');
+      rect(5, 39, 29, 7, '#ecd8aa');
+      rect(10, 36, 5, 10, '#74432e');
+      rect(26, 36, 3, 10, '#74432e');
+      rect(10, 40, 19, 6, '#623523');
+      rect(11, 39, 3, 2, brass);
+      if (specialist) {
+        rect(18, 30, 11, 5, hair);
+        rect(23, 34, 5, 2, hair);
+        rect(21, 29, 9, 1, hair);
+      }
+    }
+    if (specialist === 2 || specialist === 0) {
+      rect(18, 23, 13, 1, brass);
+      rect(24, 22, 5, 5, black);
+      rect(25, 23, 3, 3, '#9bc4cb');
+      rect(25, 23, 1, 2, white);
+      rect(30, 22, 2, 4, black);
+      rect(31, 23, 1, 2, white);
+    }
+    if (specialist === 2) {
+      rect(15, 36, 13, 10, white);
+      rect(20, 37, 3, 8, '#ac2924');
+      rect(17, 40, 9, 3, '#ac2924');
+    }
+    if (specialist === 3) {
+      rect(9, 37, 10, 8, '#82392b');
+      rect(9, 37, 10, 1, gold);
+      rect(13, 39, 2, 3, brass);
+    }
+    if (specialist === 6) {
+      // Civilian travelling hat, cockade and a high folded collar.
+      ctx.clearRect(0, 0, 40, 19);
+      rect(10, 7, 19, 12, black);
+      rect(11, 8, 17, 9, '#342a44');
+      rect(12, 8, 4, 9, '#534466');
+      rect(10, 14, 19, 3, '#a7764b');
+      rect(6, 17, 29, 3, black);
+      rect(5, 16, 5, 2, black);
+      rect(12, 13, 5, 5, brass);
+      rect(13, 14, 3, 3, white);
+      rect(14, 15, 1, 1, '#bf3931');
+      rect(8, 29, 10, 9, hair);
+      rect(5, 37, 29, 9, '#342a44');
+      rect(8, 33, 18, 5, '#6b3f69');
+      rect(11, 35, 15, 2, '#ae7690');
+      rect(22, 38, 5, 7, '#6b3f69');
+      rect(21, 37, 3, 3, gold);
+    }
+    if (specialist === 5) {
+      rect(10, 32, 10, 5, '#52602b');
+      rect(13, 34, 6, 2, '#829739');
+      rect(14, 36, 4, 8, '#55632d');
     }
   }
   if (ci % 2 === 1) {

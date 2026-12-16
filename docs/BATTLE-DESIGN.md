@@ -6,7 +6,7 @@ A battle should ask for a decision before the first contact. At Wattignies, shou
 
 Open **Battles** on the title screen or append the fragment to the local game URL. These drills borrow the campaign map and a fresh regiment. They leave the player's campaign alone.
 
-| Field | First decision | How to win early |
+| Field | First decision | Field orders |
 | --- | --- | --- |
 | Bailén · `#battle-bailen` | Open one pass. The first pass taken commits the regiment to the exit on that side. | Bring three companies to the exit and hold it for eight seconds. |
 | Auerstedt · `#battle-auerstedt` | Scout Church hill or push straight to Hassenhausen. | Take Hassenhausen for nine seconds, then turn west and secure the reserve’s position for twelve. Bring a company from the first fight. |
@@ -27,13 +27,17 @@ Den Helder, the Pyramids and Bailén each have two roads out. The first approach
 
 ## Camp and company service
 
-Under **Camp → Support**, build a crew, then pack it for one battle. A change of plans costs nothing until the army departs. Rations and attached companies have first claim on supplies. If the balance falls short, the crew stays home. Repair its parent facility if it falls.
+Under **Camp → Crews**, build a crew, then pack it for one battle. A change of plans costs nothing until the army departs. Rations and attached companies have first claim on supplies. If the balance falls short, the crew stays home. Repair its parent facility if it falls.
 
 | Crew | Parent facility | Rank I through IV | Supplies per battle |
 | --- | --- | --- | --- |
 | Guide patrol | Barracks | 10%, 14%, 18%, 22% faster marching out of combat | 10–19 |
 | Pioneer train | Field workshop | 20%, 28%, 36%, 44% less melee damage to field works | 14–23 |
 | Mobile infirmary | Hospital | 4, 6, 8, 10 extra stretcher teams and twice as many extra beds | 16–25 |
+| Water carriers | Supply wagons | 25%, 35%, 45%, 55% faster fatigue recovery at rest | 8–17 |
+| Reserve teamsters | Supply wagons | 1, 1, 2, 2 extra carts and 3, 6, 9, 12 extra loads | 12–21 |
+| Marching band | Barracks | 7, 10, 13, 16 extra starting morale | 9–18 |
+| Repair party | Barracks | After ten seconds of quiet, recover 1%, 1.5%, 2%, 2.5% per second at standing camp sites | 11–20 |
 
 A deployed crew earns one mark for victory and a second for completing every order. The next three upgrades require 2, 6 and 12 lifetime marks respectively, plus supplies. A company that helps complete orders earns 12 company XP on a successful Grand Campaign field, or 4 on the short progression track. This award requires all orders and victory. It applies once per company per battle and leaves the kill tally unchanged.
 
@@ -52,7 +56,11 @@ The reserve occupies one of two hamlets chosen by the campaign seed. Both hamlet
 
 ## Campaign rhythm
 
-85 fields across all 24 campaigns now let the regiment win by completing its orders. The high ground, approaches, exits and timing vary by field. On the 81 fields with incoming waves, repelling them remains a fallback if an objective is missed. The four marching battles require both posts. Losing the army remains a defeat. A quick victory avoids later casualties but leaves fewer opportunities to earn combat experience, recover enemy colours or finish an optional task. No credit is given for enemies still standing or yet to arrive.
+The 85 special engagements span all 24 campaigns. Finishing orders earns the service bonus on victory. It leaves enemy troops and reserves in play. On a breakout, ambush, standard raid or withdrawal, completing all the orders also opens **End battle**. You can take the win immediately or keep fighting. You earn no credit for opponents left on the field.
+
+On the four marching fields, take both posts and defeat the defending force. Elsewhere, repelling every wave wins even if an order was missed. Losing the army still means defeat. Once the field is clear and outstanding orders are settled, you have 30 seconds to collect supplies and colours.
+
+**Mission briefing** opens before selecting a detachment. Check the first posts against your companies in blue. Click the map to enlarge it. The count includes all waves and flank detachments. A spy at **Review army → Attachés** can distinguish the living from the dead. Buy muster lists and captured rolls for increasingly precise numbers, or couriers and ciphers to learn the planned approaches. An agent network reveals the composition of each wave. Open the spy report on the campaign map on full-regiment days. The reported approaches can change as the opposing commander responds to your line.
 
 The first campaign goes from the familiar line at Valmy to a choice of approaches at Jemappes, two groups of farm pickets at Neerwinden, an extraction through the marsh at Hondschoote and the running ambush at Wattignies. Fleurus retains its observation balloon. Northern Italy mixes a split advance, a standard raid, the existing crossings, a fight over the plateau at Rivoli and a hospital evacuation at Mantua. Castile reverses the player's role between Badajoz, Salamanca, Burgos castle and Vitoria. In Russia the loss of replacements increases the value of an early escape. Borodino, Moscow and the Berezina retain their special events.
 
@@ -75,6 +83,6 @@ These are fictional assignments for a single regiment. The following events sugg
 ## Balance questions for the next playthrough
 
 - Record the first order, first contact and first contested post. A long march with no decision is a reason to move the start, even when the map has plenty of room.
-- Compare losses and supplies from an early victory with holding out through every wave. Watch for a campaign economy that penalises players for completing their assigned tasks.
+- Compare losses and supplies after taking an optional exit with the outcome of fighting every wave. Watch for a campaign economy that penalises players for completing their assigned tasks.
 - Check whether the two arrival slots at Marengo produce different choices with a veteran roster. If the same pair always wins, vary the entry road before adding more slots.
 - Test a later variant where keeping the wagon at Vitoria affects the first march afterward, and one where the actual survivors of the Leipzig bridge crew change the next deployment. These consequences are proposals.

@@ -109,7 +109,8 @@ describe('The travelling camp', () => {
     const b = safeField(c);
     const ward = b.base.find((w) => w.id === 'ward')!;
     b['spawn']({ x: ward.x, z: ward.z - 2.53, time: 0, goal: ward.x, kind: 'brute' });
-    b.step(0.8);
+    // Inspect first contact before the nearby reserve can kill this lone raider.
+    b.step(STEP);
     expect(ward.life).toBeLessThan(ward.max);
     expect(b.mobs[0].contact).toBe(true);
     const m = b.mobs[0];

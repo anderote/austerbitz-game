@@ -185,7 +185,8 @@ describe('Campaign pacing', () => {
     b.squads[2].routing = 0;
     o.update(8);
     b.step(STEP);
-    expect(b.victorySeconds).toBe(30);
+    expect(b.victorySeconds).toBe(0);
+    expect(b.canExtract).toBe(true);
     expect(b.conclude()).toBe(true);
     expect(b.report?.won).toBe(true);
     expect(b.report?.companies?.filter((co) => co.orderXP)).toHaveLength(3);
@@ -205,6 +206,6 @@ describe('Campaign pacing', () => {
     gather(b, 0);
     gather(b, 1);
     o.update(9);
-    expect(o.decisive).toBe(true);
+    expect(o.canExtract).toBe(true);
   });
 });

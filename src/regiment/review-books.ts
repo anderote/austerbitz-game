@@ -6,6 +6,7 @@ import './review-books.css';
 const books = [
   ['muster', 'book', 'Muster'],
   ['staff', 'drum', 'Staff'],
+  ['attaches', 'quill', 'Attachés'],
   ['service', 'shako', 'Service'],
   ['traditions', 'award', 'Traditions'],
   ['identity', 'flag', 'Colours'],
@@ -82,6 +83,7 @@ export function markRecord(g: Session, paper: HTMLElement | null) {
 const guide: Record<ReviewSection, string> = {
   muster: 'Inspect soldiers, treat wounds and fill vacancies',
   staff: 'Promote veterans or hire specialist staff',
+  attaches: 'Hire specialists and buy their regimental skills with supplies',
   service: 'Officers, teachers, transfers and company honours',
   traditions: 'Spend renown on regimental traditions',
   identity: 'Regimental colours, company pennants and captured flags',
@@ -113,9 +115,9 @@ export function reviewBooks(g: Session, camp = false) {
     '" aria-label="Review army">' +
     (camp
       ? [
-          ['Personnel', 0, 3],
-          ['Regiment', 3, 6],
-          ['Orders', 6, 8],
+          ['Personnel', 0, 4],
+          ['Regiment', 4, 7],
+          ['Orders', 7, 9],
         ]
           .map(
             ([title, a, b]) =>

@@ -248,7 +248,7 @@ export class CampLife {
       if (kit === 'cook' || kit === 'smith' || kit === 'surgeon' || kit === 'veteran') {
         let batch = this.actors.get(kit);
         if (!batch) {
-          batch = new Cast(this.paint, duties[kit], 12, 'near', kit);
+          batch = new Cast(this.paint, duties[kit], 20, 'near', kit);
           this.actors.set(kit, batch);
         }
         batch.add(x, y, z, face, clamp(shot, 0, 1) * dutyFrames, size, 0, 1, { ...dress, kit: 0 });
@@ -424,6 +424,49 @@ export class CampLife {
         if (k === 'academy') human('officer', x, z + 1.68, rad, t, 0, pulse(t + i));
         if (k === 'market') human('cook', x, z - 0.17, rad, t, 0, pulse(t + i));
         if (k === 'recovery') human('medic', x, z + 0.44, rad - 0.3, t, 0, pulse(t + i), 0, linen, red);
+      }
+    }
+    // Staff the outer streets as the regiment builds them.
+    for (const k of [
+      'remounts',
+      'teamsters',
+      'musicians',
+      'mess',
+      'wheels',
+      'wrights',
+      'water',
+      'laundry',
+      'dispensary',
+    ] as const) {
+      for (let i = 0; i < activeRank(c, k); i++) {
+        const [x, z] = yard(k, i);
+        const work = pulse(t * 1.62 + i);
+        switch (k) {
+          case 'remounts':
+            human(i % 2 ? 'grey' : 'horse', x, z + 0.86, rad / 2, t);
+            break;
+          case 'musicians':
+            human('drummer', x + 1.63, z + 1.55, -0.52, t);
+            human('fifer', x - 1.63, z + 1.55, 0.52, t);
+            break;
+          case 'teamsters':
+            human('marcher', x - 1.36, z + 0.67, rad / 2, t);
+            break;
+          case 'mess':
+            human('cook', x + 1.28, z - 0.2, -rad / 2, t, 0, work);
+            break;
+          case 'wrights':
+          case 'wheels':
+            human('smith', x + 0.26, z + 1.65, 0, t, 0, work);
+            break;
+          case 'dispensary':
+            human('surgeon', x - 1.64, z + 1.62, rad / 2, t, 0, work);
+            break;
+          case 'water':
+          case 'laundry':
+            human('medic', x - 0.8, z + 0.92, 0, t, 0, work, 0, linen, red);
+            break;
+        }
       }
     }
     // Stable hand, campaigning cooks and file leaders between the two columns.

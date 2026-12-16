@@ -14,6 +14,7 @@ import { Navigation } from './navigation';
 describe('Headquarters', () => {
   it('has a complete set of orders for every posting, with reachable escorted routes on both maps of Russia', () => {
     expect(historicalOrders).toHaveLength(allFields.length);
+    const distances: number[] = [];
     let verified = 0,
       choices = 0;
     for (let n = 1; n <= 192; n++) {
@@ -23,6 +24,14 @@ describe('Headquarters', () => {
       deployLine(c);
       const first = new Battle(c);
       const options = first.orders!.script.posts?.length ?? 1;
+      if (n <= 180) {
+        const o = first.orders!;
+        const companies = first.squads.filter((s) => s.men.length);
+        const range = o.script.path[0].at.flatMap((k) =>
+          companies.map((s) => Math.sqrt(dist2(s.at, o.sites[k]))),
+        );
+        distances.push(Math.min(...range));
+      }
       expect(first.orders!.count).toBeGreaterThanOrEqual(2);
       for (let k = 0; k < options; k++) {
         const b = k ? new Battle(structuredClone(c)) : first;
@@ -78,6 +87,9 @@ describe('Headquarters', () => {
         verified += o.escorts;
       }
     }
+    // Some close defences are intentional. Most fields should ask for a march.
+    expect(distances.filter((n) => n < 25).length).toBeLessThan(12);
+    expect(distances.sort((a, b) => a - b)[90]).toBeGreaterThan(70);
     expect(verified).toBeGreaterThan(520);
     expect(choices).toBeGreaterThan(210);
   }, 60000);

@@ -73,6 +73,10 @@ export const troopName = (p: Trooper) =>
       (p.unit.size - p.unit.lost) +
       '/' +
       p.unit.size);
+// Count mounted companies without allocating the full formation for a report.
+export const horseCompanies = (day: number, wave: number, total: number) =>
+  day >= 2 && wave > 1 && total >= 300 ? Math.min(3, Math.ceil(total / 1200)) : 0;
+export const horseStrength = 48;
 // Companies assemble in staggered echelons, concertina through the three
 // openings in the river and spread back into files on the opposite bank.
 export function formColumns(
@@ -88,8 +92,8 @@ export function formColumns(
   const width = arena(map).right;
   // The vanguard deploys as a continuous front. Smaller fast cavalry
   // formations take an outer lane. The next line follows behind the first.
-  const horse = day >= 2 && wave > 1 && total >= 300 ? Math.min(3, Math.ceil(total / 1200)) : 0;
-  const infantry = total - horse * 48;
+  const horse = horseCompanies(day, wave, total);
+  const infantry = total - horse * horseStrength;
   const foot = Math.max(1, Math.ceil(infantry / 144)),
     count = foot + horse;
   const wings = Math.min(Math.floor((width - 15) / 27), total >= 1700 ? 4 : total >= 880 ? 3 : 2);
@@ -100,7 +104,7 @@ export function formColumns(
   const lineWidth = lanes.length;
   for (let group = 0; group < count; group++) {
     const cavalry = group >= foot;
-    const size = cavalry ? 48 : Math.floor(infantry / foot) + Number(group < infantry % foot);
+    const size = cavalry ? horseStrength : Math.floor(infantry / foot) + Number(group < infantry % foot);
     const lane = lanes[group % lineWidth],
       echelon = Math.floor(group / lineWidth);
     const center = crossings[map][lane < 0 ? 0 : lane > 0 ? 2 : 1];

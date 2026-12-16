@@ -52,7 +52,8 @@ import {
 import { FieldKit, FieldDuty } from './field-duty';
 import { FieldOrders } from './field-orders';
 import { Wing, wingBlue, wingSize } from './wings';
-import { studied } from './studies';
+import { trained } from './attaches';
+import { setting, studied } from './studies';
 import { Hospital } from './hospital';
 import {
   activeRank,
@@ -67,7 +68,7 @@ import {
   trainedSurgeons,
   issuePlan,
 } from './baggage';
-import { pitch, raid, strike, defend, type CampSite } from './rear';
+import { repairCamp, pitch, raid, strike, defend, type CampSite } from './rear';
 import { Surface } from './surface';
 import { opposition, commitReserves } from './opposition';
 import { Spatial, Vicinity } from './spatial';
@@ -360,6 +361,8 @@ export type Squad = {
   men: Man[];
   order: Formation;
   queue: Formation[];
+  // Battle-only preference. A double click changes one leg, R changes the default.
+  quickMarch?: boolean;
   refit?: { home: Formation; tent: Formation; since?: number };
   at: Point;
   morale: number;
@@ -618,6 +621,7 @@ export function squadStats(c: Campaign, s: Squad, weather: string, all: Squad[],
     }
   }
   const fire = lit(c, s.at);
+  if (!officer && sergeants && studied(c, 'drill')) officer = true;
   s.officer = officer;
   s.inspiring = inspiring;
   s.drums = drums;
@@ -641,7 +645,10 @@ export function squadStats(c: Campaign, s: Squad, weather: string, all: Squad[],
   }
   const buff = stationBonus(s.position);
   s.highGround = heights(s.at, fieldIndex(c))?.name;
+  const infantry = !mounted(co.arm) && !battery(co.arm);
   s.reach =
+    trained(c, 'scouts') +
+    (infantry ? trained(c, 'sights') : 0) +
     (s.baseReach ?? band?.[0] ?? arm.reach) *
       (mounted(co.arm) ? 1 : 1 + accuracyRange(points(co, 'accuracy')) / 100) +
     (hasPerk(co, 'watch') ? benefit.watch * intensity(co, 'watch') : 0) -
@@ -659,6 +666,7 @@ export function squadStats(c: Campaign, s: Squad, weather: string, all: Squad[],
     (((rate * fireInterval(co)) / (1 + bonus(co, 'tempo'))) *
       (1 - 0.075 * c.tech.drill) *
       (battery(co.arm) ? 1 - 0.04 * (c.tech.artificers ?? 0) : 1) *
+      (infantry ? 1 - 0.03 * (trained(c, 'tools') + trained(c, 'workshop')) : 1) *
       (1 - 0.03 * activeRank(c, 'forge')) *
       (officer ? 1 : 1.12) *
       (1 - (0.025 * level) / Math.max(1, men.length)) *
@@ -902,9 +910,18 @@ export class Battle {
     if (!n) return 0;
     const co = this.c.companies[s.id];
     const nearby = s.flags.length > 0.0;
+    const rally = this.squads[setting(this.c, 'rally') - 1];
+    const colours =
+      rally &&
+      !rally.routing &&
+      dist2(rally.at, s.at) <= 45 ** 2 &&
+      rally.men.some((p) => p.hp > 0 && fieldRole(p) === 'bearer');
     return clamp(
       0.13 +
         (flag ? 0.19 + 0.02 * (this.c.standardRank ?? 0) + (co.pennant === 'national' ? 0.08 : 0) : 0) +
+        0.04 * trained(this.c, 'call') +
+        0.05 * trained(this.c, 'anthem') +
+        (colours ? 0.14 : 0) +
         (nearby ? 0.085 : 0) +
         Math.min(0.235, command) +
         Math.min(0.086, music) +
@@ -1079,8 +1096,7 @@ export class Battle {
     return this.securedUntil ? Math.max(0, Math.ceil((this.securedUntil - this.clock) * STEP)) : 0;
   }
   private secureField() {
-    // A decisive victory may leave uncommitted enemies in the scenario.
-    // They depart without yielding free kills, colours, or a second wave.
+    // Only a cleared field starts the timed search for spoils.
     this.securedUntil = this.clock + Math.round(30 / STEP);
     this.mobs.length = this.incoming.length = this.projectiles.length = this.restless.length = 0;
     this.spawnIndex = this.spawns.length;
@@ -1096,7 +1112,7 @@ export class Battle {
     }
   }
   private wonField() {
-    if (this.orders?.march) return false;
+    if (this.orders?.march && !this.orders.complete) return false;
     if (
       this.state !== 'fight' ||
       !this.wave ||
@@ -1128,8 +1144,20 @@ export class Battle {
   get fieldSecured() {
     return this.cleanupTime > 0 || this.securedUntil > 0 || !!this.orders?.grace;
   }
+  get canExtract() {
+    return (
+      this.state === 'fight' &&
+      !this.securedUntil &&
+      !!this.orders?.canExtract &&
+      !this.unsteady &&
+      this.squads.some((s) => s.men.length && !s.routing)
+    );
+  }
   get canConclude() {
-    return this.state === 'fight' && (!!this.securedUntil || (this.fieldSecured && this.wonField()));
+    return (
+      this.state === 'fight' &&
+      (!!this.securedUntil || this.canExtract || (this.fieldSecured && this.wonField()))
+    );
   }
   get collecting() {
     return !!this.duty?.drops.some((p) => p.colours);
@@ -1137,6 +1165,7 @@ export class Battle {
   get fieldNote() {
     if (!this.canConclude) return '';
     if (this.securedUntil) return 'Finish now';
+    if (this.canExtract) return 'Leave with victory';
     if (this.orders?.active && !this.orders.complete && !this.orders.failed) return 'Orders unfinished';
     if (this.collecting) return 'Colours to recover';
     if (this.objective === 'open' && this.sortie.second) return this.sortie.text;
@@ -1149,6 +1178,12 @@ export class Battle {
   }
   conclude() {
     if (!this.canConclude) return false;
+    if (this.canExtract && !this.wonField()) {
+      // Do not award kills, routes or spoils for opponents left in the field.
+      this.orders!.extracted = true;
+      this.finish(true);
+      return true;
+    }
     if (this.orders?.active && !this.orders.complete && !this.orders.failed)
       this.orders.failed = 'Field secured · Orders left unfinished';
     this.disperse();
@@ -2147,6 +2182,20 @@ export class Battle {
     for (const s of this.squads) squadStats(this.c, s, this.plan.weather, this.squads);
     return true;
   }
+  canSetPace(id: number) {
+    const s = this.squads[id];
+    return this.state === 'fight' && !!s?.men.length && !s.routing && !battery(this.c.companies[id].arm);
+  }
+  togglePace(ids: readonly number[]) {
+    const selected = ids.filter((id) => this.canSetPace(id)).map((id) => this.squads[id]);
+    if (!selected.length) return;
+    const run = selected.some((s) => !s.order.run);
+    for (const s of selected) {
+      s.quickMarch = run;
+      s.order = { ...s.order, run };
+    }
+    return run;
+  }
   move(id: number, to: Formation, queue = false, resume = false) {
     return this.moveGroup([{ id, to }], queue, resume) === 1;
   }
@@ -2238,8 +2287,8 @@ export class Battle {
     return accepted.size;
   }
   private marchPaths(s: Squad, to: Formation, reserved: Reservations) {
-    const destination = postAt(this.c, to),
-      entrances: Point[][] = [];
+    const destination = postAt(this.c, to);
+    const files = this.nav.marchFiles(this.map, s.men, s.at, to, mounted(this.c.companies[s.id].arm));
     const assigned =
       places(
         destination,
@@ -2263,14 +2312,13 @@ export class Battle {
         const outside = pointAt(destination, lane, 8.42),
           inside = pointAt(destination, lane, 4.55);
         if (this.nav.clear(outside, inside) && this.nav.clear(inside, goal)) {
-          const path = this.nav.formationRoute(s.men[k], outside, entrances);
+          const path = files(s.men[k], outside);
           if (path) {
-            entrances.push(path);
             via = [...path, outside, inside];
           }
         }
       }
-      via ??= this.nav.formationRoute(s.men[k], goal, routes);
+      via ??= files(s.men[k], goal);
       if (!via) return;
       goals.push(goal);
       reserved.push(goal);
@@ -2476,7 +2524,7 @@ export class Battle {
     if (this.state !== 'fight' || this.rally > 0) return false;
     if (!this.squads.some((s) => s.men.length && (!s.routing || (!s.fleeing && !this.campLost))))
       return false;
-    this.rally = 32 - 3 * (this.c.tech.heralds ?? 0);
+    this.rally = 32 - 2 * activeRank(this.c, 'bell') - 3 * (this.c.tech.heralds ?? 0);
     for (const s of this.squads) {
       if (!s.men.length || (s.routing && (s.fleeing || this.campLost))) continue;
       if (s.routing > 0) this.rallyCompany(s);
@@ -2727,6 +2775,7 @@ export class Battle {
     return Math.max(0, (this.lastStrike.get(w) ?? 0) + 8 - (this.c.tech.shifts ?? 0) - this.time);
   }
   private autoRepair(dt: number) {
+    if (this.issue.detail === 'wrights') repairCamp(this, dt);
     const level = this.c.tech.maintenance;
     if (!level) return;
     for (const w of this.c.works) {
@@ -3634,7 +3683,8 @@ export class Battle {
     const haltedAngle = s.wheel?.angle ?? s.order.angle;
     s.wheel = undefined;
     if (s.order.station && s.men.every((p) => dist2(p, p.goal) < 0.1)) return true;
-    s.order = { ...s.order, x: s.at.x, z: s.at.z, angle: haltedAngle, station: undefined };
+    s.quickMarch = false;
+    s.order = { ...s.order, x: s.at.x, z: s.at.z, angle: haltedAngle, station: undefined, run: false };
     s.marching = s.forming = 0;
     for (const p of s.men) {
       if (p.hp > 0 && p.settle > 0) s.forming++;
@@ -3739,10 +3789,10 @@ export class Battle {
       const force =
         power *
         (1 + impact) *
-        (1 + 1.44 * rush) *
+        (1 + 1.3 * rush) *
         (1 + 0.25 * quality(co, 'bayonets')) *
         (mounted(co.arm) && p.moving
-          ? 1.42 *
+          ? 1.28 *
             (1 + bonus(co, 'accuracy')) *
             (hasPerk(co, 'volley') ? 1 + (benefit.volley * intensity(co, 'volley')) / 100 : 1)
           : 1) *
@@ -3756,13 +3806,13 @@ export class Battle {
         const next = secondContact(this, p, thrust, this.localMobs(p));
         if (next) this.damageMob(next, force * 0.42, p);
       }
-      if (rush > 0.5 && !z.troop) {
+      if (rush > 0.62 && !z.troop) {
         // Carry the attack past one more nearby undead figure. Damage and
         // experience follow the usual individual casualty path.
         for (const other of this.localMobs(p)) {
           if (other === z || other.troop || other.health <= 0 || dist2(other, p) > 3.45) continue;
           if (!this.nav.clear(p, other)) continue;
-          this.damageMob(other, power * rush * 1.13, p, false, undefined, p.face);
+          this.damageMob(other, power * rush * 0.93, p, false, undefined, p.face);
           break;
         }
         if (p.pursuit && !s.marked) {
@@ -3781,7 +3831,13 @@ export class Battle {
     }
     const facing = (z.x - p.x) * Math.sin(s.order.angle) - (z.z - p.z) * Math.cos(s.order.angle);
     const rating =
-      (battery(co.arm) || mounted(co.arm) ? 0 : 0.02 * (this.c.tech.footSchool ?? 0)) +
+      (battery(co.arm) || mounted(co.arm)
+        ? 0
+        : 0.02 *
+          ((this.c.tech.footSchool ?? 0) +
+            trained(this.c, 'gunsmith') +
+            trained(this.c, 'gauges') +
+            trained(this.c, 'workshop'))) +
       extraAccuracy(co) +
       stationBonus(s.position).aim +
       bonus(co, 'accuracy') +
@@ -4279,6 +4335,7 @@ export class Battle {
       !s.firing &&
       (s.engagedUntil ?? 0) <= this.time &&
       activeRank(c, 'guides');
+    const running = !!s.order.run && !routing && !s.refit && !rushing && !battery(co.arm);
     const speed =
       movement(c, s) *
       (guides ? 1 + guideBonus(guides) / 100 : 1) *
@@ -4325,7 +4382,13 @@ export class Battle {
       )
         p.hp = Math.min(
           p.max,
-          p.hp + p.max * dt * (0.08 + 0.02 * c.hospital + 0.012 * activeRank(c, 'surgeons')),
+          p.hp +
+            p.max *
+              dt *
+              (0.08 +
+                0.01 * activeRank(c, 'dispensary') +
+                0.02 * c.hospital +
+                0.012 * activeRank(c, 'surgeons')),
         );
       if (p.hp < p.max && p.safeFor > 2 && s.position)
         p.hp = Math.min(p.max, p.hp + stationBonus(s.position).recovery * dt);
@@ -4362,6 +4425,15 @@ export class Battle {
               1,
               (speed *
                 dt *
+                (rider
+                  ? s.charge || p.pursuit || routing || s.refit
+                    ? 1
+                    : running
+                      ? 1.06
+                      : 0.74
+                  : running
+                    ? 1.36
+                    : 1) *
                 Math.max(s.order.station && !routing ? 0.31 : 0, this.interval(p, dx, dz)) *
                 pace(p.x, p.z, this.map) *
                 (air?.stride(p, mounted(co.arm)) ?? 1) *
@@ -4407,7 +4479,15 @@ export class Battle {
         // A footfall follows travelled distance even on slopes or in a queue.
         if (rushing && p.ranged && !fetching) runUp(p, s, sx, sz, dt);
         p.walk += Math.hypot(sx, sz) * (rider ? 2.48 - 1.09 * (p.gallop ?? 0) : 3.72);
-        if (rider) p.gallop = gallop(p.gallop ?? 0, Math.hypot(sx, sz) / dt, p.press ?? 0, dt);
+        if (rider) {
+          const stride = Math.hypot(sx, sz) / dt;
+          p.gallop = gallop(
+            p.gallop ?? 0,
+            running || s.charge || p.pursuit || routing ? stride : Math.min(3.4, stride),
+            p.press ?? 0,
+            dt,
+          );
+        }
       } else {
         if (rider) {
           p.gallop = gallop(p.gallop ?? 0, 0, p.press ?? 0, dt);
@@ -4494,12 +4574,16 @@ export class Battle {
             (-(0.88 - 0.19 * Math.max(0, quality(co, 'bayonets') - 1)) *
               (mounted(co.arm)
                 ? arms[co.arm].rate *
-                  0.58 *
+                  0.64 *
                   (hasPerk(co, 'drill') ? 1 - (benefit.drill * intensity(co, 'drill')) / 100 : 1)
                 : 1)) /
             (1 + bonus(co, 'tempo'));
           if (rider)
-            p.energy *= enemy.troop?.unit.retreat ? 0.57 : !enemy.troop ? 1 - 0.65 * (p.gallop ?? 0) : 0.84;
+            p.energy = Math.min(
+              -0.36,
+              p.energy *
+                (enemy.troop?.unit.retreat ? 0.62 : !enemy.troop ? 1 - 0.57 * (p.gallop ?? 0) : 0.84),
+            );
         }
         continue;
       }
@@ -4704,15 +4788,11 @@ export class Battle {
         continue;
       }
       this.unsteady = 0;
-      // A successful operation can end with enemy troops still in the field.
-      // Leave their casualties, colours and spoils unclaimed.
-      if (this.orders?.decisive) {
-        this.secureField();
-        continue;
-      }
+      // Both detachments already exist on a marching field. Release the
+      // second phase once, then use the normal enemy and reserve checks.
       if (this.orders?.march) {
-        if (this.wave === 1 && this.orders.index === 1) this.startWave();
-        continue;
+        if (this.wave === 1 && this.orders.index >= 1) this.startWave();
+        if (!this.orders.complete) continue;
       }
       if (this.wonField()) {
         if (!this.cleanupTime && (this.mobs.length || this.collecting))

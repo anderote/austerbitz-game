@@ -326,6 +326,107 @@ export function paintCamp(canvas: HTMLCanvasElement, c: Campaign, map: number, k
     box(0, 23, w, 15, grass[2]);
     for (let i = 0; i < 55; i++) box(roll(w), 15 + roll(23), 1 + roll(4), 1, grass[roll(3) + 1]);
     switch (improvements[k].icon) {
+      case 'water':
+        for (const x of [11, 23, 35]) {
+          box(x - 5, 19, 11, 12, bark);
+          box(x - 4, 19, 9, 11, wood);
+          for (const y of [22, 28]) box(x - 5, y, 11, 1, ink);
+          ellipse(x, 18, 5, 3, bark);
+          ellipse(x, 18, 4, 2, '#5eb1cc');
+        }
+        man(19, 35);
+        break;
+      case 'teamsters':
+        wagon(19, 26);
+        crate(32, 30);
+        man(37, 33);
+        break;
+      case 'musicians':
+        flag(29, 19);
+        for (const x of [11, 22, 33]) {
+          man(x, 30);
+          box(x - 5, 23, 8, 6, rust);
+          box(x - 5, 24, 8, 4, navy);
+          for (const d of [-4, -1]) line(x + d, 24, x + d + 2, 27, cream);
+          line(x - 6, 20, x - 3, 23, wheat);
+        }
+        break;
+      case 'wrights':
+        workshop(17, 28);
+        for (let j = 0; j < 4; j++) box(16 + j, 31 - j * 2, 23 - j * 2, 2, j % 2 ? wood : bark);
+        man(35, 26, cream, false);
+        break;
+      case 'gabions':
+        for (const x of [12, 24, 36]) {
+          for (let j = 0; j < 7; j++) box(x - 5, 18 + 2 * j, 11, 2, j % 2 ? wood : bark);
+          ellipse(x, 17, 5, 3, wheat);
+          ellipse(x, 17, 4, 2, oak);
+          for (const off of [-4, 3]) box(x + off, 19, 1, 13, wood);
+        }
+        break;
+      case 'bell':
+        for (const x of [14, 30]) box(x, 9, 3, 23, bark);
+        for (let i = 0; i < 9; i++) box(9 + i, 12 - i, 29 - i * 2, 1, i === 0 ? ink : navy);
+        box(22, 11, 3, 6, bark);
+        ellipse(23, 20, 5, 5, wheat);
+        box(17, 21, 13, 3, wheat);
+        box(16, 24, 15, 2, wood);
+        box(22, 26, 3, 2, ink);
+        break;
+      case 'shelter':
+        for (const x of [9, 34]) box(x, 11, 3, 22, bark);
+        for (let j = 0; j < 10; j++) box(6 + j, 17 - j, 34 - j * 2, 1, j % 3 ? oak : wood);
+        crate(17, 30);
+        crate(27, 33);
+        crate(23, 24);
+        break;
+      case 'palisade':
+        for (let x = 6; x < 41; x += 5) {
+          box(x, 13, 5, 19, bark);
+          box(x, 12, 4, 17, wood);
+          for (let j = 0; j < 3; j++) box(x + j, 12 - j, 5 - j * 2, 1, wheat);
+        }
+        for (const y of [17, 26]) box(5, y, 36, 3, oak);
+        break;
+      case 'remounts':
+        for (const x of [6, 22, 38]) box(x, 13, 3, 19, oak);
+        for (const y of [16, 23]) box(6, y, 34, 2, wood);
+        ellipse(19, 19, 8, 4, bark);
+        line(11, 18, 7, 25, ink);
+        for (const x of [14, 23]) box(x, 21, 2, 8, bark);
+        box(24, 12, 4, 8, bark);
+        box(26, 11, 7, 4, bark);
+        box(27, 9, 1, 3, ink);
+        dot(28, 12, white);
+        break;
+      case 'mess':
+        tent(12, 23, 8);
+        campfire(30, 24);
+        man(14, 31, cream, false);
+        box(19, 29, 19, 3, wood);
+        box(21, 32, 2, 3, bark);
+        box(34, 32, 2, 3, bark);
+        break;
+      case 'wheels':
+        workshop(20, 25);
+        wheel(26, 29);
+        wheel(36, 29);
+        break;
+      case 'laundry':
+        for (const x of [7, 39]) box(x, 10, 2, 22, wood);
+        box(7, 13, 34, 1, ink);
+        for (const x of [10, 20, 30]) box(x, 13, 8, 12, x === 20 ? '#c5e3ee' : white);
+        man(18, 34, cream, false);
+        break;
+      case 'dispensary':
+        tent(18, 28, 10, true);
+        box(20, 25, 21, 7, bark);
+        for (const x of [23, 28, 33, 38]) {
+          box(x, 19, 1, 7, ink);
+          box(x - 1, 21, 3, 4, x === 28 ? white : '#4e8255');
+        }
+        man(11, 33, white, false);
+        break;
       case 'academy':
         tent(18, 26, 11);
         flag(33, 20, false);

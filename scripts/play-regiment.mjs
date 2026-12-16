@@ -58,6 +58,40 @@ try {
   await p.goto(new URL('../dist/Austerbitz.html', import.meta.url).href);
   await p.waitForSelector('#front #play');
   assert.equal(await p.evaluate(() => localStorage.length), 0);
+  // Headless Chrome may keep all tabs visible. Exercise the same Page
+  // Visibility event with a real playing track and a live Web Audio clock.
+  await p.evaluate(() => {
+    const make = AudioContext.prototype.createDynamicsCompressor;
+    AudioContext.prototype.createDynamicsCompressor = function () {
+      const output = make.call(this);
+      const meter = this.createAnalyser();
+      output.connect(meter);
+      window.measureScore = () => {
+        const samples = new Float32Array(meter.fftSize);
+        meter.getFloatTimeDomainData(samples);
+        return { time: this.currentTime, peak: Math.max(...samples), state: this.state };
+      };
+      return output;
+    };
+  });
+  await p.locator('#turn-score').click();
+  await p.waitForFunction(() => window.measureScore?.().peak > 0.001);
+  const beforeHide = await p.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    return window.measureScore().time;
+  });
+  await p.waitForFunction((t) => {
+    const m = window.measureScore();
+    return m.state === 'running' && m.time > t + 0.55 && m.peak > 0.001;
+  }, beforeHide);
+  await p.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await p.locator('#turn-score').click();
+  await p.waitForFunction(() => window.measureScore().peak < 0.00001);
+  console.log('Score clock and audio output continued while hidden. Manual music stop passed.');
   const start = await p.locator('#start-window').boundingBox();
   assert.ok(start.x > 720);
   await drag(start.x + 80, start.y + 15, start.x - 152, start.y + 35);
@@ -292,7 +326,21 @@ try {
   await key('j');
   assert.match(await action('fire').textContent(), /At will/);
   await key('F2');
+  const expectPace = (label) =>
+    p.waitForFunction((text) => document.querySelector('#orders .pace-order')?.textContent === text, label, {
+      timeout: 4000,
+    });
+  await expectPace('Walk');
+  await p.mouse.dblclick(706, 366, { button: 'right', delay: 25 });
+  await expectPace('Run');
+  await p.mouse.click(755, 390, { button: 'right' });
+  await expectPace('Walk');
+  await key('r');
+  await expectPace('Run');
   await p.mouse.click(706, 366, { button: 'right' });
+  await expectPace('Run');
+  await click('pace');
+  await expectPace('Walk');
   await p.keyboard.down('Shift');
   await p.mouse.click(900, 388, { button: 'right' });
   await p.keyboard.up('Shift');
@@ -564,6 +612,8 @@ try {
   await p.locator('[data-action="review-ground"]').waitFor();
   await snap('at-headquarters');
   await click('camp-tab:research');
+  assert.equal(await p.locator('.branch-tabs button').count(), 6);
+  assert.equal(await p.locator('.study-node').count(), 6);
   assert.equal(await action('camp-study:contracts').isDisabled(), true);
   await click('camp-study:ledger');
   assert.equal(await p.locator('.study-node.learned').count(), 1);
@@ -578,6 +628,13 @@ try {
   // The camp and parade are neighbours. Keep each desk, even through a soldier's record.
   await click('review');
   await p.locator('.army-desk').waitFor();
+  const chosenCompany = () => p.locator('.parade-list .chosen').getAttribute('data-action');
+  const order = await p.locator('.parade-list button').evaluateAll((bs) => bs.map((b) => b.dataset.action));
+  await click(order[0]);
+  await key('ArrowLeft');
+  assert.equal(await chosenCompany(), order.at(-1));
+  await key('ArrowRight');
+  assert.equal(await chosenCompany(), order[0]);
   await click('review-focus:1');
   const recruit = p.locator('.roster-row').nth(42);
   const bookTop = () => p.locator('#paper').evaluate((el) => el.scrollTop);
@@ -585,12 +642,29 @@ try {
   const musterTop = await bookTop();
   assert.ok(musterTop > 0);
   await click('review:staff');
+  await click('review:attaches');
+  assert.equal(await p.locator('.attache-book nav button').count(), 7);
+  await click('attache:2');
+  assert.equal(await action('attache-buy:2,5').isDisabled(), true);
+  assert.equal(await action('attache-buy:2,0').isDisabled(), false);
+  await key('ArrowRight');
+  assert.notEqual(await chosenCompany(), 'review-focus:1');
+  assert.ok(await action('attache-buy:2,0').isVisible());
+  await key('ArrowLeft');
+  assert.equal(await chosenCompany(), 'review-focus:1');
+  await snap('attache-surgeon');
   await click('review:muster');
   assert.equal(await bookTop(), musterTop);
   await recruit.click();
   await click('quarters');
   await p.locator('#camp-orders [data-action="camp-buy:ward"]').waitFor();
   await click('review');
+  await key('ArrowLeft');
+  assert.notEqual(await chosenCompany(), 'review-focus:1');
+  await key('ArrowRight');
+  assert.equal(await chosenCompany(), 'review-focus:1');
+  assert.equal(await bookTop(), musterTop);
+  await recruit.click();
   await click('person-back');
   assert.equal(await bookTop(), musterTop);
   await click('review-ledger:equipment');
@@ -620,7 +694,12 @@ try {
   await key('Escape');
   await click('camp-tab:train');
   await click('camp-buy:billets');
+  assert.ok(await action('camp-buy:remounts').isVisible());
+  await click('camp-tab:defences');
+  assert.equal(await p.locator('#camp-orders [data-project]').count(), 6);
+  assert.equal(await action('camp-buy:bell').isDisabled(), true);
   await click('camp-tab:support');
+  assert.equal(await p.locator('#camp-orders .crew').count(), 7);
   await click('camp-buy:guides');
   await click('camp-pack:guides');
   assert.match(await p.locator('.camp-food').innerText(), /Guide patrol packed/);
@@ -660,7 +739,16 @@ try {
   await click('camp-deploy');
   const inParty = () => p.locator('.army-desk .detail-card.out').count();
   assert.equal(await inParty(), 5);
+  assert.match(await p.locator('.mission-brief').innerText(), /Montenotte/);
+  assert.ok(await p.locator('.mission-brief .post-map canvas').evaluate((el) => el.width === 960));
+  assert.equal(await p.locator('.mission-brief .own-post').count(), 5);
+  const previewMap = p.locator('.mission-brief .post-map');
+  const narrow = (await previewMap.boundingBox()).width;
+  await previewMap.click();
+  assert.ok((await previewMap.boundingBox()).width > narrow);
+  await previewMap.click();
   await click('pick-clear');
+  assert.equal(await p.locator('.mission-brief .own-post').count(), 0);
   assert.ok(await action('pick-apply').isDisabled());
   await click('pick:3');
   await click('pick:4');

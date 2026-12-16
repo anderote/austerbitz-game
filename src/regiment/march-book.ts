@@ -1,3 +1,5 @@
+import { studied } from './studies';
+import { ranks } from './world';
 import type { Session } from './state';
 import { safe } from './state';
 import { arrivalPreview, type Campaign, type AfterAction } from './regiment';
@@ -99,6 +101,62 @@ function marchForecast(g: Session, projected: ReturnType<typeof arrivalPreview>,
     ${delta ? '<div class="forecast-change" aria-live="polite">' + delta + '</div>' : ''}</div>
     </aside>`;
 }
+function roadChoices(g: Session, p: ReturnType<typeof prediction>) {
+  const { c, itinerary: o } = g;
+  const items: string[] = [];
+  if (studied(c, 'surveyors')) {
+    const direct = prediction(c, { ...o, surveyors: false });
+    const detour = prediction(c, { ...o, surveyors: true });
+    items.push(
+      choice('surveyors', 'hill', 'Detour · 4', `Missing ${direct.left} → ${detour.left}`, !!o.surveyors),
+    );
+  }
+  if (studied(c, 'leave'))
+    items.push(choice('leave', 'medic', 'Recovery leave · 4', '12 extra discharges', !!o.leave));
+  if (studied(c, 'cache') && (!c.column!.cached || p.temp < 0))
+    items.push(
+      choice(
+        'cache',
+        'chest',
+        c.column!.cached ? 'Collect cache' : 'Leave cache',
+        c.column!.cached ? 'Draw eight supplies' : 'Set aside eight for winter',
+        !!o.cache,
+      ),
+    );
+  if (p.temp < 0) {
+    if (studied(c, 'shelter'))
+      items.push(choice('shelter', 'tent', 'Shelter · 5', 'Half the exposure', !!o.shelter));
+    if (studied(c, 'warmth'))
+      items.push(
+        choice(
+          'warmth',
+          'sun',
+          'Warming post · 3',
+          o.warmth ? 'Protect ' + ranks[o.warmth - 1] + ' · Change' : 'Cycle companies',
+          !!o.warmth,
+        ),
+      );
+    if (studied(c, 'sledges'))
+      items.push(choice('sledges', 'cart', 'Sledges · 3', 'No patients lost or kit gained', !!o.sledges));
+    if (studied(c, 'quarters'))
+      items.push(
+        choice(
+          'quarters',
+          'village',
+          'Quarters · Rest + 8',
+          'No exposure · +20 care · −10 morale',
+          !!o.quarters,
+        ),
+      );
+  }
+  const notes = [
+    p.refill ? 'Depot offers +4' : '',
+    c.column!.cached && !p.draw ? '8 cached' : '',
+    studied(c, 'winter') && p.temp < 0 ? p.exposureLosses + ' lost to cold' : '',
+  ].filter(Boolean);
+  if (!items.length && !notes.length) return '';
+  return `<h4>March options <span>${notes.join(' · ')}</span></h4><div class="march-lines">${items.join('')}</div>`;
+}
 export function routeSheet(g: Session) {
   const { c, itinerary: o } = g,
     b = c.column!,
@@ -107,7 +165,7 @@ export function routeSheet(g: Session) {
   const delta = p.lost + p.abandoned + p.left;
   const preview = arrivalPreview(c, o);
   const ordinary = prediction(c);
-  const rest = prediction(c, { ...o, load: 'balanced', coats: false, pace: 'rest' });
+  const rest = prediction(c, { load: 'balanced', coats: false, pace: 'rest' });
   const force = theatreKey(c, c.night + 1) === 'prussia' ? 4 : 9;
   const pay = blanketCost[b.winter];
   const next = stageAt(c.night + 1, c).name;
@@ -130,6 +188,7 @@ export function routeSheet(g: Session) {
   ${choice('relief', 'people', loads.relief, '8 supplies · +6 reputation', o.load === 'relief')}
   </div>
   ${pay ? choice('coats', 'guard', 'Winter kit ' + b.winter + '/3', 'Issue next grade · ' + pay + ' supplies · Reduces exposure', o.coats) : '<p class="issued-kit">' + icon('ok') + ' Winter kit fully issued · 73% less exposure</p>'}
+  ${roadChoices(g, p)}
   <h4>On the road <span>${number(p.ready)} fit · ${number(p.survivors - p.ready)} in care now</span></h4>
   <div class="march-counts" aria-live="polite">
   ${caption('Missing', number(p.left), p.left > 0)}${caption(p.temp < 0 ? 'Exposure' : 'Disease', number(p.lost), p.lost > 0)}${caption('Lost in transit', number(p.abandoned), p.abandoned > 0)}${caption('Fall ill', number(p.ill))}${caption('Recovered', preview ? '+' + number(preview.recovered) : '—')}
@@ -146,7 +205,7 @@ export function routeSheet(g: Session) {
     <span>${icon('flag')} Reputation <b>${p.goodwill}</b></span>
     <span>${icon('tent')} Draft <b>${p.levy || 'Closed'}</b></span>
   </div>
-  <p class="route-cost ${p.shortage ? 'trouble' : p.cash ? '' : 'arrival-help'}">${p.affordable ? (p.shortage ? 'Short by ' + p.shortage + ' supplies. More men will desert or fall sick.' : p.cash ? 'Recovered kit adds ' + p.cash + ' supplies. Includes the cost of travel.' : 'The projected roll includes hospital discharges and men well enough to return.') : 'Short by ' + p.shortage + ' supplies. Change orders to continue.'}</p>
+  <p class="route-cost ${p.shortage ? 'trouble' : p.cash ? '' : 'arrival-help'}">${p.affordable ? (p.shortage ? 'Short by ' + p.shortage + ' supplies. More men will desert or fall sick.' : p.cash ? 'Kit and depots add ' + p.cash + ' supplies. Includes the cost of travel.' : 'The projected roll includes hospital discharges and men well enough to return.') : !p.shortage ? 'Leave space for the cache or return it to storage.' : 'Short by ' + p.shortage + ' supplies. Change orders to continue.'}</p>
   </article>${marchForecast(g, preview, next)}`;
 }
 export function marchActions(g: Session) {

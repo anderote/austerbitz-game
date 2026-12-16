@@ -1,3 +1,4 @@
+import { atlasReport } from './briefing';
 import { marchDistance, marchTracks } from './atlas-relief';
 import { marches } from './march-routes';
 import { postingAt, quotaText } from './field-party';
@@ -254,7 +255,7 @@ export function showGrand(g: Session, medals: (mask: number) => string) {
           : day === waterloo && !revisit
             ? 'Command as Napoleon'
             : postingAt(c, day)
-              ? 'Choose companies'
+              ? 'Mission briefing'
               : (revisit ? 'Replay ' : 'Deploy at ') + field.name,
         quotaText(postingAt(c, day)) + ' · Enter',
         'primary',
@@ -306,6 +307,7 @@ export function showGrand(g: Session, medals: (mask: number) => string) {
  ${hollow ? '<div class="march-info" data-tip="The red plumes advance in sections of twenty. Target officers to slow the dead and remove the Guard’s protection against small arms."><b>' + icon('skull') + hollow.toLocaleString() + ' Hollow Guard</b><span>Officers · ⇧ I</span></div>' : ''}
  ${charters[chapter.key] ? '<div class="closed-column"><b>' + charters[chapter.key].name + ' · </b>' + charters[chapter.key].note + '</div>' : ''}
  ${chapter.key === 'russia' && current > chapter.fields[0].id ? button('army-roll', 'book', 'Muster roll', 'See the Russian strength return', 'strength-open') : ''}
+ ${!locked ? atlasReport(c, plan, day) : ''}
  <details><summary>Orders &amp; honours <b>${bits(score)}/4</b></summary><p>${ordersBrief(field.mapId)}</p>${marches[field.name] ? '<p>' + marches[field.name]!.advice + '</p>' : `<p>Optional · ${mission.name} · ${mission.text} ${instructions(mission)} ${reward(mission)}</p>`}${medals(score)}<p>Six crowns per new honour. Win two to open Cut off, three to open Long night and Imperial.</p></details>`
  }</div>
  <div class="desk-options">${revisit ? '<div>' + trialsPanel + '</div>' : ''}<div>${modes}</div>${go}</div>

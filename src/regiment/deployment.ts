@@ -185,6 +185,12 @@ export function deployLine(c: Campaign, ids = c.companies.map((_, i) => i), deta
       ? orderBook(c)?.engagement
       : undefined;
   const march = engagement === 'march' && marches[scene(map).name];
+  const opening =
+    c.route && !c.route.custom && ids.length > 1 && c.deployment !== 'reserve'
+      ? orderBook(c)?.path[0]
+      : undefined;
+  const crossing =
+    opening?.at.some((k) => k === 'bridge' || k === 'ford' || k === 'span') || opening?.via === 'span';
   const wings = engagement === 'wings' || engagement === 'ambush';
   const deployed = ids.filter((i) => live[i]);
   for (const i of ids) {
@@ -195,6 +201,22 @@ export function deployLine(c: Campaign, ids = c.companies.map((_, i) => i), deta
     if (!c.route) {
       chosen.set(i, ideal);
       continue;
+    }
+    if (opening && !engagement && map >= mapOffset && deployed.length <= 12) {
+      // Approach a bridge from a recessed column. Elsewhere vary the axis
+      // of approach, leaving hand-placed deployments and reserves intact.
+      const side = map % 2 ? 1 : -1;
+      if (crossing) {
+        ideal.z += 14;
+        ideal.x *= 0.82;
+      } else if (map % 3 === 0) {
+        ideal.x += side * bounds.right * 0.23;
+        ideal.angle = -side * 0.31;
+        ideal.z += Math.max(0, 10 - side * ideal.x * 0.12);
+      } else if (map % 3 === 1 && opening.at.length === 1 && i < 9) {
+        ideal.z += Math.min(19, Math.abs(ideal.x) * 0.28);
+        ideal.angle = -Math.sign(ideal.x) * 0.26;
+      }
     }
     if (march) {
       const n = live[i] ? deployed.indexOf(i) : deployed.length + ids.indexOf(i);

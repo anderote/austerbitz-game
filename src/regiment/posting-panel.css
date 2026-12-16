@@ -158,3 +158,173 @@
     display: none;
   }
 }
+
+.mission-brief {
+  container-type: inline-size;
+  margin-bottom: 7px;
+  border: 1px solid #624329;
+  box-shadow: 1px 1px #fff1c0;
+  background: #f7e6bc;
+  color: #2b221d;
+  font: 400 17px/1.1 var(--pixels);
+}
+.brief-head,
+.brief-enemy,
+.brief-head strong,
+.spy-report b,
+.spy-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+#shade .mission-brief .brief-head {
+  justify-content: space-between;
+  padding: 5px 9px;
+  background: #284560;
+  color: #fff2c2;
+  font-size: 16px;
+}
+#shade .brief-head strong {
+  font-size: 21px;
+  color: #ffdf83;
+}
+.brief-grid {
+  display: grid;
+  grid-template-columns: min(38%, calc(var(--brief-ratio) * 155px)) minmax(0, 1fr);
+  gap: 9px;
+  padding: 7px;
+  align-items: center;
+}
+.brief-terrain {
+  position: relative;
+  cursor: zoom-in;
+}
+.brief-terrain input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.brief-terrain:focus-within {
+  outline: 2px solid #16457a;
+}
+.brief-terrain:after {
+  position: absolute;
+  content: '+';
+  bottom: 1px;
+  right: 1px;
+  width: 15px;
+  height: 15px;
+  text-align: center;
+  background: #203b58;
+  color: #ffe384;
+  line-height: 15px;
+}
+.brief-terrain:has(:checked) {
+  width: min(100%, calc(var(--brief-ratio) * 54vh));
+  grid-column: 1/-1;
+  justify-self: center;
+  cursor: zoom-out;
+}
+.brief-terrain:has(:checked):after {
+  content: '−';
+}
+.brief-grid:has(:checked) {
+  grid-template-columns: 1fr;
+}
+.brief-sites,
+.brief-tactic {
+  font-size: 16px;
+  margin-top: 3px;
+}
+.brief-sites {
+  color: #774225;
+}
+.brief-tactic {
+  color: #3d372b;
+}
+.brief-grid:has(:checked) .brief-text {
+  grid-column: 1/-1;
+}
+.brief-terrain text {
+  font: 700 18px var(--pixels);
+}
+#shade .brief-text > b {
+  color: #804227;
+  font-size: 18px;
+}
+.brief-enemy {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid #b29465;
+}
+#shade .brief-enemy b {
+  color: #7d2718;
+}
+.spy-hint,
+.brief-command,
+.spy-report {
+  font: 400 15px/1.05 var(--pixels);
+  margin-top: 5px;
+}
+.spy-hint {
+  color: #414837;
+  flex-wrap: nowrap;
+}
+.spy-report b {
+  display: inline-flex;
+}
+.spy-report .icon,
+.mission-brief .icon {
+  width: 18px;
+  height: 18px;
+}
+.spy-waves {
+  margin-top: 4px;
+  background: #ead0a1;
+  color: #33241e;
+  border: 1px solid #987347;
+}
+.spy-waves > div {
+  display: grid;
+  grid-template-columns: 50px 49px 73px minmax(0, 1fr);
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px;
+}
+.spy-waves > div:nth-child(odd) {
+  background: #ffefc9;
+}
+#shade .spy-waves small {
+  font: 400 15px/1 var(--pixels);
+  letter-spacing: 0;
+  text-transform: none;
+  color: #3e3120;
+}
+.spy-sheet summary {
+  cursor: pointer;
+}
+.spy-sheet .spy-report {
+  padding: 3px 5px 6px;
+}
+.spy-sheet .spy-waves small {
+  grid-column: 2/-1;
+}
+@container (max-width:560px) {
+  .brief-grid {
+    grid-template-columns: min(32%, calc(var(--brief-ratio) * 130px)) minmax(0, 1fr);
+  }
+  .spy-waves small {
+    grid-column: 2/-1;
+  }
+}
+@container (max-width:400px) {
+  .brief-grid {
+    grid-template-columns: 1fr;
+  }
+  .brief-terrain {
+    width: min(100%, calc(var(--brief-ratio) * 120px));
+    justify-self: center;
+  }
+}

@@ -123,8 +123,11 @@ describe('Marching battles', () => {
     visit(b, 0, m.second);
     o.update(13);
     b.step(STEP);
-    expect(b.victorySeconds).toBe(30);
+    expect(o.complete).toBe(true);
+    expect(b.victorySeconds).toBe(0);
+    b.step(5);
+    expect(b.victorySeconds).toBeGreaterThan(0);
     expect(b.conclude()).toBe(true);
-    expect(b.report).toMatchObject({ won: true, orders: { met: 2, decisive: true } });
+    expect(b.report).toMatchObject({ won: true, orders: { met: 2 } });
   });
 });

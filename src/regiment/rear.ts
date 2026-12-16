@@ -1,5 +1,5 @@
 import type { Cover } from './cover';
-import { type Station, activeRank, stations } from './baggage';
+import { type Station, activeRank, stations, rebuildPercent } from './baggage';
 import { medicalTent } from './camp';
 import type { Campaign } from './regiment';
 import { arena, dist2, type Point } from './world';
@@ -28,15 +28,17 @@ export function pitch(c: Campaign, map: number) {
     sites.push({ id, x, z: rear + z, w, depth, max, life, rank, fire: 0, shot: 0, last: -10 });
   };
   const r = t.rank;
+  const timber = 90 * (r.palisade ?? 0),
+    shelter = 60 * (r.shelter ?? 0);
   // The player may build right up to the rear line. The permanent works
   // stand beyond it, with a clear central road and access to the hospital.
   if (r.walls)
     for (const flank of [-1, 1])
       add(flank < 0 ? 'west' : 'east', flank * 15, 0.64, 12, 0.39, r.walls, 200 + r.walls * 130);
-  if (r.guard) add('guard', 0, 1.92, 2.3, 1.54, r.guard, 220 + r.guard * 70);
-  add('ward', 8 * side, 3.75, 2.48, 2.13, c.hospital, 195 + c.hospital * 65 + r.beds * 12);
-  add('wagons', -8 * side, 3.83, 3.2, 1.73, r.wagons, 220 + 65 * r.wagons);
-  add('billets', -16.5 * side, 3.83, 3.4, 2.13, r.billets, 215 + 35 * r.billets + 18 * r.reserve);
+  if (r.guard) add('guard', 0, 1.92, 2.3, 1.54, r.guard, timber + 220 + r.guard * 70);
+  add('ward', 8 * side, 3.75, 2.48, 2.13, c.hospital, shelter + 195 + c.hospital * 65 + r.beds * 12);
+  add('wagons', -8 * side, 3.83, 3.2, 1.73, r.wagons, shelter + 220 + 65 * r.wagons);
+  add('billets', -16.5 * side, 3.83, 3.4, 2.13, r.billets, timber + 215 + 35 * r.billets + 18 * r.reserve);
   if (r.forge) add('forge', -24 * side, 3.78, 2.71, 1.85, r.forge, 195 + r.forge * 70);
   return sites;
 }
@@ -64,6 +66,7 @@ export function strike(b: Battle, z: Mob, damage: number) {
   z.contact = true;
   const danger = site.last < 0 || b.time - site.last > 6;
   site.last = b.time;
+  if (site.id === 'west' || site.id === 'east') damage *= 1 - 0.08 * activeRank(b.c, 'gabions');
   site.life = Math.max(0, site.life - damage);
   const t = b.c.baggage!;
   t.condition[site.id] = Math.ceil((site.life * 100) / site.max);
@@ -73,6 +76,15 @@ export function strike(b: Battle, z: Mob, damage: number) {
     b.message(stations[site.id] + ' destroyed!', true);
   } else if (danger) b.message(stations[site.id] + ' under attack!', true);
   return true;
+}
+export function repairCamp(b: Battle, dt: number) {
+  const rate = rebuildPercent(activeRank(b.c, 'wrights')) / 100;
+  if (!rate) return;
+  for (const site of b.base) {
+    if (site.life <= 0 || site.life >= site.max || b.time - site.last < 10) continue;
+    site.life = Math.min(site.max, site.life + site.max * rate * dt);
+    b.c.baggage!.condition[site.id] = Math.ceil((100 * site.life) / site.max);
+  }
 }
 export function defend(b: Battle, site: CampSite, near: Mob[], cover: Cover) {
   if (!site.life || b.time < site.fire) return;

@@ -32,12 +32,19 @@ The prototype puts new bed purchases in Camp and lets Field nursing unlock the *
 
 Measure whether the preferred upgrade changes between a long scattered engagement and a compact defence. If the same purchase wins in both, inspect the rescue queues before changing prices. If players can explain why a veteran missed the next battle and what they could have done, the report is doing its job.
 
-## Keep the campaign interesting
+## In the current campaign
 
-* Use the six proposed branches as a replacement for the current twelve studies. The two designs are alternatives. Keep ordinary information, basic orders and essential treatment available from the start.
-* Introduce a branch before its first useful decision. Show winter preparations ahead of the first winter march. In a short standalone campaign, grant earlier knowledge and offer an immediate choice.
-* Let a theatre's first victory pay the staff college bonus. Compare against today's per-victory bonus in **Campaign pace**. Test both a player who ignores the college and one who builds it early. The 540-point budget is a tuning hypothesis.
-* Preserve the colours dilemma. Trading three veteran flags for 24 supplies can keep the march going today. Holding the only three flags earns two extra XP per eligible reservist per victory. Show both consequences when confirming a trade.
+* Camp → Research has six branches with six studies each. Finishing the whole tree costs 540 RP in the Grand Campaign. Shorter campaigns use lower prices. The college bonus applies once per theatre in Europe.
+* Review Army → Attachés opens two desks. Hire a specialist, then pay for either line of their training. The final qualification needs both lines. A new desk competes with the same supplies used for camp buildings.
+* Camp → Crews offers seven choices. Bring one on the next deployment. A victory with that crew earns service marks. Buying an upgrade still costs supplies.
+* Camp → Defences adds protection for the rear. The belfry and palisade need a guardhouse. The gabion yard also needs breastworks.
+* Keep three veteran flags for reserve drill, or trade a matching set for 24 supplies.
+
+## Proposal for the next campaign pass
+
+The council page explores six stops and eighteen possible keepsakes and pieces of kit. Pick one host service at a halt. Research unlocks travelling buildings that make local choices available on later marches. A winter halt can consume stores accumulated in autumn. This page runs independently of saved games.
+
+An expedition would take one company out of the next battle and out of reserve drill. Warn the player about disrupted duties, block an invalid deployment and allow recall until departure. Resolve the find once against the saved mission and company at the next camp. Prefer unowned items, with one guaranteed after two misses. Record who found each object. Give each company one kit slot and one keepsake slot, with transfers at camp. If a company is lost, return the items to the common collection.
 
 ## Rebuild the interactive study
 
@@ -48,6 +55,6 @@ node docs/progression/build.mjs
 node docs/progression/verify.mjs
 ```
 
-Open `dist/regiment-preview/research.html` offline. The verifier writes the six PNG diagrams beside it. Set `CHROME_PATH` for a local Chromium executable or use the Playwright browser on Linux. A normal game build can replace the output directory. Regenerate the study after building the game.
+Open `dist/regiment-preview/research.html` offline. The verifier writes the seven PNG diagrams beside it. Set `CHROME_PATH` for a local Chromium executable or use the Playwright browser on Linux. A normal game build can replace the output directory. Regenerate the study after building the game.
 
 The builder reads [research](../../src/regiment/studies.ts), [camp and income](../../src/regiment/baggage.ts), [the march](../../src/regiment/column.ts), [trophies](../../src/regiment/spoils.ts) and the [campaign itinerary](../../src/regiment/itinerary.ts). It calculates examples on fresh expeditions. The switches isolate effects and bypass purchase requirements. The [rewards](pages.js) and design notes are authored examples. No player data is accessed and the game does not load this study.

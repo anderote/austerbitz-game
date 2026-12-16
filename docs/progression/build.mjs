@@ -10,6 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, '../../dist/regiment-preview');
 const game = (key) => tsImport('../../src/regiment/' + key + '.ts', import.meta.url);
 const { branches, startingPoints } = await game('studies');
+const { specialists, prices, links } = await game('attaches');
 const { lettering } = await game('lettering');
 const { pictogram } = await game('pictograms');
 const { schools } = await game('traditions');
@@ -84,6 +85,9 @@ const data = {
   stops: continental.chapters.map((ch) => ch.fields[0].id + 1),
   icons,
   branches,
+  specialists,
+  prices,
+  links,
   startingPoints,
   studyCost,
   scenes,
@@ -107,7 +111,7 @@ console.log({
 });
 const read = (key) => readFile(resolve(here, key), 'utf8');
 const css = await read('style.css'),
-  pages = await read('pages.js');
+  pages = (await read('council.js')) + '\n' + (await read('pages.js'));
 const html = (await read('index.html'))
   .replace('/* style */', () => lettering + css)
   .replace('/* data */', () => 'const game=' + JSON.stringify(data).replaceAll('<', '\\u003c') + ';')

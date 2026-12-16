@@ -204,6 +204,7 @@ export function fieldReturns(c: Campaign, r: AfterAction, practice: boolean) {
           ['Wagons lost', d.lost],
           ['Crates', d.salvaged],
           ['Reliefs', d.relieved],
+          ['Escorted home', d.escorted ?? 0],
           ['Exhausted', d.exhausted],
         ])
       : '',

@@ -35,6 +35,7 @@ import {
   wallGain,
   type Doctrine,
 } from './defences';
+import { trained } from './attaches';
 import { parapet } from './engineering';
 import {
   allowance,
@@ -921,6 +922,8 @@ export const expenses = (c: Campaign, k: Work) =>
   Math.max(
     2,
     fortifications[k].cost -
+      trained(c, 'braces') -
+      trained(c, 'salvage') -
       (isPosition(k) ? 2 * (c.tech.stock ?? 0) : 0) -
       c.tech.works * 3 -
       2 * commissioned(c, 'pioneers'),
@@ -1469,6 +1472,7 @@ export function validate(c: Campaign): boolean {
       (r.duty === undefined ||
         (r.duty &&
           [
+            r.duty.escorted ?? 0,
             r.duty.deliveries,
             r.duty.lost,
             r.duty.salvaged,

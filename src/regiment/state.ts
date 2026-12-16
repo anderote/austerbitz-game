@@ -51,6 +51,7 @@ export type Panel =
   | 'hire'
   | 'equipment'
   | 'command'
+  | 'attaches'
   | 'staff';
 export type Tool = Work | 'remove' | 'repair' | null;
 export type Preferences = {
@@ -311,6 +312,7 @@ export class Session {
   showDuty = false;
   camp = false;
   campTab: CampTab = 'train';
+  attache = 0;
   studyBranch = 0;
   campPost?: import('./camp-model').CampPost;
   tour = false;
@@ -319,14 +321,17 @@ export class Session {
   fromCamp = false;
   reviewDesk = false;
   get campReview() {
+    return (this.fromCamp || this.reviewDesk) && this.reviewBookOpen;
+  }
+  get reviewBookOpen() {
     return (
       this.routeAvailable &&
-      (this.fromCamp || this.reviewDesk) &&
       !!this.panel &&
       [
         'muster',
         'service',
         'staff',
+        'attaches',
         'scout',
         'traditions',
         'identity',

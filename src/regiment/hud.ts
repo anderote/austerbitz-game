@@ -371,6 +371,7 @@ export function hud(g: Session) {
     )
     .join('');
   const riders = selected.length > 0 && selected.every((i) => mounted(c.companies[i].arm));
+  const marchers = selected.filter((id) => b.canSetPace(id));
   const fire = selected.every((i) => b.squads[i].fireMode === s.fireMode)
     ? riders
       ? s.fireMode === 'hold'
@@ -385,6 +386,7 @@ export function hud(g: Session) {
     <button class="unit-title" data-action="growth" data-tip="Company skills, gear and standards • Shift + L">
     <b>${selected.length > 1 ? selected.length + ' companies' : ranks[id] + ' · ' + safe(co.name)}</b><span id="order-note"></span>${selected.length === 1 ? '<i id="xp-bar"></i>' : ''}</button>
     <div class="shapes">${button('line', 'line', '', 'Form a line • L', s.formation === 'line' ? 'active' : '')}${button('square', 'square', '', 'Form square • X', s.formation === 'square' ? 'active' : '')}</div>
+    ${marchers.length ? button('pace', '', 'Walk', 'Walk or run · R · Running costs more fatigue. Double right-click to run one leg.', 'pace-order') : ''}
     ${button('fire', s.fireMode === 'hold' ? 'hold' : s.fireMode === 'volley' ? 'next' : 'aim', fire, (riders ? 'Pursue nearby enemies or hold position · I' : 'Fire orders · I') + '   /   Priority · ' + (selected.every((i) => b.squads[i].priority === s.priority) ? priorities[s.priority] : 'Mixed') + '   /   Shift + I to change', 'fire-order')}
     ${fighting && g.group.some(infantry) ? button('bayonet', 'lance', '<span>Charge</span>', 'Bayonet charge · Shift + F · Mark an enemy within 40 m or rush the nearest. Costs fatigue.', 'steel-order') + button('brace', 'shield', '<span>Brace</span>', 'Brace · Shift + X · Halt and give up fire to resist contact after 1.5 s. Repeat to release.', 'steel-order') : ''}
     ${fighting ? button('halt', 'halt', '', riders ? 'Halt and hold • Backspace · I resumes pursuit' : 'Halt and clear the route • Backspace') + '<button data-action="focus" id="focus" data-tip="' + (riders ? 'Charge' : 'Surge') + ' • F' + (heroic ? ' · ' + heroics[heroic].name : '') + '">' + icon('horn') + '<span id="focus-text"></span></button>' : ''}
@@ -583,7 +585,12 @@ export function tickHUD(g: Session) {
     const ending = el('end-field');
     if (ending) {
       ending.hidden = !b.canConclude;
-      if (!ending.hidden) txt('end-note', b.fieldNote);
+      if (!ending.hidden) {
+        txt('end-note', b.fieldNote);
+        ending.dataset.tip = b.canExtract
+          ? 'Leave with victory now. Enemy troops still on the field give no XP or spoils.'
+          : 'Take the victory now. Unfinished orders and colours still on the ground are left behind.';
+      }
     }
     txt('wave', (b.orders?.march ? 'March ' : 'Wave ') + b.wave + ' / ' + b.plan.waveCounts.length);
 
@@ -763,6 +770,15 @@ export function tickHUD(g: Session) {
             ? motion + ' · ' + morale + '%'
             : (selected.length === 1 ? 'Lv ' + currentLevel.level + ' · ' : '') + note,
   );
+  const pace = document.querySelector<HTMLButtonElement>('#orders .pace-order');
+  if (pace) {
+    const group = selected.filter((s) => b.canSetPace(s.id));
+    const n = group.filter((s) => s.order.run).length;
+    const label = n && n === group.length ? 'Run' : n ? 'Mixed' : 'Walk';
+    if (pace.textContent !== label) pace.textContent = label;
+    pace.classList.toggle('active', !!n);
+    pace.setAttribute('aria-pressed', n && n !== group.length ? 'mixed' : String(!!n));
+  }
   const current = el('order-note');
   if (current && fighting)
     current.parentElement!.dataset.tip =
@@ -815,9 +831,10 @@ export function tickHUD(g: Session) {
       'victory-loot',
       paused
         ? 'Paused'
-        : drops.length
-          ? drops.length - flags + ' packs · ' + flags + ' colours'
-          : 'Gather your companies',
+        : b.duty?.search.status ||
+            (drops.length
+              ? drops.length - flags + ' packs · ' + flags + ' colours'
+              : 'Gather your companies'),
     );
     el('victory-track').style.width = (100 * b.victorySeconds) / 30 + '%';
   }
@@ -866,7 +883,7 @@ export function tickHUD(g: Session) {
                   : 'Hold the crossing · Your campaign is safe'
               : matchMedia('(pointer: coarse)').matches
                 ? 'Tap a company, then tap to move  ·  Pinch to zoom'
-                : 'Left-click to select   ·   Right-click to move   ·   Right-drag from the front left'
+                : 'Left-click to select   ·   Right-click to walk   ·   Double right-click to run   ·   Right-drag to form'
             : '';
   const p = g.watch;
   if (p) {

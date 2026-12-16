@@ -1,3 +1,4 @@
+import { missionBrief } from './briefing';
 import { studied } from './studies';
 import { trophyDrill } from './spoils';
 import { activeRank, issuePlan } from './baggage';
@@ -109,6 +110,7 @@ export function postingPanel(g: Session) {
     })
     .join('');
   return (
+    missionBrief(g) +
     '<div class="detail-orders"><div>' +
     line +
     '</div><p>' +

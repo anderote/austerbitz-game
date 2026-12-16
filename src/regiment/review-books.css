@@ -1,7 +1,7 @@
 #shade .folio .review-books {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: 2px;
   padding: 3px;
   background: #51687a;
@@ -43,7 +43,7 @@
 }
 @media (max-width: 645px) {
   #shade .folio .review-books {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   #shade .folio .review-books button {
     flex-flow: row;

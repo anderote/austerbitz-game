@@ -955,3 +955,134 @@ output {
     padding: 6px;
   }
 }
+
+/* Campaign council and collection. */
+.halts,
+.pickers,
+.council,
+.cabinet {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0 10px;
+  margin: 12px 0;
+}
+.halts {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.halts button,
+.pickers button {
+  padding: 8px 4px;
+  min-height: 43px;
+}
+.council section,
+.cabinet section {
+  border: 2px solid #664229;
+  box-shadow:
+    var(--raised),
+    2px 2px #79512e55;
+  background: #fff1c9;
+}
+.council h2,
+.cabinet h3 {
+  font-size: 22px;
+  background: var(--navy);
+  color: #fff8d9;
+  padding: 9px 10px;
+}
+.council section:nth-child(2) h2 {
+  background: #733925;
+}
+.council section:last-child h2 {
+  background: #355443;
+}
+.council p,
+.council small {
+  display: block;
+  margin: 12px;
+}
+.council small {
+  font-size: 18px;
+  color: #493c33;
+  line-height: 1.18;
+}
+.council .stamp,
+.council .warning {
+  font-weight: 700;
+  color: #674b29;
+  border-block: 1px solid var(--rule);
+  padding: 8px 0;
+}
+.council .warning {
+  color: var(--red);
+}
+.pickers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.pickers button {
+  background: #c2d7e0;
+  font-size: 18px;
+}
+.council button[aria-pressed='true'] {
+  background: var(--gold);
+}
+.cabinet button {
+  display: flex;
+  text-align: left;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  padding: 8px;
+  font-size: 19px;
+  border: none;
+  border-top: 1px solid var(--rule);
+  box-shadow: none;
+}
+.cabinet button[aria-pressed='false'] {
+  background: #fff1c9;
+}
+.cabinet small {
+  text-align: right;
+  color: #5c3d28;
+  font-weight: 400;
+}
+#council .icon {
+  width: 21px;
+  height: 21px;
+  vertical-align: middle;
+}
+#council .return {
+  margin: 18px 10px 8px;
+  text-align: center;
+  font-weight: bold;
+  color: #63361c;
+}
+@media (max-width: 1000px) {
+  .halts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .council,
+  .cabinet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .council section:last-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 740px) {
+  .halts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .council,
+  .cabinet {
+    grid-template-columns: 100%;
+  }
+  .halts,
+  .council,
+  .cabinet {
+    padding: 0 2px;
+  }
+}

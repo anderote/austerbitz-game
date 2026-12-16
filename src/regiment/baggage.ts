@@ -1,5 +1,26 @@
+import {
+  desks,
+  deskCost,
+  filled,
+  offer,
+  specialists,
+  trained,
+  validAppointments,
+  type Appointments,
+} from './attaches';
 import { inheritedBeds, validCare, wardOrders, type Care, type WardOrder } from './care';
-import { findStudy, researchBook, researchPoints, studied, validResearch, type Research } from './studies';
+import { campaignLength } from './road';
+import {
+  settings,
+  setting,
+  type Setting,
+  findStudy,
+  researchBook,
+  researchPoints,
+  studied,
+  validResearch,
+  type Research,
+} from './studies';
 import { trophies, setValue, honoursIncome } from './spoils';
 import type { AfterAction, Campaign } from './regiment';
 import { commissioned } from './commissions';
@@ -7,7 +28,7 @@ import { battery, mounted } from './units';
 
 // The train is part of a campaign save. Crowns still pay the men and the
 // engineers at the front. Supplies buy equipment that marches to the next map.
-import { allowance, rule, receipts, fieldMorale, fieldPace } from './column';
+import { allowance, rule, receipts, fieldMorale, fieldPace, theatreKey } from './column';
 export const stations = {
   ward: 'Field hospital',
   wagons: 'Baggage train',
@@ -18,18 +39,130 @@ export const stations = {
   east: 'East breastwork',
 };
 export type Station = keyof typeof stations;
-export const details = ['guides', 'pioneers', 'ambulances'] as const;
+export const details = [
+  'guides',
+  'pioneers',
+  'ambulances',
+  'water',
+  'teamsters',
+  'musicians',
+  'wrights',
+] as const;
 export type Detail = (typeof details)[number];
 export const isDetail = (k: unknown): k is Detail => details.some((d) => d === k);
 const marksRequired = [0, 2, 6, 12];
-const facilities = ['academy', 'market', 'recovery'] as const;
+const facilities = [
+  'academy',
+  'market',
+  'recovery',
+  'gabions',
+  'bell',
+  'shelter',
+  'palisade',
+  'remounts',
+  'mess',
+  'wheels',
+  'laundry',
+  'dispensary',
+] as const;
 export const improvements = {
+  water: {
+    name: 'Water carriers',
+    site: 'wagons',
+    cost: [14, 30, 61, 98],
+    icon: 'water',
+    effect: 'Resting companies recover fatigue faster.',
+  },
+  teamsters: {
+    name: 'Reserve teamsters',
+    site: 'wagons',
+    cost: [18, 40, 74, 128],
+    icon: 'teamsters',
+    effect: 'Extra supply carts and loads for this battle.',
+  },
+  musicians: {
+    name: 'Marching band',
+    site: 'billets',
+    cost: [16, 37, 72, 116],
+    icon: 'musicians',
+    effect: 'Steady the line with more starting morale.',
+  },
+  wrights: {
+    name: 'Repair party',
+    site: 'billets',
+    cost: [20, 43, 82, 136],
+    icon: 'wrights',
+    effect: 'Restore damaged camp sites after fighting subsides.',
+  },
+  gabions: {
+    name: 'Gabion yard',
+    site: 'guard',
+    cost: [13, 24, 39, 61],
+    icon: 'gabions',
+    effect: 'Both breastworks take 8% less damage per level.',
+  },
+  bell: {
+    name: 'Alarm belfry',
+    site: 'guard',
+    cost: [18, 34, 58, 89],
+    icon: 'bell',
+    effect: 'Reduce the time between rallies by 2 seconds per level.',
+  },
+  shelter: {
+    name: 'Covered storehouses',
+    site: 'wagons',
+    cost: [15, 28, 44, 70],
+    icon: 'shelter',
+    effect: '+60 HP per level to both the hospital and baggage train.',
+  },
+  palisade: {
+    name: 'Timber palisade',
+    site: 'guard',
+    cost: [16, 30, 51, 82],
+    icon: 'palisade',
+    effect: '+90 HP per level to the guardhouse and barracks.',
+  },
+  remounts: {
+    name: 'Remount paddocks',
+    site: 'billets',
+    cost: [16, 29, 48, 73],
+    icon: 'remounts',
+    effect: 'Cavalry gain 6% less fatigue from exertion per level.',
+  },
+  mess: {
+    name: 'Regimental mess',
+    site: 'billets',
+    cost: [20, 35, 59, 88],
+    icon: 'mess',
+    effect: '+2 starting morale per level.',
+  },
+  wheels: {
+    name: 'Wheelwright’s shop',
+    site: 'wagons',
+    cost: [12, 27, 45, 72],
+    icon: 'wheels',
+    effect: 'Supply carts move 0.6 m/s faster per level.',
+  },
+  laundry: {
+    name: 'Laundry yard',
+    site: 'ward',
+    cost: [14, 26, 43, 64],
+    icon: 'laundry',
+    effect: 'Reduce illness on the march by 10% per level.',
+  },
+  dispensary: {
+    name: 'Dispensary',
+    site: 'ward',
+    cost: [15, 32, 54, 87],
+    icon: 'dispensary',
+    effect: 'Recover an extra 1% of health each second while refitting per level.',
+  },
   academy: {
     name: 'Staff college',
     site: 'billets',
     icon: 'academy',
     cost: [32, 64, 108, 165],
-    effect: '+1 research point per victory while the barracks stand.',
+    effect: '+1 RP per victory with intact barracks. In Europe, only the first victory per theatre counts.',
   },
   market: {
     name: 'Sutlers’ stalls',
@@ -163,6 +296,7 @@ export const rations = {
 export type Ration = keyof typeof rations;
 export type Baggage = {
   care?: Care;
+  attaches?: Appointments;
   research?: Research;
   isolation?: number;
   detail?: Detail;
@@ -210,8 +344,9 @@ export function validBaggage(c: Campaign) {
         (Number.isInteger(t.isolation) && t.isolation >= 0 && t.isolation <= 3)) &&
       Number.isInteger(t.supplies) &&
       t.supplies >= 0 &&
-      validResearch(t.research) &&
+      validResearch(t.research, c.companies?.length ?? 0) &&
       validCare(c, t.care) &&
+      validAppointments(t.attaches) &&
       t.supplies <= 345 + 30 * studied(c, 'packing') + 25 * (c.tech?.wagons ?? 0) &&
       typeof t.ration === 'string' &&
       Object.hasOwn(rations, t.ration) &&
@@ -247,6 +382,7 @@ export const carrying = (c: Campaign) =>
 export const reservesAtCamp = (c: Campaign) =>
   !c.route ? 40 : !standing(c, 'billets') ? 0 : Math.min(allowance(c), 120 + 45 * activeRank(c, 'reserve'));
 export const trainedSurgeons = (c: Campaign) =>
+  0.03 * (trained(c, 'surgeon') + trained(c, 'faculty')) +
   (activeRank(c, 'surgeons') + (standing(c, 'ward') ? (c.tech.theatre ?? 0) : 0)) * 0.02;
 export const carePlan = (c: Campaign) => {
   const tents = c.hospital,
@@ -256,19 +392,30 @@ export const carePlan = (c: Campaign) => {
   return {
     beds:
       6 +
+      4 * (trained(c, 'wards') + trained(c, 'faculty')) -
+      4 * setting(c, 'flying') +
       (c.baggage?.care?.inherited ?? 0) +
       8 * beds +
       6 * tents +
       level * 2 +
       (standing(c, 'ward') ? 3 * commissioned(c, 'ambulance') : 0),
-    bearers: 5 + 3 * studied(c, 'relays') + 2 * (c.tech.porters ?? 0) + 4 * teams + 2 * tents,
-    pace: 5 * (1 + teams * 0.1) * (1 + 0.15 * (c.tech.flying ?? 0)),
+    bearers:
+      5 +
+      2 * trained(c, 'orderlies') +
+      2 * setting(c, 'flying') +
+      Number(setting(c, 'carpentry') === 2 && standing(c, 'wagons')) +
+      3 * studied(c, 'relays') +
+      2 * (c.tech.porters ?? 0) +
+      4 * teams +
+      2 * tents,
+    pace: 5 * (1 + 0.1 * trained(c, 'runners')) * (1 + teams * 0.1) * (1 + 0.15 * (c.tech.flying ?? 0)),
     seconds: 22 - 2 * studied(c, 'triage') - activeRank(c, 'surgeons') * 3 - 2 * (c.tech.theatre ?? 0),
     discharge: standing(c, 'ward')
       ? 4 +
         3 * (c.tech.rounds ?? 0) +
         4 * beds +
         2 * activeRank(c, 'recovery') +
+        6 * trained(c, 'rounds') +
         4 * studied(c, 'rounds') +
         [0, 3, 7, 14][tents] +
         level * 2 +
@@ -281,6 +428,28 @@ export const troopBillets = (c: Campaign) =>
 const engaged = new WeakSet<Campaign>();
 export const atCamp = (c: Campaign) =>
   !!c.baggage && c.status === 'camp' && !c.route?.replay && !engaged.has(c);
+export function appoint(c: Campaign, person: number, node: number) {
+  if (!atCamp(c)) return false;
+  const choice = offer(c, person, node);
+  if (!choice || choice.reason) return false;
+  const t = c.baggage!;
+  const office = (t.attaches ??= { desks: 2, paid: [] });
+  t.supplies -= choice.cost;
+  office.paid.push(choice.key);
+  return true;
+}
+export function addDesk(c: Campaign) {
+  if (
+    !atCamp(c) ||
+    desks(c) >= specialists.length ||
+    filled(c) < desks(c) ||
+    c.baggage!.supplies < deskCost(c)
+  )
+    return false;
+  c.baggage!.supplies -= deskCost(c);
+  c.baggage!.attaches!.desks++;
+  return true;
+}
 export function setWardOrder(c: Campaign, value: string) {
   const care = c.baggage?.care;
   if (
@@ -294,6 +463,31 @@ export function setWardOrder(c: Campaign, value: string) {
   care.priority = value as WardOrder;
   return true;
 }
+export function setStudyOrder(c: Campaign, k: string, value: number) {
+  const key = k as Setting;
+  if (!atCamp(c) || !Object.hasOwn(settings, key) || !studied(c, key)) return false;
+  const options = settings[key];
+  if (
+    !Number.isSafeInteger(value) ||
+    value < 0 ||
+    value > (options === 'company' ? c.companies.length : options.length - 1)
+  )
+    return false;
+  const book = researchBook(c);
+  const orders = (book.orders ??= {});
+  // One company cannot be both the outgoing line and its own replacement.
+  if (value && ['signals', 'survey', 'rotation', 'instructors'].includes(key))
+    for (const k of ['signals', 'survey', 'rotation', 'instructors'] as const)
+      if (orders[k] === value) delete orders[k];
+  orders[key] = value;
+  return true;
+}
+export function studyCost(c: Campaign, node: NonNullable<ReturnType<typeof findStudy>>) {
+  const length = campaignLength(c);
+  return length > 30
+    ? node.cost
+    : Math.max(1, node.cost === 3 ? 3 : Math.round(node.shortCost * Math.min(1, length / 12)));
+}
 export function conductResearch(c: Campaign, key: string) {
   const node = findStudy(key);
   if (
@@ -301,15 +495,22 @@ export function conductResearch(c: Campaign, key: string) {
     !node ||
     studied(c, node.key) ||
     !node.needs.every((k) => studied(c, k)) ||
-    researchPoints(c) < node.cost
+    researchPoints(c) < studyCost(c, node)
   )
     return false;
   const book = researchBook(c);
-  book.points -= node.cost;
+  book.points -= studyCost(c, node);
   book.learned.push(node.key);
   return true;
 }
-export const researchIncome = (c: Campaign) => 2 + activeRank(c, 'academy');
+export function researchIncome(c: Campaign) {
+  const college = activeRank(c, 'academy');
+  if (college && c.route?.itinerary === 'europe') {
+    const here = theatreKey(c);
+    if (c.history.some((r) => r.won && r.night < c.night && theatreKey(c, r.night) === here)) return 2;
+  }
+  return 2 + college;
+}
 // Shared across short campaigns and the Grand Campaign. Service follows the actual
 // return, so a cancelled deployment or a replay cannot train the support crews.
 export const marksEarned = (r: AfterAction) =>
@@ -320,12 +521,37 @@ export const detailMarks = (c: Campaign, k: Detail) =>
   c.history.reduce((marks, r) => marks + (r.supply?.detail === k ? marksEarned(r) : 0), 0);
 export const requiredMarks = (c: Campaign, k: Detail) => marksRequired[c.baggage?.rank[k] ?? 0] ?? 0;
 export const detailPrice = (k: Detail, rank: number) =>
-  ({ guides: 10, pioneers: 14, ambulances: 16 })[k] + (rank - 1) * 3;
+  ({ guides: 10, pioneers: 14, ambulances: 16, water: 8, teamsters: 12, musicians: 9, wrights: 11 })[k] +
+  (rank - 1) * 3;
 export const guideBonus = (rank: number) => 6 + 4 * rank;
 export const pioneerBonus = (rank: number) => 12 + 8 * rank;
 export const extraTeams = (rank: number) => 2 + rank * 2;
+export const waterBonus = (rank: number) => (rank ? 15 + 10 * rank : 0);
+export const teamBonus = (rank: number) => Math.ceil(rank / 2);
+export const bandBonus = (rank: number) => (rank ? 4 + 3 * rank : 0);
+export const rebuildPercent = (rank: number) => (rank ? 0.5 + 0.5 * rank : 0);
 export function detailEffect(k: Detail, rank: number) {
   switch (k) {
+    case 'musicians':
+      return '+' + bandBonus(rank) + ' starting morale for every company.';
+    case 'water':
+      return 'Recover fatigue ' + waterBonus(rank) + '% faster at rest.';
+    case 'teamsters':
+      return (
+        '+' +
+        teamBonus(rank) +
+        ' supply ' +
+        (teamBonus(rank) === 1 ? 'cart' : 'carts') +
+        ' and +' +
+        rank * 3 +
+        ' loads in field service.'
+      );
+    case 'wrights':
+      return (
+        'After 10s without damage, restore ' +
+        rebuildPercent(rank) +
+        '% of each standing camp site per second.'
+      );
     case 'guides':
       return '+' + guideBonus(rank) + '% march speed outside combat.';
     case 'pioneers':
@@ -340,13 +566,24 @@ export function projectCost(c: Campaign, k: Project) {
   const price = improvements[k].cost[c.baggage.rank[k] ?? 0];
   return price === undefined
     ? undefined
-    : Math.ceil(price * (1 - 0.08 * (c.tech.quartermasters ?? 0)) * (1 - 0.08 * studied(c, 'contracts')));
+    : Math.ceil(
+        price *
+          (1 - 0.04 * trained(c, 'moulds') - 0.06 * trained(c, 'foundry')) *
+          (1 - 0.08 * (c.tech.quartermasters ?? 0)) *
+          (1 - 0.08 * studied(c, 'contracts')),
+      );
+}
+export function missingProject(c: Campaign, k: Project) {
+  const rank = c.baggage?.rank;
+  if (k === 'gabions' && !rank?.walls) return 'walls';
+  if ((k === 'bell' || k === 'palisade' || k === 'gabions') && !rank?.guard) return 'guard';
 }
 export function funded(c: Campaign, k: Project) {
   if (!atCamp(c)) return false;
   const cost = projectCost(c, k);
   return (
     !!cost &&
+    !missingProject(c, k) &&
     (!isDetail(k) || detailMarks(c, k) >= requiredMarks(c, k)) &&
     cost <= c.baggage!.supplies &&
     standing(c, improvements[k].site) &&
@@ -366,6 +603,7 @@ export function repairCost(c: Campaign, k: Station) {
   return Math.ceil(
     (100 - c.baggage.condition[k]) *
       (1 - 0.15 * (c.tech.carpenters ?? 0)) *
+      (1 - 0.1 * (trained(c, 'smith') + trained(c, 'bolts'))) *
       (1 - 0.2 * studied(c, 'carpentry')) *
       (k === 'east' || k === 'west' ? 0.08 : 0.14),
   );
@@ -418,6 +656,7 @@ export function issuePlan(c: Campaign, attachments = 0, choice = c.baggage?.deta
     ? Math.max(
         3,
         Math.ceil((personnel + horses * 2 + guns * 6 + wounded * 0.5) / 90) -
+          trained(c, 'larder') -
           2 * activeRank(c, 'kitchen') -
           (c.tech.rationing ?? 0) -
           2 * commissioned(c, 'kitchens') +
@@ -427,7 +666,9 @@ export function issuePlan(c: Campaign, attachments = 0, choice = c.baggage?.deta
   const selected = t?.ration ?? 'normal';
   const want = need * (selected === 'hearty' ? 2 : selected === 'lean' ? 0.5 : 1);
   const cost = Math.ceil(want);
-  const supply = Math.max(0, (t?.supplies ?? 0) - attachments);
+  const available = Math.max(0, (t?.supplies ?? 0) - attachments);
+  // Earmarking only limits optional expenditure. Never starve the column.
+  const supply = Math.min(available, Math.max(need, available - 8 * setting(c, 'ledger')));
   const ration = supply >= cost ? selected : supply >= need ? 'normal' : 'lean';
   const issued = Math.min(supply, Math.ceil(need * (ration === 'hearty' ? 2 : ration === 'lean' ? 0.5 : 1)));
   // Troop attachments and rations always have priority over optional services.
@@ -443,13 +684,25 @@ export function issuePlan(c: Campaign, attachments = 0, choice = c.baggage?.deta
     dead,
     need,
     selected,
+    protectedStores: available - supply,
     cost,
     detail,
     detailCost: detail ? fee : 0,
     issued: issued + attachments + (detail ? fee : 0),
     ration,
-    morale: extra * 8 + fieldMorale(c) + 3 * studied(c, 'signals'),
-    pace: (1 + extra * 0.06) * fieldPace(c) * (1 + 0.04 * studied(c, 'survey')),
+    morale:
+      extra * 8 +
+      2 * activeRank(c, 'mess') +
+      (detail === 'musicians' ? bandBonus(rank) : 0) +
+      2 * trained(c, 'band') +
+      3 * trained(c, 'choir') +
+      fieldMorale(c) +
+      3 * studied(c, 'signals'),
+    pace:
+      (1 + extra * 0.06) *
+      (1 + 0.02 * trained(c, 'routes')) *
+      fieldPace(c) *
+      (1 + 0.04 * studied(c, 'survey')),
   };
 }
 export function mobiliseTrain(c: Campaign, attachments = 0) {
@@ -472,6 +725,8 @@ export const convoyReturn = (c: Campaign) =>
         2 * c.tech.train +
         4 * (c.tech.markets ?? 0)
       : 14) +
+      3 * trained(c, 'purveyor') +
+      5 * trained(c, 'charter') +
       receipts(c) +
       honoursIncome(c),
   );

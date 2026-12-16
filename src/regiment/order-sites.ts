@@ -45,7 +45,55 @@ export function orderSites(field: number, number: number, nav: Navigation, scrip
     plan.orders.forEach(({ x, z }, i) => {
       sites[script.path[i].at[0]] = make(x, z);
     });
-  if (number === 1) sites.crest = make(-14, -29);
+  if (plan) return sites;
+  const { right, front } = arena(field);
+  // Sites use map dimensions and real rise / village locations. Keep the
+  // reserve strip clear even on the short Russian boards.
+  const forward = (x: number, z: number) =>
+    make(clamp(x, -right + 21, right - 21), clamp(z, front + 37, -12));
+  const side = number % 2 ? 1 : -1;
+  const deep = Math.min(-front - 42, Math.round(-front * (0.34 + 0.065 * (number % 4))));
+  const lateral = Math.min(right - 27, Math.round(right * (0.37 + 0.065 * ((number + 1) % 4))));
+  const ramp = side * Math.min(21, deep * 0.21);
+  const crest = hills
+    .filter((p) => p.z <= -52 && p.z >= front + 48 && Math.abs(p.x) < right * 0.55)
+    .sort((a, b) => Math.abs(a.z + deep) - Math.abs(b.z + deep))[0];
+  if (crest) sites.crest = make(crest.x, crest.z);
+  if (!script.engagement || ['relief', 'defence', 'withdrawal'].includes(script.engagement)) {
+    // A close perimeter, a forward screen, a diagonal advance, or a long
+    // two-wing relief. Escort exits stay on the home road.
+    const defensive = script.engagement === 'defence';
+    const line = defensive ? Math.min(38, deep * 0.6) : deep;
+    const width = defensive ? lateral * 0.72 : lateral;
+    const drift = side * right * (number % 3 === 0 ? 0.26 : number % 3 === 1 ? 0.12 : 0);
+    sites.west = forward(-width, -line + ramp);
+    sites.east = forward(width, -line - ramp);
+    sites.left = forward(-right * 0.69, -line * 0.86 - ramp);
+    sites.right = forward(right * 0.69, -line * 0.86 + ramp);
+    sites.line = forward(drift, -line);
+    sites.road = forward(-drift, -Math.max(30, line * 0.56));
+    sites.upper = forward(-drift * 0.55, -deep - 29);
+    sites.ally = forward(width, -line * 0.85);
+    sites.seat = forward(-width, -line * 0.85);
+    sites.reserve = make(-side * width * 0.48, 9);
+    sites.far = forward(crossings[field][1], -deep - 11);
+    // Anchor the two roads to nearby hamlets when the map provides one.
+    const features = landmarks(field).filter((h) => h.kind === 'house' || h.kind === 'mill');
+    for (const sign of [-1, 1]) {
+      const target = { x: sign * width * 0.8, z: -deep - 12 + sign * ramp };
+      const cost = (p: Point) => (p.x - target.x) ** 2 + (p.z - target.z) ** 2;
+      const farm = features
+        .filter((h) => cost(h) < 29 ** 2 && h.x * sign > 23 && h.z < -54)
+        .sort((a, b) => cost(a) - cost(b))[0];
+      sites[sign < 0 ? 'orchard' : 'gate'] = farm
+        ? forward(farm.x, farm.z + farm.d + 5)
+        : forward(target.x, target.z);
+    }
+  }
+  if (number === 1) {
+    sites.line = make(-16, -31);
+    sites.crest = make(-1, -72);
+  }
   if (number === 6) sites.crest = make(6, -14);
   if (number === 10) sites.gate = make(sites.far.x + 18, -35);
   if (number === 49) sites.east = make(31, -13);
@@ -57,7 +105,6 @@ export function orderSites(field: number, number: number, nav: Navigation, scrip
   }
   // Scale lateral marches with the playable ground, including the smaller
   // Russian itinerary. Leave the far edge free for enemy reserves.
-  const { right, front } = arena(field);
   const reach = Math.round(right * 0.53);
   const depth = Math.round(front * 0.34);
   switch (script.engagement) {
@@ -85,9 +132,11 @@ export function orderSites(field: number, number: number, nav: Navigation, scrip
       break;
     case 'heights':
       // Keep the real crest. The tracks straddle it, rather than replacing it.
-      sites.orchard = make(sites.crest.x - reach * 0.64, sites.crest.z + 12);
-      sites.gate = make(sites.crest.x + reach * 0.64, sites.crest.z + 12);
-      sites.upper = make(sites.crest.x, sites.crest.z - 28);
+      sites.orchard = forward(sites.crest.x - reach * 0.78, sites.crest.z + 12);
+      sites.gate = forward(sites.crest.x + reach * 0.78, sites.crest.z + 12);
+      sites.upper = forward(sites.crest.x, sites.crest.z - 28);
+      sites.road = forward(-side * lateral, -deep * 0.75);
+      sites.line = forward(side * lateral, -deep * 0.67);
       break;
     case 'colours':
       sites.orchard = make(-reach, depth - 14);

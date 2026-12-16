@@ -349,7 +349,15 @@ export function orderRibbon(g: Session) {
         ? '<div class="mission-strip"><b>' +
           engagement[0] +
           '</b><span>' +
-          (march ? 'Take both posts' : o.failed ? 'Hold the field' : 'Finish orders to win') +
+          (o.canExtract
+            ? 'Exit available'
+            : o.failed || o.complete
+              ? 'Hold the field'
+              : march
+                ? 'Take both posts'
+                : o.extraction
+                  ? 'Open an exit'
+                  : 'Repel every wave') +
           '</span></div>'
         : '') +
       '<div class="duty-head">' +
@@ -407,9 +415,9 @@ export function orderRibbon(g: Session) {
             : '') +
           '<small>' +
           (march
-            ? 'Both posts must be taken. You can leave scattered enemies behind.'
-            : engagement
-              ? 'Complete all orders to win early. If they fail, repel every wave.'
+            ? 'Secure both posts and defeat or rout the enemy.'
+            : o.extraction && !o.failed
+              ? 'Complete all orders to unlock a safe exit. Choose End battle to leave with victory or keep fighting.'
               : g.c.difficulty === 'story'
                 ? 'Story · Orders earn extra supplies.'
                 : 'Complete orders for supplies. Hold the field to win.') +

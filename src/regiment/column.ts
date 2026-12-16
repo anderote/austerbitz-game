@@ -7,11 +7,39 @@ import { itinerary } from './itinerary';
 import { isWinter } from './career';
 import type { Campaign, Soldier, AfterAction } from './regiment';
 import { atCamp, activeRank, carrying, type Ration } from './baggage';
+import { trained } from './attaches';
+import { studied } from './studies';
 import { battery, mounted } from './units';
 
 export type MarchPace = 'steady' | 'forced' | 'rest';
 export type Load = 'balanced' | 'patients' | 'stores' | 'relief';
-export type Itinerary = { pace: MarchPace; load: Load; coats: boolean };
+export const roadOrders = ['surveyors', 'leave', 'shelter', 'cache', 'sledges', 'quarters'] as const;
+export type Itinerary = { pace: MarchPace; load: Load; coats: boolean; warmth?: number } & Partial<
+  Record<(typeof roadOrders)[number], boolean>
+>;
+function validExtras(c: Campaign, o: Itinerary) {
+  return (
+    roadOrders.every((k) => o[k] === undefined || (typeof o[k] === 'boolean' && (!o[k] || studied(c, k)))) &&
+    (o.warmth === undefined || (count(o.warmth, c.companies.length) && (!o.warmth || studied(c, 'warmth'))))
+  );
+}
+export function toggleRoadOrder(c: Campaign, o: Itinerary, k: string) {
+  if (k === 'warmth' && studied(c, 'warmth')) {
+    delete o.quarters;
+    o.warmth = ((o.warmth ?? 0) + 1) % (c.companies.length + 1);
+    return true;
+  }
+  const order = roadOrders.find((key) => key === k);
+  if (!order || !studied(c, order)) return false;
+  o[order] = !o[order];
+  if (order === 'quarters' && o.quarters) {
+    o.pace = 'rest';
+    delete o.shelter;
+    delete o.warmth;
+  }
+  if (order === 'shelter' && o.shelter) delete o.quarters;
+  return true;
+}
 export const standardMarch = (): Itinerary => ({ pace: 'steady', load: 'balanced', coats: false });
 export const blanketCost = [18, 26, 38];
 export type RoadLoss = 'desertion' | 'exposure' | 'disease' | 'wounds';
@@ -21,6 +49,7 @@ export type ColumnBook = {
   respect: number;
   winter: number;
   treated: number;
+  cached?: boolean;
   recruits?: number;
   draftees?: number;
   condition: MarchPace;
@@ -325,7 +354,8 @@ export function fieldMorale(c: Campaign) {
     l.bonus +
     commissioned(c, 'guides') +
     commissioned(c, 'escort') +
-    commissioned(c, 'kitchens')
+    commissioned(c, 'kitchens') -
+    (lastLeg(c)?.quarters ? 10 : 0)
   );
 }
 export function fieldPace(c: Campaign) {
@@ -460,14 +490,31 @@ export function prediction(c: Campaign, order: Itinerary = standardMarch()) {
     aid = order.load === 'relief';
   const coats = order.coats && b.winter < 3 ? blanketCost[b.winter] : 0;
   const { ready, survivors } = rolls(c);
-  const standard = Math.max(3, Math.ceil(survivors / 206) - activeRank(c, 'kitchen'));
+  const standard = Math.max(3, Math.ceil(survivors / 206) - activeRank(c, 'kitchen')) - trained(c, 'bread');
   const food = force ? 0 : rest ? (here === 'rhine' ? standard + 3 : standard + 9) : standard;
-  const price = food + (rescue ? 5 : aid ? 8 : 0) + coats;
-  const shortage = Math.max(0, price - t.supplies);
-  const affordable = !shortage || (!rest && !aid && !coats && !rescue);
+  const draw = order.cache && b.cached ? 8 : 0;
+  const deposit = order.cache && !b.cached ? 8 : 0;
+  const winterOrders = order.shelter || order.warmth || order.sledges || order.quarters || draw;
+  const extras =
+    deposit +
+    (order.surveyors ? 4 : 0) +
+    (order.leave ? 4 : 0) +
+    (order.shelter ? 5 : 0) +
+    (order.warmth ? 3 : 0) +
+    (order.sledges ? 3 : 0) +
+    (order.quarters ? 8 : 0);
+  const price = food + (rescue ? 5 : aid ? 8 : 0) + coats + extras;
+  const shortage = Math.max(0, price - t.supplies - draw);
+  const affordable =
+    (!draw || t.supplies + draw - price <= carrying(c)) &&
+    validExtras(c, order) &&
+    (!winterOrders || temp < 0) &&
+    (!order.quarters || (rest && !order.shelter && !order.warmth)) &&
+    (!shortage || (!rest && !aid && !coats && !rescue && !extras));
   const capacity = carrying(c);
-  const gained = kit ? 9 + activeRank(c, 'wagons') * 2 : 0;
-  const supplies = Math.max(0, t.supplies - price);
+  const refill = studied(c, 'packing') && here === to && b.respect >= 50 ? 4 : 0;
+  const gained = (kit && !order.sledges ? 9 + activeRank(c, 'wagons') * 2 : 0) + refill;
+  const supplies = Math.max(0, t.supplies + draw - price);
   const cash = Math.min(gained, Math.max(0, capacity - supplies));
   const protection = 1 - (b.winter + Number(coats > 0)) * 0.244;
   const cold = Math.min(1, Math.max(0, -temp) / 26);
@@ -487,7 +534,16 @@ export function prediction(c: Campaign, order: Itinerary = standardMarch()) {
     (1 - 0.15 * commissioned(c, 'escort')) *
     (russian ? 1 : Math.max(0.47, Math.min(1, ready / 1120)));
   const orderly = rest ? 0.69 : force ? 1.16 : 1;
-  const exposure = cold * protection * (russian ? 0.091 : 0.023);
+  const sheltered = order.warmth
+    ? c.roster.filter((m) => !m.fallen && m.returnDay <= c.night && m.company + 1 === order.warmth).length
+    : 0;
+  const exposure =
+    cold *
+    protection *
+    (1 - 0.1 * trained(c, 'passes') - 0.15 * trained(c, 'atlas')) *
+    (russian ? 0.091 : 0.023) *
+    (order.quarters ? 0 : order.shelter ? 0.5 : 1) *
+    (1 - sheltered / Math.max(1, ready));
   const strain = cheap ? 0.017 : hearty ? -0.004 : 0,
     debt = bound(shortage / standard, 0, 1);
   const desert = bound(
@@ -506,21 +562,35 @@ export function prediction(c: Campaign, order: Itinerary = standardMarch()) {
       strain * 0.77 +
       debt * 0.036 +
       exposure * 0.8) *
-      (1 - activeRank(c, 'surgeons') * 0.066),
+      (1 - activeRank(c, 'surgeons') * 0.066) *
+      (1 - 0.1 * activeRank(c, 'laundry')),
     0,
     0.13,
   );
-  const leave = Math.round(ready * desert * orderly * toll * (here === 'spain' ? 1 - local * 0.006 : 1));
+  const leave = Math.round(
+    ready *
+      (1 - 0.1 * trained(c, 'guide') - 0.15 * trained(c, 'atlas')) *
+      (order.surveyors ? 0.5 : 1) *
+      desert *
+      orderly *
+      toll *
+      (here === 'spain' ? 1 - local * 0.006 : 1),
+  );
   const weather = Math.round(ready * (exposure + (russian ? 0.0025 : 0) + debt * 0.008) * orderly * toll);
-  const illness = Math.round(ready * sick * orderly * toll);
+  const illness = Math.round(ready * (1 - 0.1 * trained(c, 'hearth')) * sick * orderly * toll);
   const wounds = Math.max(0, survivors - ready);
   const abandoned = Math.round(
-    wounds * (rescue ? 0 : kit ? 0.173 : aid ? 0.072 : 0.043) * (1 - activeRank(c, 'bearers') * 0.11) * toll,
+    wounds *
+      (rescue || order.sledges ? 0 : kit ? 0.173 : aid ? 0.072 : 0.043) *
+      (1 - activeRank(c, 'bearers') * 0.11) *
+      toll,
   );
   const extra =
     (rescue ? 18 + 4 * activeRank(c, 'bearers') : 0) +
     (rest ? 15 + 3 * activeRank(c, 'beds') : 0) +
-    (here === 'austria' ? 12 : 0);
+    (here === 'austria' ? 12 : 0) +
+    (order.leave ? 12 : 0) +
+    (order.quarters ? 20 : 0);
   const levy = next.draft
     ? Math.min(
         340,
@@ -540,6 +610,10 @@ export function prediction(c: Campaign, order: Itinerary = standardMarch()) {
     issued,
     price,
     shortage,
+    draw,
+    deposit,
+    refill,
+    exposureLosses: Math.min(lost, Math.round(ready * exposure * orderly * toll)),
     cash,
     supplies: supplies + cash - t.supplies,
     coats,
@@ -604,7 +678,13 @@ export function depart(c: Campaign, orders: Itinerary) {
   };
   let index = 0;
   for (let j = 0; j < p.left; j++) loss(marchers[index++], 'desertion');
-  for (let j = 0; j < p.lost; j++) loss(marchers[index++], p.temp < 0 ? 'exposure' : 'disease');
+  // Fuel protects this company from cold, not desertion or ordinary illness.
+  if (orders.warmth && p.exposureLosses) {
+    const remaining = marchers.splice(index);
+    for (const m of remaining) if (m.company + 1 !== orders.warmth) marchers.push(m);
+    for (const m of remaining) if (m.company + 1 === orders.warmth) marchers.push(m);
+  }
+  for (let j = 0; j < p.lost; j++) loss(marchers[index++], j < p.exposureLosses ? 'exposure' : 'disease');
   for (let j = 0; j < p.abandoned; j++) loss(waiting[j], 'wounds');
   for (let j = 0; j < p.ill; j++) {
     const m = marchers[index++];
@@ -614,6 +694,8 @@ export function depart(c: Campaign, orders: Itinerary) {
   }
   t.supplies += p.supplies;
   if (p.coats) book.winter++;
+  if (p.deposit) book.cached = true;
+  if (p.draw) delete book.cached;
   book.condition = orders.pace;
   book.treated = 0;
   book.respect = p.goodwill;
@@ -667,6 +749,7 @@ export function validColumn(c: Campaign) {
       c.baggage &&
       (b.commission === undefined || validCommission(b.commission, theatreKey(c, c.night))) &&
       count(b.winter, 3) &&
+      (b.cached === undefined || (b.cached === true && !!studied(c, 'cache'))) &&
       count(b.respect, 100) &&
       count(b.replacements, 340) &&
       count(b.treated, 400) &&
@@ -716,6 +799,7 @@ export function validColumn(c: Campaign) {
       count(n.respect, 100) &&
       count(Math.abs(n.temperature), 90) &&
       count(Math.abs(n.supplies), 500) &&
+      validExtras(c, n) &&
       speed(n.pace) &&
       ['balanced', 'patients', 'stores', 'relief'].includes(n.load) &&
       typeof n.coats === 'boolean'

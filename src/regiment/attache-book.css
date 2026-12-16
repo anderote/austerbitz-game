@@ -1,0 +1,134 @@
+.attache-book {
+  color: #312517;
+  font: 400 16px/1.1 var(--pixels);
+  container-type: inline-size;
+}
+.attache-book header,
+.attache-book h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 6px;
+  background: #324b62;
+  color: #fff1cb;
+  flex-wrap: wrap;
+}
+.attache-book header strong {
+  color: #ffe595;
+  font-size: 19px;
+  margin-right: auto;
+}
+.attache-book h3 {
+  background: #74482e;
+  font: 700 20px/1.05 var(--pixels);
+}
+.attache-book h3 small {
+  margin-left: auto;
+  font: 400 16px/1 var(--pixels);
+}
+.attache-book p {
+  margin: 6px 2px;
+}
+.attache-book nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 5px 0;
+}
+#shade .attache-book nav button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: flex-start;
+  background: #acc7db;
+  color: #202633;
+  font: 400 16px/1 var(--pixels);
+  text-align: left;
+  padding: 4px;
+  min-width: 0;
+  white-space: normal;
+}
+#shade .attache-book nav button.active {
+  background: #ffda85;
+  box-shadow: var(--pressed);
+}
+#shade .attache-book nav button:hover {
+  background: #ffe4ab;
+}
+.attache-book img {
+  width: 40px;
+  image-rendering: pixelated;
+  background: #435061;
+  border: 1px solid #48301e;
+}
+.attache-book nav span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.attache-book small,
+.attache-book i {
+  font: 400 15px/1 var(--pixels);
+}
+.attache-book i {
+  color: #29492d;
+}
+#shade .attache-book .study-node {
+  min-height: 0;
+  gap: 3px;
+  padding: 5px;
+}
+@container (max-width:650px) {
+  .attache-book nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .attache-book .branch-tree b {
+    font-size: 16px;
+  }
+  .attache-book .branch-tree .icon {
+    display: none;
+  }
+}
+@container (max-width:365px) {
+  .attache-book nav small {
+    display: none;
+  }
+  .attache-book img {
+    width: 29px;
+  }
+  #shade .attache-book nav button {
+    gap: 3px;
+    font-size: 15px;
+  }
+}
+
+#shade .paper .attache-book h3,
+#shade .attache-book h3 small {
+  color: #fff0c5;
+}
+#shade .attache-book nav button span b {
+  color: #182438;
+}
+#shade .attache-book nav button span small {
+  color: #503423;
+  letter-spacing: normal;
+  text-transform: none;
+}
+#shade .attache-book .study-node span {
+  color: #302718;
+  font-weight: 400;
+}
+#shade .attache-book .study-node b {
+  color: #192635;
+}
+#shade .attache-book .study-node {
+  padding-block: 3px;
+  gap: 2px;
+}
+#shade .attache-book header button .icon {
+  width: 17px;
+}
+#shade .attache-book .branch-tree {
+  padding-block: 5px;
+}

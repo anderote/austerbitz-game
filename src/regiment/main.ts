@@ -27,6 +27,7 @@ import {
   standardMarch,
   prediction,
   ordered,
+  toggleRoadOrder,
   russianStop,
   closing,
 } from './column';
@@ -38,6 +39,9 @@ import { damages, validTab } from './camp-office';
 import {
   issuePlan,
   conductResearch,
+  setStudyOrder,
+  appoint,
+  addDesk,
   purchase,
   improvements,
   chooseRation,
@@ -52,6 +56,7 @@ import {
 } from './baggage';
 import { positions as staffKinds, type Post as StaffRole } from './quartermaster';
 import { jobs as jobNames } from './regiment';
+import { specialists } from './attaches';
 import { fillPosts } from './staff';
 import { isDoctrine } from './defences';
 import { pieces, openingCue } from './music';
@@ -61,7 +66,7 @@ import { canEnter, inTrial, campaignLength, scene, stageDay, type Trial } from '
 import { arena, landscape, maps, ranks } from './world';
 import { signPostings } from './ranks';
 import { exchange, veteran, novice } from './distinctions';
-import { corps, mounted, type Contract } from './units';
+import { cardOrder, corps, mounted, type Contract } from './units';
 import { buyBanner, bannerOrder, issueBanners, expand, raise, Standard } from './quartermaster';
 import '@fontsource/jersey-10/latin-400.css';
 import './style.css';
@@ -605,6 +610,7 @@ function main() {
         'camp-tab',
         'camp-buy',
         'camp-study',
+        'study-plan',
         'camp-pack',
         'camp-fix',
         'camp-deploy',
@@ -656,6 +662,7 @@ function main() {
       'hospital',
       'command',
       'staff',
+      'attaches',
       'service',
       'menu',
       'manual',
@@ -707,6 +714,7 @@ function main() {
           'hospital',
           'service',
           'staff',
+          'attaches',
           'muster',
           'scout',
           'traditions',
@@ -733,8 +741,17 @@ function main() {
         if (g.panel === value) return;
         if (g.panel === 'person') g.selected = [g.reviewCompany];
         return action(value);
+      case 'review-step': {
+        if (!g.reviewBookOpen || Math.abs(n) !== 1) return;
+        const order = cardOrder(c.companies);
+        if (order.length < 2) return;
+        const next = order[(order.indexOf(g.reviewCompany) + n + order.length) % order.length];
+        return action('review-focus:' + next);
+      }
       case 'review-focus':
-        if (!g.campReview || g.panel === 'person' || !c.companies[n]) return;
+        if (!g.reviewBookOpen || !c.companies[n]) return;
+        // Return from a personal record to its originating book first.
+        if (g.panel === 'person') action('person-back');
         bookmarks.remember();
         g.selected = [n];
         g.selectScope();
@@ -760,6 +777,30 @@ function main() {
         if (page === g.panel) return;
         return action(page === 'deployment' ? 'deploy-all' : page);
       }
+      case 'attache':
+        if (g.panel !== 'attaches' || !specialists[n]) return;
+        g.attache = n;
+        render(true);
+        return;
+      case 'attache-buy': {
+        const [person, node] = value.split(',').map(Number);
+        if (
+          g.panel !== 'attaches' ||
+          g.fighting ||
+          g.practice ||
+          person !== g.attache ||
+          !appoint(c, person, node)
+        )
+          return;
+        g.refresh();
+        g.toast(specialists[person].name + ' · ' + specialists[person].skills[node][1]);
+        break;
+      }
+      case 'attache-desk':
+        if (g.panel !== 'attaches' || g.fighting || g.practice || !addDesk(c)) return;
+        g.refresh();
+        g.toast('New desk available');
+        break;
       case 'staff-mode':
         if (g.panel !== 'staff' || g.fighting || !['promote', 'hire', 'detail'].includes(value)) return;
         bookmarks.remember();
@@ -1246,10 +1287,12 @@ function main() {
         if (g.panel !== 'march' || !ordered(c)) return;
         const it = g.itinerary;
         if (value === 'coats') it.coats = !it.coats;
-        else if (value === 'steady' || value === 'rest' || value === 'forced') it.pace = value;
-        else if (value === 'relief' || value === 'patients' || value === 'stores' || value === 'balanced')
+        else if (value === 'steady' || value === 'rest' || value === 'forced') {
+          it.pace = value;
+          if (value !== 'rest') delete it.quarters;
+        } else if (value === 'relief' || value === 'patients' || value === 'stores' || value === 'balanced')
           it.load = value;
-        else return;
+        else if (!toggleRoadOrder(c, it, value)) return;
         render(true);
         return;
       }
@@ -2130,6 +2173,12 @@ function main() {
         g.studyBranch = n;
         render(true);
         return;
+      case 'study-plan': {
+        const [k, i] = value.split(',');
+        if (g.panel !== 'base' || g.campTab !== 'research' || !setStudyOrder(c, k, Number(i))) return;
+        g.refresh();
+        break;
+      }
       case 'camp-study':
         if (g.panel !== 'base' || g.campTab !== 'research' || !conductResearch(c, value)) return;
         g.refresh();
@@ -2235,6 +2284,13 @@ function main() {
                 : 'Stand down · Fire orders restored'
               : 'Bayonet charge · ' + n + ' of ' + foot.length + ' · Backspace to halt',
           );
+        break;
+      }
+      case 'pace': {
+        if (!g.fighting || g.panel) return;
+        const run = b.togglePace(g.selected);
+        if (run === undefined) return g.toast('Select infantry or cavalry');
+        g.toast(run ? 'Run · Faster fatigue' : 'Walk · Regular pace');
         break;
       }
       case 'halt':
@@ -2409,6 +2465,11 @@ function main() {
     }
     render(true);
   }
+  document.addEventListener('change', (e) => {
+    const select = e.target;
+    if (select instanceof HTMLSelectElement && select.dataset.study)
+      action('study-plan:' + select.dataset.study + ',' + select.value);
+  });
   // Switching books should not publish or discard unfinished changes.
   document.addEventListener('input', (e) => {
     const input = e.target;

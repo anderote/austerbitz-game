@@ -9,6 +9,7 @@ import { guardSection, fieldStrength } from './opposition';
 import { countershot } from './flight';
 import type { Cover } from './cover';
 import type { Spatial } from './spatial';
+import { setting } from './studies';
 import { atCamp, standing } from './baggage';
 
 // The blight is a fictional curse. A memory rides on a real actor. The
@@ -517,8 +518,10 @@ export class Blight {
       for (const p of q.men)
         if (p.hp > 0 && !p.moving && dist2(p, s) < 10 ** 2 && ++n >= need) {
           s.sent = q.id;
-          s.held += dt;
+          const watch = setting(this.b.c, 'vigil') === q.id + 1;
+          s.held += dt * (watch ? 2 : 1);
           if (s.held >= 5) {
+            if (watch) q.kit.fatigue = Math.min(100, q.kit.fatigue + 10);
             s.phase = 'sealed';
             this.report.sealed++;
             this.b.message(ranks[q.id] + ' sealed the ' + originName[s.kind].toLowerCase(), true);

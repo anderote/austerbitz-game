@@ -1,14 +1,16 @@
 import { coverage, wardOrder, wardOrders } from './care';
-import { branches, findStudy, researchPoints, studied } from './studies';
+import { scoutNotes } from './staff-duty';
+import { campaignLength } from './road';
+import { branches, findStudy, researchPoints, studied, setting, settings, type Setting } from './studies';
 import { engagements } from './engagements';
 import { progress } from './growth';
 import { reviewBooks } from './review-books';
 import { marchingCamp } from './march-book';
-import { closing, lastLeg, onMarch, treatmentLeft } from './column';
+import { winterAt, closing, lastLeg, onMarch, treatmentLeft } from './column';
 import { campPosts, posts, postFor, stationFor } from './camp-model';
 import { quarantine } from './blight-book';
-import { cardOrder } from './units';
-import { maps, ranks } from './world';
+import { corps, cardOrder } from './units';
+import { fieldIndex, maps, ranks } from './world';
 import './camp-office.css';
 import { type Session, el, safe } from './state';
 import { button } from './hud';
@@ -17,9 +19,11 @@ import { paintCamp } from './camp-paint';
 import { arms, available, troopCap, workCap, enlisted, type Campaign } from './regiment';
 import { bivouac } from './camp';
 import {
+  missingProject,
   carePlan,
   extraTeams,
   researchIncome,
+  studyCost,
   improvements,
   projectCost,
   funded,
@@ -47,10 +51,30 @@ const tabs = {
   train: {
     title: 'Buildings',
     icon: 'tent',
-    goods: ['wagons', 'market', 'kitchen', 'billets', 'reserve', 'school', 'academy', 'forge'],
+    goods: [
+      'wagons',
+      'market',
+      'kitchen',
+      'billets',
+      'reserve',
+      'school',
+      'academy',
+      'mess',
+      'remounts',
+      'forge',
+      'wheels',
+    ],
   },
-  hospital: { title: 'Hospital', icon: 'medic', goods: ['ward', 'recovery', 'beds', 'bearers', 'surgeons'] },
-  defences: { title: 'Defences', icon: 'fort', goods: ['walls', 'guard'] },
+  hospital: {
+    title: 'Hospital',
+    icon: 'medic',
+    goods: ['ward', 'recovery', 'beds', 'bearers', 'surgeons', 'dispensary', 'laundry'],
+  },
+  defences: {
+    title: 'Defences',
+    icon: 'fort',
+    goods: ['walls', 'guard', 'shelter', 'gabions', 'palisade', 'bell'],
+  },
   repairs: { title: 'Repairs', icon: 'hammer', goods: [] },
   support: { title: 'Crews', icon: 'wagon', goods: [] },
   march: { title: 'March', icon: 'flag', goods: [] },
@@ -64,13 +88,14 @@ function project(c: Campaign, k: Project) {
     rank = c.baggage!.rank[k],
     cost = projectCost(c, k);
   const broken = !standing(c, a.site) || (k === 'walls' && !standing(c, 'east'));
+  const needs = missingProject(c, k);
   const status = broken ? 'Repair first' : !cost ? 'Max' : chest + cost;
   const tip = broken
     ? 'Restore the facility in Repairs'
     : !cost
       ? 'Fully equipped'
       : a.name + ' · ' + cost + ' supplies';
-  return `<div class="camp-item"><canvas data-project="${k}" aria-hidden="true"></canvas><div><strong>${a.name}</strong> <span class="camp-level">${rank}/${a.cost.length}</span><p>${k === 'reserve' && closing(c) ? '+5 immediate treatments at the hospital.' : a.effect}</p></div>${button(broken ? 'camp-tab:repairs' : 'camp-buy:' + k, '', status, tip, broken ? 'damaged' : 'camp-buy', !broken && !funded(c, k))}</div>`;
+  return `<div class="camp-item"><canvas data-project="${k}" aria-hidden="true"></canvas><div><strong>${a.name}</strong> <span class="camp-level">${rank}/${a.cost.length}</span><p>${k === 'reserve' && closing(c) ? '+5 immediate treatments at the hospital.' : a.effect}${needs ? '<br><b>Build ' + improvements[needs].name + ' first</b>' : ''}</p></div>${button(broken ? 'camp-tab:repairs' : 'camp-buy:' + k, '', status, tip, broken ? 'damaged' : 'camp-buy', !broken && !funded(c, k))}</div>`;
 }
 function repair(c: Campaign, k: Station) {
   const price = repairCost(c, k),
@@ -182,6 +207,132 @@ function support(g: Session) {
     rows
   );
 }
+const orderLabels: Record<Setting, string> = {
+  ledger: 'March reserve',
+  carpentry: 'Wagon load',
+  forward: 'Depot site',
+  contracts: 'Routes',
+  flying: 'Field care',
+  signals: 'Opening objective',
+  survey: 'First relief',
+  rotation: 'Second relief',
+  rally: 'Rally standard',
+  instructors: 'Second objective',
+  search: 'Search party',
+  vigil: 'Burial watch',
+  rollcall: 'Last roll call',
+};
+function staffOrders(g: Session) {
+  const { c, b, studyBranch: i } = g;
+  const notes: string[] = [];
+  const select = (key: Setting) => {
+    if (!studied(c, key)) return '';
+    const current = setting(c, key);
+    const options = settings[key];
+    const opt = (v: number, name: string, disabled = false) =>
+      `<option value="${v}" ${current === v ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${safe(name)}</option>`;
+    const lead = c.companies[setting(c, 'signals') - 1];
+    const choices =
+      options === 'company'
+        ? opt(0, 'Unassigned') +
+          c.companies
+            .map((co, j) => {
+              const off = !b.onField(j) || !b.squads[j]?.men.length;
+              const mismatch =
+                lead && (key === 'survey' || key === 'rotation') && corps(lead.arm) !== corps(co.arm);
+              return opt(
+                j + 1,
+                ranks[j] + ' · ' + co.name + (off ? ' · Absent' : mismatch ? ' · Other arm' : ''),
+                off || !!mismatch,
+              );
+            })
+            .join('')
+        : options.map((name, v) => opt(v, name)).join('');
+    return `<label>${orderLabels[key]}<select data-study="${key}">${choices}</select></label>`;
+  };
+  const controls = branches[i].nodes
+    .map((n) => (Object.hasOwn(settings, n.key) ? select(n.key as Setting) : ''))
+    .join('');
+  if (i === 0 && studied(c, 'ledger')) {
+    notes.push(`${b.issue.protectedStores} supplies protected from extra rations and support fees.`);
+    if (studied(c, 'carpentry'))
+      notes.push('Provisions add 2 loads. Stretchers exchange 2 loads for 1 team.');
+    if (studied(c, 'packing')) notes.push('A local depot offers 4 supplies on the march at 50 reputation.');
+  }
+  if (i === 1 && studied(c, 'nursing')) {
+    const p = carePlan(c);
+    notes.push(`${p.beds} beds · ${p.bearers} teams · ${p.seconds}s per patient`);
+  }
+  if (i === 2 && studied(c, 'signals')) {
+    const path = b.orders?.script.path;
+    notes.push(
+      path?.length
+        ? path
+            .slice(0, studied(c, 'instructors') ? 2 : 1)
+            .map((p) => p.name)
+            .join(' → ')
+        : 'No objective orders on this field.',
+    );
+    notes.push('Orders repeat until changed. Garrisons stay put. Manual orders take priority.');
+    if (studied(c, 'survey'))
+      notes.push('Choose the same arm for relief. The reserve moves at 60 fatigue within 110 m.');
+    if (studied(c, 'rally')) notes.push('A living bearer gives +14 points to rally chances within 45 m.');
+  }
+  if (i === 3 && studied(c, 'surveyors')) {
+    notes.push('Compare routes after victory. Hold Space to see surveyed ground.');
+    const reports = scoutNotes(b).filter((n) => n.kind !== 'watch');
+    for (const p of reports)
+      notes.push(p.text + (p.kind === 'road' ? ` · ${Math.round(p.x)}, ${Math.round(p.z)}` : ''));
+    if (studied(c, 'landmarks')) {
+      const previous = c.history.filter((r) => fieldIndex(c, r.night) === b.map).at(-1);
+      if (previous)
+        notes.push(`Previous return · ${previous.lost.length} dead · ${previous.hurt.length} wounded`);
+    }
+  }
+  if (i === 4 && studied(c, 'rolls')) {
+    const named = new Set(c.history.flatMap((r) => r.curse?.named ?? []));
+    for (const [title, list] of [
+      ['Missing', c.roster.filter((m) => m.struck === 'desertion')],
+      ['Risen', c.roster.filter((m) => named.has(m.id))],
+    ] as const)
+      notes.push(
+        title +
+          ' · ' +
+          list.length +
+          (list.length
+            ? ' · ' +
+              list
+                .slice(-3)
+                .map((m) => m.name)
+                .join(', ')
+            : ''),
+      );
+    if (studied(c, 'search'))
+      notes.push(
+        'Search instead of gathering for 10s to find a missing private and 2 supplies. Escorts need a vacant place.',
+      );
+    if (studied(c, 'watch')) notes.push('Hold Space to check burial sites.');
+  }
+  if (i === 5 && studied(c, 'winter')) {
+    const n = campaignLength(c) - c.night;
+    const forecast = Array.from(
+      { length: Math.min(n, 3) },
+      (_, j) => winterAt(c, c.night + 1 + j) + ' °C',
+    ).join(' → ');
+    notes.push(n ? 'Next marches · ' + forecast : 'Last battle of this campaign.');
+    notes.push(
+      'Issue road orders after victory. Cold weather options open below 0 °C.' +
+        (c.column?.cached ? ' 8 supplies cached.' : ''),
+    );
+  }
+  return controls || notes.length
+    ? `<aside class="study-orders">
+ ${controls ? `<div>${controls}</div>` : ''}
+ ${notes.map((t) => `<p>${safe(t)}</p>`).join('')}
+ ${i === 1 ? button('camp-tab:hospital', 'medic', 'Set hospital orders') : ''}
+ </aside>`
+    : '';
+}
 function researchPanel(g: Session) {
   const { c, studyBranch } = g,
     points = researchPoints(c);
@@ -198,7 +349,9 @@ function researchPanel(g: Session) {
     })
     .join('');
   const tree = branches[studyBranch].nodes
-    .map(({ key, name, icon: mark, needs, effect, cost }) => {
+    .map((node) => {
+      const { key, name, icon: mark, needs, effect } = node,
+        cost = studyCost(c, node);
       const missing = needs.filter((k) => !studied(c, k)).map((k) => findStudy(k)!.name);
       const done = !!studied(c, key);
       const locked = missing.length > 0;
@@ -221,18 +374,19 @@ function researchPanel(g: Session) {
           '</span><strong>' +
           label +
           '</strong>',
-        name + ' · ' + tip,
+        name + ' · ' + tip + ' · ' + effect,
         'study-node ' + (done ? 'learned' : locked ? 'locked' : points < cost ? 'saving' : 'ready'),
         done || locked || points < cost,
       );
     })
     .join('');
   return `<section class="research-book">
-    <div class="camp-detail">${icon('book')} ${points} research points · +${researchIncome(c)} per victory</div>
-    <p>Complete all orders for 1 extra point. Upgrade the staff college in Buildings to earn more.</p>
+    <div class="camp-detail">${icon('book')} ${points} research points · +${researchIncome(c)} next win</div>
+    <p>+1 for all orders · Staff college pays ${c.route?.itinerary === 'europe' ? 'on the first win per theatre' : 'per win'}.</p>
     <div class="branch-tabs">${menu}</div>
+    ${staffOrders(g)}
     <div class="branch-tree">${tree}</div>
-    ${studyBranch === 1 && studied(c, 'nursing') ? button('camp-tab:hospital', 'medic', 'Set hospital orders', 'Choose cover for the next battle') : '<p>Learn both middle studies to unlock the final one. Research lasts for the campaign.</p>'}
+    <p>Complete both paths to unlock the last study. ${campaignLength(c) <= 30 ? 'Reduced costs apply on short campaigns.' : 'Studies last the full campaign.'}</p>
   </section>`;
 }
 function hospitalOrders(g: Session) {
@@ -365,7 +519,14 @@ function goods(g: Session) {
       ' Rear guard</b><p>' +
       (r.walls ? 'Two works · ' + (200 + r.walls * 130) + ' HP each' : 'No breastworks') +
       '</p><p>' +
-      (r.guard ? r.guard + ' sentries · ' + (24 + 3 * r.guard) + 'm range' : 'No guardhouse') +
+      (r.guard
+        ? r.guard +
+          ' sentries · ' +
+          (24 + 3 * r.guard) +
+          'm range · ' +
+          (220 + r.guard * 70 + 90 * (r.palisade || 0)) +
+          ' HP'
+        : 'No guardhouse') +
       '</p></div>' +
       '<div class="camp-row">' +
       button('camp-view', 'eye', 'Inspect camp', 'See your camp on the battlefield') +
@@ -561,8 +722,8 @@ function campFooter(g: Session) {
         'flag',
         b.party
           ? g.picking
-            ? 'Choose companies · ' + g.lineCompanies?.length
-            : 'Choose companies'
+            ? 'Mission briefing · ' + g.lineCompanies?.length
+            : 'Mission briefing'
           : 'Deploy at ' + safe(maps[b.map].name),
         b.party ? b.party.order.name : 'Arrange your companies before battle',
         'camp-deploy',
@@ -575,9 +736,7 @@ export function reviewGround(g: Session, book: string) {
     co = c.companies[i],
     men = available(c, i);
   const armsAtCamp = cardOrder(c.companies);
-  const handle = (diff: number) =>
-    'review-focus:' + armsAtCamp[(armsAtCamp.indexOf(i) + diff + armsAtCamp.length) % armsAtCamp.length];
-  const selected = g.panel === 'person';
+  const single = armsAtCamp.length < 2;
   const skills = (j: number) => {
     const q = progress(c.companies[j], g.b.squads[j].merit);
     return q.stats + q.perks;
@@ -617,10 +776,10 @@ export function reviewGround(g: Session, book: string) {
  <div class="parade-head">${icon('flag')}${safe(c.name)}</div>
  <div class="parade-controls">${button('parade-turn:left', 'back', '', 'Turn left')}${button('parade-turn:out', 'minus', '', 'Zoom out')}${button('parade-turn:reset', 'reset', '', 'Reset view')}${button('parade-turn:in', 'plus', '', 'Zoom in')}${button('parade-turn:right', 'right', '', 'Turn right')}</div>
  </div>
- <div class="parade-ledger"><div class="parade-name">${button(handle(-1), 'back', '', 'Previous company', '', selected)}
+ <div class="parade-ledger"><div class="parade-name">${button('review-step:-1', 'back', '', 'Previous company · ←', '', single)}
  <div><strong>${ranks[i]} · ${safe(co.name)}</strong><small>${arms[co.arm].name} · ${men.length} fit${g.picking && g.b.party ? (g.lineCompanies!.includes(i) ? ' · Field' : ' · Reserve') : !g.b.onField(i) ? ' · Reserve' : ''}</small></div>
- ${button(handle(1), 'right', '', 'Next company', '', selected)}</div>
- ${selected ? '' : '<nav class="parade-list">' + picker + '</nav>'}
+ ${button('review-step:1', 'right', '', 'Next company · →', '', single)}</div>
+ <nav class="parade-list">${picker}</nav>
  <nav class="parade-links" aria-label="Company books">${links}</nav></div></aside>
  ${reviewBooks(g, true)}${campFooter(g)}</div>${book}</div>`;
 }

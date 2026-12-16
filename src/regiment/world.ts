@@ -20,7 +20,13 @@ import {
 } from './road';
 import type { Campaign } from './regiment';
 export type Point = { x: number; z: number };
-export type Formation = Point & { angle: number; files: number; station?: boolean; spread?: number };
+export type Formation = Point & {
+  angle: number;
+  files: number;
+  station?: boolean;
+  spread?: number;
+  run?: boolean;
+};
 export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 export const sq = (n: number) => n * n;
 export const dist2 = (a: Point, b: Point) => sq(a.x - b.x) + sq(a.z - b.z);

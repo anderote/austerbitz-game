@@ -3,6 +3,7 @@ import { researchBook } from './tradition-book';
 import { regimentalColours, companyColours } from './colour-book';
 import { trophiesWall } from './service-book';
 import { trophies } from './spoils';
+import { attacheBook } from './attache-book';
 import { reviewBooks, returnTitle } from './review-books';
 import { library, runningTime, useRecordings } from './recordings';
 import { postingPanel, postingActions } from './posting-panel';
@@ -707,7 +708,7 @@ const manual = (g: Session) => `
   ${g.c.route ? row('returned', 'Stretcher post', 'Research Field nursing and choose a company in Camp → Hospital. Select one company and click Rescue to put the post at its current position. Click again to clear. Hold Space to see the area. Two trips in three favour this area. Every third trip goes to the oldest request on the field.') : ''}
   ${row('medic', 'Aid posts', 'Injured soldiers within 8m heal after three seconds clear of close combat. Surgeons and hospital upgrades help. Wounded men taken off the field still need time or treatment at camp.')}
   ${row('eye', 'Camera', 'WASD or Shift + middle-drag pans. Hold middle and drag to orbit. Click middle for isometric. Q / E rotate, wheel zooms, Home resets. Click the map to travel. On a trackpad, pinch or scroll and use the keyboard. Touch supports drag, pinch and two-finger rotation.')}
-  ${row('book', 'Quick reference', 'K quartermaster · J hospital at camp, Hold Fire in battle · P command bonuses · R muster · V expedition · T traditions · B field works · L line · X square · C centre on selection · H hide interface · M audio · Esc menu. Click + on a company card for quick training. Shift + M opens the music player.')}
+  ${row('book', 'Quick reference', 'K quartermaster · J hospital at camp, Hold Fire in battle · P command bonuses · R muster at camp · R walk/run in battle · Double right-click to run one leg · V expedition · T traditions · B field works · L line · X square · C centre on selection · H hide interface · M audio · Esc menu. Click + on a company card for quick training. Shift + M opens the music player.')}
   ${row('fort', 'Quick siege', 'At camp, choose Quick siege in the menu to defend Pont des Cendres with a veteran regiment. Your campaign stays separate. Return through the menu or the battle report.')}
   ${row('save', 'Campaign saves', 'Orders and camp changes save on this device. During the night, reloading takes you back to the deployment at dusk. A defeat lets you retry that night.')}
 `;
@@ -717,7 +718,7 @@ function page(g: Session): [string, string, string, Panel?] {
   const t = g.panel!;
   switch (t) {
     case 'posting':
-      return [b.party!.order.name, safe(maps[b.map].name) + ' · Choose companies', postingPanel(g)];
+      return ['Mission briefing', b.party!.order.name, postingPanel(g)];
     case 'deployment':
       return [
         'Form army',
@@ -737,6 +738,8 @@ function page(g: Session): [string, string, string, Panel?] {
       return ['Field hospital', c.stores + ' crowns available', infirmary(g)];
     case 'service':
       return ['Regimental service', safe(c.name), serviceBook(g), 'muster'];
+    case 'attaches':
+      return ['Regimental attachés', safe(c.name), attacheBook(g), 'muster'];
     case 'staff':
       return ['Regimental staff', safe(c.name), staffBook(g, () => staffDetails(g)), 'muster'];
     case 'command':
@@ -1184,6 +1187,7 @@ const windowMarks: Record<Panel, string> = {
   equipment: 'shield',
   command: 'horn',
   staff: 'drum',
+  attaches: 'quill',
 };
 export function panel(g: Session, keepScroll = false) {
   const shade = el('shade');
@@ -1241,7 +1245,7 @@ export function panel(g: Session, keepScroll = false) {
     const paper = el('paper');
     paper.addEventListener('toggle', () => updateRoll(g, paper), true);
   }
-  if (g.panel === 'deployment') paintFormationMaps(shade, g.b.map);
+  if (g.panel === 'deployment' || g.panel==='posting') paintFormationMaps(shade, g.b.map);
   if (g.panel === 'trace') mountTrace(el('paper'), marchHistory(g.c));
   if (g.panel === 'journal' || g.panel === 'report') bindReturns(g, shade, fieldColour);
   if (g.panel === 'opening')

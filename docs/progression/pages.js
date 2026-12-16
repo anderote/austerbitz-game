@@ -35,16 +35,16 @@ const layers = [
     'Research',
     'Whole campaign',
     'RP from victories, orders and the staff college',
-    'Learn permanent studies in three branches.',
-    'Currently changes costs, medical care, movement and training.',
-    'Extend the stretcher post idea to other branches. Research opens an action. The camp supplies the people and equipment to carry it out.',
+    'Learn 36 studies across six branches.',
+    'Opens field orders, map reports and march options.',
+    'Try a stretcher post in Field care. Research opens an action. The camp supplies the people and equipment to carry it out.',
   ],
   [
     'award',
     'Regiment',
     'Whole campaign',
     'Renown, victories and captured colours',
-    'Learn Traditions, decorate the standard or trade three flags.',
+    'Fund attachés with supplies. Spend renown on traditions or colours.',
     'Shares bonuses across companies. Kept trophies train reserves.',
     'Tie traditions to deeds. A rescue under pressure earns the right to adopt a custom. Use renown to choose which customs define the regiment.',
   ],
@@ -87,28 +87,43 @@ function overview() {
  <footer>${icon('medic')}<span><b>One casualty, two outcomes</b> &nbsp; The hospital can return a veteran. The depot can fill a vacancy. Only the veteran brings back that soldier’s experience.</span></footer>`,
   );
 }
-const summary = ['Fund a longer march', 'Return wounded veterans', 'Keep companies together'];
 const colors = ['gold', 'red', 'blue', 'green', 'purple', 'frost'];
-function tree() {
-  const earn = Math.ceil((game.studyCost - game.startingPoints) / 2);
+const questions = [
+  'What do we carry?',
+  'Who comes home?',
+  'Who takes over?',
+  'What lies ahead?',
+  'Who is still missing?',
+  'Where do we halt?',
+];
+function studyPage(staff) {
+  const paths = staff
+    ? game.specialists.map((p) => ({
+        title: p.role,
+        icon: p.mark,
+        lead: p.name,
+        nodes: p.skills.map(([key, name, effect], j) => ({ key, name, effect, cost: game.prices[j] })),
+      }))
+    : game.branches.map((b, i) => ({ ...b, icon: b.nodes[0].icon, lead: questions[i] }));
+  const total = paths[0].nodes.reduce((v, n) => v + n.cost, 0);
   return plate(
-    'The research tree',
-    'Start with ' +
-      game.startingPoints +
-      ' RP  ·  +2 per victory  ·  +1 for all orders fulfilled on a win  ·  +1 per active staff college level on a win',
-    `<div class="trees">${game.branches
+    staff ? 'Regimental attachés' : 'The research tree',
+    staff
+      ? 'Review army  ·  Hire a named specialist, then buy skills with supplies. Bonuses apply to the entire regiment.'
+      : 'Camp  ·  Start with 3 RP. Earn 2 per victory and 1 for completing all orders. The staff college adds a theatre bonus.',
+    `<div class="proposals">${paths
       .map(
-        ({ title, nodes }, i) => `<section class="tree ${colors[i]}">
- <div class="banner">${scene([1, 2, 3][i])}<div><h2>${title}</h2><p>${summary[i]}</p></div></div>
- <div class="path">${nodes.map((n, j) => `<div class="study s${j}">${icon(n.icon)}<h3>${n.name}</h3><p>${n.effect}</p><b>${n.cost} RP</b></div>`).join('')}<div class="bridge">BOTH REQUIRED</div></div>
+        ({ title, icon: k, lead, nodes }, i) => `<section class="idea ${colors[i%colors.length]}">
+ <h2>${icon(k)} ${title}</h2><p>${lead}</p><div class="diagram">${nodes.map((n, j) => `<button data-topic="${i}-${j}" title="${n.effect}" class="n${j} ${staff ? 'talent' : 'study'}">${n.name}</button>`).join('')}</div>
  </section>`,
       )
       .join('')}</div>
- <div class="tally"><span>${icon('book')} ${game.branches[0].nodes.reduce((sum, n) => sum + n.cost, 0)} RP per branch</span><span>${icon('tree')} ${game.studyCost} RP for all 12 studies</span><span>${icon('flag')} ${earn} wins at base income</span></div>
- <footer>${icon('quill')}<span><b>Read down each branch.</b> Learn the first study, take the two middle studies in either order, then unlock the final study.</span></footer>`,
+ <div class="tally">${icon(staff ? 'chest' : 'book')} ${staff ? 'Supplies' : 'Grand Campaign RP'} &nbsp; · &nbsp; ${[0, 1, 3, 5].map((i) => paths[0].nodes[i].cost).join(' → ')} &nbsp; · &nbsp; ${total} per ${staff ? 'specialist' : 'branch'} &nbsp; · &nbsp; ${total * paths.length} overall</div>
+ <footer>${icon('quill')}<span>${staff ? 'Two desks to start. Add five more for 32, 48, 64, 80 and 96 supplies. Desk costs are separate.' : 'Learn both paths before the last study. Standalone Russia costs 25 RP per branch. Choose a study to see its effects.'}</span></footer>`,
   );
 }
-
+const tree = () => studyPage(false);
+const attaches = () => studyPage(true);
 const labs = [
   [
     'Hospital',
@@ -202,106 +217,6 @@ function effects() {
     'Current rules',
   );
 }
-// The first item unlocks two paths. Each second-tier action has its own follow-up.
-const topics = [
-  [
-    'Field care',
-    'medic',
-    'Who comes home?',
-    [
-      ['Patient rolls', 'View expected return dates by company.'],
-      ['Aid posts', 'Designate a collection point for the wounded.'],
-      ['Ward priority', 'Choose the next patient by urgency or role.'],
-      ['Relay bearers', 'Divide the journey between two stretcher teams.'],
-      ['Recovery leave', 'Hold a veteran out one more battle to clear fatigue.'],
-      ['Mobile ward', 'Move a small ward forward by giving up beds at camp.'],
-    ],
-  ],
-  [
-    'Supply train',
-    'wagon',
-    'What do we carry?',
-    [
-      ['Stores ledger', 'Reserve stores for the next march.'],
-      ['Packing lists', 'Select a medical or provisions load for a wagon.'],
-      ['Depot records', 'Mark a friendly depot for a return journey.'],
-      ['Spare teams', 'Transfer a load when a wagon is stranded.'],
-      ['Forward stores', 'Send part of the train ahead at the cost of current capacity.'],
-      ['Split convoy', 'Send two smaller trains along separate routes.'],
-    ],
-  ],
-  [
-    'Intelligence',
-    'scout',
-    'What lies ahead?',
-    [
-      ['Survey office', 'Compare a direct road with a safer detour.'],
-      ['Village reports', 'Ask about a crossing or a sheltered approach.'],
-      ['Dispatch riders', 'Send a rider to check an uncertain report.'],
-      ['Landmark notes', 'Remember a surveyed crossing when revisiting a map.'],
-      ['Signal posts', 'Ask a friendly post for a second report.'],
-      ['Staff map', 'Overlay two verified reports before choosing where to deploy.'],
-    ],
-  ],
-  [
-    'Field command',
-    'drum',
-    'Who takes over?',
-    [
-      ['Duty roster', 'Pair a reserve company with a specific objective before deployment.'],
-      ['Relief orders', 'Pair a tired company with its intended relief.'],
-      ['Deputies', 'Name a second officer to inherit a standing order.'],
-      ['Rotation plan', 'Queue two reliefs with a minimum rest interval.'],
-      ['Rally colours', 'Choose a fallback standard for one wing.'],
-      ['Marching orders', 'Send a detachment to the next objective before the first ends.'],
-    ],
-  ],
-  [
-    'The outbreak',
-    'skull',
-    'What can we risk?',
-    [
-      ['Missing rolls', 'Compare the missing with the names reported among the risen.'],
-      ['Search parties', 'Assign a company to look for the missing after victory.'],
-      ['Watch ledger', 'Track signs of unrest near unsealed burial sites.'],
-      ['Escort duty', 'Escort a found survivor back at the cost of collection time.'],
-      ['Burial watch', 'Assign the night watch to one site at the cost of fatigue.'],
-      ['Last roll call', 'Spend the salvage window accounting for the missing or collecting stores.'],
-    ],
-  ],
-  [
-    'The winter road',
-    'ice',
-    'Where do we halt?',
-    [
-      ['Winter Survey', 'Preview exposure on the next snowy march.'],
-      ['Shelter Maps', 'Reveal an optional covered halt.'],
-      ['Supply Caches', 'Leave supplies for a later return through the area.'],
-      ['Warming Posts', 'Spend fuel to shelter a marching company.'],
-      ['Sledge Teams', 'Move patients through snow at the cost of cargo space.'],
-      ['Winter Quarters', 'Spend a day and supplies to rest, risking a later arrival.'],
-    ],
-  ],
-];
-const prices = [3, 8, 8, 18, 18, 35];
-function proposal() {
-  return plate(
-    'Six paths for research',
-    '36 proposed studies  ·  Follow each branch from top to bottom. Complete both paths to unlock the final study.',
-    `<div class="proposals">${topics
-      .map(
-        ([title, k, lead, nodes], i) => `<section class="idea ${colors[[1, 0, 3, 2, 4, 5][i]]}">
- <h2>${icon(k)} ${title}</h2><p>${lead}</p>
- <div class="diagram">${nodes.map(([label, desc], j) => `<button class="n${j}" data-topic="${i}-${j}" title="${desc}">${label}</button>`).join('')}</div></section>`,
-      )
-      .join('')}</div>
- <div class="tally">${icon('book')} Proposed RP costs &nbsp; · &nbsp; 3 to start &nbsp; → &nbsp; 8 per path &nbsp; → &nbsp; 18 per follow-up &nbsp; → &nbsp; 35 to finish &nbsp; · &nbsp; 90 RP per branch</div>
- <footer>${icon('quill')}<span><b>Field care is in play.</b> Field nursing unlocks a stretcher post. Camp supplies the teams. You decide which area to cover. The report names soldiers who returned.</span></footer>`,
-    'Design proposal',
-  );
-}
-
-const proposedCost = prices.reduce((sum, n) => sum + n, 0) * topics.length;
 let wins = game.fields,
   rate = 50,
   college = 2;
@@ -322,11 +237,10 @@ function pacing() {
     .join('')}</div>
   <div class="race"></div>
   <div class="comparison">
-  <section><h2>${icon('book')} Today</h2><p>3 RP to start, 2 per win and 1 for completing all orders. Every staff college level adds 1 RP per victory while the barracks stand.</p>
-  <p>The ${game.studyCost} RP tree takes 54 base victories. Four college levels from the start would cut that to 18, before order bonuses.</p></section>
-  <section><h2>${icon('flag')} Proposed</h2><p>Keep base and order income. Pay the college bonus once per theatre, on its first win. Six branches cost ${proposedCost} RP. Let two or three shape a campaign before the rest fill out.</p>
-  <p>Offer the relevant paths early. Let a standalone Russia campaign start with several prior studies and a fresh choice.</p></section>
-  </div>
+  <section><h2>${icon('book')} Previous rules</h2><p>Three branches once cost 111 RP in total. Each active staff college level added 1 RP per victory.</p>
+  <p>At base income the entire tree took 54 victories. A fully upgraded college could cut that to 18.</p></section>
+  <section><h2>${icon('flag')} Grand Campaign</h2><p>Six branches now cost ${game.studyCost} RP. Each active college level adds 1 RP on the first victory in each theatre.</p>
+  <p>A single branch costs 90 RP. Early investments in one path delay the others. On short campaigns the college pays on every victory.</p></section>
   </div><footer>${icon('quill')}<span>Assumes a fixed college level throughout, intact barracks, no replays and the normal European itinerary. Each theatre counts once. Order bonuses round down. A real college starts at level zero.</span></footer>`,
     'Balance study',
   );
@@ -335,8 +249,8 @@ function chartPace() {
   const theatres = game.stops.filter((n) => n <= wins).length;
   const base = game.startingPoints + 2 * wins + Math.floor((wins * rate) / 100);
   q('.race').innerHTML = [
-    ['Today', game.studyCost, base + college * wins],
-    ['Proposed', proposedCost, base + college * theatres],
+    ['Previous', 111, base + college * wins],
+    ['Grand Campaign', game.studyCost, base + college * theatres],
   ]
     .map(
       ([t, target, v]) =>
@@ -345,11 +259,11 @@ function chartPace() {
     .join('');
   document.querySelectorAll('output').forEach((o, i) => (o.textContent = [wins, rate + '%', college][i]));
 }
-const pages = { layers: overview, rewards, tree, effects, proposal, pacing };
+const pages = { layers: overview, rewards, tree, effects, attaches, council, pacing };
 const main = q('main'),
   detail = q('#detail');
 function render() {
-  const key = location.hash.slice(1);
+  const key = location.hash === '#proposal' ? 'tree' : location.hash.slice(1);
   const page = Object.hasOwn(pages, key) ? key : 'layers';
   main.id = page;
   main.innerHTML = pages[page]();
@@ -364,8 +278,8 @@ function render() {
   detail.innerHTML =
     page === 'layers'
       ? 'Select a row to see how I would change that layer.'
-      : page === 'proposal'
-        ? 'Select a study to inspect the choice it would unlock.'
+      : page === 'tree' || page === 'attaches'
+        ? 'Select an entry for its cost, effect and requirements.'
         : '';
 }
 function choose(el) {
@@ -382,11 +296,21 @@ main.addEventListener('click', (e) => {
     detail.innerHTML = `<b>Proposal · ${t}</b> &nbsp; ${desc}`;
   } else if (d.topic !== undefined) {
     const [i, j] = d.topic.split('-').map(Number);
-    const list = topics[i][3],
-      [title, desc] = list[j];
-    const needs = [[], [0], [0], [1], [2], [3, 4]][j].map((n) => list[n][0]).join(' and ');
+    const staff = main.id === 'attaches';
+    const names = staff
+      ? game.specialists[i].skills.map(([, name]) => name)
+      : game.branches[i].nodes.map((n) => n.name);
+    const needs = game.links[j].map((k) => names[k]).join(' and ');
+    const text = staff ? game.specialists[i].skills[j][2] : game.branches[i].nodes[j].effect;
+    const price = staff ? game.prices[j] + ' supplies' : game.branches[i].nodes[j].cost + ' RP';
     choose(el);
-    detail.innerHTML = `<b>${title} · ${prices[j]} RP</b> &nbsp; ${desc}${needs ? ' &nbsp; <small>Requires ' + needs + '</small>' : ''}`;
+    detail.innerHTML = `<b>${names[j]} · ${price}</b> &nbsp; ${text}${needs ? ' &nbsp; <small>Requires ' + needs + '</small>' : ''}`;
+  } else if (d.council) {
+    setCouncil(d.council);
+    render();
+    const btn = q('[data-council="' + d.council + '"]');
+    btn.focus({ preventScroll: true });
+    if (d.council.startsWith('prize-')) q('.council section:last-child').scrollIntoView({ block: 'nearest' });
   } else {
     if (d.lab !== undefined) {
       lab = +d.lab;
@@ -423,7 +347,7 @@ function rewards() {
       'chest',
       'Supplies',
       'Convoy income, objectives, salvage and traded flags',
-      'Fund the camp, rations, crews and attachments. Wagon capacity limits what fits.',
+      'Fund facilities, attachés and their skills. Keep enough for rations.',
       'How much can I invest without cutting the next issue?',
     ],
     [

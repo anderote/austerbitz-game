@@ -6,6 +6,8 @@ import { standing, stations } from './baggage';
 import { lineLimit, flankStart, flankRear } from './deployment';
 import { positions, isPost, isPosition, postTitle } from './defences';
 import { convoyLine, medicalTent } from './camp';
+import { scoutNotes } from './staff-duty';
+import { studied } from './studies';
 import { echoName, originName } from './blight';
 import { mounted } from './units';
 import { offLimits } from './deployment';
@@ -1164,6 +1166,18 @@ export class Field {
     }
     if (g.showSupport && !g.tool && g.selected.length) this.drawSupport(g);
     this.details(g);
+    if (g.reviewing || g.tactical || !g.fighting) {
+      for (const p of scoutNotes(b)) {
+        if (p.kind === 'wave' && !studied(b.c, 'atlas')) continue;
+        const color = p.kind === 'watch' ? '#ffab88' : p.kind === 'wave' ? '#ffde89' : '#a6f3dc';
+        this.circle(p, 5, color, [4, 4]);
+        this.caption(this.view.screen(p.x, p.z, 3.4), p.text, color);
+      }
+      if (b.duty && studied(b.c, 'forward'))
+        for (const [i, point] of b.duty.depots.entries()) {
+          this.caption(this.view.screen(point.x, point.z, 2.8), 'Depot ' + (i + 1), '#ffde89');
+        }
+    }
     const aidPost = b.hospital?.marker(b);
     if (
       aidPost &&

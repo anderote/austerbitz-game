@@ -12,17 +12,30 @@ Open **Battles** to try ten [campaign operations](docs/BATTLE-DESIGN.md), includ
 
 ## Headquarters
 
-Use **Camp** to build facilities, pack a support crew and set rations. In **Review army**, select a company to manage its skills, kit, banners and recruits. **Personnel** covers the muster roll, staff appointments and service records. **Regiment** includes Traditions, Colours and the campaign journal. **Orders** covers expeditions and deployment.
+Use **Camp** to build facilities, pack a support crew and set rations. In **Review army**, use **←** and **→** to cycle through the companies in card order, or select a company to manage its skills, kit, banners and recruits. **Personnel** covers the muster roll, staff appointments and service records. **Regiment** includes Traditions, Colours and the campaign journal. **Orders** covers expeditions and deployment.
 
 * **Supplies** pay for facilities and the march. The staff college, sutlers’ stalls and convalescent garden depend on the barracks, train and hospital respectively.
-* **Research points** buy campaign bonuses in Camp → Research. Start with 3 RP and earn 2 per win, plus 1 for completing orders and 1 per staff college level. The two middle studies in each branch can be learned in either order.
+* **Research** has 36 studies in six branches. Start with 3 RP and earn 2 per win plus 1 for fulfilling all orders. In the Grand Campaign the staff college adds 1 RP per level on the first win in each theatre.
+* **Attachés** have two starting desks. Appoint a specialist for 24 supplies, then fund their two training paths to qualify for their final skill. Extra desks start at 32 supplies.
+* **Crews** let you bring one of seven services into a battle. Water carriers speed recovery after a run. The repair party restores damaged camp sites after ten seconds of quiet. Crew upgrades take supplies and service marks.
+* **Defences** travel with you. Start with the breastworks and guardhouse to unlock the gabion yard. A belfry shortens the rally cooldown.
 * **Renown** buys Traditions. Company skill points and soldier experience stay with the troops that earn them.
 
 Campaign maps use [NOAA ETOPO1](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO1/data/ice_surface/grid_registered/binary/) relief and [Natural Earth](https://www.naturalearthdata.com/downloads/10m-physical-vectors/) geography. The tracks between battle sites illustrate travel over the terrain. See [the atlas generator](scripts/atlas-terrain.py) for source files.
 
+### Mission briefing
+
+Before choosing companies, check the objectives, weather and opposing force. Click the map to enlarge it. Hire Colette Vallin in **Review army → Attachés** to learn more about the enemy. Her two paths reveal wave sizes and planned approaches. The spy report also appears in the campaign atlas.
+
+Completing an assignment leaves surviving troops and reinforcements in play. Breakouts, ambushes, standard raids and withdrawals let you leave with victory after fulfilling your orders. Other battles continue until the enemy is defeated or routed. Marching battles also require both posts.
+
+### Marching
+
+Right-click open ground to walk. Double right-click to run that leg. Hold Shift to add a waypoint. Press **R** or use the pace button to switch selected infantry and cavalry between walking and running. Running costs more fatigue. Right-drag to set frontage. During deployment, R opens the muster book and rotates a placement while building.
+
 ### Field care
 
-In **Camp → Research → Medical corps**, learn **Field nursing** for 3 RP. Open **Hospital** and choose a company for the next battle. Its deployment sets a fixed stretcher post. Hold **Space** to see the 26 m area. Select a company and click **Rescue** to move the post to its position, or press it again to clear. Two trips in three favour casualties in the area. Every third trip takes the oldest reachable request. The separate aid tent heals nearby soldiers still on their feet.
+In **Camp → Research → Field care**, learn **Field nursing** for 3 RP. Open **Hospital** and choose a company for the next battle. Its deployment sets a fixed stretcher post. Hold **Space** to see the 26 m area. Select a company and click **Rescue** to move the post to its position, or press it again to clear. Two trips in three favour casualties in the area. Every third trip takes the oldest reachable request. The separate aid tent heals nearby soldiers still on their feet.
 
 **Ward rounds** lets you prioritise specialists or experienced troops during collection, group treatment and morning discharge. **Convalescents** earns one renown per rank on a campaign victory when three different soldiers have returned from the ward. The report accounts for each stage of evacuation. The next muster distinguishes vacancies from places held for the wounded.
 

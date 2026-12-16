@@ -24,7 +24,7 @@ try {
   const click = async (id) => page.locator(id).click({ timeout: 3000 });
   const check = async () =>
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-  for (const key of ['layers', 'rewards', 'tree', 'effects', 'proposal', 'pacing']) {
+  for (const key of ['layers', 'rewards', 'tree', 'effects', 'attaches', 'council', 'pacing']) {
     await open(key);
     await check();
     await page.locator('main').screenshot({ path: resolve(out, 'research-' + key + '.png') });
@@ -35,7 +35,7 @@ try {
   await click('[data-layer="2"]');
   assert.match(await page.locator('#detail').innerText(), /stretcher post/);
   await open('tree');
-  assert.equal(await page.locator('.study').count(), 12);
+  assert.equal(await page.locator('.study').count(), 36);
   await open('effects');
   assert.deepEqual(await page.locator('.numbers strong').allInnerTexts(), ['14', '5', '22', '8']);
   await click('[data-mask="0"]');
@@ -55,23 +55,31 @@ try {
   assert.deepEqual(await stats(), ['0', '+2', '3', '+1']);
   await click('[data-mask="1"]');
   assert.deepEqual(await stats(), ['+24', '+0', '0', '+1']);
-  await open('proposal');
-  assert.equal(await page.locator('[data-topic]').count(), 36);
+  await open('attaches');
+  assert.equal(await page.locator('[data-topic]').count(), 42);
   for (const topic of await page.locator('[data-topic]').all()) {
     await topic.click({ timeout: 3000 });
     assert.ok((await page.locator('#detail').innerText()).includes(await topic.textContent()));
   }
-  assert.match(await page.locator('#detail').innerText(), /Sledge Teams/);
+  assert.match(await page.locator('#detail').innerText(), /Agent network/);
+  await open('council');
+  assert.equal(await page.locator('.cabinet button').count(), 18);
+  await click('[data-council="area-5"]');
+  await click('[data-council="prize-17"]');
+  await click('[data-council="party-2"]');
+  await click('[data-council="plan-1"]');
+  const night = await page.locator('.council').innerText();
+  for (const phrase of [/Frozen roll book/, /Hussars/, /Discharge eight/]) assert.match(night, phrase);
   await open('pacing');
   assert.match(await page.locator('.race').innerText(), /501 \/ 540/);
   await page.getByRole('slider').first().fill('0');
   assert.match(await page.locator('.race').innerText(), /3 \/ 540/);
   for (const width of [1100, 1024, 760, 390, 340]) {
     await page.setViewportSize({ width, height: 832 });
-    for (const key of ['layers', 'rewards', 'tree', 'effects', 'proposal', 'pacing']) {
+    for (const key of ['layers', 'rewards', 'tree', 'effects', 'attaches', 'council', 'pacing']) {
       await open(key);
       await check();
-      if (key === 'proposal' || key === 'layers') {
+      if (key === 'attaches' || key === 'layers') {
         await page.locator('main button').first().click();
         const box = await page.locator('#detail').boundingBox();
         assert.ok(box.y >= 0 && box.y + box.height <= 832, 'Details must stay in view');
@@ -79,7 +87,7 @@ try {
     }
   }
   assert.deepEqual(errors, []);
-  console.log('All six plates passed at desktop, tablet and phone sizes.');
+  console.log('All seven plates passed at desktop, tablet and phone sizes.');
 } finally {
   await chrome.close();
 }

@@ -58,7 +58,7 @@ const obstacles = [
   [-5, 15.69, 2.94, 2.22],
 ];
 export function footway(x: number, z: number, park?: ReturnType<typeof expansionSites>) {
-  if (Math.abs(x) > 44 || z < -41 || z > 42) return false;
+  if (Math.abs(x) > 60 || z < -43 || z > 45) return false;
   if (park) {
     for (const [px, pz] of park.tents) if (Math.abs(px - x) < 1.92 && Math.abs(pz - z) < 1.88) return false;
     for (const { x: px, z: pz, project } of park.buildings) {
@@ -245,8 +245,8 @@ export class CampView {
     const a = this.want.yaw,
       c = Math.cos(a),
       s = Math.sin(a);
-    this.want.x = clamp(this.want.x + x * c + z * s, -45, 45);
-    this.want.z = clamp(this.want.z + z * c - x * s, -41, 42);
+    this.want.x = clamp(this.want.x + x * c + z * s, -60, 60);
+    this.want.z = clamp(this.want.z + z * c - x * s, -43, 45);
   }
   private spin(dx: number, dy: number) {
     this.want.yaw -= dx * 0.0072;
@@ -364,8 +364,8 @@ export class CampView {
       if (!q) return;
       if (this.state?.onFoot) this.point = q;
       else {
-        this.want.x = clamp(q.x, -45, 45);
-        this.want.z = clamp(q.z, -41, 42);
+        this.want.x = clamp(q.x, -60, 60);
+        this.want.z = clamp(q.z, -43, 45);
       }
     };
     el.onlostpointercapture = (e) => this.pointers.delete(e.pointerId);

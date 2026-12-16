@@ -48,7 +48,6 @@ export class RecordPlayer {
   private bus?: GainNode;
   private active = false;
   private volume = -1;
-  private suspended = false;
   private waiting = false;
   private offset = 0;
   private serial = 0;
@@ -125,7 +124,7 @@ export class RecordPlayer {
     }
   }
   private start() {
-    if (this.suspended || this.failed || !this.active || !this.audio.paused || this.waiting) return;
+    if (this.failed || !this.active || !this.audio.paused || this.waiting) return;
     this.waiting = true;
     const s = this.serial;
     void this.audio
@@ -158,13 +157,6 @@ export class RecordPlayer {
   seek(fraction: number) {
     if (this.audio.readyState > 0)
       this.audio.currentTime = Math.max(0, Math.min(1, fraction)) * this.duration;
-  }
-  visible(show: boolean) {
-    this.suspended = !show;
-    if (!show) {
-      this.remember();
-      this.audio.pause();
-    } else this.start();
   }
   update(paused: boolean, gesture = false) {
     const p = this.prefs;

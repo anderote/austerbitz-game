@@ -66,15 +66,17 @@ export class Sound {
   }
   visibility() {
     if (!this.ctx) return;
-    this.records?.visible(!document.hidden);
-    if (document.hidden) void this.ctx.suspend();
-    else if (this.prefs.sound) void this.ctx.resume();
+    // The score and field effects share an audio clock. Silence only the
+    // effects bus in the background, leaving both playlists on that clock.
+    if (!document.hidden && this.prefs.sound && this.ctx.state === 'suspended') void this.ctx.resume();
+    this.mute();
+    if (!document.hidden) this.records?.update(this.paused, true);
   }
   mute() {
-    this.records?.update(this.paused);
+    this.score(this.opening, this.paused);
     if (this.output && this.ctx)
       this.output.gain.setTargetAtTime(
-        this.prefs.sound && this.prefs.effects ? 0.38 : 0,
+        this.prefs.sound && this.prefs.effects && !document.hidden ? 0.38 : 0,
         this.ctx.currentTime,
         0.028,
       );

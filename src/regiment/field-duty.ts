@@ -1,4 +1,7 @@
 import { gradeOf, suitOf, suitNames, type Silk, type Suit, type Worth, valueOfUnit } from './spoils';
+import { trained } from './attaches';
+import { setting, studied } from './studies';
+import { assignDuty, SearchParty } from './staff-duty';
 import type { Detachment } from './columns';
 import { lineLimit } from './deployment';
 import { commissioned } from './commissions';
@@ -6,7 +9,7 @@ import { type Temperament, type Colours, blankCitation } from './distinctions';
 import { scene } from './road';
 import { Conditions } from './conditions';
 import type { Battle, Man, Mob, Squad } from './battle';
-import { activeRank, standing } from './baggage';
+import { waterBonus, teamBonus, activeRank, standing } from './baggage';
 import type { Arm } from './regiment';
 import { inTrial } from './road';
 import { Footpath } from './procession';
@@ -14,6 +17,7 @@ import { battery, corps, mounted } from './units';
 import { clamp, dist2, ranks, type Point } from './world';
 
 export type DutyReport = {
+  escorted?: number;
   deliveries: number;
   lost: number;
   salvaged: number;
@@ -35,6 +39,7 @@ export type Recovery = Point & {
   name: string;
 };
 export type Cart = {
+  home?: Point;
   ride: Footpath;
   to: number;
   health: number;
@@ -150,17 +155,33 @@ export class FieldKit {
     this.smoke = air.density(s.at);
     this.mud = air.mud(s.at);
     this.resting = rest && this.fatigue > 3 && b.time >= this.readyAt;
-    const strain = move * base * (1 + this.mud * 0.45) + Number(hit) * 0.86 + (s.surge > 0.1 ? 0.95 : 0);
+    const running =
+      s.order.run && !s.routing && !s.refit && !s.charge && s.steel?.mode !== 'charge' && !battery(this.arm);
+    const strain =
+      move * base * (running ? 2.35 : 1) * (1 + this.mud * 0.45) +
+      Number(hit) * 0.86 +
+      (s.surge > 0.1 ? 0.95 : 0);
     const recovery = this.resting
       ? s.refit || b.nearWard(s.at)
         ? 3.2
         : 1.35 + 0.18 * s.fifes + 0.16 * s.medics
       : 0.12;
+    const water = this.resting && b.issue.detail === 'water' ? waterBonus(activeRank(b.c, 'water')) : 0;
+    const mount = mounted(this.arm) ? activeRank(b.c, 'remounts') : 0;
     const ration = b.issue.ration === 'hearty' ? 0.83 : b.issue.ration === 'lean' ? 1.14 : 1;
     const exertion = rounds * (this.arm === 'gatling' ? 0.31 : 1.92) + (2.2 * this.effort) / n + strain * dt;
     this.effort = 0;
     this.fatigue = clamp(
-      this.fatigue + exertion * ration - recovery * dt * (this.command === 'patient' ? 1.15 : 1),
+      this.fatigue +
+        exertion *
+          (1 - 0.06 * mount) *
+          ration *
+          (1 - 0.05 * (trained(b.c, 'cadence') + trained(b.c, 'anthem'))) -
+        recovery *
+          (1 + water / 100) *
+          (1 + 0.1 * trained(b.c, 'rest')) *
+          dt *
+          (this.command === 'patient' ? 1.15 : 1),
       0,
       100,
     );
@@ -188,6 +209,11 @@ export class FieldDuty {
   readonly carts: Cart[] = [];
   readonly drops: Recovery[] = [];
   readonly depot: Point;
+  readonly depots: Point[];
+  readonly search: SearchParty;
+  private spare = false;
+  private pair = -1;
+  private queue: number[] = [];
   teams: number;
   loads: number;
   delivered = 0;
@@ -203,15 +229,42 @@ export class FieldDuty {
     this.air = new Conditions(b);
     for (const s of b.squads) s.kit.serving = b.onField(s.id);
     const r = activeRank(b.c, 'wagons');
-    this.teams = standing(b.c, 'wagons') && !inTrial(b.c, 'isolated') ? 2 + Math.floor(r / 2) : 0;
+    const team = b.issue.detail === 'teamsters' ? activeRank(b.c, 'teamsters') : 0;
+    this.teams =
+      standing(b.c, 'wagons') && !inTrial(b.c, 'isolated')
+        ? 2 + teamBonus(team) + trained(b.c, 'teams') + Math.floor(r / 2)
+        : 0;
     this.loads = this.teams
       ? Math.ceil((b.party?.ids.length ?? b.squads.length) * (1.05 + 0.16 * (b.plan.waveCounts.length - 2))) +
+        3 * trained(b.c, 'cargo') +
+        2 * trained(b.c, 'proof') +
         r * 4 +
+        3 * team +
         4 * commissioned(b.c, 'drivers') +
         2 * b.c.tech.train
       : 0;
     const w = b.base.find((s) => s.id === 'wagons') ?? b.ward;
-    this.depot = b.roads.space({ x: w.x, z: w.z - 5 });
+    const forward = setting(b.c, 'forward'),
+      split = setting(b.c, 'contracts');
+    this.depot = b.roads.space({ x: w.x, z: w.z - 5 - forward * 18 });
+    this.depots = split
+      ? [-1, 1].map((side) => b.roads.space({ x: this.depot.x + side * 26, z: this.depot.z }))
+      : [this.depot];
+    const load = setting(b.c, 'carpentry');
+    if (this.teams) this.loads = Math.max(1, this.loads + (load === 1 ? 2 : load === 2 ? -2 : 0) - forward);
+    this.spare = !!studied(b.c, 'spares');
+    this.search = new SearchParty(b);
+    assignDuty(b);
+    this.pair = setting(b.c, 'signals') - 1;
+    if (!b.squads[this.pair]?.men.length) this.pair = -1;
+    for (const key of ['survey', 'rotation'] as const) {
+      const id = setting(b.c, key) - 1,
+        s = b.squads[id];
+      if (!s?.men.length || !b.onField(id) || s.queue.length || s.order.station || id === this.pair) continue;
+      if (this.pair >= 0 && corps(s.kit.arm) !== corps(b.squads[this.pair].kit.arm)) continue;
+      s.kit.reserve = true;
+      this.queue.push(id);
+    }
     this.air.pulse(0.25);
   }
   get ready() {
@@ -255,7 +308,13 @@ export class FieldDuty {
       !s.marked &&
       !b.wardQueue.has(s.id) &&
       s.marching < s.men.length * 0.12;
+    this.queue = this.queue.filter(
+      (id) => b.squads[id].kit.reserve && b.squads[id].men.length && !b.squads[id].routing,
+    );
+    if (!b.squads[this.pair]?.men.length) this.pair = -1;
     for (const back of b.squads) {
+      const queued = this.queue.indexOf(back.id);
+      if (queued > 0) continue;
       const k = back.kit;
       if (
         !k.reserve ||
@@ -271,15 +330,18 @@ export class FieldDuty {
         best = 0;
       for (const s of b.squads) {
         if (
+          (queued === 0 && this.pair >= 0 && s.id !== this.pair) ||
+          (queued < 0 && this.queue.length > 0 && s.id === this.pair) ||
           !idle(s) ||
           s.kit.reserve ||
           corps(k.arm) !== corps(s.kit.arm) ||
           back.men.length < s.men.length * 0.66
         )
           continue;
-        if (s.kit.fatigue < 75 && s.kit.fraction > 0.04 && s.kit.cohesion > 24) continue;
+        if (s.kit.fatigue < (queued === 0 ? 60 : 75) && s.kit.fraction > 0.04 && s.kit.cohesion > 24)
+          continue;
         const d = dist2(s.at, back.at);
-        if (d > 65 ** 2) continue;
+        if (d > (queued === 0 ? 110 : 65) ** 2) continue;
         const score = 120 + s.kit.fatigue + (1 - s.kit.fraction) * 65 - d * 0.028;
         if (score > best) {
           best = score;
@@ -302,7 +364,11 @@ export class FieldDuty {
       k.reserve = false;
       old.kit.reserve = true;
       this.reliefs++;
-      this.nextRelief = b.time + 8;
+      if (queued === 0) {
+        this.queue.shift();
+        this.pair = back.id;
+      }
+      this.nextRelief = b.time + (queued === 0 && studied(b.c, 'rotation') ? 20 : 8);
       b.message(ranks[back.id] + ' relieves ' + ranks[old.id] + ' · Falling back to rest');
       return;
     }
@@ -540,6 +606,7 @@ export class FieldDuty {
       for (const q of b.friends.near(p, 5.5)) {
         if (
           q.wing ||
+          (this.search.seconds > 0 && this.search.busy && q.man.company === this.search.company) ||
           q.hp <= 0 ||
           ((q.moving || this.laden.has(q) || b.squads[q.man.company]?.fallenColours?.runner === q) &&
             p.colours) ||
@@ -617,8 +684,10 @@ export class FieldDuty {
     }
     if (!target) return;
     target.kit.priority = false;
+    const home = this.depots.reduce((a, p) => (dist2(p, target.at) < dist2(a, target.at) ? p : a));
     this.carts.push({
-      ride: this.haul(this.depot, target.at),
+      home,
+      ride: this.haul(home, target.at),
       to: target.id,
       health: 100,
       duration: 0,
@@ -632,7 +701,10 @@ export class FieldDuty {
     return new Footpath(
       start,
       [{ x: end.x, z: end.z }],
-      7.25 + activeRank(this.b.c, 'wagons') * 0.4 + 0.7 * commissioned(this.b.c, 'drivers'),
+      7.25 +
+        0.6 * activeRank(this.b.c, 'wheels') +
+        activeRank(this.b.c, 'wagons') * 0.4 +
+        0.7 * commissioned(this.b.c, 'drivers'),
     );
   }
   private convey(dt: number) {
@@ -648,7 +720,11 @@ export class FieldDuty {
         cart.last = b.time;
       }
       if (b.ice?.open(r.x, r.z) || cart.health <= 0) {
-        if (cart.load) this.drop(r, 'Lost wagon', true);
+        if (cart.load && this.spare) {
+          this.loads++;
+          this.spare = false;
+          b.message('Spare team recovered the wagon load');
+        } else if (cart.load) this.drop(r, 'Lost wagon', true);
         this.lost++;
         this.teams--;
         this.carts.splice(i, 1);
@@ -676,13 +752,16 @@ export class FieldDuty {
         continue;
       }
       cart.to = -1;
-      cart.ride = this.haul(r, this.depot);
+      cart.ride = this.haul(r, cart.home ?? this.depot);
       cart.duration = 0;
     }
   }
   // During recovery leave all points of supply on the ground and let
   // existing escorts finish. No new dispatches or automatic relief orders.
   collect(dt: number) {
+    const before = this.search.stores;
+    this.search.advance(dt);
+    this.supplies += this.search.stores - before;
     this.tick += dt;
     if (this.tick < 0.24) return;
     this.salvage(this.tick);
@@ -705,6 +784,7 @@ export class FieldDuty {
   }
   result(): DutyReport {
     return {
+      escorted: this.search.escorted || undefined,
       deliveries: this.delivered,
       lost: this.lost,
       salvaged: this.recovered,

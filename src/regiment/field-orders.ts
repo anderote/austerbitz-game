@@ -183,9 +183,15 @@ export class FieldOrders {
   get complete() {
     return this.index === this.count && !this.failed;
   }
-  get decisive() {
-    return this.active && !!this.script.engagement && this.complete;
+  get extraction() {
+    const kind = this.script.engagement;
+    return kind === 'withdrawal' || kind === 'breakout' || kind === 'colours' || kind === 'ambush';
   }
+  // A completed extraction offers the player a choice. It never clears the field by itself.
+  get canExtract() {
+    return this.active && this.complete && this.extraction;
+  }
+  extracted = false;
   get post() {
     return this.script.posts?.[this.posting]?.[1];
   }
@@ -200,6 +206,10 @@ export class FieldOrders {
     );
   }
   get detail() {
+    if (this.complete)
+      return this.canExtract
+        ? 'The column can leave safely. End battle to take the win or stay and fight.'
+        : 'Orders fulfilled. Defeat or rout the remaining enemy force.';
     if (this.rallying)
       return (
         'Gather ' +
@@ -227,12 +237,12 @@ export class FieldOrders {
     if (this.failed) return this.failed;
     if (this.waiting) return 'Hold until wave ' + this.wave;
     if (this.march && this.index === 1) return 'Secure ' + this.march.second.name;
-    return this.step?.name ?? 'Defend the convoy';
+    return this.step?.name ?? (this.canExtract ? 'Extraction ready' : 'Hold the field');
   }
   get summary() {
     const s = this.step;
     if (this.failed) return 'Hold the field to win';
-    if (!s) return 'Orders fulfilled';
+    if (!s) return this.canExtract ? 'End battle or stay and fight' : 'Orders fulfilled · Repel the enemy';
     if (s.action === 'intercept') {
       const m = this.marks[0];
       const gap = Math.round(Math.sqrt(dist2(m, this.marks[1])));
@@ -791,7 +801,9 @@ export class FieldOrders {
     this.index++;
     if (this.complete)
       this.b.message(
-        this.decisive ? 'Objective secured · Victory' : 'Orders fulfilled · Keep the convoy safe',
+        this.canExtract
+          ? 'Route secure · End battle to leave or stay and fight'
+          : 'Orders fulfilled · Repel the remaining enemy',
         true,
       );
     this.prepare(true);
@@ -875,7 +887,7 @@ export class FieldOrders {
       carts: this.crossing?.carts ?? this.carts,
       pact: this.pact,
       withdrawal: this.withdrawal || undefined,
-      decisive: this.decisive || undefined,
+      decisive: this.extracted || undefined,
       note: this.failed || this.orders.at(-1) || this.objective,
     };
   }

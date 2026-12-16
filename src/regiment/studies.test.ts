@@ -28,10 +28,13 @@ describe('Regimental research', () => {
     expect(conductResearch(c, 'ledger')).toBe(false);
     expect(conductResearch(c, 'nursing')).toBe(false);
     expect(researchPoints(c)).toBe(0);
-    researchBook(c).points = 34;
+    researchBook(c).points = 87;
     expect(conductResearch(c, 'packing')).toBe(true);
     expect(conductResearch(c, 'contracts')).toBe(false);
     expect(conductResearch(c, 'carpentry')).toBe(true);
+    expect(conductResearch(c, 'spares')).toBe(true);
+    expect(conductResearch(c, 'contracts')).toBe(false);
+    expect(conductResearch(c, 'forward')).toBe(true);
     expect(conductResearch(c, 'contracts')).toBe(true);
     expect([researchPoints(c), t.supplies, c.stores]).toEqual([0, supplies, gold]);
     expect(validate(JSON.parse(JSON.stringify(c)))).toBe(true);
@@ -74,13 +77,13 @@ describe('Regimental research', () => {
     for (let i = 0; i < 2; i++) settleTrain(c, true, false, 0, 0, 0, true);
     expect(researchPoints(c)).toBe(6);
   });
-  it('combines all three branches with buildings and disables damaged facilities', () => {
+  it('combines all six branches with buildings and disables damaged facilities', () => {
     const c = newGrand(3),
       t = c.baggage!,
       base = carePlan(c),
       returning = convoyReturn(c),
       issue = issuePlan(c);
-    researchBook(c).points = 111;
+    researchBook(c).points = 540;
     for (const tree of branches)
       for (const node of tree.nodes) expect(conductResearch(c, node.key)).toBe(true);
     expect(researchPoints(c)).toBe(0);

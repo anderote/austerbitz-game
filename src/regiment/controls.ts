@@ -8,7 +8,7 @@ import { Session, el } from './state';
 import { Table } from './view';
 import { Sound } from './sound';
 import { strains, Mob, Man } from './battle';
-import { chartFor, arena, Point, clamp, dist2 } from './world';
+import { chartFor, arena, type Formation, Point, clamp, dist2 } from './world';
 import { orders } from './formation';
 
 type XY = { x: number; y: number };
@@ -135,7 +135,22 @@ export function controls(
       men: s.men,
       order: queue ? (s.queue.at(-1) ?? s.order) : s.order,
     }));
-  function issue(point: Point, queue = false, end?: Point, mob?: Mob) {
+  // Pointer events do not reliably emit dblclick for the secondary button.
+  // Keep the accepted leg, so Shift + double click queues only one waypoint.
+  let lastMarch:
+    | {
+        x: number;
+        y: number;
+        time: number;
+        map: boolean;
+        queue: boolean;
+        selection: string;
+        legs: { id: number; order: Formation }[];
+      }
+    | undefined;
+  function issue(point: Point, queue = false, end?: Point, mob?: Mob, click?: PointerEvent) {
+    const prior = lastMarch;
+    lastMarch = undefined;
     if (!g.group.length) return g.toast('Select a company first');
     let count = 0;
     if (mob) {
@@ -198,7 +213,59 @@ export function controls(
       if (limited)
         g.toast(g.fighting ? 'Enemy arrival zone · Holding at its edge' : 'Deploy behind the blue line');
       const visiting = !queue && group.filter(({ id }) => g.b.squads[id].refit || g.b.wardQueue.has(id));
+      const tap =
+        click && g.fighting && !end
+          ? {
+              x: click.clientX,
+              y: click.clientY,
+              time: click.timeStamp,
+              map: click.currentTarget === map,
+              queue,
+              selection: g.selected.join(','),
+            }
+          : undefined;
+      if (
+        tap &&
+        prior &&
+        tap.map === prior.map &&
+        queue === prior.queue &&
+        tap.selection === prior.selection &&
+        tap.time - prior.time <= 370 &&
+        Math.hypot(tap.x - prior.x, tap.y - prior.y) <= 10
+      ) {
+        let changed = false;
+        for (const { id, order } of prior.legs) {
+          const s = g.b.squads[id];
+          if (!g.b.canSetPace(id)) continue;
+          if (s.order === order) s.order = { ...s.order, run: true };
+          else if (s.queue.includes(order)) order.run = true;
+          else continue;
+          changed = true;
+        }
+        if (changed) {
+          g.toast(queue ? 'Run to waypoint' : 'Run');
+          render();
+          return;
+        }
+      }
+      const before = new Set(
+        group.map(({ id }) => {
+          const s = g.b.squads[id];
+          return queue ? (s.queue.at(-1) ?? s.order) : s.order;
+        }),
+      );
+      for (const { id, to } of moves)
+        if (g.fighting) to.run = g.b.canSetPace(id) && !!g.b.squads[id].quickMarch;
       count += g.b.moveGroup(moves, queue);
+      if (tap && count) {
+        const legs = group
+          .map(({ id }) => {
+            const s = g.b.squads[id];
+            return { id, order: queue ? (s.queue.at(-1) ?? s.order) : s.order };
+          })
+          .filter((leg) => !before.has(leg.order));
+        lastMarch = { ...tap, legs };
+      }
       if (count) {
         if (
           !limited &&
@@ -222,6 +289,7 @@ export function controls(
   }
   function cancel() {
     g.reviewing = false;
+    lastMarch = undefined;
     drag = undefined;
     returnAngle = undefined;
     down.clear();
@@ -352,6 +420,23 @@ export function controls(
     }
     if (g.panel) {
       if (
+        g.reviewBookOpen &&
+        (k === 'arrowleft' || k === 'arrowright') &&
+        !e.altKey &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.shiftKey &&
+        !e.defaultPrevented &&
+        !(
+          e.target instanceof HTMLElement &&
+          (e.target.isContentEditable || e.target.closest('select,textarea,[role="slider"]'))
+        )
+      ) {
+        e.preventDefault();
+        if (!e.repeat) action('review-step:' + (k === 'arrowleft' ? -1 : 1));
+        return;
+      }
+      if (
         g.panel === 'command' &&
         !e.ctrlKey &&
         !e.metaKey &&
@@ -428,6 +513,11 @@ export function controls(
     if (g.tool && ['r', 'q', 'e'].includes(k)) {
       e.preventDefault();
       if (!e.repeat) action('rotate', k === 'q' || (k === 'r' && e.shiftKey));
+      return;
+    }
+    if (g.fighting && k === 'r') {
+      e.preventDefault();
+      if (!e.repeat) action('pace');
       return;
     }
     if (g.fighting && k === 'o' && e.shiftKey) {
@@ -512,7 +602,7 @@ export function controls(
     e.preventDefault();
     if (e.button === 2) {
       if (g.tool) action(g.defences ? 'defences' : 'build');
-      else issue(chart(e), e.shiftKey);
+      else issue(chart(e), e.shiftKey, undefined, undefined, e);
       return;
     }
     if (g.watch) action('detach');
@@ -717,6 +807,7 @@ export function controls(
         d.shift,
         draw ? aim : undefined,
         simple ? (d.mark && d.mark.health > 0 ? d.mark : enemy(x, y)) : undefined,
+        d.mode === 'order' && simple ? e : undefined,
       );
     }
     g.preview = [];
