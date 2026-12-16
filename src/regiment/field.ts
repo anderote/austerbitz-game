@@ -3,7 +3,7 @@ import { coverage } from './care';
 import { colourTiming, fieldRole } from './colour-party';
 import { FieldReview } from './field-review';
 import { impactRadius } from './units';
-import { riseReach, torchReach } from './pyres';
+import { radius as rotRadius, severeRot, torchReach } from './pyres';
 import { towerRange, standing, stations } from './baggage';
 import { lineLimit, flankStart, flankRear } from './deployment';
 import { positions, isPost, isPosition, postTitle } from './defences';
@@ -1371,33 +1371,27 @@ export class Field {
       if (g.tactical || hover) this.circle(tower, towerRange(tower.rank), '#edcc84ab', [6, 6]);
     }
     for (const site of b.pyres.sites) {
-      if (site.phase === 'burning' || b.fieldSecured) continue;
-      if (site.phase === 'active') {
-        const focus = g.tactical || !!(g.pointer && dist2(g.pointer, site) < 64);
-        if (focus) this.circle(site, riseReach, '#85ffc1', [6, 4]);
-        const n = Math.max(0, Math.ceil(site.due - b.time));
-        this.caption(
-          this.view.screen(site.x, site.z, 3 + b.surface.pile(site.x, site.z)),
-          (focus ? 'Restless mound · ' + site.raised + ' raised' : '☠') +
-            (site.empty ? ' · Waiting' : ' · ' + n + 's'),
-          '#a0ffcd',
-          '#162a29ef',
-        );
-        continue;
-      }
-      const busy = site.tended > 0,
-        remaining = Math.ceil(site.due - b.time);
-      const hue = busy ? '#ffd46c' : remaining <= 12 ? '#ff9182' : '#deb3ff';
-      const focus = g.tactical || !!(g.pointer && Math.hypot(site.x - g.pointer.x, site.z - g.pointer.z) < 6);
-      if (focus) this.circle(site, torchReach, hue, [5, 6]);
-      const label = busy
-        ? 'Lighting · ' + Math.ceil(4 - site.tended) + 's'
-        : (site.crew ? 'Bearers en route' : focus ? 'Restless dead' : '☠') + ' · ' + remaining + 's';
+      if (site.phase === 'burning' || site.empty || b.fieldSecured) continue;
+      if (!g.tactical && !g.reviewing && (!g.pointer || dist2(g.pointer, site) > 64)) continue;
+      const active = site.phase === 'active',
+        lethal = active && site.core >= severeRot;
+      const hue = site.tended ? '#ffdc87' : lethal ? '#f6b1ff' : '#a0ffcd';
+      this.circle(site, active ? site.reach : torchReach, '#85ffc1', [6, 4]);
+      if (lethal) this.circle(site, rotRadius, '#ea8bff', [4, 3]);
+      const label = site.tended
+        ? 'Burning the mound'
+        : site.crew
+          ? 'Bearers en route'
+          : lethal
+            ? 'Deadly rot · Evacuate the violet core'
+            : active
+              ? 'Restless mound · ' + site.raised + ' raised'
+              : 'Restless dead · Bring torches';
       this.caption(
-        this.view.screen(site.x, site.z, 2.6 + b.surface.pile(site.x, site.z)),
+        this.view.screen(site.x, site.z, 2.8 + b.surface.pile(site.x, site.z)),
         label,
         hue,
-        '#2e1b32ef',
+        '#172228ed',
       );
     }
     const aidPost = b.hospital?.marker(b);

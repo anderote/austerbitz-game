@@ -164,6 +164,10 @@ describe('The night watch', () => {
       second.step(0.25);
       warning ||= !!second.breachSite;
     }
+    // The stronger mounds can push the end of the 30 s loot window past
+    // 200 s. The fighting itself must still be won within the original limit.
+    if (second.victorySeconds) second.step(second.victorySeconds);
+    expect(second.report?.won).toBe(true);
     expect(warning).toBe(true);
     expect(second.lost.length).toBeGreaterThan(0);
     expect(second.hurt.length).toBeGreaterThan(0);

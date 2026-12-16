@@ -453,6 +453,11 @@ export class Blight {
     p.man.curse = true;
     this.unwell.set(p.man.id, { man: p, due: b.time + 38 + this.isolation * 12, warned: false });
   }
+  forget(p: Man) {
+    // A lost patient can no longer throw a shade or earn a cleansing.
+    this.unwell.delete(p.man.id);
+    delete p.man.curse;
+  }
   tend(p: Man) {
     if (!this.unwell.delete(p.man.id)) return;
     delete p.man.curse;

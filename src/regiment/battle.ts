@@ -14,7 +14,7 @@ import {
   type CloseOrder,
 } from './close-order';
 import { towerRange } from './baggage';
-import { Pyres } from './pyres';
+import { Pyres, type Victim } from './pyres';
 import { fieldRole, lowerColours, recoverColours, abandonRun, type FallenColours } from './colour-party';
 import { stageWave } from './opening-lines';
 import { rallyPlaces } from './rally';
@@ -434,6 +434,7 @@ export type Corpse = Point & {
   echo?: Echo;
   stirring?: boolean;
   moundCells?: number[];
+  patient?: 'friendly' | 'rival';
   permanent?: boolean;
   transient?: boolean;
   restAngle?: number;
@@ -2882,7 +2883,35 @@ export class Battle {
     this.effects.push({ kind: 'rally', ...s.at, ci: i });
     return true;
   }
-  private hurtMan(p: Man, amount: number, angle = p.face + Math.PI, cursed = false) {
+  // Rot uses the normal loss path for standing troops (including command,
+  // morale and colours), but must bypass rescue and scripted second rises.
+  turnFromRot(p: Victim) {
+    if (this.fieldSecured || this.ice?.open(p.x, p.z, 0.68)) return;
+    if ('hp' in p) {
+      if (p.hp > 0 && !p.fled) this.hurtMan(p, 1e6, undefined, false, true);
+      return;
+    }
+    if ('health' in p) {
+      if (p.troop && p.health > 0) this.damageMob(p, 1e6, undefined, true, undefined, undefined, true);
+      return;
+    }
+    if (!p.patient || p.stirring || (!this.corpses.includes(p) && !this.surface.pending.has(p))) return;
+    if (p.patient === 'friendly') {
+      const index = this.hurt.indexOf(p.id);
+      const soldier = this.men.find((m) => m.man.id === p.id);
+      if (index < 0 || !soldier || soldier.hp > 0) return;
+      this.hospital?.withdraw(p);
+      this.hurt.splice(index, 1);
+      this.lost.push(p.id);
+      soldier.man.fallen = this.c.night;
+      this.blight?.forget(soldier);
+      if (this.blight) p.echo = identity(this.c, soldier.man);
+      this.message(soldier.man.name + ' succumbed to the rot', true);
+    } else this.rivalCamp?.withdraw(p);
+    delete p.patient;
+    this.stirFromPile(p);
+  }
+  private hurtMan(p: Man, amount: number, angle = p.face + Math.PI, cursed = false, turning = false) {
     if (p.hp <= 0) return;
     if (p.wing) {
       p.hp -= amount * this.damage;
@@ -2905,7 +2934,8 @@ export class Battle {
           time: this.time,
         };
         this.corpses.push(body);
-        this.rise(body);
+        if (turning) this.stirFromPile(body);
+        else this.rise(body);
       }
       return;
     }
@@ -2976,25 +3006,37 @@ export class Battle {
       ci: s.id,
     });
     const alive =
+      !turning &&
       this.rng() < Math.min(0.97, recovery(c, s, this.hasCamp) + (man.trait === 'lucky' ? 0.24 : 0));
     if (!alive) {
       // Vacancies open now. The live campaign is a copy of the dusk checkpoint.
       man.fallen = c.night;
       if (this.blight) this.corpses.at(-1)!.echo = identity(c, man);
-      this.rise(this.corpses[this.corpses.length - 1]);
+      if (turning) this.stirFromPile(this.corpses.at(-1)!);
+      else this.rise(this.corpses[this.corpses.length - 1]);
     }
     if (alive && cursed) this.blight?.wound(p);
     if (alive) {
       const body = this.corpses.at(-1)!;
       body.transient = true;
+      body.patient = 'friendly';
       this.hospital?.admit(p, body);
     }
     (alive ? this.hurt : this.lost).push(man.id);
-    if (man.role === 'officer' || p.xp >= 2)
+    if (turning) this.message(man.name + ' succumbed to the rot', true);
+    else if (man.role === 'officer' || p.xp >= 2)
       this.message(man.name + (alive ? ' was wounded' : ' fell at the colours'), true);
     this.effects.push({ kind: 'fall', x: p.x, z: p.z, lift: p.lift, angle, ci: s.id });
   }
-  private damageMob(z: Mob, amount: number, p?: Man, crossfire = false, impact?: number, direction?: number) {
+  private damageMob(
+    z: Mob,
+    amount: number,
+    p?: Man,
+    crossfire = false,
+    impact?: number,
+    direction?: number,
+    turning = false,
+  ) {
     if (z.health <= 0) return;
     z.health -= amount;
     const submerged = this.ice?.open(z.x, z.z, iceRim);
@@ -3047,7 +3089,8 @@ export class Battle {
         );
       if (!submerged) {
         const body = this.corpses.at(-1)!;
-        if (!this.rivalCamp?.admit(z, body)) this.rise(body);
+        if (turning) this.stirFromPile(body);
+        else if (!this.rivalCamp?.admit(z, body)) this.rise(body);
       }
     }
     // One bounty, set of colours and entry in the roll per original

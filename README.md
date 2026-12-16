@@ -32,6 +32,10 @@ Hold **Space** to see company orders, their destinations and facing, numbered wa
 
 Select a battery and click the ammunition name beside its fire orders. **Round shot** has full range and can bounce twice. **Explosive** bursts on impact at 78% range. **Canister** spreads out at 40% range. The order applies to all selected cannons and keeps their current reload progress. Automatic fire looks for the centre of a formation. An explicit target or priority overrides it.
 
+Green lights mark **restless mounds**. A cluster of 18 bodies can awaken. As the pile grows, the dead rise in groups of up to four and the affected ground spreads from 7 m to as far as 28 m. Each rise consumes an actual casualty, including fallen zombies that have rested for ten seconds. Empty ground stays quiet until there are bodies again. In Seven Nights, revival rates build up across the siege. Hold **Space** to see the affected ground.
+
+Violet lights warn of **deadly rot**. With at least 54 bodies in a 5 m core, the mound targets one living soldier at a time, including enemies. An exposed soldier turns after 12 seconds, a wounded one after six. March clear or get the wounded onto stretchers to break exposure. A torch bearer within 12 m can burn even an active mound in four seconds.
+
 Open **Defences** with **Y** and select Barricade, Rampart or Abatis. Right-click the first post, then each bend or endpoint. Check the price on the preview before placing each span. Left-click to finish. On touchscreens, tap each post and use **Done**. Gatehouses stay under **Build** and accept barriers at both ends.
 
 A garrison can buy **Firing steps** for six crowns each, up to three raised rows. **Walls** add durability independently. At wall level III choose a company bonus path. Play **Lobau** or **Winter depot** to defend the camp. Keep the wagons and hospital standing for the mission bonus.

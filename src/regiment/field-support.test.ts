@@ -80,6 +80,24 @@ describe('Support on campaign', () => {
     expect(nextDay(c)).toBe(true);
     expect(new Battle(c).hospital).toBeDefined();
   });
+  it('withdraws a turning casualty from the enemy ambulance and gives no bounty for a live conversion', () => {
+    const { b, camp, post, clock } = battlefield();
+    const patient = post(0),
+      other = post(1);
+    b['damageMob'](patient, 1000);
+    const body = b.corpses.at(-1)!;
+    clock(0.5);
+    expect(camp.teams.length).toBe(1);
+    const kills = b.kills;
+    b.turnFromRot(body);
+    b.turnFromRot(body);
+    b.turnFromRot(other);
+    expect(camp.teams.length).toBe(0);
+    expect(b.restless.filter((q) => q.pile)).toHaveLength(2);
+    expect(b.kills).toBe(kills);
+    clock(40);
+    expect(camp.returned).toBe(0);
+  });
   it('physically evacuates a wounded enemy and returns him once to his file', () => {
     const { b, camp, post, clock } = battlefield();
     const soldier = post(0);

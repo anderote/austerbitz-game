@@ -1,4 +1,4 @@
-import { warningTime } from './pyres';
+import { radius as rotRadius, severeRot } from './pyres';
 import { Scars } from './field-marks';
 import { Plumes } from './plumes';
 import { flashPoint } from './orchard/sockets';
@@ -705,40 +705,37 @@ export class Effects {
       const { x, z, phase } = site;
       if (b.fieldSecured && phase !== 'burning') continue;
       const y = b.surface.level(x, z);
-      if (phase === 'active') {
-        const pulse = site.empty ? 0.18 : Math.max(0, 1 - (site.due - now) * 0.55);
-        this.glow.put(x, y + 0.64, z, 3.8 + pulse, 2.4 + pulse, 0x55efb6, 0.38 + pulse * 0.28);
-        for (let i = 0; i < 9; i++) {
-          const f = frac(clock * 0.38 + i / 9),
-            a = clock * 0.85 + 2.4 * i,
-            r = 1.95 * (1 - f) + 0.36;
-          this.glow.put(
-            x + Math.cos(a) * r,
-            y + 0.33 + f * 2.8,
-            z + Math.sin(a) * r,
-            0.38,
-            0.82,
-            0x74ffc5,
-            (1 - f) * 0.8,
-            3,
-          );
+      if (phase !== 'burning') {
+        if (site.empty) continue;
+        const active = phase === 'active',
+          lethal = active && site.core >= severeRot;
+        const tint = lethal ? 0xab32ff : active ? 0x1cf6b7 : 0x6fff3a;
+        const size = clamp(4 * pixel, 0.26, 0.68);
+        const speed = active ? 0.5 : 0.29;
+        const count = Math.min(site.lights.length, (active ? 8 : 5) + Math.floor(site.strength * 8));
+        for (let i = 0; i < count; i++) {
+          const body = site.lights[i];
+          if (body.stirring) continue;
+          const f = frac(clock * speed + i * 0.618),
+            a = i * 2.4 + clock * 0.61;
+          const r = (0.26 + 0.16 * (i % 6)) * (1 - f * 0.53);
+          const u = body.x + Math.cos(a) * r,
+            v = body.z + Math.sin(a) * r;
+          const h = b.surface.level(u, v) + 0.25 + f * 1.02;
+          const glow = Math.sin(f * Math.PI) * (active ? 0.84 : 0.52 + 0.21 * site.strength);
+          const color = lethal && (body.x - x) ** 2 + (body.z - z) ** 2 > rotRadius ** 2 ? 0x59ffc0 : tint;
+          // A saturated centre keeps the warning legible over snow and pale grass.
+          this.dust.put(u, h, v, size * 1.5, size * 1.9, color, Math.min(1, glow * 1.4), 3);
+          this.glow.put(u, h, v, size * 5, size * 4, color, glow * 0.38);
+          this.glow.put(u, h, v, size * 0.62, size * 0.97, 0xeeffde, glow * 0.94, 3);
         }
-        continue;
-      }
-      if (phase === 'warning') {
-        const strength = 1 - Math.max(0, site.due - now) / warningTime;
-        for (let i = 0; i < 6; i++) {
-          const p = frac(clock * 0.41 + i / 6);
-          this.glow.put(
-            x + Math.sin(4 * i) * 1.45,
-            y + 0.24 + p * 1.7,
-            z + Math.cos(i * 5) * 1.4,
-            0.28,
-            0.54,
-            0x93fb9c,
-            (1 - p) * (0.4 + 0.56 * strength),
-            3,
-          );
+        if (site.mark) {
+          const p = site.mark.target;
+          const h = b.surface.level(p.x, p.z) + ('patient' in p ? 0.44 : 1.76);
+          const wave = 0.68 + 0.27 * Math.sin(clock * 5);
+          this.dust.put(p.x, h + 0.4, p.z, size * 2, size * 2.8, 0x910adc, wave);
+          this.glow.put(p.x, h, p.z, 2.1, 2.55, 0xcc54ff, wave * 0.52);
+          this.glow.put(p.x, h + 0.4, p.z, 0.39, 0.71, 0xffb4ff, wave, 3);
         }
         continue;
       }

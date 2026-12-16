@@ -83,8 +83,15 @@ export class RivalCamp {
     )
       return false;
     body.transient = true;
+    body.patient = 'rival';
     this.waiting.push({ soldier: m, body });
     return true;
+  }
+  withdraw(body: Corpse) {
+    const q = this.waiting.findIndex((c) => c.body === body);
+    if (q >= 0) this.waiting.splice(q, 1);
+    const i = this.teams.findIndex((t) => !t.loaded && t.body === body);
+    if (i >= 0) this.teams.splice(i, 1);
   }
   private control(b: Battle, dt: number) {
     this.assess += dt;

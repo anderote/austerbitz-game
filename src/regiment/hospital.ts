@@ -13,7 +13,7 @@ import { dist2, type Point } from './world';
 type Clinic = Point & { work?: Building; capacity: number; seconds: number; used: number; inbound: number };
 type Gate = ReturnType<typeof clinicGate>;
 type Casualty = { man: Man; body: Corpse; retry?: number };
-export type Litter = Carry & { clinic?: Clinic; casualty: Casualty };
+export type Litter = Carry & { clinic?: Clinic; casualty: Casualty; covered?: boolean };
 export type Carry = Point & {
   loaded: boolean;
   lower: number;
@@ -170,6 +170,15 @@ export class Hospital {
       renown: won && !c.route?.replay && rescued >= 3 ? (c.tech.lodging ?? 0) : 0,
     };
   }
+  withdraw(body: Corpse) {
+    const q = this.waiting.findIndex((c) => c.body === body);
+    if (q >= 0) this.waiting.splice(q, 1);
+    const i = this.teams.findIndex((t) => !t.loaded && t.casualty.body === body);
+    if (i >= 0) {
+      if (this.teams[i].covered) this.covered--;
+      this.teams.splice(i, 1);
+    }
+  }
   admit(man: Man, body: Corpse) {
     this.waiting.push({ man, body });
     this.received++;
@@ -213,6 +222,7 @@ export class Hospital {
     this.teams.push({
       clinic,
       casualty,
+      covered,
       x: home.x,
       z: home.z,
       face: 0,
@@ -314,6 +324,7 @@ export function carryStep(b: Battle, t: Carry, body: Corpse, dt: number, pace: n
     t.lower = Math.min(1, t.lower + dt / 0.32);
     if (t.lower < 1) return false;
     if (!t.loaded) {
+      delete body.patient;
       b.surface.pending.delete(body);
       const index = b.corpses.indexOf(body);
       if (index >= 0) b.corpses.splice(index, 1);
