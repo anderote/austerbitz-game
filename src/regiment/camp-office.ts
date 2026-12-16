@@ -27,6 +27,8 @@ import './camp-office.css';
 import { type Session, el, safe } from './state';
 import { button } from './hud';
 import { eagle, icon, companyPortrait } from './insignia';
+import { canShowLeg, showLeg } from './arrival';
+import { alternateDuty } from './orders-book';
 import { paintCamp } from './camp-paint';
 import { arms, available, troopCap, workCap, enlisted, type Campaign } from './regiment';
 import { bivouac } from './camp';
@@ -738,6 +740,7 @@ export function showCamp(g: Session, keep: boolean) {
   }
   el('camp-orders').scrollTop = scroll ?? 0;
   el('camp-body').scrollTop = top ?? 0;
+  if (g.arrival && canShowLeg(c)) return showLeg(g, holder);
   const candidates = Array.from(holder.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
   const selected = keep && focus ? candidates.find((it) => it.dataset.action === focus) : undefined;
   (selected ?? holder.querySelector<HTMLButtonElement>('.camp-deploy'))?.focus({ preventScroll: true });
@@ -777,7 +780,7 @@ function campFooter(g: Session) {
         b.party ? b.party.order.name : 'Arrange your companies before battle',
         'camp-deploy',
       );
-  return `<footer>${button('road', 'scout', 'Campaign map')}<span>${b.plan.total.toLocaleString()} attackers · ${b.plan.waveCounts.length} waves</span>${deploy}</footer>`;
+  return `<footer>${button('road', 'scout', 'Campaign map')}${g.panel === 'base' && canShowLeg(g.c) ? button('leg-open', 'flag', alternateDuty(g.c) ? 'Choose orders' : 'March route') : ''}<span>${b.plan.total.toLocaleString()} attackers · ${b.plan.waveCounts.length} waves</span>${deploy}</footer>`;
 }
 export function reviewGround(g: Session, book: string) {
   const c = g.c,

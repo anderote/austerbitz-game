@@ -29,7 +29,7 @@ import { offLimits } from './deployment';
 import { country, obstruction, type Feature } from './geography';
 import { available, arms, fortifications, oldForts, type Campaign } from './regiment';
 import { scene, grandOffset } from './road';
-import { historicalOrders, stationNames } from './orders-book';
+import { historicalOrders, orderBook, stationNames } from './orders-book';
 import { russianStart } from './career';
 import { Navigation } from './navigation';
 import { applyPosting, orderSites } from './order-sites';
@@ -63,7 +63,7 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
     bounds = arena(map);
   const current = !!c;
   const works = c ? c.works.filter((w) => w.life > 0) : oldForts(map);
-  const script = historicalOrders[number - 1];
+  const script = (c && orderBook(c)) || historicalOrders[number - 1];
   const site = orderSites(map, number, new Navigation(works, map), script);
   const posting = current && script.posts?.[c.route?.posting ?? 0] ? (c.route?.posting ?? 0) : 0;
   applyPosting(site, number, script, posting);

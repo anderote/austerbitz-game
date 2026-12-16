@@ -119,7 +119,7 @@ export function showAtlas(g: Session) {
     `<section class="road-book" role="dialog" aria-modal="true" aria-label="The Russian campaign">
     <div class="chart-head">${button('title', 'home', '', 'Main menu', 'square-btn atlas-home')}<div><small>1812 &nbsp; ◆ &nbsp; Austerbitz</small><h1>The Russian campaign</h1></div>
     <div class="march-status">${button('camp', 'tent', 'Camp', 'Manage the marching army', 'camp-link')}<span>${icon('people')}${g.b.fit} <i>fit</i></span><span>${icon('coin')}${c.stores}</span><span>${icon('award')}${honoursCount(c)} / ${maxHonours}</span></div>
-    ${button('chart-size', '', '', g.chartFull ? 'Restore window' : 'Maximise map', 'square-btn chart-size')}${button('close', 'close', '', 'Return to deployment • Esc', 'square-btn')}</div>
+    ${button('chart-size', '', '', g.chartFull ? 'Restore window' : 'Maximise map', 'square-btn chart-size')}${button('close', 'close', '', g.atlasFromCamp ? 'Return to camp • Esc' : 'Return to deployment • Esc', 'square-btn')}</div>
     <div class="chart-body">
       <div class="chart-west">
         <div class="chart-scroll ${ground ? 'field-survey' : 'russian-scroll'}" id="map-scroll">${ground ? '' : russianChart(c, day)}</div>
@@ -140,7 +140,7 @@ export function showAtlas(g: Session) {
           <div class="chart-summary"><span>${recorded || (indexDay < 6 ? 'Advance' : 'Retreat')}</span><span>${degrees[indexDay]} °C</span></div>
           <div class="closed-column"><b>No reinforcements.</b> The army must reach the Berezina with the men who crossed into Russia. Heal the wounded and prepare for winter.</div>
           ${current === 1 && c.roster.length < 2150 ? '<p class="caption">Saved detachment · Start fresh for a full army of 2,150.</p>' + button('new', 'reset', 'New march') : ''}
-          <p>${stage.text}</p><p><b>${ordersBrief(russianStart + day - 1)}</b></p>
+          <p>${stage.text}</p><p><b>${ordersBrief(russianStart + day - 1, c)}</b></p>
           <div class="weather-line"><b>${icon(opposition === 'Russians' ? 'people' : 'skull')}${foes.toLocaleString()} ${opposition}</b><b>${stage.columns.length} waves</b><b>${trial === 'blackout' ? 'Freezing fog' : stage.weather}</b></div>
           ${!locked ? atlasReport(c, plan, day) : ''}
           <div class="chart-subtitle">Difficulty</div>

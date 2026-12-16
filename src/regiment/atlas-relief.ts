@@ -249,6 +249,14 @@ export function marchTracks(
   p.restore();
 }
 
+// Use the same surveyed waypoints on the camp map and the full atlas.
+export function legWaypoints(key: string, index: number) {
+  const path = survey.roads[key as keyof typeof survey.roads]?.[index - 1] ?? [];
+  const points: Dot[] = [];
+  for (let j = 0; j < path.length; j += 2) points.push([path[j] / 1000, path[j + 1] / 1000]);
+  return points;
+}
+
 // A field itinerary, not a claim about a documented historical distance.
 export function marchDistance(key: string, index: number) {
   const path = survey.roads[key as keyof typeof survey.roads]?.[index - 1];

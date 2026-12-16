@@ -36,7 +36,7 @@ import { staffBook, quickPosts } from './staff-book';
 import { postTitle, bonuses, tier } from './defences';
 import { buildingImage } from './miniatures';
 import { showAtlas, medals } from './atlas';
-import { campaignLength, campaignTitle, stageDay, trials } from './road';
+import { campaignLength, campaignTitle, stageAt, stageDay, trials } from './road';
 import { troopName } from './columns';
 import { ledger } from './ledger';
 import { capacity, priceEach, mounted, battery } from './units';
@@ -548,7 +548,9 @@ function aftermathActions(g: Session) {
               : ending
                 ? 'Continue in endless mode'
                 : c.route
-                  ? 'Return to camp'
+                  ? !c.route.custom && c.night < campaignLength(c)
+                    ? 'March to ' + safe(stageAt(c.night + 1, c).name)
+                    : 'Return to camp'
                   : 'Dawn of day ' + (c.night + 1),
             '',
             'primary',

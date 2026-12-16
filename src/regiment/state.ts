@@ -217,6 +217,9 @@ export class Session {
   panel: Panel | null = null;
   itinerary = standardMarch();
   comparison?: Itinerary;
+  arrival = false;
+  animateLeg = false;
+  atlasFromCamp = false;
   roadDay = 1;
   previewParis = true;
   wholeWar = false;
@@ -265,6 +268,7 @@ export class Session {
     const copy = structuredClone(c);
     copy.route!.replay = { day, trial };
     delete copy.route!.relief;
+    delete copy.route!.alternate;
     copy.difficulty = trial === 'standard' ? difficulty : 'guard';
     copy.works = oldForts(fieldIndex(copy));
     // Camp barracks travel with the borrowed regiment.

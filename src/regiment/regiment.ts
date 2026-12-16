@@ -1263,6 +1263,7 @@ export function nextDay(c: Campaign, route: Itinerary = standardMarch()) {
   }
   if (c.route) {
     delete c.route.posting;
+    delete c.route.alternate;
     delete c.route.relief;
   }
   c.status = 'camp';

@@ -451,6 +451,7 @@ export const trials = {
 export type Route = {
   custom?: string;
   posting?: number;
+  alternate?: number;
   relief?: number[];
   grand?: true;
   itinerary?: string;
@@ -557,6 +558,11 @@ export function validRoute(c: Campaign) {
   if (
     c.route.posting !== undefined &&
     (!Number.isInteger(c.route.posting) || c.route.posting < 0 || c.route.posting > 2)
+  )
+    return false;
+  if (
+    c.route.alternate !== undefined &&
+    (c.route.custom || c.route.alternate !== c.night || !Number.isSafeInteger(c.route.alternate))
   )
     return false;
   const relief = c.route.relief;

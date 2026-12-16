@@ -2,6 +2,12 @@
 
 A battle should ask for a decision before the first contact. At Wattignies, should the two wings converge on the lead wagon or wait farther along its route? At Marengo, which two companies can the line spare at the start? At Vyazma, which road will let the rear guard rejoin us?
 
+## Orders on the march
+
+The regiment follows the same calendar whichever assignment it takes. At Jemappes, for example, one column holds the ridge while the other intercepts the baggage train. Take the ridge and defend it through the waves, or catch the wagons and bring them back to end the battle early.
+
+The choice carries through to the map, briefing, starting positions and field objectives. Changing assignments in camp resets deployment and relief orders. The march, its supply cost and any changes to the roll happen only once. The game saves your choice until you move on to the next battlefield.
+
 ## Play the twelve examples
 
 Open **Battles** on the title screen or append the fragment to the local game URL. These drills borrow the campaign map and a fresh regiment. They leave the player's campaign alone.

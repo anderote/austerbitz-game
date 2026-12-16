@@ -1150,6 +1150,43 @@ try {
     'Campaign editor passed. Checked drawing, undo, custom army, trial, deployment and save isolation.',
   );
   console.log('Checked the Grand Campaign camp and rolling save, Russia, Borodino and live morale states.');
+
+  // A real dawn save in the throwaway profile. Confirm the next march
+  // through the packaged UI, then reopen it after changing the assignment.
+  const { tsImport } = await import('tsx/esm/api');
+  const { newExpedition } = await tsImport('../src/regiment/regiment.ts', import.meta.url);
+  const { Battle } = await tsImport('../src/regiment/battle.ts', import.meta.url);
+  const dawn = newExpedition(44, 'regular', true, 'europe');
+  const firstBattle = new Battle(dawn);
+  assert.ok(firstBattle.begin());
+  firstBattle.finish(true);
+  await p.evaluate((text) => localStorage.setItem('austerblitz.regiment.1.grand', text), JSON.stringify(dawn));
+  await p.setViewportSize({ width: 1120, height: 695 });
+  await visit('grand');
+  await click('march-orders');
+  await click('next');
+  const route = p.locator('.leg-window');
+  await route.waitFor();
+  assert.match(await route.innerText(), /Jemappes/i);
+  assert.ok(await p.locator('.camp-office').evaluate((v) => v.inert));
+  await p.waitForFunction(() => document.querySelector('.march-standard')?.style.offsetPath);
+  await click('leg-duty:other');
+  await snap('jemappes-march');
+  await click('leg-atlas');
+  await p.waitForSelector('.campaign-pin.number');
+  await close();
+  await click('leg-open');
+  await p.locator('.leg-actions [data-action="camp-deploy"]').click();
+  assert.match(await p.locator('.mission-brief').innerText(), /column ambush/i);
+  await visit('grand');
+  await click('camp');
+  await click('leg-open');
+  assert.equal(await action('leg-duty:other').getAttribute('aria-pressed'), 'true');
+  await click('leg-duty:main');
+  await close();
+  assert.equal(await route.count(), 0);
+  assert.deepEqual(errors, []);
+  console.log('March from Valmy to Jemappes, alternate orders, camp return and reload passed.');
 } finally {
   await browser.close();
 }

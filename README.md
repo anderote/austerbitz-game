@@ -8,6 +8,8 @@ Command a French regiment from 1792 to Waterloo in a pixel-art 3D strategy game.
 
 Between battles, walk the camp, review the troops, promote veterans and decide which companies to bring forward. The wounded can return to duty. Lost standards can change hands again. Your campaign saves in the current browser, separately for each site.
 
+After each march the campaign map opens over camp. Follow the tricolour to your next post and check who made it back to the ranks. At 17 stops in the Grand Campaign, choose which of two assignments to take. Use **Choose orders** in camp to change your mind before deploying. On other days, **March route** reopens the map of your last march.
+
 Open **Battles** to try twelve [campaign operations](docs/BATTLE-DESIGN.md), including the breakout at Bailén, the two-stage march at Auerstedt, a moving column, timed relief and a standard raid. Practice leaves your campaign untouched.
 
 ## Headquarters

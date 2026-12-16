@@ -61,7 +61,8 @@ import { specialists } from './attaches';
 import { fillPosts } from './staff';
 import { isDoctrine } from './defences';
 import { pieces, openingCue } from './music';
-import { anchor, deployLine, setDeployment } from './deployment';
+import { canShowLeg } from './arrival';
+import { anchor, deployLine, selectDuty, setDeployment } from './deployment';
 import { trainHere, updateTraining, dismissTraining } from './training';
 import { canEnter, inTrial, campaignLength, scene, stageDay, type Trial } from './road';
 import { arena, landscape, maps, ranks } from './world';
@@ -225,6 +226,8 @@ function main() {
   const bookmarks = headquartersBookmarks(g);
   const open = (name: Panel | null, resume = false) => {
     if (name === 'posting' && (g.fighting || !g.b.party || g.c.status !== 'camp')) return;
+    if (name !== 'base') g.arrival = false;
+    if (!name || name === 'base') g.atlasFromCamp = false;
     const insideHQ = g.campReview || g.panel === 'base';
     bookmarks.remember();
     if (!name || name === 'base' || name === 'road' || name === 'report') g.reviewDesk = false;
@@ -347,6 +350,7 @@ function main() {
   }
   function reset(modeChange = false, between = false) {
     bookmarks.reset();
+    g.atlasFromCamp = g.animateLeg = g.arrival = false;
     g.reviewDesk = false;
     g.book = 'muster';
     g.picking = false;
@@ -392,6 +396,7 @@ function main() {
     view.home();
     if (!modeChange && g.routeAvailable && g.c.night <= campaignLength(g.c)) {
       g.pointTo(g.c.night);
+      g.animateLeg = g.arrival = between && canShowLeg(g.c);
       open(between ? 'base' : 'road');
     } else {
       if (between && g.routeAvailable) open('base');
@@ -529,6 +534,25 @@ function main() {
     const n = Number(value);
     const { c, b, id } = g;
     const { chapters, dispatchAt, theatre, solo } = itinerary(c);
+    if (g.panel === 'road' && (key === 'close' || key === 'escape') && g.atlasFromCamp) return open('base');
+    if (g.panel === 'base' && (g.arrival || key === 'leg-open')) {
+      if (key === 'leg-open' || key === 'leg-close' || key === 'escape' || key === 'close') {
+        g.arrival = key === 'leg-open' && canShowLeg(c);
+        return render(true);
+      }
+      if (key === 'leg-atlas') {
+        g.pointTo(c.night);
+        g.atlasFromCamp = true;
+        g.roadView = 'chapter';
+        return open('road');
+      }
+      if (key === 'leg-duty') {
+        if (!selectDuty(c, value === 'other')) return g.toast('No room for the new deployment');
+        g.refresh();
+        return render(true);
+      }
+      if (key !== 'camp-deploy') return;
+    }
     if (g.panel === 'posting' && g.partyBack && (key === 'close' || key === 'escape'))
       return open(g.partyBack, true);
     if (
@@ -1037,6 +1061,7 @@ function main() {
         break;
       case 'road':
         if (g.routeAvailable) {
+          g.atlasFromCamp = g.panel === 'base';
           g.pointTo(c.night);
           open('road');
         }

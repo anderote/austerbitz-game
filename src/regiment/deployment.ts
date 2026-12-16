@@ -1,5 +1,6 @@
 import { marches } from './march-routes';
-import { orderBook } from './orders-book';
+import { fieldParty } from './field-party';
+import { orderBook, alternateDuty } from './orders-book';
 import { corners } from './engineering';
 import { landmarks } from './geography';
 import type { Campaign, Arm } from './regiment';
@@ -282,6 +283,22 @@ export function proposedLine(
     return;
   const ids = party ? [...party].sort((i, j) => i - j) : undefined;
   if (deployLine({ ...c, companies, deployment }, ids, !!ids)) return companies.map((co) => co.order);
+}
+// A posting can be changed freely in camp. Plan against a draft so a
+// crowded deployment never leaves the saved orders half changed.
+export function selectDuty(c: Campaign, other: boolean) {
+  if (c.status !== 'camp' || !c.route || !alternateDuty(c)) return false;
+  if ((c.route.alternate === c.night) === other) return true;
+  const route = { ...c.route };
+  if (other) route.alternate = c.night;
+  else delete route.alternate;
+  delete route.posting;
+  delete route.relief;
+  const draft = { ...c, route };
+  const ids = fieldParty(draft)?.ids;
+  if (!deployLine(draft, ids, !!ids)) return false;
+  c.route = route;
+  return true;
 }
 export function setDeployment(c: Campaign, key: string, party?: readonly number[]) {
   if (key !== 'wide' && key !== 'reserve') return false;

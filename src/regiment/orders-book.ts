@@ -1147,15 +1147,56 @@ export const docket = (c: Campaign) =>
   c.route?.grand && !c.route.custom
     ? itinerary(c).dispatchAt(stageDay(c)).mapId
     : (c.route?.custom ? 1000 : russianStart) + stageDay(c) - 1;
+// The player's detachment can take one of two simultaneous assignments.
+// The rest of the army handles the other. Both rejoin the historical itinerary.
+const secondDuty: Partial<Record<number, DispatchOrders>> = {
+  1: ambush('Stop the supply wagons below the ridge', 'left', 6),
+  146: raid('Seize the colours at the eastern gate', 'gate', 'west'),
+  8: operation(
+    'wings',
+    patrol(link('Join the two hill roads', 'west', 'east'), stand('Rally on the high road', 'upper', 18)),
+  ),
+  17: ambush('Intercept the baggage train', 'right', 6),
+  26: raid('Take the colours by the orchards', 'orchard', 'east'),
+  157: operation(
+    'heights',
+    patrol(take('Secure the western slope', 'orchard'), stand('Hold the crest', 'crest', 22)),
+  ),
+  43: raid('Recover the colours at the crossing', 'gate', 'rear'),
+  50: ambush('Cut off the retreating column', 'left', 7),
+  61: operation(
+    'wings',
+    patrol(link('Cover the two outposts', 'west', 'east', 13), stand('Hold the junction', 'upper', 16)),
+  ),
+  68: raid('Capture the standard in the grove', 'orchard', 'west'),
+  75: operation(
+    'assault',
+    patrol(take('Take the outer gate', 'gate'), stand('Hold the inner square', 'upper', 22)),
+  ),
+  82: ambush('Block the wagons on the eastern road', 'right', 7),
+  96: raid('Bring down the guard colours', 'gate', 'east'),
+  102: ambush('Seize a supply column before the frost', 'left', 6),
+  114: operation(
+    'wings',
+    patrol(link('Secure both flanks', 'west', 'east', 12), stand('Join on the plateau', 'upper', 19)),
+  ),
+  124: raid('Take the standard at the breach', 'gate', 'rear'),
+  132: ambush('Surprise the enemy baggage', 'right', 6),
+};
+export function alternateDuty(c: Campaign) {
+  if (!c.route || c.route.replay || c.route.custom || c.night > campaignLength(c)) return;
+  return secondDuty[docket(c)];
+}
 export const orderBook = (c: Campaign) =>
   c.route?.custom
     ? stageOf(c)?.orders
     : c.route && stageDay(c) <= campaignLength(c)
-      ? book[docket(c)]
+      ? (c.route.alternate === c.night && alternateDuty(c)) || book[docket(c)]
       : undefined;
 export const historicalOrders = allFields.map((f) => book[f.id]);
 
-export function ordersBrief(id: number) {
-  const { engagement, path } = historicalOrders[id];
+export function ordersBrief(id: number, current?: Campaign) {
+  const { engagement, path } =
+    (current && id === docket(current) && orderBook(current)) || historicalOrders[id];
   return (engagement ? engagements[engagement][0] + ' · ' : '') + path.map((p) => p.name).join(' → ');
 }
