@@ -783,3 +783,18 @@
 .finale-plans button {
   min-height: 30px;
 }
+
+.grand-desk .route-distance {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 4px 0;
+  font:
+    16px/1.1 Marche,
+    sans-serif;
+  color: #6c371f;
+}
+.grand-desk .route-distance .icon {
+  width: 16px;
+  height: 16px;
+}

@@ -1,5 +1,5 @@
 import { inkCompass } from './destinations';
-import earth from './shore.json';
+import { relief, annotate } from './atlas-relief';
 // Paper maps use an equirectangular chart with local longitude scale.
 // Insets describe the French approach from the lower edge.
 const navy = '#193149',
@@ -141,82 +141,6 @@ function grove(p, x, y, s) {
     random() < 0.45 ? '#718157' : '#516f51',
   );
 }
-const ridges = [
-  [
-    [-7, 43],
-    [-5.8, 43.2],
-    [-3, 43],
-  ],
-  [
-    [-1.65, 43.2],
-    [0.83, 42.66],
-    [2.5, 42.45],
-  ],
-  [
-    [-7.4, 40.3],
-    [-5.3, 40.3],
-    [-3.7, 40.75],
-    [-2.87, 41.06],
-  ],
-  [
-    [2.4, 45.2],
-    [3.3, 45.3],
-    [4, 44.2],
-  ],
-  [
-    [6.6, 44.2],
-    [6.9, 45.6],
-    [8, 46.5],
-    [10, 47.12],
-    [12, 47.18],
-    [14.1, 46.93],
-  ],
-  [
-    [8.55, 44.4],
-    [10.6, 44.18],
-    [12.8, 43.05],
-    [13.8, 41.85],
-    [16.2, 40.0],
-  ],
-  [
-    [8.38, 48.84],
-    [8.21, 47.89],
-  ],
-  [
-    [10.3, 50.9],
-    [12.5, 50.45],
-    [14.3, 50.91],
-    [16.3, 50.6],
-  ],
-  [
-    [18.63, 49.6],
-    [20.2, 49.3],
-    [23, 48.83],
-    [25.6, 47.15],
-    [25.6, 45.38],
-    [22.5, 45.2],
-  ],
-  [
-    [15, 45],
-    [17.8, 43.5],
-    [20, 41.88],
-    [21.4, 39.8],
-  ],
-  [
-    [25, 42.5],
-    [27.7, 42.8],
-  ],
-  [
-    [31.7, 30.3],
-    [33.1, 28.3],
-  ],
-  [
-    [-4, 33.8],
-    [-1.6, 34.86],
-    [2, 35.5],
-    [5.4, 35.7],
-  ],
-];
 function chart(canvas, area, full) {
   const { width: w, height: h } = canvas.getBoundingClientRect();
   if (w < 1 || h < 1) return;
@@ -225,8 +149,9 @@ function chart(canvas, area, full) {
   const [l, b, r, t] = area,
     cy = (t + b) * 0.5,
     cx = (l + r) * 0.5,
-    scale = Math.min(w / (r - l) / 0.73, h / (t - b)),
-    dx = scale * 0.73;
+    longitude = Math.cos((cy * Math.PI) / 180),
+    scale = Math.min(w / (r - l) / longitude, h / (t - b)),
+    dx = scale * longitude;
   const project = (x, y) => [(x - cx) * dx + w / 2, (cy - y) * scale + h / 2];
   p.fillStyle = sea;
   p.fillRect(0, 0, w, h);
@@ -235,46 +160,12 @@ function chart(canvas, area, full) {
       y = random() * h;
     line(p, x, y, x + random() * 12, y, '#406d7633', 0.77);
   }
-  const draw = (collection, ink, sw, fill) => {
-    p.beginPath();
-    for (const shape of collection) {
-      for (let i = 0; i < shape.length; i += 2) {
-        const x = (shape[i] * 0.001 - cx) * dx + w / 2,
-          y = (cy - shape[i + 1] * 0.001) * scale + h / 2;
-        if (i === 0) p.moveTo(x, y);
-        else p.lineTo(x, y);
-      }
-    }
-    if (fill) {
-      p.fillStyle = fill;
-      p.fill('evenodd');
-    }
-    if (ink) {
-      p.strokeStyle = ink;
-      p.lineWidth = sw;
-      p.stroke();
-    }
-  };
-  for (const n of [10, 6, 2]) draw(earth.land, '#27445430', n);
-  draw(earth.land, '#665237', 1.2, '#e8d4a7');
-  draw(earth.rivers, '#497a91', full ? 1.1 : 1.9);
-  draw(earth.lakes, '#57838c', 0.9, '#95b0ac');
-  for (let i = 1; i < 14; i++) line(p, (w * i) / 14, 0, (w * i) / 14, h, '#80592f27', 0.68);
-  for (let i = 1; i < 9; i++) line(p, 0, (h * i) / 9, w, (h * i) / 9, '#80592f27', 0.68);
-  for (const range of ridges) {
-    for (let i = 1; i < range.length; i++) {
-      const [x, y] = project(...range[i - 1]),
-        [a, b] = project(...range[i]);
-      const n = Math.min(85, Math.ceil(Math.hypot(a - x, b - y) / (full ? 6 : 11)));
-      for (let j = 0; j < n; j++) {
-        const q = j / n,
-          c = x + (a - x) * q,
-          d = y + (b - y) * q;
-        if (c < -30 || c > w + 30 || d < -30 || d > h + 30) continue;
-        peak(p, c + random() * 6, d + random() * 12, (4 + random() * 7) * (full ? 0.92 : 1.5));
-      }
-    }
-  }
+  const labels = relief(p, w, h, project, full);
+  const step = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10].find((n) => n * dx >= 68) ?? 10;
+  const gx = dx * step,
+    gy = scale * step;
+  for (let u = project(0, 0)[0] % gx; u < w; u += gx) line(p, u, 0, u, h, '#80592f36', 0.8);
+  for (let v = project(0, 0)[1] % gy; v < h; v += gy) line(p, 0, v, w, v, '#80592f36', 0.8);
   wear(p, w, h);
   if (full) {
     for (const [x, y, s, rot] of [
@@ -292,7 +183,13 @@ function chart(canvas, area, full) {
     }
     if (w > 500) inkCompass(p, w - 67, h - 65, 32);
   }
-  return { p, project, w, h };
+  return {
+    p,
+    project,
+    w,
+    h,
+    annotate: (fits, taken) => annotate(p, w, h, labels, fits, taken, 111.195 / scale),
+  };
 }
 
 function tactical(canvas, f) {

@@ -299,6 +299,8 @@ export function hundredDays(
   for (const [x, y] of villages) town(x, y, 3 + Math.floor(rnd() * 5));
   function arrow(ps: XY[], ink: string) {
     const xs = ps.map(at);
+    const selected = ps.at(-1) === june[active];
+    if (selected) line(xs, '#ffdc78cd', big ? 12 : 8);
     line(xs, '#fff0c991', big ? 7 : 5);
     p.setLineDash(big ? [8, 4] : [5, 3]);
     line(xs, ink, big ? 3.6 : 2.45);
@@ -325,8 +327,8 @@ export function hundredDays(
   }
   arrow([june[0], [43, 74], [45, 69], june[1]], '#a4301f');
   arrow([[45, 69], [55, 65], [63, 69], june[2]], '#9d3922');
-  arrow([june[1], june[3]], '#99321d');
-  arrow([june[3], [39, 32], june[5]], '#99321d');
+  arrow([june[1], [41, 53], [42, 47], june[3]], '#99321d');
+  arrow([june[3], [41, 37], [39, 32], [36, 28], june[5]], '#99321d');
   arrow([june[2], [71, 55], [74, 46], [73, 38], [79, 29], june[4]], '#334f73');
   if (!compact) {
     const small = big ? 16 : 14;

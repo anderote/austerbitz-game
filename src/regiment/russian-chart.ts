@@ -217,6 +217,16 @@ function copperplate() {
       (i % 5 ? 3 : 6) +
       '"/>',
   ).join('');
+  // Postal roads link the return and outward columns. Leave the widths
+  // of both strength ribbons exclusively under the muster roll's control.
+  const roads = [
+    'M19 181 Q83 201 131 208 L179 224 247 145 304 301 344 457 445 475',
+    'M125 156 L131 208 173 270 141 345 157 454 249 393 344 457',
+    'M247 145 Q332 178 453 260 L518 287 627 313 680 299 742 188 838 128 952 81 1064 139',
+    'M618 117 L601 202 598 241 627 313 578 356 544 479',
+    'M627 313 L692 365 761 410 819 442 904 405 956 307 964 237 1064 139',
+    'M789 287 Q808 389 819 442 L931 468 1026 452 956 307 1058 311 1142 288',
+  ].join(' ');
   const towns = [
     ['Vilna', 131, 208],
     ['Vitebsk', 247, 145],
@@ -236,6 +246,7 @@ function copperplate() {
  <g fill="none" stroke="#604629"><rect x="10" y="10" width="1140" height="640" stroke-width="2.2"/><rect x="15" y="15" width="1130" height="630" stroke-width=".85"/><g stroke-width=".75">${ticks}</g></g>
  <g clip-path="url(#margin)">${step}
  <path d="${dots}" fill="#637040" opacity=".19"/><path d="${ridge}" fill="none" stroke="#856031" opacity=".22"/>
+ <path d="${roads}" fill="none" stroke="#fff1ca" stroke-width="4" opacity=".6"/><path d="${roads}" fill="none" stroke="#815332" stroke-width="1.6" stroke-dasharray="7 3" opacity=".62"/>
  <path d="${strokes}" stroke="#91652e" stroke-dasharray="5 2 1 2" stroke-width="1" opacity=".49"/><path d="${villages}" fill="#613e26" opacity=".33"/>
  ${rivers.map((d) => '<path d="' + d + '" stroke="#61858b" stroke-width="3.5" fill="none" opacity=".74"/><path d="' + d + '" stroke="#f2efdc" stroke-width="1.5" fill="none" opacity=".87"/>').join('')}
  <g opacity=".63">${[

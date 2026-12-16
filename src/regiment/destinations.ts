@@ -72,6 +72,7 @@ export function signChapter(
   fields: Dispatch[],
   points: Spot[],
   active: number,
+  annotate?: (fits: (r: Box) => boolean, taken: Box[]) => void,
 ) {
   const taken: Box[] = points.map(([x, y]) => ({ x, y, w: 38, h: 36 }));
   const fits = (a: Box) =>
@@ -201,8 +202,12 @@ export function signChapter(
   for (const i of ordered) if (i !== active && hits[i]) tryArt(i);
   if (!compact) {
     const rose = { x: w - 64, y: h - 68, w: 78, h: 99 };
-    if (fits(rose)) inkCompass(p, rose.x, rose.y + 6, 31.5);
+    if (fits(rose)) {
+      taken.push(rose);
+      inkCompass(p, rose.x, rose.y + 6, 31.5);
+    }
   }
+  annotate?.(fits, taken);
   p.restore();
   return hits;
 }

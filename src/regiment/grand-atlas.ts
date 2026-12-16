@@ -1,3 +1,4 @@
+import { marchDistance, marchTracks } from './atlas-relief';
 import { marches } from './march-routes';
 import { postingAt, quotaText } from './field-party';
 import { hundredDays } from './hundred';
@@ -44,9 +45,9 @@ function draw(g: Session, host: HTMLElement) {
     ys = chapter.fields.map((f) => f.y);
   const x = (Math.min(...xs) + Math.max(...xs)) * 0.5,
     y = (Math.min(...ys) + Math.max(...ys)) * 0.5,
-    dx = Math.max(1.2, (Math.max(...xs) - Math.min(...xs)) * 0.7),
-    dy = Math.max(0.75, (Math.max(...ys) - Math.min(...ys)) * 0.7);
-  const { p, project, w, h } = chart(
+    dx = Math.max(0.22, (Math.max(...xs) - Math.min(...xs)) * 0.7),
+    dy = Math.max(0.14, (Math.max(...ys) - Math.min(...ys)) * 0.7);
+  const { p, project, w, h, annotate } = chart(
     canvas,
     world ? [-14, 27, 45, 60] : [x - dx, y - dy, x + dx, y + dy],
     world,
@@ -60,23 +61,11 @@ function draw(g: Session, host: HTMLElement) {
     p.strokeStyle = '#ffe1ad';
     p.stroke();
   };
-  const route = (points: Dot[], ink: string, weight = 2.2) => {
-    p.beginPath();
-    for (const pt of points) p.lineTo(...pt);
-    p.strokeStyle = '#fff1c99e';
-    p.lineWidth = weight + 2;
-    p.stroke();
-    p.setLineDash([5, 4]);
-    p.strokeStyle = ink;
-    p.lineWidth = weight;
-    p.stroke();
-    p.setLineDash([]);
-  };
   if (world) {
     const collection = g.wholeWar ? chapters : currentVolume(chapters, day).campaigns;
     for (const ch of collection) {
       const path = ch.fields.map((f) => project(f.x, f.y));
-      route(path, '#91472c', 1.4);
+      marchTracks(p, project, ch, g.c.night, day, true);
       for (const [i, f] of ch.fields.entries())
         point(path[i], 2.6, f.id < g.c.night - 1 ? '#316935' : '#8e412d');
     }
@@ -108,7 +97,7 @@ function draw(g: Session, host: HTMLElement) {
   } else {
     const markers = chapter.fields.map((f) => project(f.x, f.y));
     pts = chapterPosts(markers, w, h);
-    route(pts, '#944326', 2.8);
+    marchTracks(p, project, chapter, g.c.night, day);
     for (const [i, [u, v]] of pts.entries()) {
       const at = markers[i];
       p.beginPath();
@@ -119,7 +108,7 @@ function draw(g: Session, host: HTMLElement) {
       p.stroke();
       point(at, 3.6, '#763727');
     }
-    hits = signChapter(p, w, h, chapter.fields, pts, field.index);
+    hits = signChapter(p, w, h, chapter.fields, pts, field.index, annotate);
   }
   pins.innerHTML = pts
     .map(([u, v], i) => {
@@ -271,6 +260,19 @@ export function showGrand(g: Session, medals: (mask: number) => string) {
         'primary',
         !canEnter(c, day, difficulty, trial),
       );
+  const distance =
+    unsettled || (chapter.key === 'belgium' && field.index === 6)
+      ? 0
+      : marchDistance(chapter.key, field.index);
+  const leg = distance
+    ? '<div class="route-distance">' +
+      icon(chapter.key === 'ionian' && field.index <= 3 ? 'flag' : 'wagon') +
+      ' From ' +
+      safe(chapter.fields[field.index - 1].name) +
+      ' · ≈ ' +
+      distance +
+      ' km</div>'
+    : '';
   const focus = (document.activeElement as HTMLElement)?.dataset.action;
   const before = el('grand-list')?.scrollTop;
   const holder = el('shade');
@@ -287,7 +289,7 @@ export function showGrand(g: Session, medals: (mask: number) => string) {
  <aside class="desk-sidebar"><div class="disk-header"><small>№ ${num} &nbsp;·&nbsp; ${chapter.dates}</small><h2>${heading}</h2></div>
  <div class="dispatch-list" id="grand-list">${rows}</div>
  <canvas id="dispatch-picture" aria-label="${pictured.name}"></canvas><div class="order-card"><div class="order-label">${icon('book')} ${unsettled ? 'Paris or the Loire' : field.name}<small>${pictured.date}</small></div>
- <p>${unsettled ? 'Win Waterloo to restore the Empire in Paris. Accept defeat to take the road to the Loire.' : lost ? 'You chose to withdraw. The regiment carries its colours to the Loire.' : day === waterloo && !revisit ? 'You command as Napoleon. Defeat the British and Prussians to restore the Empire.' : fate === 'empire' && day === grandLength ? 'The Empire is restored. Escort the eagle into the Tuileries.' : locked ? 'Win at ' + dispatchAt(day - 1).name + ' to unlock this field.' : revisit ? 'Replay with a copy of your regiment. Only new honours and their rewards carry back.' : ordersBrief(field.mapId)}</p>
+ ${leg}<p>${unsettled ? 'Win Waterloo to restore the Empire in Paris. Accept defeat to take the road to the Loire.' : lost ? 'You chose to withdraw. The regiment carries its colours to the Loire.' : day === waterloo && !revisit ? 'You command as Napoleon. Defeat the British and Prussians to restore the Empire.' : fate === 'empire' && day === grandLength ? 'The Empire is restored. Escort the eagle into the Tuileries.' : locked ? 'Win at ' + dispatchAt(day - 1).name + ' to unlock this field.' : revisit ? 'Replay with a copy of your regiment. Only new honours and their rewards carry back.' : ordersBrief(field.mapId)}</p>
  ${
    unsettled
      ? forks +

@@ -1,3 +1,4 @@
+import { marchTracks } from './atlas-relief';
 import { continental, itinerary, outcome } from './itinerary';
 import { currentVolume, volumes } from './war-eras';
 import { hundredDays } from './hundred';
@@ -50,15 +51,7 @@ export function selectChapter(host: HTMLElement, path: string) {
     }
     const { p, project, w, h } = chart(canvas, [-14, 27, 45, 60], true);
     const list = currentVolume(chapters, chapter.fields[0].id + 1).campaigns;
-    for (const posting of list) {
-      p.beginPath();
-      for (const f of posting.fields) p.lineTo(...project(f.x, f.y));
-      p.setLineDash([4, 3]);
-      p.strokeStyle = posting === chapter ? '#a12418' : '#724827';
-      p.lineWidth = posting === chapter ? 2.5 : 1.2;
-      p.stroke();
-      p.setLineDash([]);
-    }
+    for (const posting of list) marchTracks(p, project, posting, 0, chapter.fields[0].id + 1, true);
     targets.innerHTML = countryPins(p, project, w, h, list)
       .map(
         ({ ch, style, caption, face }) =>
