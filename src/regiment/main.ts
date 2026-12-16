@@ -4,9 +4,9 @@ import { decorate, raisePennant, type Pennant } from './colours';
 import { silkTargets } from './colour-book';
 import { gearAction } from './gear-book';
 import { reviewSection, markRecord, returnTitle, headquartersBookmarks } from './review-books';
-import { trophies, strongestSet } from './spoils';
+import { trophies, strongestSet, bulkSelection } from './spoils';
 import { rounds, coverage } from './care';
-import { exchangeColours, setWardOrder } from './baggage';
+import { carrying, exchangeColours, setWardOrder } from './baggage';
 import { library, runningTime, useRecordings } from './recordings';
 import { RedMill, millHash } from './red-mill';
 import { MillShow } from './mill-show';
@@ -1813,6 +1813,7 @@ function main() {
         return;
       case 'trade-flag':
       case 'trade-best':
+      case 'trade-max':
       case 'trade-history':
       case 'trade-clear':
       case 'trade-set': {
@@ -1822,15 +1823,19 @@ function main() {
         else if (key === 'trade-clear') g.trade = [];
         else if (key === 'trade-flag' && flags[n] && !flags[n].exchanged) {
           if (g.trade.includes(n)) g.trade = g.trade.filter((k) => k !== n);
-          else if (g.trade.length < 3) g.trade.push(n);
+          else g.trade.push(n);
         } else if (key === 'trade-best') {
           g.trade = strongestSet(flags).map((f) => flags.indexOf(f));
+        } else if (key === 'trade-max') {
+          g.trade = bulkSelection(flags, carrying(c) - (c.baggage?.supplies ?? 0));
         } else if (key === 'trade-set') {
+          const before = c.stores,
+            sold = g.trade.length;
           const payment = exchangeColours(c, g.trade);
           if (!payment) return;
           g.trade = [];
           g.refresh();
-          g.toast('Three standards exchanged · +' + payment + ' supplies');
+          g.toast(sold + ' colours sold · +' + payment + ' supplies · +' + (c.stores - before) + ' crowns');
         }
         render(true);
         return;

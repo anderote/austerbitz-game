@@ -33,10 +33,60 @@ export function honoursIncome(c: Campaign, collect = false) {
   for (const r of c.history) if (r?.won) flags += r.citations?.colours.length ?? 0;
   return credit(c, 'honourCredit', honourRate(flags), collect);
 }
+export function saleQuote(flags: Colours[]) {
+  if (!flags.length || flags.length % 3 || new Set(flags).size !== flags.length) return;
+  const count = { foot: 0, horse: 0, gun: 0 };
+  let supplies = 0,
+    crowns = 0;
+  for (const f of flags) {
+    if (!f || f.exchanged) return;
+    count[suitOf(f)]++;
+    supplies += prizeValue(f);
+    crowns += gradeOf(f);
+  }
+  // Remove the mixed trios. Every arm must then split into groups of three.
+  if (suits.some((k) => count[k] % 3 !== count.foot % 3)) return;
+  return { sets: flags.length / 3, supplies, crowns };
+}
 export function setValue(flags: Colours[]) {
-  if (flags.length !== 3 || new Set(flags).size !== 3 || flags.some((f) => !f || f.exchanged)) return 0;
-  const suits = new Set(flags.map(suitOf));
-  return suits.size === 2 ? 0 : flags.reduce((n, f) => n + prizeValue(f), 0);
+  return flags.length === 3 ? (saleQuote(flags)?.supplies ?? 0) : 0;
+}
+
+// Three mixed sets can always be reshuffled into three matching sets.
+// Try each possible remainder, then take the cheapest remaining trios
+// first to sell the most flags without losing supplies to the wagon limit.
+export function bulkSelection(flags: Colours[], room: number) {
+  const byArm = suits.map((k) =>
+    flags
+      .flatMap((f, i) => (!f.exchanged && suitOf(f) === k ? [i] : []))
+      .sort((a, b) => gradeOf(flags[a]) - gradeOf(flags[b])),
+  );
+  const cost = (ids: number[]) => ids.reduce((n, i) => n + prizeValue(flags[i]), 0);
+  let best: number[] = [],
+    spent = 0;
+  for (let mixed = 0; mixed < 3; mixed++) {
+    if (byArm.some((a) => a.length < mixed)) break;
+    const ids = byArm.flatMap((a) => a.slice(0, mixed));
+    let total = cost(ids);
+    if (total > room) break;
+    const groups = [];
+    for (const arm of byArm) {
+      for (let i = mixed; i + 3 <= arm.length; i += 3) {
+        const trio = arm.slice(i, i + 3);
+        groups.push({ trio, price: cost(trio) });
+      }
+    }
+    for (const { trio, price } of groups.sort((a, b) => a.price - b.price)) {
+      if (total + price > room) break;
+      ids.push(...trio);
+      total += price;
+    }
+    if (ids.length > best.length || (ids.length === best.length && total < spent)) {
+      best = ids;
+      spent = total;
+    }
+  }
+  return best;
 }
 export function strongestSet(flags: Colours[]) {
   const bySuit = suits.map((key) =>

@@ -22,7 +22,7 @@ import {
   validResearch,
   type Research,
 } from './studies';
-import { trophies, setValue, honoursIncome } from './spoils';
+import { trophies, saleQuote, honoursIncome } from './spoils';
 import type { AfterAction, Campaign } from './regiment';
 import { commissioned } from './commissions';
 import { battery, mounted } from './units';
@@ -465,15 +465,15 @@ export function award(c: Campaign, k: Project, scale = 1, collect = false) {
   return Math.floor(shares / awardShares);
 }
 export function exchangeColours(c: Campaign, indices: number[]) {
-  if (!atCamp(c) || indices.length !== 3 || !indices.every((i) => Number.isSafeInteger(i) && i >= 0))
-    return 0;
+  if (!atCamp(c) || !indices.every((i) => Number.isSafeInteger(i) && i >= 0)) return 0;
   const flags = trophies(c),
     group = indices.map((i) => flags[i]);
-  const pay = setValue(group);
-  if (!pay || c.baggage!.supplies + pay > carrying(c)) return 0;
+  const pay = saleQuote(group);
+  if (!pay || c.baggage!.supplies + pay.supplies > carrying(c)) return 0;
   group.forEach((f) => (f.exchanged = c.night));
-  c.baggage!.supplies += pay;
-  return pay;
+  c.baggage!.supplies += pay.supplies;
+  c.stores += pay.crowns;
+  return pay.supplies;
 }
 export const carrying = (c: Campaign) =>
   120 + 30 * studied(c, 'packing') + Math.round(45 * activeRank(c, 'wagons')) + 25 * (c.tech.wagons ?? 0);

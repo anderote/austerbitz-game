@@ -10,6 +10,8 @@ import {
   trophies,
   honoursIncome,
   strongestSet,
+  saleQuote,
+  bulkSelection,
   setValue,
   reserveBonus,
 } from './spoils';
@@ -72,13 +74,47 @@ describe('Colours and custody', () => {
     const selected = best.map((f) => flags.indexOf(f));
     expect(exchangeColours(c, selected)).toBe(0);
     c.baggage!.supplies = 48;
+    const crowns = c.stores;
     expect(exchangeColours(c, selected)).toBe(25);
+    expect(c.stores).toBe(crowns + 6);
     expect(exchangeColours(c, selected)).toBe(0);
     expect(c.baggage!.supplies).toBe(73);
     expect(trophyDrill(c)).toBe(2);
     expect(honoursIncome(c)).toBe(2);
     expect(trophies(c)).toHaveLength(8);
     expect(validate(c)).toBe(true);
+  });
+  it('sells multiple sets atomically and preserves the register and victory income across saves', () => {
+    const c = returnFromValmy(),
+      flags = trophies(c),
+      crowns = c.stores;
+    const ids = bulkSelection(flags, 39);
+    expect(saleQuote(ids.map((i) => flags[i]))).toEqual({ sets: 2, supplies: 39, crowns: 9 });
+    expect(bulkSelection(flags, 38)).toHaveLength(3);
+    expect(bulkSelection(flags, 14)).toHaveLength(0);
+    expect(exchangeColours(c, [0, 3, 6, 0, 1, 2])).toBe(0);
+    expect(exchangeColours(c, [0, 3, 6, 1, 4, 2])).toBe(0);
+    expect(exchangeColours(c, [0, 3, 6, 1, 4, 50])).toBe(0);
+    c.baggage!.supplies = carrying(c) - 38;
+    expect(exchangeColours(c, ids)).toBe(0);
+    expect(c.stores).toBe(crowns);
+    expect(flags.every((f) => !f.exchanged)).toBe(true);
+    c.baggage!.supplies--;
+    expect(exchangeColours(c, ids)).toBe(39);
+    expect(exchangeColours(c, ids)).toBe(0);
+    const saved = JSON.parse(JSON.stringify(c));
+    expect(validate(saved)).toBe(true);
+    expect(saved.stores).toBe(crowns + 9);
+    expect(saved.baggage.supplies).toBe(carrying(c));
+    expect(trophies(saved).filter((f) => f.exchanged === c.night)).toHaveLength(6);
+    expect(trophyDrill(saved)).toBe(1);
+    expect(honoursIncome(saved)).toBe(2);
+    expect(bulkSelection(trophies(saved), 100)).toHaveLength(0);
+  });
+  it('can sell two mixed sets even when a same-arm trio would strand the second set', () => {
+    const flags = trophies(returnFromValmy()).slice(0, 7);
+    const ids = bulkSelection(flags, 50);
+    expect(saleQuote(ids.map((i) => flags[i]))).toEqual({ sets: 2, supplies: 50, crowns: 12 });
   });
   it('trains only fit companies in reserve on victory and respects the training ceiling', () => {
     const c = returnFromValmy();

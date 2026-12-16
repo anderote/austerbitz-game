@@ -12,7 +12,8 @@ import {
   grades,
   flagXP,
   strongestSet,
-  setValue,
+  saleQuote,
+  bulkSelection,
 } from './spoils';
 export { trophies } from './spoils';
 import { button } from './hud';
@@ -405,38 +406,53 @@ export function trophiesWall(g: Session) {
     roster = new Map(c.roster.map((m) => [m.id, m]));
   const stock = captures.filter((t) => !t.exchanged);
   const selected = g.trade.map((i) => captures[i]);
-  const value = setValue(selected),
-    full = value > carrying(c) - (c.baggage?.supplies ?? 0);
-  const next = strongestSet(stock);
+  const quote = saleQuote(selected),
+    room = carrying(c) - (c.baggage?.supplies ?? 0),
+    short = quote ? Math.max(0, quote.supplies - room) : 0,
+    picked = new Set(g.trade),
+    camp = atCamp(c),
+    next = strongestSet(stock),
+    max = bulkSelection(captures, room).length / 3;
   const bank = Number(honourRate(captures.length).toFixed(2)),
     bonus = reserveBonus(stock.length),
-    after = Number(reserveRate(stock.length - 3).toFixed(2)),
+    after = Number(reserveRate(stock.length - selected.length).toFixed(2)),
     goal = ((bonus + 1) * (bonus + 2)) / 2;
   const rate = (n: number) => Number(reserveRate(n).toFixed(2));
+  function selectionLabel() {
+    if (!camp) return 'Sell in camp';
+    if (short) return 'Need ' + short + ' more storage';
+    const n = selected.length;
+    if (quote) return `${n} flags · ${icon('wagon')} +${quote.supplies} · ${icon('coin')} +${quote.crowns}`;
+    if (n) return n + ' selected · ' + (n % 3 ? 'Pick ' + (3 - (n % 3)) + ' more' : 'Check the arms');
+    if (!next.length) return 'No complete sets';
+    return max ? stock.length + ' flags available' : 'Need wagon space';
+  }
   const card = (t: Colours, i: number) => {
-    const chosen = g.trade.includes(i);
+    const chosen = picked.has(i);
     const man = roster.get(t.man),
       suit = suitOf(t);
     return `<div class="trophy-card ${chosen ? 'chosen' : ''} ${t.exchanged ? 'spent' : ''}">
-      <button class="trophy-pick" aria-pressed="${chosen}" data-action="trade-flag:${i}" ${t.exchanged || !atCamp(c) || (!chosen && g.trade.length === 3) ? 'disabled' : ''} data-tip="${safe(maps[fieldIndex(c, t.day)].name)} · Day ${t.day}${t.wave ? ' · Wave ' + t.wave : ''} · ${ranks[t.company]} Company">
+      <button class="trophy-pick" aria-pressed="${chosen}" data-action="trade-flag:${i}" ${t.exchanged || !camp ? 'disabled' : ''} data-tip="${safe(maps[fieldIndex(c, t.day)].name)} · Day ${t.day}${t.wave ? ' · Wave ' + t.wave : ''} · ${ranks[t.company]} Company">
       <strong>${icon(suitIcons[suit])}${suitNames[suit]}</strong>
       ${regimentalFlag(t)}<span>${t.corrupt ? 'Black' : t.enemy} · № ${t.number}</span>
       <small>${grades[gradeOf(t)]} · ${ranks[t.company]} Co.</small>
-      <b>${t.exchanged ? 'Traded · Day ' + t.exchanged : (chosen ? '✓ ' : '') + '+' + prizeValue(t) + ' supplies'}</b>
+      <b>${t.exchanged ? 'Traded · Day ' + t.exchanged : (chosen ? '✓ ' : '') + icon('wagon') + ' ' + prizeValue(t) + '  ·  ' + icon('coin') + ' ' + gradeOf(t)}</b>
       </button>${man ? nameLink(man) : ''}
     </div>`;
   };
   return (
     `<section class="trophy-desk">
-    <div class="trophy-cap"><span>${icon('flag')} ${stock.length} held · ${captures.length} taken</span><span>${icon('wagon')} ${c.baggage?.supplies ?? 0}/${carrying(c)} supplies</span><span data-tip="Each capture adds a smaller bonus. Traded flags still count toward supplies. Fractions carry over.">${icon('award')} +${bank} per victory</span></div>
+    <div class="trophy-cap"><span>${icon('flag')} ${stock.length} held · ${captures.length} taken</span><span>${icon('wagon')} ${c.baggage?.supplies ?? 0}/${carrying(c)} supplies</span><span>${icon('coin')} ${c.stores} crowns</span><span data-tip="Each capture adds a smaller bonus. Traded flags still count toward supplies. Fractions carry over.">${icon('award')} +${bank} per victory</span></div>
     <div class="keep-or-trade"><div>${icon('drum')}<b>Keep · +${rate(stock.length)} XP per reservist</b><span>Smaller gains with each flag, up to grade III. Fractions carry over. +${bonus + 1} XP at ${goal} held.</span></div>
-    <div>${icon('wagon')}<b>${value ? 'Exchange · +' + value + ' supplies' : 'Exchange three colours'}</b><span>${value ? 'Drill falls from +' + rate(stock.length) + ' to +' + after + ' XP. Supply income stays the same.' : 'Choose three of one arm or one of each. Elite standards pay more.'}</span></div></div>
+    <div>${icon('wagon')}<b>${quote ? '+' + quote.supplies + ' supplies · +' + quote.crowns + ' crowns' : 'Sell sets of three'}</b><span>${quote ? 'Keep ' + (stock.length - selected.length) + ' flags for +' + after + ' XP per reservist. Victory income stays the same.' : 'Three of one arm or one of each. Max sets sells the most flags that fit, regulars first.'}</span></div></div>
     ${
       stock.length
         ? `<div class="trade-bar">
-     <span>${selected.length} / 3${selected.length === 3 && !value ? ' · Two arms won’t match' : full ? ' · Need ' + (value + (c.baggage?.supplies ?? 0) - carrying(c)) + ' more storage' : ''}</span>
-     ${button('trade-best', 'star', 'Best set', 'Select the highest value set before trading', '', !next.length || !atCamp(c))}${button('trade-clear', '', 'Clear', '', '', !g.trade.length)}
-     ${button('trade-set', 'wagon', value ? 'Trade · +' + value : 'Trade set', 'Add supplies to the baggage train', 'primary', !value || full || !atCamp(c))}
+     <span>${selectionLabel()}</span>
+     ${button('trade-best', 'star', 'Best set', 'Select the highest value trio', '', !next.length || !camp)}
+     ${button('trade-max', 'flag', 'Max sets' + (max ? ' · ' + max : ''), 'Select as many full sets as the wagons can hold, starting with lower grades', '', !max || !camp)}
+     ${button('trade-clear', '', 'Clear', '', '', !g.trade.length)}
+     ${button('trade-set', 'coin', quote ? 'Sell ' + quote.sets + (quote.sets === 1 ? ' set' : ' sets') : 'Sell sets', 'Receive supplies and crowns for the selected colours', 'primary', !quote || !!short || !camp)}
      </div>`
         : ''
     }
