@@ -1,0 +1,165 @@
+import { formColumns } from './columns';
+import { describe, it, expect, vi } from 'vitest';
+import { Battle, STEP, type Man } from './battle';
+import { fieldRole } from './colour-party';
+import { newGrand, newCampaign, validate } from './regiment';
+import { dist2 } from './world';
+import { troopModel } from './orchard/field';
+
+function field(id = 1, classic = false) {
+  const c = classic ? newCampaign(9) : newGrand(9);
+  const b = new Battle(c);
+  b.plan.regiments[0] = b.plan.waveCounts[0] = 0;
+  b.begin();
+  b.countdown = 400;
+  const s = b.squads[id],
+    bearer = s.men.find((p) => fieldRole(p) === 'bearer')!;
+  expect(bearer).toBeDefined();
+  return { b, s, bearer };
+}
+function hit(b: Battle, p: Man, wound = false) {
+  vi.spyOn(b, 'rng').mockReturnValueOnce(wound ? 0 : 0.9999);
+  b['hurtMan'](p, 1e4);
+}
+describe('Retrieving the company standard', () => {
+  it.each([false, true])(
+    'drops at the casualty, walks one man out, restores the aura and returns him to formation (classic %s)',
+    (classic) => {
+      const { b, s, bearer } = field(1, classic);
+      const old = s.men.map((p) => p.man.role);
+      const at = { x: bearer.x, z: bearer.z };
+      hit(b, bearer);
+      expect(s.fallenColours).toMatchObject(at);
+      expect(b.corpses.at(-1)?.job).not.toBe('bearer');
+      b.step(0.25);
+      expect(s.sources).not.toContain(bearer);
+      expect(s.fallenColours?.runner).toBeUndefined();
+      b.step(0.25);
+      const runner = s.fallenColours!.runner!;
+      expect(runner).toBeDefined();
+      expect(runner.man.company).toBe(s.id);
+      const slot = { ...runner.goal };
+      expect(fieldRole(runner)).not.toBe('bearer');
+      expect(b.addStaff([s.id], 'bearer')).toHaveLength(0);
+      let reached = false;
+      for (let i = 0; i < 100 && s.fallenColours; i++) {
+        b.step(STEP);
+        if (dist2(runner, at) < 0.55 ** 2) reached = true;
+      }
+      expect(reached).toBe(true);
+      expect(s.fallenColours).toBeUndefined();
+      expect(fieldRole(runner)).toBe('bearer');
+      expect(s.sources).toContain(runner);
+      expect(runner.ranged).toBe(false);
+      expect(runner.goal).toEqual(slot);
+      expect(old.filter((job) => job === 'bearer')).toHaveLength(1);
+      expect(runner.man.role).toBe('private');
+      expect(s.men.filter((p) => fieldRole(p) === 'bearer')).toEqual([runner]);
+      b.step(2);
+      expect(dist2(runner, slot)).toBeLessThan(0.05);
+      expect(b.addStaff([s.id], 'bearer')).toHaveLength(0);
+      hit(b, runner);
+      expect(s.fallenColours).toMatchObject({ x: runner.x, z: runner.z });
+      b.step(3);
+      expect(s.men.filter((p) => fieldRole(p) === 'bearer')).toHaveLength(1);
+      b['finish'](true);
+      expect(validate(structuredClone(b.c))).toBe(true);
+    },
+  );
+  it('cancels a live attempt on rout, even right over the flag, and resumes after rally', () => {
+    const { s, b, bearer } = field();
+    hit(b, bearer);
+    b.step(0.6);
+    const f = s.fallenColours!;
+    expect(f.runner).toBeDefined();
+    s.routing = 30;
+    b.step(2);
+    expect(f.runner).toBeUndefined();
+    expect(f.held).toBe(0);
+    expect(s.fallenColours).toBe(f);
+    expect(s.men.some((p) => fieldRole(p) === 'bearer')).toBe(false);
+    s.routing = 0;
+    b.step(3);
+    expect(s.fallenColours).toBeUndefined();
+  });
+  it('does not dispatch men while routing or across an obstruction, and retries a failed rescue', () => {
+    const { s, b, bearer } = field();
+    s.routing = 30;
+    hit(b, bearer);
+    b.step(1);
+    const flag = s.fallenColours!;
+    expect(flag.runner).toBeUndefined();
+    s.routing = 0;
+    const blocked = vi.spyOn(b.roads, 'clear').mockReturnValue(false);
+    b.step(1);
+    expect(flag.runner).toBeUndefined();
+    blocked.mockRestore();
+    b.step(0.5);
+    expect(flag.runner).toBeDefined();
+    hit(b, flag.runner!);
+    expect(flag.runner).toBeUndefined();
+    expect(s.fallenColours).toBe(flag);
+    b.step(3);
+    expect(s.fallenColours).toBeUndefined();
+  });
+  it('keeps an acting bearer through the return of the wounded man, without duplicating his flag', () => {
+    const { s, b, bearer } = field();
+    hit(b, bearer, true);
+    b.step(3);
+    const replacement = s.men.find((p) => fieldRole(p) === 'bearer');
+    expect(replacement).toBeDefined();
+    expect(b['rejoin'](bearer)).toBe(true);
+    b.step(0.25);
+    expect(bearer.man.role).toBe('bearer');
+    expect(fieldRole(bearer)).toBe('private');
+    expect(s.men.filter((p) => fieldRole(p) === 'bearer')).toEqual([replacement]);
+  });
+  it('gives the standard to a rider and leaves distant flags on the ground', () => {
+    const { s, b, bearer } = field(6);
+    const at = { x: bearer.x, z: bearer.z };
+    bearer.z -= 60;
+    hit(b, bearer);
+    b.step(1);
+    expect(s.fallenColours!.runner).toBeUndefined();
+    Object.assign(s.fallenColours!, at);
+    b.step(4);
+    const rider = s.men.find((p) => fieldRole(p) === 'bearer');
+    expect(rider).toBeDefined();
+    expect(troopModel(b.c.companies[s.id].arm, fieldRole(rider!))).toBe('mountedColour');
+  });
+  it('lets an allied wing recover its own colours and stops when it withdraws', () => {
+    const { b } = field();
+    const w = b.wings[0];
+    const first = w.men.find((p) => fieldRole(p) === 'bearer')!;
+    b['hurtMan'](first, 1e4);
+    expect(w.fallenColours).toBeDefined();
+    b.step(3);
+    const next = w.men.find((p) => fieldRole(p) === 'bearer')!;
+    expect(next).toBeDefined();
+    expect(w.fallenColours).toBeUndefined();
+    b['hurtMan'](next, 1e4);
+    w['shook'] = 120;
+    b.step(2);
+    expect(w.routingOut).toBe(true);
+    expect(w.fallenColours).toBeDefined();
+    expect(w.fallenColours?.runner).toBeUndefined();
+  });
+  it('interrupts an enemy colour guard as soon as its detachment breaks', () => {
+    const b = new Battle(newGrand(41));
+    b.begin();
+    const d = b.duty!;
+    const slot = formColumns(b.map, 1, 4, 1, 120).find((d) => d.troop.role === 'line')!;
+    b['spawn']({ ...slot, kind: 'lost', x: 0, z: -51 });
+    const m = b.mobs.at(-1)!;
+    b.hostiles.update([m]);
+    const drop = d.standard(m, 7, false, 'foot', 1, m.troop!.unit.rival)!;
+    drop.at = b.time - 3;
+    d['salvage'](STEP);
+    expect(d.seek(m)).toBe(drop);
+    m.troop!.unit.retreat = true;
+    expect(d.seek(m)).toBeUndefined();
+    d['salvage'](4);
+    expect(d.drops).toContain(drop);
+    expect(d.recaptured.size).toBe(0);
+  });
+});

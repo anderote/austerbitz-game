@@ -1,3 +1,4 @@
+import { fieldRole } from '../colour-party';
 import { fieldLitters } from '../litter';
 import { servicePose } from './battery';
 import type { CompanyCast } from './cast';
@@ -303,11 +304,11 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       const y = h(x, z) + (p.lift ?? 0);
       if (!c.inside(x, y, z)) continue;
       const f = inSection(
-        troopModel(co.arm, man.role, !!man.aide),
+        troopModel(co.arm, fieldRole(p), !!man.aide),
         s.id,
         co.pennant || b.c.standardRank ? 1 : section,
       );
-      const uniform = man.role === 'sergeant' ? team.nco : team.uniform;
+      const uniform = fieldRole(p) === 'sergeant' ? team.nco : team.uniform;
       if (gun(f)) {
         const rapid = f === 'rotary';
         const frame = batteryFrame(
@@ -340,7 +341,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       const { x, z } = p,
         y = h(x, z) + (p.lift ?? 0);
       if (!c.inside(x, y, z)) continue;
-      const f = troopModel('line', p.man.role);
+      const f = troopModel('line', fieldRole(p));
       gait(
         p,
         c,

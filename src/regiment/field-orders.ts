@@ -1,3 +1,4 @@
+import { fieldRole } from './colour-party';
 import { marches } from './march-routes';
 import { FieldMarch } from './field-march';
 import { scene } from './road';
@@ -454,7 +455,7 @@ export class FieldOrders {
     return (
       this.step?.special !== 'colours' ||
       s.officer ||
-      s.men.some((p) => p.man.role === 'bearer' && p.hp > 0) ||
+      s.men.some((p) => fieldRole(p) === 'bearer' && p.hp > 0) ||
       !this.hasOfficer
     );
   }
@@ -573,7 +574,7 @@ export class FieldOrders {
     return found;
   }
   private get hasOfficer() {
-    return this.b.squads.some((s) => s.officer || s.men.some((p) => p.man.role === 'bearer'));
+    return this.b.squads.some((s) => s.officer || s.men.some((p) => fieldRole(p) === 'bearer'));
   }
   threat(at: Point, r: number) {
     let n = 0;

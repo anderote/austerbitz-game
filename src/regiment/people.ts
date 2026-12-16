@@ -6,7 +6,7 @@ import { cavalry } from './specialists';
 import { uniforms } from './career';
 import { specialistGeometry, isSpecialist, type Specialist } from './specialists';
 import { mounted, battery } from './units';
-import { crests, Standard, standards } from './quartermaster';
+import { crests, Standard, standards, standardKeys } from './quartermaster';
 import * as T from 'three';
 import { Battle, Man, strains } from './battle';
 import { Light } from './light';
@@ -453,6 +453,7 @@ export type Highlight = { selected: number[]; hover: number; watch?: Man };
 export class People {
   private sets: Record<Kit, Group>;
   private groups: Group[];
+  private dropped: Record<Standard, Group>;
   private shadow: T.InstancedMesh;
   private rings: T.InstancedMesh;
   private gold = new T.Color().setRGB(1, 0.862, 0.456);
@@ -481,7 +482,12 @@ export class People {
     this.sets = Object.fromEntries(
       kits.map((k) => [k, new Group(scene, light.human, k, k === 'marcher' ? 1536 : 192)]),
     ) as Record<Kit, Group>;
-    this.groups = Object.values(this.sets);
+    // Reuse the purchased crest and trim. Tilt the staff into the earth,
+    // keeping the fabric just above the ground and the base at the casualty.
+    this.dropped = Object.fromEntries(
+      standardKeys.map((k) => [k, new Group(scene, light.human, banner(k).rotateX(1.2), 32)]),
+    ) as Record<Standard, Group>;
+    this.groups = [...Object.values(this.sets), ...Object.values(this.dropped)];
     const plane = new T.CircleGeometry(1, 10);
     plane.rotateX(-Math.PI / 2);
     this.shadow = new T.InstancedMesh(
@@ -551,6 +557,30 @@ export class People {
   }
   private column(b: Battle, height: (x: number, z: number) => number) {
     const o = b.orders;
+    for (const s of b.squads) {
+      const f = s.fallenColours;
+      if (!f) continue;
+      const k = b.c.companies[s.id].standard;
+      const y = height(f.x, f.z) + f.lift;
+      this.dropped[k].put(f.x, y + 0.05, f.z, f.face, 0, 0, 0, 0.74, standards[k].color, brass);
+      this.blob(f.x, y, f.z, 0.9);
+    }
+    for (const w of b.wings) {
+      const f = w.fallenColours;
+      if (!f) continue;
+      this.dropped.eagle.put(
+        f.x,
+        height(f.x, f.z) + f.lift + 0.05,
+        f.z,
+        f.face,
+        0,
+        0,
+        0,
+        0.74,
+        0x15518b,
+        brass,
+      );
+    }
     if (b.objectiveSite.kind === 'escort' && b.sortie.marked) {
       // Travel with actual soldiers, even around a bend. Stay in their
       // footsteps instead of interpolating straight across walls and water.

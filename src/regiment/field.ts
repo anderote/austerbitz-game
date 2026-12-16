@@ -1,3 +1,4 @@
+import { fieldRole } from './colour-party';
 import { FieldReview } from './field-review';
 import { impactRadius } from './units';
 import { standing, stations } from './baggage';
@@ -451,7 +452,7 @@ export class Field {
     this.circle(s.at, commandRadius, '#153348bd', [7, 4]);
     this.circle(s.at, commandRadius, '#fff0acde', [3, 8]);
     const labels: { x: number; y: number; half: number }[] = [];
-    const staff = s.men.filter((p) => p.man.role === 'officer' || p.man.role === 'sergeant');
+    const staff = s.men.filter((p) => fieldRole(p) === 'officer' || fieldRole(p) === 'sergeant');
     const sources = [...s.sources, ...staff];
     for (const squad of g.b.squads) {
       if (!g.prefs.badges || !squad.men.length) continue;
@@ -463,7 +464,8 @@ export class Field {
     a.textAlign = 'center';
     for (const p of sources) {
       if (p.hp <= 0) continue;
-      const { role, company } = p.man;
+      const { company } = p.man;
+      const role = fieldRole(p);
       const musician = role === 'drummer' || role === 'fifer';
       const tint = musician ? '#a1ecdc' : role === 'bearer' ? '#ffda7d' : '#c7deff';
       const caption = role === 'bearer' ? standards[g.c.companies[company].standard].name : jobs[role];
@@ -549,7 +551,11 @@ export class Field {
     a.fillStyle = tint;
     a.fillText(text, x, y + 5);
   }
-  private symbol(p: XY, kind: 'bridge' | 'ridge' | 'guns' | 'ward' | 'wagon' | 'fort', color: string) {
+  private symbol(
+    p: XY,
+    kind: 'bridge' | 'ridge' | 'guns' | 'ward' | 'wagon' | 'fort' | 'flag',
+    color: string,
+  ) {
     const a = this.overlay;
     const x = Math.round(p.x),
       y = Math.round(p.y);
@@ -557,7 +563,10 @@ export class Field {
       a.fillStyle = '#102332';
       a.fillRect(x - 5, y - 5, 10, 10);
       a.fillStyle = color;
-      if (kind === 'bridge') {
+      if (kind === 'flag') {
+        a.fillRect(x - 3, y - 3, 1, 7);
+        a.fillRect(x - 2, y - 3, 5, 4);
+      } else if (kind === 'bridge') {
         a.fillRect(x - 3, y - 3, 2, 6);
         a.fillRect(x + 1, y - 3, 2, 6);
       } else if (kind === 'ridge') {
@@ -568,7 +577,10 @@ export class Field {
     a.fillStyle = '#101f2edd';
     a.fillRect(x - 8, y - 8, 16, 16);
     a.fillStyle = color;
-    if (kind === 'bridge') {
+    if (kind === 'flag') {
+      a.fillRect(x - 5, y - 5, 2, 11);
+      a.fillRect(x - 3, y - 5, 8, 6);
+    } else if (kind === 'bridge') {
       a.fillRect(x - 5, y - 5, 2, 10);
       a.fillRect(x + 3, y - 5, 2, 10);
       for (let i = -1; i <= 1; i++) a.fillRect(x - 3, y - 1 + i * 3, 6, 2);
@@ -1136,6 +1148,17 @@ export class Field {
     }
     if (g.showSupport && !g.tool && g.selected.length) this.drawSupport(g);
     this.details(g);
+    if (!g.tool)
+      for (const s of b.squads) {
+        const f = s.fallenColours;
+        if (!f) continue;
+        const at = this.view.screen(f.x, f.z, 1.7 + f.lift);
+        const tint = f.runner ? '#97efc4' : '#ffcf75';
+        if (g.tactical || g.showSupport || g.selected.includes(s.id)) {
+          const message = f.runner ? 'Recovering colours' : 'Colours down';
+          this.caption(at, ranks[s.id] + ' · ' + message, tint);
+        } else this.symbol(at, 'flag', tint);
+      }
     if (b.duty && !g.tool) {
       for (const cart of b.duty.carts) {
         const { ride: r } = cart;

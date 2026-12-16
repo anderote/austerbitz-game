@@ -1,3 +1,4 @@
+import { fieldRole } from './colour-party';
 import { researchBook } from './tradition-book';
 import { regimentalColours, companyColours } from './colour-book';
 import { trophiesWall } from './service-book';
@@ -229,8 +230,8 @@ function command(g: Session) {
   const riders = mounted(co.arm);
   const mode = riders ? (s.fireMode === 'hold' ? 'Hold position' : 'Pursue') : fireModes[s.fireMode];
   const emitters = s.sources;
-  const staff = s.men.filter((p) => ['officer', 'sergeant', 'sapper', 'medic'].includes(p.man.role));
-  const bearer = s.men.find((p) => p.man.role === 'bearer');
+  const staff = s.men.filter((p) => ['officer', 'sergeant', 'sapper', 'medic'].includes(fieldRole(p)));
+  const bearer = s.men.find((p) => fieldRole(p) === 'bearer');
   return (
     switcher(g) +
     `
@@ -260,8 +261,8 @@ function command(g: Session) {
               ' · ' +
               safe(m.name) +
               ' · ' +
-              (m.role === 'bearer' ? flag.name : jobs[m.role]),
-            m.role === 'bearer' ? flag.desc : jobsInfo[m.role],
+              (fieldRole(p) === 'bearer' ? flag.name : jobs[m.role]),
+            fieldRole(p) === 'bearer' ? flag.desc : jobsInfo[m.role],
           );
         })
         .join('') || '<p>No standards or music in range.</p>'
@@ -269,7 +270,7 @@ function command(g: Session) {
     <h4>Company staff</h4>
     ${staff.map((p) => row(positions[p.man.role as Post].icon, jobs[p.man.role] + ' · ' + safe(p.man.name), jobsInfo[p.man.role] + (p.man.role === 'officer' && p.man.trait === 'inspiring' ? ' Inspiring • +0.45 morale per second.' : ''))).join('')}
     ${!s.officer ? '<p class="blood">Captain absent · volleys take 12% longer.</p>' : ''}
-    ${!bearer ? '<p class="blood">Colours absent. Check the muster book or hospital.</p>' : ''}</div>
+    ${s.fallenColours ? '<p class="blood">Colours down · ' + (s.routing ? 'Rally before recovery' : s.fallenColours.runner ? safe(s.fallenColours.runner.man.name) + ' is retrieving the flag' : 'Move this company within 16m of the flag') + '</p>' : !bearer ? '<p class="blood">Colours absent. Check the muster book or hospital.</p>' : ''}</div>
 `
   );
 }

@@ -1,3 +1,4 @@
+import { fieldRole } from './colour-party';
 import { canResearch } from './traditions';
 import { kitButton, dutyPanel } from './duty-panel';
 import { orderRibbon } from './orders-ribbon';
@@ -808,26 +809,28 @@ export function tickHUD(g: Session) {
   if (p) {
     const mode = b.squads[p.man.company].fireMode;
     const activity = !fighting
-      ? jobs[p.man.role]
-      : p.target
-        ? 'Aiming ' + Math.floor(p.aim * 100) + '%'
-        : p.shot > 0
-          ? p.combat
-            ? 'In contact'
-            : 'Firing'
-          : p.moving
-            ? 'Marching'
-            : p.ranged && p.settle
-              ? 'Halting · ' + p.settle.toFixed(1) + 's'
-              : !p.ranged
-                ? jobs[p.man.role]
-                : p.recovery > 0
-                  ? 'Ready in ' + p.recovery.toFixed(1) + 's'
-                  : mode === 'hold'
-                    ? 'Holding fire'
-                    : mode === 'volley'
-                      ? 'Awaiting volley'
-                      : 'Ready';
+      ? jobs[fieldRole(p)]
+      : b.squads[p.man.company].fallenColours?.runner === p
+        ? 'Recovering colours'
+        : p.target
+          ? 'Aiming ' + Math.floor(p.aim * 100) + '%'
+          : p.shot > 0
+            ? p.combat
+              ? 'In contact'
+              : 'Firing'
+            : p.moving
+              ? 'Marching'
+              : p.ranged && p.settle
+                ? 'Halting · ' + p.settle.toFixed(1) + 's'
+                : !p.ranged
+                  ? jobs[fieldRole(p)]
+                  : p.recovery > 0
+                    ? 'Ready in ' + p.recovery.toFixed(1) + 's'
+                    : mode === 'hold'
+                      ? 'Holding fire'
+                      : mode === 'volley'
+                        ? 'Awaiting volley'
+                        : 'Ready';
     const record = fighting
       ? (p.ranged ? ' · ' + p.hits + '/' + p.attacks + ' hits' : '') + ' · ' + p.kills + ' slain'
       : '';

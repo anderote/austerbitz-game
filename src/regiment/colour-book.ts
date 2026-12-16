@@ -1,3 +1,4 @@
+import { fieldRole } from './colour-party';
 import {
   honours,
   nextHonour,
@@ -127,7 +128,9 @@ export function companyColours(g: Session, crest: (k: Standard) => string) {
   const rows = ids
     .map((i) => {
       const co = c.companies[i],
-        fit = available(c, i).some((m) => m.role === 'bearer');
+        fit = g.fighting
+          ? g.b.squads[i].men.some((p) => p.hp > 0 && fieldRole(p) === 'bearer')
+          : available(c, i).some((m) => m.role === 'bearer');
       return (
         '<div class="colour-line"><button class="colour-owner" data-action="company-colour:' +
         i +

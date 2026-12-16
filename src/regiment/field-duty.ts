@@ -314,6 +314,9 @@ export class FieldDuty {
   readonly recaptured = new Map<Mob, Silk>();
   private readonly dismounted = new WeakSet<Detachment>();
   private readonly laden = new Set<Man>();
+  carryingPrize(p: Man) {
+    return this.laden.has(p);
+  }
   private readonly issued = new Set<string>();
   private readonly routed = new WeakSet<Detachment>();
   private readonly spilled = new WeakSet<Detachment>();
@@ -463,7 +466,7 @@ export class FieldDuty {
     }
   }
   seek(m: Mob) {
-    return this.seekers.get(m);
+    return m.troop?.unit.retreat ? undefined : this.seekers.get(m);
   }
   private rivals(p: Point, flag: Silk, escort?: Man) {
     // A small colour guard can break ranks to retrieve a flag. Leave
@@ -538,7 +541,8 @@ export class FieldDuty {
         if (
           q.wing ||
           q.hp <= 0 ||
-          ((q.moving || this.laden.has(q)) && p.colours) ||
+          ((q.moving || this.laden.has(q) || b.squads[q.man.company]?.fallenColours?.runner === q) &&
+            p.colours) ||
           b.squads[q.man.company]?.routing
         )
           continue;

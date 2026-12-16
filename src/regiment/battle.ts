@@ -1,3 +1,4 @@
+import { fieldRole, lowerColours, recoverColours, abandonRun, type FallenColours } from './colour-party';
 import { stageWave } from './opening-lines';
 import { rallyPlaces } from './rally';
 import { edgeOf, firingRanks, threatenedEdges } from './firing-ranks';
@@ -263,6 +264,7 @@ export type Mob = Point & {
   bridge?: number;
 };
 export type Man = Point & {
+  fieldRole?: 'bearer' | 'private';
   wing?: Wing;
   lift?: number;
   man: Soldier;
@@ -305,6 +307,7 @@ export type Man = Point & {
 export const fireModes = { free: 'At will', volley: 'Volley', hold: 'Hold fire' };
 export type FireMode = keyof typeof fireModes;
 export type Squad = {
+  fallenColours?: FallenColours;
   wheel?: Wheel;
   kit: FieldKit;
   fireMode: FireMode;
@@ -570,9 +573,9 @@ export function squadStats(c: Campaign, s: Squad, weather: string, all: Squad[],
       if (s.kit.serving) s.kit.command = temperament(c, m);
       if (m.trait === 'inspiring') inspiring++;
     }
-    if (m.role === 'bearer') s.pennant = co.pennant;
-    if (m.role === 'medic') medics++;
-    if (m.role === 'sergeant') sergeants++;
+    if (fieldRole(p) === 'bearer') s.pennant = co.pennant;
+    if (fieldRole(p) === 'medic') medics++;
+    if (fieldRole(p) === 'sergeant') sergeants++;
 
     level += p.xp + (m.trait === 'tireless' ? 0.6 : 0);
   }
@@ -582,7 +585,7 @@ export function squadStats(c: Campaign, s: Squad, weather: string, all: Squad[],
     const other = i < 0 ? s : all[i];
     if ((i >= 0 && other === s) || other.routing > 0) continue;
     for (const p of parties?.[other.id] ?? other.men) {
-      const job = p.man.role;
+      const job = fieldRole(p);
       if (!carriesMusicOrColours(job) || p.hp <= 0 || dist2(s.at, p) > sq(commandRadius)) continue;
       if (job === 'drummer' && drums < 2) drums++;
       else if (job === 'fifer' && fifes < 2) fifes++;
@@ -867,7 +870,7 @@ export class Battle {
       atCamp = 0;
     for (const p of s.men) {
       if (p.hp <= 0) continue;
-      const role = p.man.role;
+      const role = fieldRole(p);
       if (role === 'bearer') flag = true;
       if (role === 'officer') command += p.man.trait === 'inspiring' ? 0.18 : 0.12;
       if (role === 'sergeant') command += 0.042;
@@ -1705,7 +1708,9 @@ export class Battle {
             else slots++;
           }
         held += count;
-        for (const p of s.men) if (p.hp > 0 && p.man.role === job) serving++;
+        for (const p of s.men) if (p.hp > 0 && fieldRole(p) === job) serving++;
+        if (job === 'bearer' && (s.fallenColours || s.men.some((p) => p.hp > 0 && fieldRole(p) === 'bearer')))
+          continue;
         if (count >= cap || s.routing || !s.men.length) continue;
         if (battery(co.arm) ? extra >= 12 : slots >= capacity(co.arm, this.c)) continue;
         targets.push(i);
@@ -2230,6 +2235,7 @@ export class Battle {
     return { goals, routes };
   }
   private fallBack(s: Squad) {
+    if (s.fallenColours) abandonRun(s.fallenColours);
     this.wardQueue.delete(s.id);
     this.cancelIce(s);
     s.marked = undefined;
@@ -2472,12 +2478,14 @@ export class Battle {
       this.effects.push({ kind: p.hp > 0 ? 'hit' : 'fall', x: p.x, z: p.z, angle, lift: p.lift });
       if (p.hp <= 0) {
         p.wing.casualty(p);
+        if (fieldRole(p) === 'bearer') lowerColours(this, p.wing, p);
+        if (p.wing.fallenColours?.runner === p) abandonRun(p.wing.fallenColours);
         const body: Corpse = {
           x: p.x,
           z: p.z,
           kind: 'man',
           ci: -1,
-          job: p.man.role,
+          job: fieldRole(p),
           coat: p.wing.truce ? uniforms.Russian.coat : wingBlue,
           lift: p.lift,
           angle: p.face,
@@ -2528,12 +2536,19 @@ export class Battle {
     const phase = s.routing > 0 ? 'routed' : p.moving ? 'marching' : p.settle > 0 ? 'forming' : 'holding';
     s.discipline[phase]++;
     this.release(p);
-    if (man.role !== 'private') this.commandChanged = true;
+    const role = fieldRole(p);
+    if (role !== 'private') this.commandChanged = true;
+    if (s.fallenColours?.runner === p) abandonRun(s.fallenColours);
     s.morale -=
-      man.role === 'officer' || man.role === 'bearer'
+      role === 'officer' || role === 'bearer'
         ? (man.role === 'officer' ? 17 : 12) * (1 - bonus(co, 'courage'))
         : 3.5 * stress;
-    if (man.role === 'bearer') this.message(ranks[s.id] + ' lost its colours!', true);
+    if (role === 'bearer') {
+      lowerColours(this, s, p);
+      // If he returns from the ward he must recover the colours like anyone else.
+      p.ranged =
+        !mounted(co.arm) && !battery(co.arm) && ['private', 'sergeant', 'sapper'].includes(fieldRole(p));
+    }
     this.corpses.push({
       x: p.x,
       z: p.z,
@@ -2541,7 +2556,7 @@ export class Battle {
       kind: 'man',
       lift: p.lift,
       mounted: mounted(co.arm),
-      job: man.role,
+      job: fieldRole(p),
       coat: colours[c.livery].coat,
       aide: man.aide,
       id: man.id,
@@ -4202,7 +4217,8 @@ export class Battle {
           p.hp + dt * (0.16 + (standing(c, 'ward') ? 0.045 * c.hospital : 0) + 0.035 * s.medics),
         );
       while (!wheel && p.path.length && dist2(p, p.path[0]) < 0.012) p.path.shift();
-      const next = rider ? this.ride(p, s, s.reach + (s.surge ? 3 : 0)) : (p.path[0] ?? p.goal);
+      const fetching = s.fallenColours?.runner === p ? s.fallenColours : undefined;
+      const next = fetching ?? (rider ? this.ride(p, s, s.reach + (s.surge ? 3 : 0)) : (p.path[0] ?? p.goal));
       const wasMoving = p.moving;
       if (rider) p.press = encirclement(p, this.localMobs(p), this.nav);
       const dx = next.x - p.x,
@@ -4296,7 +4312,7 @@ export class Battle {
       if (!p.moving || (foot && p.ranged))
         p.recovery = Math.max(0, p.recovery - dt * (p.moving ? march.reload : 1));
       if (p.energy <= 0) p.energy += dt;
-      if (routing) {
+      if (routing || fetching) {
         this.release(p);
         continue;
       }
@@ -4494,13 +4510,15 @@ export class Battle {
         defend(this, this.guard, this.hostiles.near(this.guard, 42), this.cover);
       this.enemyShots(STEP);
       this.advanceShots(STEP);
+      for (const s of this.squads)
+        if (s.fallenColours && recoverColours(this, s, STEP)) this.commandChanged = true;
       // Identify the musicians and colour party once per command check.
       // Track live figures so earlier companies' moves and routs still count.
       if (this.clock % 4 === 0 || this.commandChanged)
         for (const s of this.squads) {
           const party = (this.parties[s.id] ??= []);
           party.length = 0;
-          for (const p of s.men) if (carriesMusicOrColours(p.man.role)) party.push(p);
+          for (const p of s.men) if (carriesMusicOrColours(fieldRole(p))) party.push(p);
         }
       for (const s of this.squads) this.updateSquad(s, STEP);
       for (const w of this.wings)

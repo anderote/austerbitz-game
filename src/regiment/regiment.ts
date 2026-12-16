@@ -162,7 +162,7 @@ export const jobsInfo = {
   drummer: 'Adds 0.6 morale per second within 16m. Up to two drum corps can combine.',
   fifer: 'Adds 10% march speed and reduces volley time by 3% within 16m. Two fifes can combine.',
   bearer:
-    'Carries this company’s standard. Its bonus reaches companies within 16m. Losing the colours costs 12 morale.',
+    'Carries this company’s standard. Its bonus reaches companies within 16m. Losing the colours costs 12 morale. A soldier within 16m can recover them while the company stands.',
   sapper: 'Adds 6% durability to new works across the regiment. Up to ten sappers.',
   medic: 'Adds 10 percentage points to this company’s casualty survival chance.',
   sergeant: '+4% company power and +0.25 morale per second per sergeant.',

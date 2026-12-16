@@ -1,3 +1,4 @@
+import { fieldRole } from './colour-party';
 import { fieldProfile } from './exchange';
 import { slots } from './regiment';
 import { course, scopeSwitch } from './training';
@@ -124,7 +125,7 @@ function standardsSheet(g: Session, crest: (k: keyof typeof standards) => string
   const co = g.c.companies[g.id];
   if (g.companyScope !== 'Company') {
     const ids = g.memberIds;
-    const missing = ids.filter((i) => !g.b.squads[i].men.some((m) => m.hp > 0 && m.man.role === 'bearer'));
+    const missing = ids.filter((i) => !g.b.squads[i].men.some((m) => m.hp > 0 && fieldRole(m) === 'bearer'));
     return (
       '<p class="caption">Pay for unowned standards only. Identical bonuses do not stack.' +
       (missing.length ? ' No active bearer in ' + missing.map((i) => ranks[i]).join(', ') + '.' : '') +
@@ -147,9 +148,9 @@ function standardsSheet(g: Session, crest: (k: keyof typeof standards) => string
       '</div>'
     );
   }
-  const bearer = g.squad.men.find((p) => p.hp > 0 && p.man.role === 'bearer');
+  const bearer = g.squad.men.find((p) => p.hp > 0 && fieldRole(p) === 'bearer');
   return (
-    `<p class="caption">${bearer ? safe(bearer.man.name) + ' carries your colours. Each distinct banner helps companies within 16m.' : 'No bearer on duty. Appoint a veteran in camp to restore the aura.'} Switch owned banners for free.</p><div class="flag-shop">` +
+    `<p class="caption">${bearer ? safe(bearer.man.name) + ' carries your colours. Each distinct banner helps companies within 16m.' : g.squad.fallenColours ? 'Colours down. Bring this company within 16m to recover them after rallying.' : 'No bearer on duty. Appoint a veteran in camp to restore the aura.'} Switch owned banners for free.</p><div class="flag-shop">` +
     standardKeys
       .map((k) => {
         const a = standards[k],

@@ -1,0 +1,80 @@
+import type { Wing } from './wings';
+import type { Battle, Man, Squad } from './battle';
+import { battery } from './units';
+import { dist2, ranks, type Point } from './world';
+
+// A field appointment belongs to the battle. A wounded regular bearer keeps
+// his place on the roll but cannot bring a second flag back from hospital.
+export const fieldRole = (p: Man) => p.fieldRole ?? p.man.role;
+export type FallenColours = Point & {
+  lift: number;
+  face: number;
+  searchAt: number;
+  runner?: Man;
+  held: number;
+};
+
+export function lowerColours(b: Battle, s: Squad | Wing, p: Man) {
+  s.fallenColours = { x: p.x, z: p.z, lift: p.lift ?? 0, face: p.face, searchAt: b.time + 0.45, held: 0 };
+  p.fieldRole = p.man.role === 'bearer' ? 'private' : undefined;
+  if ('routing' in s) b.message(ranks[s.id] + ' · Colours down!', true);
+}
+
+export function abandonRun(flag: FallenColours) {
+  flag.runner = undefined;
+  flag.held = 0;
+}
+
+const range = 16,
+  reach = 0.55;
+function reachable(b: Battle, s: Squad | Wing, p: Man, flag: FallenColours) {
+  if (p.hp <= 0 || p.fled || p.pursuit || (p.combat && p.shot > 0) || b.duty?.carryingPrize(p)) return false;
+  if (Math.abs((p.lift ?? 0) - flag.lift) > 1.2 || dist2(p, flag) > range * range) return false;
+  // Never send a whole artillery piece, the captain, or another flag.
+  if ('routing' in s && !p.man.aide && battery(b.c.companies[s.id].arm)) return false;
+  const role = fieldRole(p);
+  if (role === 'officer' || role === 'bearer') return false;
+  // A short excursion may leave a slot, but never cut a corner on the way
+  // back to the formation's next waypoint, or walk through a new wall.
+  return b.roads.clear(p, flag) && b.roads.clear(flag, p.path[0] ?? p.goal);
+}
+
+// One volunteer at a time, from this company only. Keep all formation goals
+// and queued orders intact. The normal movement loop walks the volunteer.
+export function recoverColours(b: Battle, s: Squad | Wing, dt: number) {
+  const flag = s.fallenColours;
+  if (!flag) return false;
+  const unavailable = 'routing' in s ? s.routing || s.fleeing || s.wheel : s.routingOut;
+  if (unavailable || b.ice?.open(flag.x, flag.z)) {
+    abandonRun(flag);
+    return false;
+  }
+  if (flag.runner && !reachable(b, s, flag.runner, flag)) abandonRun(flag);
+  if (!flag.runner) {
+    if (b.time < flag.searchAt) return false;
+    flag.searchAt = b.time + 0.32;
+    let best = Infinity;
+    for (const p of s.men) {
+      const score = dist2(p, flag) + (fieldRole(p) === 'private' ? 0 : range * range);
+      if (score >= best || !reachable(b, s, p, flag)) continue;
+      best = score;
+      flag.runner = p;
+    }
+    return false;
+  }
+  const p = flag.runner;
+  if (dist2(p, flag) > reach * reach) {
+    flag.held = 0;
+    return false;
+  }
+  flag.held += dt;
+  if (flag.held < 0.6) return false;
+  p.fieldRole = 'bearer';
+  p.ranged = false;
+  s.fallenColours = undefined;
+  if ('routing' in s) {
+    b.effects.push({ kind: 'rally', x: p.x, z: p.z, ci: s.id });
+    b.message(ranks[s.id] + ' · ' + p.man.name + ' raised the colours');
+  }
+  return true;
+}

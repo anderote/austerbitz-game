@@ -1,3 +1,4 @@
+import { fieldRole, recoverColours, type FallenColours } from './colour-party';
 import { rangeAccuracy } from './exchange';
 import { escapeRoute, march, spreadStep } from './maneuver';
 import type { Battle, Man, Mob } from './battle';
@@ -17,6 +18,10 @@ export const wingRank = (map: number, id: number) => 13 + ((map * 17 + id * 11) 
 export const wingBlue = 0x15518b;
 export const wingTrim = 0x36dbbb;
 export class Wing {
+  fallenColours?: FallenColours;
+  get routingOut() {
+    return this.withdrawing;
+  }
   readonly men: Man[] = [];
   readonly at: Point;
   readonly name: string;
@@ -128,7 +133,8 @@ export class Wing {
   casualty(p: Man) {
     this.release(p);
     this.losses++;
-    this.shook += (p.moving ? 1.46 : 1) + (p.man.role === 'officer' ? 12 : p.man.role === 'bearer' ? 10 : 0);
+    this.shook +=
+      (p.moving ? 1.46 : 1) + (p.man.role === 'officer' ? 12 : fieldRole(p) === 'bearer' ? 10 : 0);
   }
   private relocate(x: number, nav: Navigation) {
     this.objective = x;
@@ -217,6 +223,7 @@ export class Wing {
     this.engaged = Math.max(0, this.engaged - dt);
     this.relief = Math.max(0, this.relief - dt);
     this.command(b, nav, near);
+    if (this.fallenColours) recoverColours(b, this, dt);
     const aimRate = (this.relief ? 1.24 : 1) / (0.61 - 0.12 * b.enemyDrill);
     let x = 0,
       z = 0,
@@ -233,7 +240,8 @@ export class Wing {
         continue;
       }
       this.men[keep++] = p;
-      const goal = p.path[0] ?? p.goal;
+      const fetching = this.fallenColours?.runner === p ? this.fallenColours : undefined;
+      const goal = fetching ?? p.path[0] ?? p.goal;
       const dx = goal.x - p.x,
         dz = goal.z - p.z;
       const wasMoving = p.moving;
@@ -267,6 +275,10 @@ export class Wing {
       x += p.x;
       z += p.z;
       p.recovery = Math.max(0, p.recovery - dt * (p.moving ? march.reload : 1));
+      if (fetching) {
+        this.release(p);
+        continue;
+      }
       if (!posted && p.target) this.release(p);
       if (p.moving && !mobile) continue;
       if (!p.moving) p.settle = Math.max(0, p.settle - dt);
