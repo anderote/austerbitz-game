@@ -166,6 +166,72 @@ export function arrangeCards(count: number) {
   cards.style.setProperty('--columns', String(twoLines ? Math.ceil(count / 2) : count));
 }
 
+function drawCompanyCards(g: Session) {
+  const { b, c, fighting, id, selected } = g;
+  const grade = (i: number) => {
+    const men = b.squads[i].men;
+    if (!men.length) return '';
+    const n = Math.round(men.reduce((sum, p) => sum + experience(p.man), 0) / men.length);
+    return n
+      ? '<span class="chevrons stripe-' +
+          Math.ceil(n / 4) +
+          '" aria-label="Average grade ' +
+          n +
+          '">' +
+          '<i></i>'.repeat(((n - 1) % 4) + 1) +
+          '</span>'
+      : '';
+  };
+  const cards = el('cards');
+  const scroll = cards.scrollLeft;
+  const changed = cards.dataset.selected !== String(id);
+  cards.dataset.selected = String(id);
+  const arranged = cardOrder(c.companies).filter((i) => b.onField(i));
+  arrangeCards(arranged.length);
+  cards.classList.toggle('in-action', fighting);
+  cards.innerHTML = arranged
+    .map((i, j) => {
+      const co = c.companies[i],
+        arm = co.arm,
+        selectedCard = selected.includes(i);
+      const gap = j > 0 && corps(c.companies[arranged[j - 1]].arm) !== corps(arm);
+      const mark =
+        battery(arm) || mounted(arm)
+          ? unitImage(arm)
+          : `<img class="foot-model" draggable="false" src="${companyPortrait(c, i)}" alt="">`;
+      const title = arms[arm].name;
+      const guard = guardGroup(c, i);
+      const label = guard
+        ? arm === 'light'
+          ? 'Chasseurs'
+          : 'Gren. Garde'
+        : title.replace('-pounders', '-pdr');
+      const tip =
+        ranks[i] +
+        ' · ' +
+        co.name +
+        ' · ' +
+        title +
+        (i < 9 ? ' · F' + (i + 1) : '') +
+        ' · Select company · Shift + L for skills and gear';
+      return `<div class="unit-card ${gap ? 'first-corps' : ''}"><button class="unit ${guard ? 'imperial' : ''} ${selectedCard ? 'chosen' : ''}" data-arm="${arm}" data-action="select:${i}" aria-label="${ranks[i]} · ${safe(co.name)} · ${title}" aria-pressed="${selectedCard}" data-tip="${safe(tip)}">
+      ${mark}
+      <span class="roman">${ranks[i]}</span><span class="level-tab" id="level${i}"></span><span class="count" id="count${i}"></span>
+      ${grade(i)}
+      <strong class="arm-label">${label.replace('infantry', 'inf<span>antry</span>')}</strong>${meter('grit' + i)}<span class="reload" id="cool${i}"></span></button>
+      <button type="button" class="rankup" id="ready${i}" data-action="train-here:${i}" aria-label="Spend points · ${safe(co.name)}" data-tip="Company training" hidden>+</button></div>`;
+    })
+    .join('');
+  cards.scrollLeft = scroll;
+  const card = cards.querySelector<HTMLElement>('[data-action="select:' + id + '"]');
+  if (changed && card && selected.length) {
+    const start = card.parentElement!.offsetLeft - 3,
+      end = start + card.offsetWidth + 6;
+    if (start < scroll) cards.scrollLeft = start;
+    else if (end > scroll + cards.clientWidth) cards.scrollLeft = end - cards.clientWidth;
+  }
+}
+
 export function hud(g: Session) {
   const { b, c, prefs, fighting, id, selected } = g;
   const co = c.companies[id],
@@ -294,68 +360,7 @@ export function hud(g: Session) {
     button('home', 'home', '', 'Reset camera • Home') +
     button('camera', 'camera', '', 'Hide interface • H') +
     (fighting && location.hash === '#red-mill' ? button('director', 'play', '', 'Watch the battle • V') : '');
-  const grade = (i: number) => {
-    const men = b.squads[i].men;
-    if (!men.length) return '';
-    const n = Math.round(men.reduce((sum, p) => sum + experience(p.man), 0) / men.length);
-    return n
-      ? '<span class="chevrons stripe-' +
-          Math.ceil(n / 4) +
-          '" aria-label="Average grade ' +
-          n +
-          '">' +
-          '<i></i>'.repeat(((n - 1) % 4) + 1) +
-          '</span>'
-      : '';
-  };
-  const cards = el('cards');
-  const scroll = cards.scrollLeft;
-  const changed = cards.dataset.selected !== String(id);
-  cards.dataset.selected = String(id);
-  const arranged = cardOrder(c.companies).filter((i) => b.onField(i));
-  arrangeCards(arranged.length);
-  cards.classList.toggle('in-action', fighting);
-  cards.innerHTML = arranged
-    .map((i, j) => {
-      const co = c.companies[i],
-        arm = co.arm,
-        selectedCard = selected.includes(i);
-      const gap = j > 0 && corps(c.companies[arranged[j - 1]].arm) !== corps(arm);
-      const mark =
-        battery(arm) || mounted(arm)
-          ? unitImage(arm)
-          : `<img class="foot-model" draggable="false" src="${companyPortrait(c, i)}" alt="">`;
-      const title = arms[arm].name;
-      const guard = guardGroup(c, i);
-      const label = guard
-        ? arm === 'light'
-          ? 'Chasseurs'
-          : 'Gren. Garde'
-        : title.replace('-pounders', '-pdr');
-      const tip =
-        ranks[i] +
-        ' · ' +
-        co.name +
-        ' · ' +
-        title +
-        (i < 9 ? ' · F' + (i + 1) : '') +
-        ' · Select company · Shift + L for skills and gear';
-      return `<div class="unit-card ${gap ? 'first-corps' : ''}"><button class="unit ${guard ? 'imperial' : ''} ${selectedCard ? 'chosen' : ''}" data-arm="${arm}" data-action="select:${i}" aria-label="${ranks[i]} · ${safe(co.name)} · ${title}" aria-pressed="${selectedCard}" data-tip="${safe(tip)}">
-      ${mark}
-      <span class="roman">${ranks[i]}</span><span class="level-tab" id="level${i}"></span><span class="count" id="count${i}"></span>
-      ${grade(i)}
-      <strong class="arm-label">${label.replace('infantry', 'inf<span>antry</span>')}</strong>${meter('grit' + i)}<span class="reload" id="cool${i}"></span></button>
-      <button type="button" class="rankup" id="ready${i}" data-action="train-here:${i}" aria-label="Spend points · ${safe(co.name)}" data-tip="Company training" hidden>+</button></div>`;
-    })
-    .join('');
-  cards.scrollLeft = scroll;
-  const card = cards.querySelector<HTMLElement>('[data-action="select:' + id + '"]');
-  if (changed && card && selected.length) {
-    const start = card.parentElement!.offsetLeft - 3,
-      end = start + card.offsetWidth + 6;
-    if (start < scroll) cards.scrollLeft = start;
-    else if (end > scroll + cards.clientWidth) cards.scrollLeft = end - cards.clientWidth;
-  }
+  drawCompanyCards(g);
   el('flags').innerHTML = c.companies
     .map(
       (co, i) =>
@@ -603,6 +608,9 @@ export function tickHUD(g: Session) {
     if (!b.onField(i)) continue;
     const q = progress(c.companies[i], p.merit);
     const count = q.stats + q.perks;
+    // Relief can put a company on the field between interface updates.
+    // Rebuild the sorted row before updating its new cards, preserving selection.
+    if (!el('count' + i)) drawCompanyCards(g);
     const token = el('count' + i).parentElement!;
     const breakAt = routThreshold(p);
     const state =

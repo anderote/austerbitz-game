@@ -78,6 +78,25 @@ try {
   assert.notEqual(await firstArrival.innerText(), before);
   await click('begin');
   await p.locator('#relief-0').waitFor();
+  // Let both arrivals happen without a selection change or other HUD redraw.
+  // Updating the countdown used to freeze the field at the first arrival.
+  const beforeRelief = await p.locator('#cards .unit').count();
+  const kept = await p.locator('#cards .chosen').getAttribute('data-action');
+  await key('4');
+  await click('headquarters');
+  for (const n of [1, 2]) {
+    await p.waitForFunction(
+      (count) => document.querySelectorAll('#cards .unit').length === count,
+      beforeRelief + n,
+      { timeout: 60000 },
+    );
+    assert.deepEqual(errors, []);
+    assert.equal(await p.locator('#cards .chosen').getAttribute('data-action'), kept);
+    assert.equal(await p.locator('.arrival-plan [id^="relief-"]').count(), 2 - n);
+  }
+  await click('headquarters');
+  await key('3');
+  console.log('Timed relief passed. Both waves joined with orders open and selection intact.');
   await close();
   await click('leave-siege');
   await p.waitForSelector('#front-links a[href="#battle-marengo"]');
