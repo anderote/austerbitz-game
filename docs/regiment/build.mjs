@@ -129,13 +129,12 @@ const html = read('page.html')
   .replace(
     '/* chart data */',
     () =>
-      `const paris=${JSON.stringify(paris).replaceAll('<', '\\u003c')},playback=${JSON.stringify(playback).replaceAll('<', '\\u003c')},chapters=${JSON.stringify(chapters).replaceAll('<', '\\u003c')},earth=${read('../../src/regiment/shore.json')};`,
+      `const paris=${JSON.stringify(paris).replaceAll('<', '\\u003c')},playback=${JSON.stringify(playback).replaceAll('<', '\\u003c')},chapters=${JSON.stringify(chapters).replaceAll('<', '\\u003c')};`,
   )
   .replace('/* logic */', () =>
     [
       guide.replace(/<\/script/gi, '<\\/script'),
-      'const {inkCompass,signChapter,chapterPosts}=fieldPlans;',
-      read('../../src/regiment/paper.js').replace(/^import .*|^export .*/gm, ''),
+      'const {chart,tactical,marchTracks,signChapter,chapterPosts}=fieldPlans;',
       read('map.js'),
       read('page.js'),
     ].join('\n'),

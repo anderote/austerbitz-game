@@ -1,7 +1,9 @@
+export { chart, tactical } from '../../src/regiment/paper.js';
+export { marchTracks } from '../../src/regiment/atlas-relief';
 export { hundredDays } from '../../src/regiment/hundred';
 export { volumes, currentVolume } from '../../src/regiment/war-eras';
 export { countryPins, paperTitleBox } from '../../src/regiment/country-pins';
-export { inkCompass, signChapter, chapterPosts } from '../../src/regiment/destinations';
+export { signChapter, chapterPosts } from '../../src/regiment/destinations';
 import '../../src/regiment/enamel.css';
 export { mountTrace } from '../../src/regiment/march-playback';
 import { atlasSurvey } from '../../src/regiment/survey';
