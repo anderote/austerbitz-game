@@ -1,4 +1,4 @@
-import { mounted, impactRadius } from './units';
+import { armKeys, mounted, impactRadius } from './units';
 import { fitMoves, offLimits } from './deployment';
 import { isPost, positions, admits } from './defences';
 import { hoverSkills } from './hover';
@@ -120,13 +120,14 @@ export function controls(
     g.hover = man?.man.company ?? -1;
     g.hoverEnemy = enemy(x, y);
     g.hoverGate = man || g.hoverEnemy ? undefined : gateAt(x, y);
-    const next = g.tool
-      ? 'crosshair'
-      : g.hover >= 0 || g.hoverGate
-        ? 'pointer'
-        : g.hoverEnemy
-          ? 'crosshair'
-          : 'default';
+    const next =
+      g.tool || (g.pointer && g.b.pyres.target(g.pointer) && g.b.pyres.equipped(g.group))
+        ? 'crosshair'
+        : g.hover >= 0 || g.hoverGate
+          ? 'pointer'
+          : g.hoverEnemy
+            ? 'crosshair'
+            : 'default';
     if (canvas.style.cursor !== next) canvas.style.cursor = next;
   }
   const marchingGroup = (queue: boolean) =>
@@ -152,6 +153,20 @@ export function controls(
     const prior = lastMarch;
     lastMarch = undefined;
     if (!g.group.length) return g.toast('Select a company first');
+    if (g.fighting && !end && !queue) {
+      const pyres = g.b.pyres;
+      const site = pyres.target(point);
+      if (site && pyres.equipped(g.group)) {
+        const error = pyres.order(site, g.group, point);
+        if (error) return g.toast(error);
+        const { x, z } = site.aim!;
+        g.ping = { x, z, time: performance.now() };
+        g.toast('Torch ordered · ' + site.bearer!.man.name);
+        g.camp = false;
+        render();
+        return;
+      }
+    }
     let count = 0;
     if (mob) {
       let charging = 0;
@@ -465,6 +480,11 @@ export function controls(
           action('road-go');
         }
       }
+      return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && Object.hasOwn(armKeys, e.code)) {
+      e.preventDefault();
+      if (!e.repeat) action('select-arm:' + armKeys[e.code as keyof typeof armKeys]);
       return;
     }
     const fn = /^f[1-9]$/.test(k);

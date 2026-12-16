@@ -1,20 +1,19 @@
-import type { Battle, Corpse, Man, Mob } from './battle';
+import type { Battle, Corpse, Man, Mob, Squad } from './battle';
 import { fieldRole } from './colour-party';
-import type { Navigation } from './navigation';
-import { studied } from './studies';
-import { dist2, type Point } from './world';
+import { offLimits } from './deployment';
+import { PyreFire, visitDead, type Ash, type Toss } from './pyre-fire';
+import { dist2, ground, type Point } from './world';
 
 export const radius = 5;
-const maxBatch = 4,
+const maxBatch = 8,
   limit = 8;
 export const moundSize = 18,
   severeRot = moundSize * 3,
   warningTime = 50,
   torchReach = 12,
   riseReach = 18,
-  restTime = 10;
+  restTime = 6;
 export type Victim = Man | Mob | Corpse;
-type Detail = Point & { face: number; step: number; path: Point[]; nav: Navigation; revision: number };
 type Heap = Point & { count: number };
 type Site = Point & {
   phase: 'warning' | 'burning' | 'active';
@@ -29,8 +28,11 @@ type Site = Point & {
   due: number;
   lit: number;
   tended: number;
-  crew?: Detail;
-  retry: number;
+  revision?: number;
+  bearer?: Man;
+  aim?: Point;
+  toss?: Toss;
+  fire?: PyreFire;
 };
 
 // Sparse, anchored clusters. The simulation touches a few neighbours at
@@ -39,12 +41,21 @@ export class Pyres {
   private readonly heaps = new Map<number, Heap[]>();
   readonly sites: Site[] = [];
   readonly torches: Man[] = [];
+  readonly ash: Ash[] = [];
   private next = 0;
   private last = 0;
   // Seven Nights starts with six small companies and no campaign research.
   // Let the maximum pressure rise with the siege, reaching full force in endless play.
   private get pressureLimit() {
-    return this.b.c.route ? 1 : Math.min(1, this.b.c.night / 10);
+    const c = this.b.c;
+    if (!c.route) return Math.min(1, c.night / 10);
+    // Small workshop exercises can field a single company without any camp staff.
+    return c.route.custom ? Math.min(1, c.companies.length / 4) : 1;
+  }
+  // Keep the opening watch playable with a small garrison. Accelerate
+  // sharply as the siege transitions to endless play.
+  private get surge() {
+    return this.pressureLimit ** 5;
   }
   constructor(private readonly b: Battle) {}
   deposit(body: Corpse) {
@@ -76,7 +87,7 @@ export class Pyres {
     // Keep the bound on simultaneous sources, never on the number of
     // outbreaks in a long battle. Depleted sites yield to fresh piles.
     if (this.sites.length >= limit) {
-      const idle = this.sites.findIndex((s) => s.empty && s.phase !== 'burning');
+      const idle = this.sites.findIndex((s) => s.empty && !s.toss && !s.bearer && s.phase !== 'burning');
       if (idle < 0) return;
       this.sites.splice(idle, 1);
     }
@@ -95,42 +106,59 @@ export class Pyres {
       due: this.b.time + warningTime,
       lit: 0,
       tended: 0,
-      retry: 0,
     });
     if (this.sites.length === 1)
-      this.b.message('Restless dead · Bring a torch bearer within 12 m before they rise', true);
+      this.b.message('Restless dead · Select torch infantry and right-click the glow', true);
   }
   submerge(hole: Point, r: number) {
-    for (const [key, cell] of this.heaps) {
-      const kept = cell.filter((p) => dist2(p, hole) > r * r);
-      if (!kept.length) this.heaps.delete(key);
-      else if (kept.length !== cell.length) this.heaps.set(key, kept);
-    }
+    for (let z = Math.floor((hole.z - r) / radius); z <= Math.floor((hole.z + r) / radius); z++)
+      for (let x = Math.floor((hole.x - r) / radius); x <= Math.floor((hole.x + r) / radius); x++) {
+        const key = x + z * 4096;
+        const cell = this.heaps.get(key);
+        if (!cell) continue;
+        const kept = cell.filter((p) => dist2(p, hole) > r * r);
+        if (!kept.length) this.heaps.delete(key);
+        else if (kept.length !== cell.length) this.heaps.set(key, kept);
+      }
     for (let i = this.sites.length - 1; i >= 0; i--)
-      if (dist2(this.sites[i], hole) <= r * r) this.sites.splice(i, 1);
+      if (dist2(this.sites[i], hole) <= r * r && !this.sites[i].fire) {
+        this.stop(this.sites[i]);
+        this.sites.splice(i, 1);
+      }
   }
-  private resolve(site: Site, burn: boolean) {
+  blast(at: Point, r: number) {
     const b = this.b;
-    site.crew = undefined;
-    site.lit = b.time;
-    site.phase = burn ? 'burning' : 'active';
-    site.mark = undefined;
-    if (!burn) {
-      site.tended = 0;
-      b.message('Restless dead · The mound has awakened', true);
-      site.reach = 7;
-      site.strength = 0;
-      this.pulse(site);
-      return;
+    const lost: Corpse[] = [];
+    visitDead(b, at, r, (body) => lost.push(body), true);
+    for (const body of lost) {
+      body.destroyed = true;
+      b.surface.unearth(body);
+      const i = b.corpses.indexOf(body);
+      if (i >= 0) b.corpses.splice(i, 1);
     }
-    // Preserve stretcher patients and scripted sleepers. Both may still
-    // need to leave this location even after the permanent pile is gone.
-    site.lights.length = 0;
-    b.surface.submerge(site, radius, true);
-    for (let i = b.corpses.length - 1; i >= 0; i--) {
-      const body = b.corpses[i];
-      if (!body.transient && dist2(site, body) <= radius ** 2) b.corpses.splice(i, 1);
+    // Hits on the core break the source. A glancing impact only removes
+    // local fuel. Refresh warning lights and exposure before the next pulse.
+    this.submerge(at, r);
+    for (const site of this.sites) {
+      if (site.fire) {
+        if (dist2(site.fire.origin, at) <= (8 + r) ** 2) site.fire.refreshHeat();
+        continue;
+      }
+      if (dist2(site, at) > (site.reach + r) ** 2) continue;
+      this.survey(site, false);
+      if (site.core < severeRot) site.mark = undefined;
+      if (site.empty) {
+        site.strength = 0;
+        this.stop(site);
+      }
     }
+  }
+  private awaken(site: Site) {
+    site.phase = 'active';
+    this.b.message('Restless dead · The mound has awakened', true);
+    site.reach = 7;
+    site.strength = 0;
+    this.pulse(site);
   }
   // Only a small neighbourhood is inspected. Recount real bodies because
   // another mound, the ice or a fire may already have removed some of them.
@@ -144,10 +172,8 @@ export class Pyres {
       seen = 0;
     const lights = site.lights;
     lights.length = 0;
-    const consider = (body: Corpse) => {
-      if (body.transient || body.stirring) return;
+    visitDead(b, site, reach, (body) => {
       const d = dist2(body, site);
-      if (d > reach * reach || b.ice?.open(body.x, body.z, 0.68)) return;
       // Sample a handful of actual positions for the lights without
       // sorting a whole pile or using the simulation's random stream.
       seen++;
@@ -167,13 +193,7 @@ export class Pyres {
         scores.pop();
         chosen.pop();
       }
-    };
-    for (const body of b.corpses) consider(body);
-    for (let z = Math.floor((site.z - reach) / 12); z <= Math.floor((site.z + reach) / 12); z++)
-      for (let x = Math.floor((site.x - reach) / 12); x <= Math.floor((site.x + reach) / 12); x++) {
-        const patch = b.surface.patches.get(x + z * 4096);
-        if (patch) for (const body of patch.bodies) consider(body);
-      }
+    });
     site.core = core;
     site.empty = !seen;
     return { chosen, available, seen };
@@ -181,13 +201,17 @@ export class Pyres {
 
   private pulse(site: Site) {
     const b = this.b;
-    const seconds = b.c.difficulty === 'story' ? 10 : b.c.difficulty === 'imperial' ? 5 : 6;
+    const seconds = b.c.difficulty === 'story' ? 1.65 : b.c.difficulty === 'imperial' ? 0.95 : 1.15;
     const { chosen, available, seen } = this.survey(site, true);
     // The local pile sets the ceiling. A fringe of scattered casualties
     // can feed an established mound but cannot cause lethal rot on its own.
     const pressure = Math.min(1, site.core / (4 * moundSize));
     site.strength = Math.min(site.strength, pressure);
-    const batch = Math.min(available, 1 + Math.floor(site.strength * (maxBatch - 0.5)));
+    const surge = this.surge;
+    const batch = Math.min(
+      available,
+      site.raised === 0 ? 1 : 1 + Math.floor(surge + site.strength * (3.5 + 2.5 * surge)),
+    );
     for (let i = 0; i < batch; i++) {
       const body = chosen[i];
       if (dist2(site, body) <= radius * radius) site.core--;
@@ -196,7 +220,9 @@ export class Pyres {
     }
     site.empty = batch === seen;
     if (site.empty) site.strength = 0;
-    site.due = b.time + (available ? seconds / (1 + 2 * site.strength) : 2);
+    site.due =
+      b.time +
+      (available ? (seconds * (5.25 - 4.25 * surge)) / (1 + (2 - 1.35 * surge) * site.strength) : 0.85);
   }
 
   private expose(site: Site, dt: number) {
@@ -209,7 +235,8 @@ export class Pyres {
       dist2(site, p) <= radius * radius &&
       !b.ice?.open(p.x, p.z, 0.68) &&
       ('hp' in p
-        ? p.hp > 0 && !p.fled && !p.recovery && (!!p.wing || b.onField(p.man.company))
+        ? // Preserve the original respite between volleys in Seven Nights.
+          p.hp > 0 && !p.fled && (!!b.c.route || !p.recovery) && (!!p.wing || b.onField(p.man.company))
         : 'health' in p
           ? p.health > 0 && !!p.troop
           : !!p.patient && !p.stirring);
@@ -246,41 +273,183 @@ export class Pyres {
     }
     if (victim) site.mark = { target: victim, exposure: 0 };
   }
-  private dispatch(site: Site) {
-    const b = this.b,
-      h = b.hospital!,
-      nav = b.roads;
-    const goal = nav.space(site);
-    if (dist2(goal, site) > radius ** 2) return;
-    for (const clinic of h.facilities(b).sort((a, c) => dist2(a, site) - dist2(c, site))) {
-      const { entrance } = h.gate(clinic, 1, nav);
-      const way = nav.via(entrance, goal);
-      if (way)
-        return {
-          x: entrance.x,
-          z: entrance.z,
-          face: 0,
-          step: 0,
-          path: [...way, goal],
-          nav,
-          revision: nav.revision,
-        };
+  // A plain right-click on a glow or its core directs one selected bearer.
+  // Drag orders and ordinary movement outside these small targets are unchanged.
+  equipped(squads: readonly Squad[]) {
+    return squads.some((s) => s.men.some((p) => p.hp > 0 && fieldRole(p) === 'torch'));
+  }
+  target(at: Point) {
+    if (this.b.fieldSecured) return;
+    let best: Site | undefined,
+      nearest = Infinity;
+    for (const site of this.sites) {
+      if (site.phase === 'burning' || site.empty) continue;
+      let d = dist2(at, site);
+      if (d > radius ** 2) d = Infinity;
+      for (const p of site.lights) {
+        const gap = dist2(at, p);
+        if (gap < 2.3 ** 2) d = Math.min(d, gap);
+      }
+      if (d < nearest) {
+        best = site;
+        nearest = d;
+      }
+    }
+    return best;
+  }
+  private stop(site: Site, returning = true) {
+    const p = site.bearer;
+    if (!p) return;
+    delete site.bearer;
+    delete site.aim;
+    delete p.torchPost;
+    if (!site.toss) delete p.tossAt;
+    site.tended = 0;
+    if (returning && p.hp > 0 && !p.fled && !this.b.squads[p.man.company]?.routing) {
+      const path = this.b.roads.via(p, p.goal);
+      p.path = path ?? [];
+      if (!path) p.goal = { x: p.x, z: p.z };
     }
   }
-  private advance(t: Detail, dt: number) {
-    const p = t.path[0];
-    if (!p) return;
-    const d = Math.sqrt(dist2(t, p)),
-      step = Math.min(d, dt * this.b.hospital!.plan.pace * 1.08);
-    if (d > 0.001) {
-      const dx = p.x - t.x,
-        dz = p.z - t.z;
-      t.face = Math.atan2(dx, -dz);
-      t.x += (dx * step) / d;
-      t.z += (dz * step) / d;
-      t.step += step * 4;
+  cancel(id: number, returning = true) {
+    for (const site of this.sites) if (site.bearer?.man.company === id) this.stop(site, returning);
+  }
+  private ready(s: Squad, p: Man) {
+    return (
+      !s.routing &&
+      !s.fleeing &&
+      this.b.onField(s.id) &&
+      p.hp > 0 &&
+      !p.fled &&
+      !p.recovery &&
+      fieldRole(p) === 'torch' &&
+      s.fallenColours?.runner !== p
+    );
+  }
+  private approach(p: Man, site: Point) {
+    const b = this.b,
+      nav = b.roads;
+    if (dist2(p, site) <= torchReach ** 2 && nav.clear(p, site))
+      return { post: { x: p.x, z: p.z }, path: [] };
+    if (b.squads[p.man.company].order.station) return;
+    const angle = Math.atan2(p.z - site.z, p.x - site.x);
+    for (const offset of [0, 0.55, -0.55, 1.15, -1.15, 1.9, -1.9, Math.PI]) {
+      const post = nav.space({
+        x: site.x + Math.cos(angle + offset) * 9,
+        z: site.z + Math.sin(angle + offset) * 9,
+      });
+      const d = dist2(post, site);
+      if (
+        d < 6 ** 2 ||
+        d > torchReach ** 2 ||
+        offLimits(b.map, true, post) ||
+        nav.solid(post) ||
+        !nav.clear(post, site)
+      )
+        continue;
+      const path = nav.via(p, post);
+      if (path) return { post, path };
     }
-    if (d <= step + 0.001) t.path.shift();
+  }
+  order(site: Site, squads: readonly Squad[], point: Point = site) {
+    const b = this.b;
+    if (
+      b.state !== 'fight' ||
+      b.fieldSecured ||
+      site.phase === 'burning' ||
+      site.empty ||
+      !this.sites.includes(site)
+    )
+      return 'No restless dead here';
+    if (site.bearer || site.toss) return 'Torch already ordered';
+    const candidates: Man[] = [];
+    for (const s of squads)
+      for (const p of s.men)
+        if (
+          fieldRole(p) === 'torch' &&
+          this.ready(s, p) &&
+          !s.wheel &&
+          !(p.tossUntil && p.tossUntil > b.time)
+        )
+          candidates.push(p);
+    if (!candidates.length) return 'Select infantry with a ready torch bearer';
+    // A mature site can have no fuel left at its original centre.
+    // Snap to a real casualty near the chosen glow, only once per order.
+    let nearest = Infinity;
+    const aim = { x: site.x, z: site.z };
+    visitDead(b, site, site.reach, (body) => {
+      const d = dist2(body, point);
+      if (d < nearest) {
+        aim.x = body.x;
+        aim.z = body.z;
+        nearest = d;
+      }
+    });
+    if (nearest === Infinity) return 'No restless dead here';
+    candidates.sort((a, d) => Number(!!a.torchPost) - Number(!!d.torchPost) || dist2(a, aim) - dist2(d, aim));
+    for (const p of candidates) {
+      const route = this.approach(p, aim);
+      if (!route) continue;
+      this.cancel(p.man.company, false);
+      site.bearer = p;
+      site.aim = aim;
+      site.tended = 0;
+      site.revision = b.roads.revision;
+      p.torchPost = { ...route.post, look: Math.atan2(aim.x - route.post.x, route.post.z - aim.z) };
+      p.path = route.path;
+      return '';
+    }
+    return 'No clear throwing position · Move closer';
+  }
+  private tend(site: Site, dt: number) {
+    const b = this.b,
+      now = b.time;
+    if (site.toss) {
+      if (now < site.toss.end) return;
+      const fire = new PyreFire(b, site.toss.to);
+      delete site.toss;
+      if (!fire.cells.size) return;
+      site.phase = 'burning';
+      site.fire = fire;
+      site.lit = now;
+      site.mark = undefined;
+      site.lights.length = 0;
+      return;
+    }
+    const p = site.bearer;
+    if (!p) return;
+    const s = b.squads[p.man.company];
+    if (!this.ready(s, p) || !p.torchPost || !s.men.includes(p) || site.empty || s.wheel) {
+      this.stop(site, !s.routing && !s.wheel);
+      return;
+    }
+    if (site.revision !== b.roads.revision) {
+      this.stop(site);
+      b.message('Torch order interrupted · Route changed');
+      return;
+    }
+    if (p.path.length || dist2(p, p.torchPost) > 0.015) return;
+    const aim = site.aim!;
+    if (dist2(p, aim) > torchReach ** 2 || !b.roads.clear(p, aim)) {
+      this.stop(site);
+      b.message('Torch order interrupted · No clear throw');
+      return;
+    }
+    site.tended += dt;
+    p.tossAt = now + 2.75 - site.tended;
+    if (site.tended < 2.75) return;
+    p.tossAt = now;
+    const d = Math.sqrt(dist2(p, aim));
+    const end = now + 0.68 + 0.045 * d;
+    const { x, z } = aim;
+    site.toss = {
+      from: { x: p.x, z: p.z, y: ground(p.x, p.z, b.map) + (p.lift ?? 0) + 1.87 },
+      to: { x, z, y: b.surface.level(x, z) + 0.23 },
+      start: now,
+      end,
+    };
+    p.tossUntil = end;
+    this.stop(site);
   }
   update() {
     const b = this.b,
@@ -298,32 +467,50 @@ export class Pyres {
     if (!this.sites.length) return;
     for (let i = this.sites.length - 1; i >= 0; i--) {
       const site = this.sites[i];
-      if (site.phase === 'burning' && now - site.lit > 11) this.sites.splice(i, 1);
+      if (!site.fire || site.fire.update(b, this.ash)) continue;
+      this.survey(site, false);
+      if (site.core < moundSize) {
+        this.sites.splice(i, 1);
+        continue;
+      }
+      // An isolated patch can burn out before the flame reaches the
+      // main heap. An intact core gets a new warning, never a free purge.
+      delete site.fire;
+      site.phase = 'warning';
+      site.strength = site.raised = 0;
+      site.reach = radius;
+      site.search = now;
+      site.due = now + warningTime;
     }
-    const h = b.hospital;
-    // Rescue dispatch always owns first claim on the shared team budget.
-    let spare = h && studied(b.c, 'relays') && !h.waiting.length ? h.plan.bearers - h.teams.length : 0;
-    if (b.fieldSecured) return;
     // Never prolong the last wave with a self-sustaining loop.
     const clearing =
-      b.wave === b.plan.waveCounts.length &&
-      !b.pending &&
-      !b.mobs.some((m) => m.health > 0 && !m.fromPile && !m.troop?.unit.retreat);
-    const busy = new Set<Man>();
+      b.fieldSecured ||
+      (b.wave === b.plan.waveCounts.length &&
+        !b.pending &&
+        !b.mobs.some((m) => m.health > 0 && !m.fromPile && !m.troop?.unit.retreat));
+
     for (const site of this.sites) {
       if (site.phase === 'burning' || b.ice?.open(site.x, site.z, 0.68)) continue;
       if (clearing) {
         site.mark = undefined;
         site.empty = true;
-        site.crew = undefined;
+        this.stop(site);
+        if (site.toss) this.tend(site, dt);
         continue;
       }
       if (site.phase === 'active') {
         if (!site.empty) {
-          site.strength = Math.min(site.core / (4 * moundSize), this.pressureLimit, site.strength + dt / 36);
+          site.strength = Math.min(
+            site.core / (4 * moundSize),
+            this.pressureLimit,
+            site.strength + dt / (36 - 20 * this.surge),
+          );
           const limit = riseReach + 10 * Math.max(0, (site.strength - 0.25) / 0.75);
           if (site.reach < limit)
-            site.reach = Math.min(limit, site.reach + dt * (0.32 + 0.4 * site.strength));
+            site.reach = Math.min(
+              limit,
+              site.reach + dt * (0.32 + 0.4 * site.strength + this.surge * (1.33 + 1.4 * site.strength)),
+            );
         }
         if (now >= site.due) this.pulse(site);
         this.expose(site, dt);
@@ -337,33 +524,8 @@ export class Pyres {
         if (site.core < moundSize) site.due += dt;
         else site.due -= dt * this.pressureLimit * Math.min(1.5, (site.core - moundSize) / (2 * moundSize));
       }
-      if (site.empty || (site.phase === 'warning' && site.core < moundSize)) {
-        site.crew = undefined;
-        site.tended = 0;
-        continue;
-      }
-      const torch = this.torches.find(
-        (p) => p.hp > 0 && !busy.has(p) && dist2(p, site) <= torchReach ** 2 && b.roads.clear(p, site),
-      );
-      if (torch) busy.add(torch);
-      if (torch || spare <= 0) site.crew = undefined;
-      else {
-        if (site.crew && (site.crew.nav !== b.roads || site.crew.revision !== b.roads.revision))
-          site.crew = undefined;
-        if (!site.crew && now >= site.retry) {
-          site.crew = this.dispatch(site);
-          site.retry = now + 1.5;
-        }
-        if (site.crew) {
-          spare--;
-          this.advance(site.crew, dt);
-        }
-      }
-      const tending = torch || (site.crew && !site.crew.path.length);
-      site.tended = tending ? site.tended + dt : 0;
-      if (site.tended >= 4) this.resolve(site, true);
-      else if (site.phase === 'warning' && site.core >= moundSize && now >= site.due)
-        this.resolve(site, false);
+      this.tend(site, dt);
+      if (site.phase === 'warning' && site.core >= moundSize && now >= site.due) this.awaken(site);
     }
   }
 }

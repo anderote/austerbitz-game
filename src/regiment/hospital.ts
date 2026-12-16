@@ -183,6 +183,16 @@ export class Hospital {
     this.waiting.push({ man, body });
     this.received++;
   }
+  interrupted(b: Battle, t: Litter) {
+    const i = this.teams.indexOf(t);
+    if (i < 0) return;
+    this.teams.splice(i, 1);
+    if (t.covered) this.covered--;
+    if (t.loaded) dropPatient(b, t, t.casualty.body, 'friendly');
+    t.casualty.retry = b.time + 4;
+    this.waiting.push(t.casualty);
+    b.message('Stretcher bearer lost · Rescue delayed', true);
+  }
   private dispatch(b: Battle, nav: Navigation) {
     if (!this.waiting.length || this.teams.length >= this.plan.bearers || b.time < this.next) return;
     // Stagger the route searches even if most of a company falls at once.
@@ -314,6 +324,17 @@ export class Hospital {
       }
     }
   }
+}
+
+export function dropPatient(b: Battle, t: Carry, body: Corpse, side: 'friendly' | 'rival') {
+  const spot = b.roads.space({ x: t.x, z: t.z });
+  body.x = spot.x;
+  body.z = spot.z;
+  body.lift = body.fallLift = b.surface.pile(spot.x, spot.z);
+  body.slope = 0;
+  body.patient = side;
+  body.transient = true;
+  b.surface.pending.add(body);
 }
 
 // Both services cross the same ground, lower their poles, lift the

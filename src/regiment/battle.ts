@@ -53,13 +53,14 @@ import {
   inheritCommand,
   mentorship,
 } from './distinctions';
-import { FieldKit, FieldDuty } from './field-duty';
+import { FieldKit, FieldDuty, type Recovery } from './field-duty';
 import { FieldOrders } from './field-orders';
 import { Wing, wingBlue, wingSize } from './wings';
 import { trained } from './attaches';
 import { setting, studied } from './studies';
 import { RivalCamp } from './rival-camp';
 import type { FieldSupport } from './field-support';
+import { Bearers, type Bearer } from './bearers';
 import { Hospital } from './hospital';
 import {
   activeRank,
@@ -298,6 +299,9 @@ export type Man = Point & {
   lift?: number;
   man: Soldier;
   goal: Place;
+  torchPost?: Place;
+  tossAt?: number;
+  tossUntil?: number;
   rankGoal?: Place;
   rearRank?: boolean;
   fireEdges?: number;
@@ -337,6 +341,7 @@ export const fireModes = { free: 'At will', volley: 'Volley', hold: 'Hold fire' 
 export type FireMode = keyof typeof fireModes;
 export type Squad = {
   fallenColours?: FallenColours;
+  volunteer?: { runner: Man; drop: Recovery };
   wheel?: Wheel;
   kit: FieldKit;
   fireMode: FireMode;
@@ -434,6 +439,8 @@ export type Corpse = Point & {
   echo?: Echo;
   stirring?: boolean;
   moundCells?: number[];
+  burn?: { start: number; end: number };
+  destroyed?: boolean;
   patient?: 'friendly' | 'rival';
   permanent?: boolean;
   transient?: boolean;
@@ -969,6 +976,7 @@ export class Battle {
   }
   readonly base: CampSite[];
   readonly hospital?: Hospital;
+  readonly bearers = new Bearers(this);
   readonly towers: CampSite[];
   readonly convoyZ: number;
   issue: ReturnType<typeof issuePlan>;
@@ -1013,7 +1021,7 @@ export class Battle {
   readonly hurt: number[] = [];
   readonly chronicle: string[] = [];
   private nav: Navigation;
-  private cover: Cover;
+  cover: Cover;
   readonly friends = new Spatial<Man>();
   readonly hostiles = new Spatial<Mob>();
   pressureAt(at: Point, r: number) {
@@ -2573,6 +2581,8 @@ export class Battle {
       if (!live) this.c.companies[s.id].order = { ...to };
       const way = paths.get(s);
       this.standDown(s);
+      this.pyres.cancel(s.id, false);
+      delete s.volunteer;
       s.wheel = way?.wheel;
       s.men.forEach((p, k) => {
         p.pursuit = undefined;
@@ -2646,6 +2656,8 @@ export class Battle {
     return { goals, routes };
   }
   private fallBack(s: Squad) {
+    delete s.volunteer;
+    this.pyres.cancel(s.id, false);
     s.melee = false;
     this.standDown(s);
     if (s.fallenColours) abandonRun(s.fallenColours);
@@ -2981,6 +2993,7 @@ export class Battle {
     const role = fieldRole(p);
     if (role !== 'private') this.commandChanged = true;
     if (s.fallenColours?.runner === p) abandonRun(s.fallenColours);
+    if (s.volunteer?.runner === p) delete s.volunteer;
     s.morale -=
       role === 'officer' || role === 'bearer'
         ? (man.role === 'officer' ? 17 : 12) * (1 - bonus(co, 'courage'))
@@ -3364,6 +3377,8 @@ export class Battle {
     const wet = hole || this.ice?.open(x, z) || water(x, z, this.map);
     this.effects.push({ kind: wet ? 'splash' : 'burst', x, z, size });
     if (wet) return;
+    this.clearBlast(shot, size);
+    this.bearers.burst(shot, size, shot.power);
     const victims = shot.undead ? this.hostiles.near(shot, size) : this.friends.near(shot, size);
     for (const p of victims) {
       if ('health' in p ? p.health <= 0 || p.troop : p.hp <= 0) continue;
@@ -3378,9 +3393,10 @@ export class Battle {
   private enemyShots(dt: number) {
     let n = 0;
     for (const shot of this.incoming) {
+      const exposed = this.bearers.positions.along(shot, dt);
       const hit = shot.undead
-        ? advance(shot, dt, this.map, this.hostiles.along(shot, dt), this.cover, !shot.picket)
-        : advance(shot, dt, this.map, this.friends.along(shot, dt), this.cover);
+        ? advance(shot, dt, this.map, this.hostiles.along(shot, dt), this.cover, !shot.picket, exposed)
+        : advance(shot, dt, this.map, this.friends.along(shot, dt), this.cover, false, exposed);
       if (shot.t < 1) {
         this.incoming[n++] = shot;
         continue;
@@ -3398,7 +3414,8 @@ export class Battle {
         });
       else {
         const angle = Math.atan2(shot.end.x - shot.from.x, shot.from.z - shot.end.z);
-        if ('hp' in hit)
+        if ('carrier' in hit) this.bearers.hit(hit, shot.power, angle);
+        else if ('hp' in hit)
           this.hurtMan(hit, shot.power * (hit.moving ? marchExposure : 1), angle, !!shot.cursed);
         else if (shot.wing !== undefined) {
           this.damageMob(hit, shot.power * smallArmsExposure(hit), undefined, true, undefined, angle);
@@ -3583,7 +3600,7 @@ export class Battle {
         (z.frenzy ? 1.26 : 1) *
         (z.echo ? this.blight!.cadence(z) : 1) *
         (z.stun > 0 ? 0.29 : 1);
-      let target: Man | Mob | undefined,
+      let target: Man | Mob | Bearer | undefined,
         near = 5.7 * 5.7;
       if (!blocked && z.z > bounds.front - 6) {
         for (const p of c.route ? this.friends.near(z, 5.7) : men) {
@@ -3606,6 +3623,15 @@ export class Battle {
                 target = p;
               }
             }
+          }
+        }
+      }
+      if (!z.troop && !target && !blocked) {
+        for (const p of this.bearers.positions.near(z, 5.7)) {
+          const d = dist2(z, p);
+          if (p.hp > 0 && d < near && this.nav.clear(z, p)) {
+            target = p;
+            near = d;
           }
         }
       }
@@ -3646,7 +3672,8 @@ export class Battle {
           z.contact = true;
           z.face = Math.atan2(target.x - z.x, z.z - target.z);
           if (z.attack <= 0) {
-            if ('hp' in target)
+            if ('carrier' in target) this.bearers.hit(target, st.power * this.damage, z.face);
+            else if ('hp' in target)
               this.hurtMan(
                 target,
                 0.94 *
@@ -4034,6 +4061,7 @@ export class Battle {
     const s = this.squads[i];
     if (this.state !== 'fight' || !s?.men.length || s.routing > 0 || m.health <= 0) return false;
     if (!this.mobs.includes(m)) return false;
+    this.pyres.cancel(s.id);
     if (s.steel?.mode === 'charge') this.halt(i);
     this.standDown(s);
     if (mounted(this.c.companies[i].arm)) {
@@ -4118,6 +4146,8 @@ export class Battle {
     // back out of line. Hold only for this battle, until ordered to pursue.
     if (mounted(this.c.companies[i].arm)) this.setFire(i, 'hold');
     delete s.rallyHome;
+    this.pyres.cancel(s.id, false);
+    delete s.volunteer;
     this.stopLine(s);
     return true;
   }
@@ -4303,6 +4333,17 @@ export class Battle {
       size,
     });
   }
+  private clearBlast(at: Point, r: number) {
+    const inside = (p: Corpse) => !p.patient && dist2(at, p) <= r * r;
+    // A body can already have left its patch for the rising animation.
+    // Cancel that pending rise too, even if there is no mesh in the archive.
+    for (let i = this.restless.length - 1; i >= 0; i--)
+      if (inside(this.restless[i].from)) this.restless.splice(i, 1);
+    for (let i = this.sleepers.length - 1; i >= 0; i--)
+      if (inside(this.sleepers[i])) this.sleepers.splice(i, 1);
+    for (const p of this.surface.pending) if (inside(p)) this.surface.pending.delete(p);
+    this.pyres.blast(at, r);
+  }
   private splitIce(hole: IceHole, owner?: Man) {
     this.nav.cut(hole);
     this.approach?.cut(hole);
@@ -4412,7 +4453,9 @@ export class Battle {
       size: radius,
     });
     if (wet) return false;
+    if (burst) this.clearBlast(shot, radius);
     if (this.surface.pile(shot.x, shot.z) > 0.32) ball.energy *= 0.47;
+    this.bearers.burst(shot, radius, shot.power * ball.energy * 0.43, 0.055 / 0.43);
     for (const other of this.c.route ? this.hostiles.near(shot, radius) : this.mobs) {
       if (other.health <= 0 || ball.touched.has(other.id)) continue;
       const d = dist2(shot, other);
@@ -4433,20 +4476,33 @@ export class Battle {
   private advanceShots(dt: number) {
     let n = 0;
     for (const shot of this.projectiles) {
-      const hit = advance(
+      const contact = advance(
         shot,
         dt,
         this.map,
         this.c.route ? this.hostiles.along(shot, dt) : this.mobs,
         this.cover,
+        false,
+        this.bearers.positions.along(shot, dt),
       );
+      const incidental = contact && 'carrier' in contact;
+      const hit = incidental ? undefined : contact;
+      if (incidental) {
+        if (!shot.ball || shot.shell !== 'explosive')
+          this.bearers.hit(
+            contact,
+            shot.power * (shot.ball?.energy ?? 1),
+            Math.atan2(shot.end.x - shot.from.x, shot.from.z - shot.end.z),
+          );
+        shot.t = 1;
+      }
       if (shot.ball ? this.ballContact(shot, hit) : shot.t < 1) {
         this.projectiles[n++] = shot;
         continue;
       }
       const original = shot.claim;
       if (original) original.claims = Math.max(0, original.claims - 1);
-      if (shot.ball) continue;
+      if (shot.ball || incidental) continue;
       if (!hit) {
         this.effects.push({
           kind: 'miss',
@@ -4831,8 +4887,15 @@ export class Battle {
           p.hp + dt * (0.16 + (standing(c, 'ward') ? 0.045 * wardPower(c) : 0) + 0.035 * s.medics),
         );
       while (!wheel && p.path.length && dist2(p, p.path[0]) < 0.012) p.path.shift();
-      const fetching = s.fallenColours?.runner === p ? s.fallenColours : undefined;
-      const next = fetching ?? (rider ? this.ride(p, s, s.reach + (s.surge ? 3 : 0)) : (p.path[0] ?? p.goal));
+      const fetching =
+        s.fallenColours?.runner === p
+          ? s.fallenColours
+          : !routing && !wheel && s.volunteer?.runner === p
+            ? s.volunteer.drop
+            : undefined;
+      const next =
+        fetching ??
+        (rider ? this.ride(p, s, s.reach + (s.surge ? 3 : 0)) : (p.path[0] ?? p.torchPost ?? p.goal));
       const wasMoving = p.moving;
       if (rider) p.press = encirclement(p, this.localMobs(p), this.nav);
       const dx = next.x - p.x,
@@ -4929,7 +4992,7 @@ export class Battle {
               ? Math.PI
               : p.pursuit
                 ? Math.atan2(p.pursuit.x - p.x, p.z - p.pursuit.z)
-                : (p.goal.look ?? s.order.angle),
+                : (p.torchPost?.look ?? p.goal.look ?? s.order.angle),
             dt * (rider ? 4.9 : 8),
           );
       }
@@ -5171,9 +5234,9 @@ export class Battle {
         while (this.spawnIndex < this.spawns.length && this.spawns[this.spawnIndex].time <= this.waveTime)
           this.spawn(this.spawns[this.spawnIndex++]);
         this.wake();
-        this.pyres.update();
-        if (this.duty) this.blight?.update();
       }
+      this.pyres.update();
+      if (!this.securedUntil && this.duty) this.blight?.update();
       if (this.c.route) {
         this.friends.update(this.men, this.allies);
         // Before movement only opposing soldiers query this grid. A rising
@@ -5188,6 +5251,7 @@ export class Battle {
         }
       }
       if (!this.securedUntil && this.duty) this.command?.army.update(this, STEP);
+      this.bearers.update(STEP);
       this.updateMobs(STEP);
       this.chasers.clear();
       if (this.c.route) this.hostiles.update(this.mobs);

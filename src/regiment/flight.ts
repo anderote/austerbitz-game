@@ -1,4 +1,5 @@
 import { piecePower, type Shell } from './battery-orders';
+import type { Bearer } from './bearers';
 import type { Cover } from './cover';
 import type { Man, Mob } from './battle';
 import { dist2, ground, Point, water, pace, arena } from './world';
@@ -175,13 +176,14 @@ export function rebound(shot: Projectile, map: number) {
   a.contact = 1;
   return true;
 }
-export function advance<T extends Mob | Man>(
+export function advance<T extends Mob | Man, Extra extends Bearer = never>(
   shot: Flight,
   dt: number,
   map: number,
   crowd: T[],
   cover?: Cover,
   undeadOnly = false,
+  incidental?: Extra[],
 ) {
   const x = shot.x,
     z = shot.z,
@@ -198,8 +200,10 @@ export function advance<T extends Mob | Man>(
   const length2 = dx * dx + dz * dz;
   const obstacle = cover?.first(x, z, y, shot.x, shot.z, shot.y) ?? Infinity;
   let first = obstacle;
-  let hit: T | undefined;
-  for (const m of crowd) {
+  let hit: T | Extra | undefined;
+  const count = crowd.length + (incidental?.length ?? 0);
+  for (let k = 0; k < count; k++) {
+    const m = k < crowd.length ? crowd[k] : incidental![k - crowd.length];
     if (shot.ball && 'health' in m && shot.ball.touched.has(m.id)) continue;
     const mx = m.x - x,
       mz = m.z - z;

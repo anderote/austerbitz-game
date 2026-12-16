@@ -181,6 +181,8 @@ const frac = (x: number) => x - Math.floor(x);
 export class Effects {
   private plumes: Plumes;
   private scars: Scars;
+  private ash: Scars;
+  private stamped = new WeakSet<object>();
   private tracks: Tracks;
   private glow: Cloud;
   private dust: Cloud;
@@ -199,6 +201,7 @@ export class Effects {
   ) {
     this.plumes = new Plumes(scene, light);
     this.scars = new Scars(scene, light);
+    this.ash = new Scars(scene, light, true);
     this.target = light.uniforms.cameraTarget.value;
     this.weather = new Weather(scene, light);
     this.tracks = new Tracks(scene);
@@ -473,6 +476,7 @@ export class Effects {
     if (this.battle !== b) {
       this.particles = [];
       this.scars.reset();
+      this.ash.reset();
       this.battle = b;
       this.previousTime = b.time;
     }
@@ -694,8 +698,35 @@ export class Effects {
     }
     this.particles.length = keep;
     const clock = b.state === 'fight' ? this.eventClock : t;
+    for (const a of b.pyres.ash) {
+      const { x, z } = a;
+      if (!this.stamped.has(a)) {
+        this.ash.add(b, x, z, a.angle, 1.04, false);
+        this.stamped.add(a);
+      }
+      const age = now - a.time;
+      if (age >= 12) continue;
+      const y = ground(x, z, b.map) + 0.1;
+      const fade = (1 - age / 12) * (0.67 + 0.26 * Math.cos(x * 4 + clock * 6.2));
+      this.glow.put(x, y, z, 1.75, 0.74, 0xff430a, 0.34 * fade);
+      for (let i = 0; i < 5; i++) {
+        const u = x + Math.cos(i * 7.43 + z) * 0.54,
+          v = z + Math.sin(i * 13.51 + x) * 0.51;
+        this.glow.put(u, ground(u, v, b.map) + 0.12, v, 0.13, 0.085, 0xff8214, fade, 2);
+      }
+      this.dust.put(
+        x + wind * age * 0.13,
+        y + 0.34 + age * 0.21,
+        z,
+        1 + age * 0.13,
+        0.7 + age * 0.23,
+        0x918882,
+        0.19 * fade,
+        6 + age,
+      );
+    }
     for (const p of b.pyres.torches) {
-      if (p.hp <= 0) continue;
+      if (p.hp <= 0 || now < (p.tossUntil ?? 0)) continue;
       const y = ground(p.x, p.z, b.map) + (p.lift ?? 0) + 1.86;
       const flicker = 0.82 + 0.14 * Math.sin(clock * 20 + p.x) + 0.08 * Math.sin(clock * 33 + p.z);
       this.glow.put(p.x, y, p.z, 1.16 * flicker, 1.28 * flicker, 0xff7111, 0.49);
@@ -703,8 +734,38 @@ export class Effects {
     }
     for (const site of b.pyres.sites) {
       const { x, z, phase } = site;
+      if (site.toss) {
+        const { start, end, from, to } = site.toss;
+        const t = clamp((now - start) / (end - start), 0, 1);
+        const w = clamp(pixel * 2.6, 0.14, 0.44);
+        const turn = t * 9.42;
+        for (let i = 0; i < 9; i++) {
+          const f = t - 0.021 * i;
+          if (f < 0) break;
+          const u = from.x + (to.x - from.x) * f,
+            v = from.z + (to.z - from.z) * f;
+          const height = from.y + (to.y - from.y) * f + 10.6 * f * (1 - f);
+          if (i === 0) {
+            this.dust.streak(
+              u,
+              height,
+              v,
+              u - 0.85 * Math.sin(turn),
+              height - 0.85 * Math.cos(turn),
+              v - 0.32 * Math.sin(turn),
+              w * 0.7,
+              0x402319,
+              1,
+              true,
+            );
+            this.dust.put(u, height, v, w * 2.1, w * 3.1, 0xff7e11, 1, 3);
+            this.glow.put(u, height, v, 2.15, 2.15, 0xff5e0d, 0.77);
+            this.light.flares.add(u, height, v, 0.72);
+          }
+          this.glow.put(u, height, v, w * 1.6, w * 2, i < 3 ? 0xffed90 : 0xff6411, 1 - i / 9, 3);
+        }
+      }
       if (b.fieldSecured && phase !== 'burning') continue;
-      const y = b.surface.level(x, z);
       if (phase !== 'burning') {
         if (site.empty) continue;
         const active = phase === 'active',
@@ -739,16 +800,24 @@ export class Effects {
         }
         continue;
       }
-      const age = now - site.lit;
-      if (age < 0 || age > 11) continue;
-      const fade = Math.min(1, (11 - age) / 4);
-      for (let j = 0; j < 5; j++) {
-        const u = x + Math.cos(j * 2.4) * j * 0.61,
-          v = z + Math.sin(j * 2.4) * j * 0.61;
-        if (age > j * 0.11)
-          this.fire(u, ground(u, v, b.map) + 0.63, v, 2.9, clock + j * 0.3, night, wind, fade);
+      if (!site.fire) continue;
+      let flames = 0,
+        fade = 0;
+      for (const h of site.fire.cells.values()) {
+        if (h.until <= now) continue;
+        const f = Math.min(1, 0.3 + (now - h.since) * 2, (h.until - now) / 1.9);
+        fade = Math.max(fade, f);
+        const height = b.surface.level(h.x, h.z);
+        if (flames++ < 12) this.fire(h.x, height + 0.63, h.z, 2.3, clock + h.x * 0.7 + h.z, night, wind, f);
+        else this.glow.put(h.x, height + 0.32, h.z, 1.9, 1.35, 0xff660e, f * 0.62);
       }
-      this.light.flares.add(x, y + 1, z, fade * (1.29 + 0.27 * Math.sin(clock * 13)));
+      if (fade)
+        this.light.flares.add(
+          site.fire.origin.x,
+          b.surface.level(site.fire.origin.x, site.fire.origin.z) + 1,
+          site.fire.origin.z,
+          fade * (1.29 + 0.27 * Math.sin(clock * 13)),
+        );
     }
     for (const g of setting.windows) {
       if (g.fire) this.fire(g.x, g.y, g.z, g.size, clock, night, wind);

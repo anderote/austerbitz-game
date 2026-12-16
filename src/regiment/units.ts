@@ -78,6 +78,7 @@ export type Contract = keyof typeof contracts;
 export const hireTypes = Object.keys(contracts) as Contract[];
 export const mounted = (k: Arm) => k === 'cuirassier' || k === 'hussar';
 export const battery = (k: Arm) => k === 'six' || k === 'twelve' || k === 'twentyFour' || k === 'gatling';
+export const armKeys = { KeyI: 'Infantry', KeyC: 'Cavalry', KeyA: 'Artillery' } as const;
 export const corps = (k: Arm) => (battery(k) ? 'Artillery' : mounted(k) ? 'Cavalry' : 'Infantry');
 export const enemyHorsePace = 4.8;
 export const paceOf = (k: Arm) =>

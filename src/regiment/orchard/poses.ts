@@ -211,6 +211,16 @@ export function joints(
   if (flag) {
     prop = pivot(v(), v(-0.253, 1.003 + up, -0.255), -0.044 + 0.024 * sway, 0.21, 0.034);
     m[Joint.Cloth] = prop;
+  } else if (f === 'torch') {
+    const draw = alternate ? smooth(0, 0.38, attack) * (1 - smooth(0.38, 0.6, attack)) : 0;
+    const cast = alternate ? smooth(0.38, 0.62, attack) * (1 - smooth(0.64, 0.96, attack)) : 0;
+    prop = pivot(
+      v(),
+      v(-0.31, 1.12 + up + 0.64 * draw + 0.49 * cast, -0.27 + 0.53 * draw - 0.34 * cast + 0.045 * step),
+      -0.1 + 0.85 * draw - 0.71 * cast,
+      0,
+      0.06,
+    );
   } else if (f === 'crew')
     prop = pivot(
       v(),
@@ -360,6 +370,10 @@ export function joints(
             -0.471 - 0.18 * blow,
           )
         : at(body, 0.233, 0.949, 0.051);
+    else if (f === 'torch')
+      hand = right
+        ? at(prop, 0, 0, 0)
+        : at(body, 0.26, 0.87 + 0.37 * sweep, -0.075 + step * 0.13 - 0.26 * wind);
     else if (f === 'crew') hand = at(prop, 0, right ? -0.041 : 0.279, 0.019);
     else if (f === 'porter') hand = at(prop, side * 0.176, -0.077, 0);
     else if (f === 'fifer')
@@ -432,6 +446,7 @@ export function joints(
       blow * 0.147 * side + (right ? sideCut * (0.94 * sweep - 0.57 * wind) : 0),
     );
   }
+  if (f === 'torch' && alternate && attack >= 0.6) m[Joint.Prop].makeScale(0, 0, 0);
   return m;
 }
 

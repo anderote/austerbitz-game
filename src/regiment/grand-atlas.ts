@@ -1,5 +1,6 @@
 import { atlasReport } from './briefing';
 import { marchDistance, marchTracks } from './atlas-relief';
+import { letter } from './regimental-post';
 import { marches } from './march-routes';
 import { postingAt, quotaText } from './field-party';
 import { hundredDays } from './hundred';
@@ -308,6 +309,7 @@ export function showGrand(g: Session, medals: (mask: number) => string) {
  ${charters[chapter.key] ? '<div class="closed-column"><b>' + charters[chapter.key].name + ' · </b>' + charters[chapter.key].note + '</div>' : ''}
  ${chapter.key === 'russia' && current > chapter.fields[0].id ? button('army-roll', 'book', 'Muster roll', 'See the Russian strength return', 'strength-open') : ''}
  ${!locked ? atlasReport(c, plan, day) : ''}
+ ${!locked ? letter(field.mapId, true) : ''}
  <details><summary>Orders &amp; honours <b>${bits(score)}/4</b></summary><p>${ordersBrief(field.mapId, c)}</p>${marches[field.name] ? '<p>' + marches[field.name]!.advice + '</p>' : `<p>Optional · ${mission.name} · ${mission.text} ${instructions(mission)} ${reward(mission)}</p>`}${medals(score)}<p>Six crowns per new honour. Win two to open Cut off, three to open Long night and Imperial.</p></details>`
  }</div>
  <div class="desk-options">${revisit ? '<div>' + trialsPanel + '</div>' : ''}<div>${modes}</div>${go}</div>

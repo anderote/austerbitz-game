@@ -2528,6 +2528,17 @@ function main() {
         render();
         return;
       }
+      case 'select-arm': {
+        const ids = cardOrder(c.companies).filter(
+          (i) =>
+            b.onField(i) &&
+            b.squads[i]?.men.some((p) => p.hp > 0 && !p.fled) &&
+            corps(c.companies[i].arm) === value,
+        );
+        if (!ids.length) return g.toast('No ' + value.toLowerCase() + ' on the field');
+        select(ids);
+        return;
+      }
       case 'all':
         select(b.squads.filter((s) => s.men.length).map((s) => s.id));
         return;

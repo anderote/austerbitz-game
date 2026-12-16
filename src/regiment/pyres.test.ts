@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Battle, type Mob, type Corpse } from './battle';
 import { newMarch, newGrand, validate } from './regiment';
+import { launch } from './flight';
 import { moundSize, warningTime } from './pyres';
 import { researchBook } from './studies';
 import { conductResearch, restore } from './baggage';
@@ -38,7 +39,7 @@ function advance(b: Battle, seconds: number) {
   }
 }
 describe('Restless ground', () => {
-  it('raises one real body per pulse, waits when empty and accepts fresh casualties', () => {
+  it('accelerates after the first rise, waits when empty and accepts fresh casualties', () => {
     const b = new Battle(newGrand(64));
     b.begin();
     for (let i = 0; i < 18; i++)
@@ -52,7 +53,7 @@ describe('Restless ground', () => {
     expect(b.mobs.filter((m) => m.fromPile)).toHaveLength(1);
     expect(b.corpses.length + b.surface.remains.length).toBe(moundSize - 1);
     advance(b, 6);
-    expect(b.risen).toBe(2);
+    expect(b.risen).toBeGreaterThanOrEqual(8);
     const patient: Corpse = { x: 8, z: 0, ci: 0, id: 42, time: 0, kind: 'man', angle: 0, transient: true };
     const distant = { ...patient, x: 20, transient: false, permanent: true };
     b.corpses.push(patient, distant);
@@ -81,16 +82,16 @@ describe('Restless ground', () => {
     advance(b, 21);
     expect(site.phase).toBe('active');
     expect(site.raised).toBe(1);
-    expect(site.reach).toBeLessThan(9);
+    expect(site.reach).toBeLessThan(10);
     expect(outer.stirring).toBeUndefined();
-    advance(b, 42);
+    advance(b, 9);
     expect(site.reach).toBeGreaterThan(22);
     expect(outer.stirring).toBe(true);
     const early = site.raised;
     advance(b, 10);
     expect(site.raised - early).toBeGreaterThanOrEqual(16);
     expect(site.lights.length).toBeLessThanOrEqual(16);
-    advance(b, 600);
+    advance(b, 45);
     expect(b.risen).toBe(136);
     expect(site.empty).toBe(true);
     expect(site.strength).toBe(0);
@@ -101,7 +102,8 @@ describe('Restless ground', () => {
     const b = new Battle(newGrand(64));
     b.begin();
     const p = b.squads[0].men[2];
-    const site = mound(b, { x: 0, z: 0 }, 120);
+    // The core must still be lethal after the faster first rush and a second exposure.
+    const site = mound(b, { x: 0, z: 0 }, 300);
     p.x = p.z = 0;
     advance(b, 29);
     expect(site.mark?.target === p).toBe(true);
@@ -166,7 +168,9 @@ describe('Restless ground', () => {
     const site = mound(b, { x: 0, z: 0 }, 100);
     advance(b, 24);
     expect(site.phase).toBe('active');
-    p.x = p.z = 0;
+    p.x = 9;
+    p.z = 0;
+    expect(b.pyres.order(site, [b.squads[0]])).toBe('');
     advance(b, 5);
     expect(site.phase).toBe('burning');
     const risen = b.risen;
@@ -197,7 +201,7 @@ describe('Restless ground', () => {
     const purse = b.c.marks;
     for (let i = 0; i < 3; i++) {
       const prior = b.risen;
-      advance(b, 9);
+      advance(b, 5);
       expect(b.risen).toBe(prior);
       advance(b, 9);
       expect(b.risen).toBe(prior + 1);
@@ -231,22 +235,134 @@ describe('Restless ground', () => {
     const site = mound(b, p);
     const patient = { ...b.corpses[0], permanent: false, transient: true };
     b.surface.archive(patient);
-    advance(b, 3);
-    expect(site.tended).toBeGreaterThan(2);
+    advance(b, 6);
+    expect(site.tended).toBe(0);
+    expect(b.pyres.target(p)).toBe(site);
+    expect(b.pyres.order(site, [b.squads[1]])).not.toBe('');
+    expect(b.pyres.order(site, [s])).toBe('');
+    advance(b, 2);
+    expect(site.tended).toBeGreaterThan(1);
     s.routing = 5;
     advance(b, 1);
     expect(site.tended).toBe(0);
     s.routing = 0;
     advance(b, 5);
+    expect(site.phase).toBe('warning');
+    expect(b.pyres.order(site, [s])).toBe('');
+    advance(b, 3);
+    expect(site.toss).toBeDefined();
+    expect(site.phase).toBe('warning');
+    const before = b.surface.pile(p.x, p.z);
+    advance(b, 1);
     expect(site.phase).toBe('burning');
+    expect(b.surface.pile(p.x, p.z)).toBe(before);
+    expect(b.corpses.length + b.surface.remains.length).toBe(moundSize);
+    advance(b, 5.7);
+    const left = b.corpses.length + b.surface.remains.length;
+    expect(left).toBeGreaterThan(0);
+    expect(left).toBeLessThan(moundSize);
+    expect(b.pyres.ash.length).toBeGreaterThan(0);
+    advance(b, 25);
     expect(b.surface.pending.has(patient)).toBe(true);
     expect(b.surface.pile(p.x, p.z)).toBe(0);
     expect(b.corpses).toHaveLength(0);
     expect(b.surface.remains).toHaveLength(0);
     advance(b, 60);
     expect(b.risen).toBe(0);
+    expect(b.pyres.ash.length).toBeGreaterThan(0);
   });
-  it('requires research and immediately yields the team to a waiting casualty', () => {
+  it('sends one bearer into range, throws across open ground and returns to his original file', () => {
+    const c = newMarch(11);
+    c.stores = 222;
+    const torch = fillPosts(c, 'promote', 'torch', 0)[0],
+      b = new Battle(c);
+    b.begin();
+    const s = b.squads[0],
+      p = s.men.find((q) => q.man === torch)!;
+    const site = mound(b, { x: p.x, z: p.z - 19 });
+    const slot = { ...p.goal };
+    expect(b.pyres.order(site, [s])).toBe('');
+    expect(p.torchPost).toBeDefined();
+    b.halt(s.id);
+    expect(p.torchPost).toBeUndefined();
+    expect(b.pyres.order(site, [s])).toBe('');
+    for (let i = 0; i < 240 && !site.toss; i++) b.step(1 / 24);
+    expect(site.toss).toBeDefined();
+    expect(Math.hypot(site.toss!.from.x - site.x, site.toss!.from.z - site.z)).toBeGreaterThan(6);
+    b.step(5);
+    expect(site.phase).toBe('burning');
+    expect(Math.hypot(slot.x - p.x, slot.z - p.z)).toBeLessThan(0.2);
+  });
+  it('aims at a glow beyond the original core and extinguishes a destroyed patch', () => {
+    const c = newMarch(11);
+    c.stores = 222;
+    const torch = fillPosts(c, 'promote', 'torch', 0)[0],
+      b = new Battle(c);
+    b.begin();
+    const s = b.squads[0],
+      p = s.men.find((q) => q.man === torch)!;
+    const site = mound(b, { x: 16, z: 0 });
+    const edge = { ...b.corpses[0], x: 3, id: 81001, moundCells: undefined };
+    b.corpses.push(edge);
+    site.reach = 18;
+    site.lights.push(edge);
+    p.x = -5;
+    p.z = 0;
+    expect(b.pyres.target(edge)).toBe(site);
+    expect(b.pyres.order(site, [s], edge)).toBe('');
+    advance(b, 3);
+    expect(site.toss?.to.x).toBe(3);
+    advance(b, 1);
+    expect(edge.burn).toBeDefined();
+    b['clearBlast'](edge, 2);
+    expect(edge.destroyed).toBe(true);
+    expect([...site.fire!.cells.values()].every((h) => !h.until)).toBe(true);
+    advance(b, 1);
+    expect(b.pyres.ash).toHaveLength(0);
+    expect(site.phase).toBe('warning');
+    expect(site.core).toBe(moundSize);
+  });
+  it('passes fire to neighbours and new bodies but spares an isolated casualty', () => {
+    const c = newMarch(11);
+    c.stores = 222;
+    const torch = fillPosts(c, 'promote', 'torch', 0)[0],
+      b = new Battle(c);
+    b.begin();
+    const s = b.squads[0],
+      p = s.men.find((q) => q.man === torch)!;
+    const site = mound(b, { x: 2, z: 0 });
+    p.x = -7;
+    p.z = 0;
+    const add = (x: number, id: number) => {
+      const body: Corpse = {
+        x,
+        z: 0,
+        time: b.time,
+        id,
+        kind: 'man',
+        permanent: true,
+        ci: 0,
+        angle: 0,
+        restAngle: 0,
+      };
+      b.corpses.push(body);
+      b.surface.deposit(body, 1);
+      return body;
+    };
+    const next = add(3.6, 1234),
+      far = add(9, 1235);
+    expect(b.pyres.order(site, [s])).toBe('');
+    advance(b, 4);
+    expect(next.burn).toBeUndefined();
+    const fresh = add(5, 1236);
+    advance(b, 4);
+    expect(next.burn).toBeDefined();
+    expect(fresh.burn!.start).toBeGreaterThan(next.burn!.start);
+    advance(b, 32);
+    expect(b.corpses).toEqual([far]);
+    expect(b.pyres.sites).toHaveLength(0);
+  });
+  it('keeps even idle researched stretcher teams on evacuation duty', () => {
     for (const trained of [false, true]) {
       const c = newMarch(11);
       if (trained) {
@@ -259,14 +375,10 @@ describe('Restless ground', () => {
       const h = b.hospital!,
         gate = clinicGate(h.facilities(b)[0], 1).entrance;
       const site = mound(b, { x: gate.x, z: gate.z - 12 });
-      advance(b, 0.5);
-      expect(!!site.crew).toBe(trained);
-      h.waiting.push({ man: b.squads[0].men[0], body: b.corpses[0] });
-      advance(b, 0.1);
-      expect(site.crew).toBeUndefined();
-      h.waiting.pop();
       advance(b, 25);
-      expect(site.phase).toBe(trained ? 'burning' : 'warning');
+      expect(h.teams).toHaveLength(0);
+      expect(site.bearer).toBeUndefined();
+      expect(site.phase).toBe('warning');
     }
   });
 });
@@ -299,5 +411,48 @@ describe('Guard towers', () => {
     expect(new Battle(c).towers.filter((t) => t.life > 0)).toHaveLength(4);
     expect(restore(c, 'guard')).toBe(true);
     expect(new Battle(c).towers.every((t) => t.life === t.max)).toBe(true);
+  });
+});
+
+describe('Blast and rot', () => {
+  it.each(['round', 'explosive'] as const)('resolves %s against a mixed live and archived mound', (shell) => {
+    const b = new Battle(newGrand(42));
+    b.begin();
+    const at = { x: 0, z: -9 },
+      site = mound(b, at, 40);
+    const patient: Corpse = {
+      ...at,
+      id: 200000,
+      time: 0,
+      kind: 'man',
+      ci: 0,
+      angle: 0,
+      transient: true,
+      patient: 'friendly',
+    };
+    b.surface.archive(patient);
+    const outside: Corpse = { ...patient, x: 12, patient: undefined, transient: false, permanent: true };
+    b.surface.archive(outside);
+    const owner = b.squads[0].men[0];
+    const shot = launch(b.map, owner, at, 5, 1, () => 0.5, 3, shell);
+    Object.assign(shot, at, { t: 1 });
+    b['ballContact'](shot, undefined);
+    expect(b.surface.pending.has(patient)).toBe(true);
+    expect(b.surface.remains).toContain(outside);
+    expect(b.pyres.sites.includes(site)).toBe(shell === 'round');
+    expect(b.surface.pile(at.x, at.z) > 0).toBe(shell === 'round');
+    expect(b.corpses.length + b.surface.remains.length).toBe(shell === 'round' ? 41 : 1);
+  });
+  it('cancels an in-progress rise and leaves distant cells intact', () => {
+    const b = new Battle(newGrand(42));
+    b.begin();
+    const at = { x: 0, z: -9 };
+    mound(b, at);
+    advance(b, warningTime + 0.2);
+    expect(b.restless.length).toBeGreaterThan(0);
+    b['clearBlast'](at, 3);
+    advance(b, 20);
+    expect(b.risen).toBe(0);
+    expect(b.restless.length + b.pyres.sites.length + b.corpses.length + b.surface.remains.length).toBe(0);
   });
 });

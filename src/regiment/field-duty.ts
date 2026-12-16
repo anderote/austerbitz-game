@@ -1,5 +1,5 @@
 import { gradeOf, suitOf, suitNames, type Silk, type Suit, type Worth, valueOfUnit } from './spoils';
-import { colourTiming } from './colour-party';
+import { colourTiming, fieldRole } from './colour-party';
 import { trained } from './attaches';
 import { setting, studied } from './studies';
 import { assignDuty, SearchParty } from './staff-duty';
@@ -592,9 +592,83 @@ export class FieldDuty {
       this.b.message(ranks[s.id] + ' dropped the captured colours · No. ' + f.number, true);
     }
   }
-  private salvage(dt: number) {
+  // One volunteer per settled company. Share the movement loop with
+  // recovery of our own colours so the original file stays reserved.
+  private volunteer(drop: Recovery) {
+    const b = this.b;
+    let best = 16 ** 2,
+      runner: Man | undefined;
+    for (const q of b.friends.near(drop, 16)) {
+      if (
+        q.wing ||
+        q.hp <= 0 ||
+        q.fled ||
+        q.moving ||
+        q.shot ||
+        q.pursuit ||
+        q.path.length ||
+        q.thrust ||
+        fieldRole(q) !== 'private' ||
+        this.laden.has(q)
+      )
+        continue;
+      const s = b.squads[q.man.company],
+        d = dist2(q, drop);
+      if (
+        d >= best ||
+        s.volunteer ||
+        s.routing ||
+        s.fleeing ||
+        s.wheel ||
+        s.fallenColours ||
+        s.queue.length ||
+        s.refit ||
+        s.order.station ||
+        s.steel ||
+        s.charge ||
+        !b.onField(s.id) ||
+        battery(b.c.companies[s.id].arm) ||
+        dist2(q, q.goal) > 0.2 ||
+        (this.search.busy && this.search.company === s.id) ||
+        !b.roads.clear(q, drop) ||
+        !b.roads.clear(drop, q.goal)
+      )
+        continue;
+      runner = q;
+      best = d;
+    }
+    if (runner) b.squads[runner.man.company].volunteer = { runner, drop };
+  }
+  private salvage(dt: number, cleanup = false) {
     const { b } = this;
     this.seekers.clear();
+    const outbound = new Map<Recovery, Squad>();
+    // Search for ordinary stores only after victory and assign colours first.
+    const stores: Recovery[] = [];
+    for (const s of b.squads)
+      if (s.volunteer) {
+        const { runner: q, drop } = s.volunteer;
+        if (
+          q.hp <= 0 ||
+          q.fled ||
+          s.routing ||
+          s.fleeing ||
+          s.wheel ||
+          s.fallenColours ||
+          s.steel ||
+          s.charge ||
+          s.order.station ||
+          s.refit ||
+          (this.search.busy && this.search.company === s.id) ||
+          this.laden.has(q) ||
+          !b.onField(s.id) ||
+          !this.drops.includes(drop) ||
+          !b.roads.clear(q, drop) ||
+          !b.roads.clear(drop, q.goal)
+        )
+          delete s.volunteer;
+        else outbound.set(drop, s);
+      }
     this.settle();
     for (const [f, m] of this.prizes) {
       const rival = this.rivals(m, f, m);
@@ -605,7 +679,9 @@ export class FieldDuty {
     for (const [m] of this.recaptured) if (m.health <= 0 || m.troop?.unit.retreat) this.reclaim(m);
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const p = this.drops[i];
+      const party = outbound.get(p);
       if (b.ice?.open(p.x, p.z)) {
+        if (party) delete party.volunteer;
         this.drops.splice(i, 1);
         continue;
       }
@@ -630,6 +706,11 @@ export class FieldDuty {
       const f = p.colours;
       const foe = f && b.time - p.at >= colourTiming.guardDelay ? this.rivals(p, f) : undefined;
       p.contested = !!(foe && man);
+      if (party && (foe || (man && man !== party.volunteer?.runner))) delete party.volunteer;
+      if (!party && !foe && !man) {
+        if (f) this.volunteer(p);
+        else if (cleanup) stores.push(p);
+      }
       // The ring belongs to the troops passing through it. Successive ranks
       // or companies can take over as long as friendly coverage never breaks.
       if (!man || (!f && p.guard !== s?.id)) p.held = 0;
@@ -646,6 +727,7 @@ export class FieldDuty {
       p.held += f ? Math.min(dt, b.time - p.at) : dt;
       if (p.held + 1e-8 < (f ? colourTiming.capture : 0.48)) continue;
       this.drops.splice(i, 1);
+      if (party) delete party.volunteer;
       if (f) {
         const trophy = { ...f, day: b.c.night, company: s.id, man: man.man.id };
         this.citations.colours.push(trophy);
@@ -672,6 +754,7 @@ export class FieldDuty {
       }
       b.effects.push({ kind: 'rally', x: p.x, z: p.z, ci: s.id });
     }
+    for (const p of stores) this.volunteer(p);
   }
   private dispatch() {
     const { b } = this;
@@ -762,15 +845,15 @@ export class FieldDuty {
       cart.duration = 0;
     }
   }
-  // During recovery leave all points of supply on the ground and let
-  // existing escorts finish. No new dispatches or automatic relief orders.
+  // After victory volunteers can fetch supplies too. Existing escorts
+  // finish without new wagon dispatches or automatic relief orders.
   collect(dt: number) {
     const before = this.search.stores;
     this.search.advance(dt);
     this.supplies += this.search.stores - before;
     this.tick += dt;
     if (this.tick < 0.24) return;
-    this.salvage(this.tick);
+    this.salvage(this.tick, true);
     this.tick = 0;
   }
   update(dt: number) {

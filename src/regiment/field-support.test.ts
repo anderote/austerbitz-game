@@ -4,6 +4,7 @@ import { Battle, STEP } from './battle';
 import { offLimits, selectDuty } from './deployment';
 import { formColumns } from './columns';
 import { conductResearch, issuePlan } from './baggage';
+import { carryStep } from './hospital';
 import { fieldLitters } from './litter';
 import { continental } from './itinerary';
 import { battlePlan, fieldIndex } from './world';
@@ -186,5 +187,115 @@ describe('Support on campaign', () => {
       expect(offLimits(map, true, flag) || nav.solid(flag) || nav.solid(gate), f.name).toBe(false);
     }
     expect(Math.min(...Object.values(totals))).toBeGreaterThan(25);
+  });
+});
+
+describe('Exposed stretcher crews', () => {
+  function ambulance(loaded = false) {
+    const { b, camp, post, clock } = battlefield();
+    const soldier = b.squads[0].men[3];
+    vi.spyOn(b, 'rng').mockReturnValueOnce(0.01);
+    b['hurtMan'](soldier, 1000);
+    const hospital = b.hospital!;
+    hospital.update(b, b.roads, STEP, () => false);
+    const team = hospital.teams[0];
+    const body = team.casualty.body;
+    if (loaded) {
+      team.path = [];
+      carryStep(b, team, body, 0.4, 1);
+    }
+    team.x = 3;
+    team.z = -14;
+    team.face = 0;
+    b.bearers.update(STEP);
+    const pair = [...b.bearers.positions.near(team, 3)];
+    expect(pair).toHaveLength(2);
+    return { b, camp, post, clock, soldier, hospital, team, body, pair };
+  }
+  it.each([false, true])(
+    'requeues a single patient and keeps the casualty roll intact after a hit, loaded=%s',
+    (loaded) => {
+      const { b, hospital, body, pair, team, soldier } = ambulance(loaded);
+      const before = b.hurt.length;
+      b.bearers.hit(pair[0], 99, 0);
+      expect(hospital.teams).toHaveLength(0);
+      expect(b.bearers.returning).toHaveLength(1);
+      b.bearers.hit(pair[1], 99, 0);
+      expect(hospital.waiting).toHaveLength(1);
+      expect(hospital.waiting[0].man).toBe(soldier);
+      expect(b.hurt.length).toBe(before);
+      expect(body.patient).toBe('friendly');
+      if (loaded) {
+        expect(body.x).toBeCloseTo(team.x);
+        expect(b.surface.pending.has(body)).toBe(true);
+      }
+      expect(b.corpses.filter((m) => m.job === 'medic')).toHaveLength(2);
+      b.time += 5;
+      hospital.update(b, b.roads, STEP, () => false);
+      expect(hospital.teams[0].casualty.body).toBe(body);
+    },
+  );
+  it('stops stray shots from both directions on a carrier, with no soldier target or reward', () => {
+    for (const incoming of [true, false]) {
+      const { b, pair, hospital } = ambulance();
+      const p = pair[0],
+        owner = b.squads[0].men[0],
+        kills = b.kills;
+      const y = b.surface.level(p.x, p.z) + 1;
+      const shot = {
+        x: p.x - 3,
+        z: p.z,
+        y,
+        from: { x: p.x - 3, z: p.z },
+        end: { x: p.x + 3, z: p.z },
+        startY: y,
+        endY: y,
+        t: 0,
+        duration: 0.1,
+        power: 5,
+        target: -1,
+      };
+      if (incoming) {
+        b.incoming.push({ ...shot, undead: false });
+        b['enemyShots'](0.1);
+      } else {
+        b.projectiles.push({ ...shot, owner });
+        b['advanceShots'](0.1);
+      }
+      expect(p.hp).toBeLessThanOrEqual(0);
+      expect(hospital.teams).toHaveLength(0);
+      expect(b.kills).toBe(kills);
+    }
+  });
+  it('allows a zombie to attack a bearer but a regular infantryman ignores the same target', () => {
+    for (const undead of [false, true]) {
+      const { b, pair, post } = ambulance();
+      const p = pair[0],
+        hp = p.hp;
+      const m = undead ? b.revenant(p, 'lost', 0) : post(1);
+      m.x = p.x + 0.58;
+      m.z = p.z;
+      m.attack = 0;
+      b['updateMobs'](STEP);
+      expect(p.hp < hp).toBe(undead);
+    }
+  });
+  it('returns a rival casualty to the queue after a blast and admits him only once', () => {
+    const { b, camp, post, clock } = battlefield();
+    const m = post(0);
+    post(1);
+    b['damageMob'](m, 1000);
+    clock(0.5);
+    const t = camp.teams[0];
+    t.path = [];
+    carryStep(b, t, t.body, 0.4, 1);
+    b.bearers.update(STEP);
+    b.bearers.burst(t, 5, 12);
+    expect(camp.teams).toHaveLength(0);
+    expect(t.body.patient).toBe('rival');
+    expect(b.surface.pending.has(t.body)).toBe(true);
+    clock(42);
+    expect(camp.returned).toBe(1);
+    expect(b.surface.pending.has(t.body)).toBe(false);
   });
 });

@@ -181,7 +181,7 @@ export const jobsInfo = {
   bearer:
     'Carries this company’s standard. Its bonus reaches companies within 16m. Losing the colours costs 12 morale. A soldier within 16m can recover them while the company stands.',
   torch:
-    'Infantry only. Stay within 12 m for 4 seconds to burn a pile before it awakens. Active piles keep raising the dead.',
+    'Infantry only. Select this company and right-click a glowing mound. The bearer moves within 12 m, throws a torch and rejoins the ranks.',
   sapper: 'Adds 6% durability to new works across the regiment. Up to ten sappers.',
   medic: 'Adds 10 percentage points to this company’s casualty survival chance.',
   sergeant: '+4% company power and +0.25 morale per second per sergeant.',
@@ -964,8 +964,7 @@ export const expenses = (c: Campaign, k: Work) =>
       2 * commissioned(c, 'pioneers'),
   );
 export const closestBuilding = (c: Campaign, p: Point) =>
-  c.works.find((w) => w.life > 0 && touches(w, p)) ??
-  c.works.find((w) => w.life > 0 && touches(w, p, 0.5));
+  c.works.find((w) => w.life > 0 && touches(w, p)) ?? c.works.find((w) => w.life > 0 && touches(w, p, 0.5));
 export function occupiedBy(site: Footprint, p: Point) {
   return site.kind === 'redoubt' ? parapet(site, p) : touches(site, p, 0.16);
 }

@@ -198,9 +198,9 @@
   --band: 20px;
 }
 #hud.double-rank #cards {
-  --card-width: clamp(78px, calc((100vw - 488px) / var(--columns)), 110px);
+  --card-width: clamp(78px, calc((100vw - 562px) / var(--columns)), 110px);
   display: grid;
-  grid-template-columns: repeat(var(--columns), var(--card-width));
+  grid-template-columns: 66px repeat(var(--columns), var(--card-width));
   grid-auto-flow: row;
   gap: 4px;
 }
@@ -234,7 +234,7 @@
 
 @media (min-width: 1220px) and (max-width: 1440px) {
   #hud.double-rank #cards {
-    --card-width: clamp(60px, calc((100vw - 484px) / var(--columns)), 95px);
+    --card-width: clamp(60px, calc((100vw - 558px) / var(--columns)), 95px);
   }
   #hud.double-rank #cards .unit .arm-label {
     font-size: 14px;
@@ -366,4 +366,48 @@
 }
 #hud #cards .unit-card .rankup[hidden] {
   display: none;
+}
+
+#hud #cards .arm-keys {
+  flex: none;
+  width: 66px;
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  gap: 2px;
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  background: #15293a;
+  align-self: stretch;
+  box-shadow: 0 0 0 4px #15293a;
+}
+#hud.double-rank .arm-keys {
+  grid-row: 1 / span 2;
+}
+#hud #cards .arm-keys button {
+  background: #a7c5dc;
+  color: #142436;
+  border: 1px solid #0d1826;
+  box-shadow:
+    inset 1px 1px #ecf6ff,
+    inset -1px -1px #4c6d8e;
+  padding: 0 3px;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  font: 700 16px/1 var(--pixels);
+  min-height: 0;
+  min-width: 0;
+  height: auto;
+}
+#hud #cards .arm-keys button:is(:hover, :focus-visible) {
+  background: #fff1ae;
+}
+#hud #cards .arm-keys kbd {
+  font: bold 12px/1 system-ui;
+}
+#hud #cards .arm-keys button[aria-pressed='true'] {
+  color: #281e11;
+  background: #ffd262;
+  box-shadow: inset 1px 1px #ae732f;
 }

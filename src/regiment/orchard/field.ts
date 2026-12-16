@@ -201,6 +201,15 @@ export function actionFrame(
   playing = true,
   steel?: 'brace' | 'charge' | 'clash',
 ) {
+  if (
+    f === 'torch' &&
+    p.tossAt !== undefined &&
+    time >= p.tossAt - 0.72 &&
+    time < (p.tossUntil ?? p.tossAt + 0.1)
+  ) {
+    const t = clamp((time - p.tossAt + 0.72) / 1.2, 0, 0.96);
+    return alternateStart(f) + (footfall - 1) * t;
+  }
   if (p.combat && (p.stroke || p.shot > 0))
     return strike(
       f,
@@ -534,16 +543,21 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     const weight = clamp((depth - lift - 0.4) * 0.06, 0, 0.1);
     const restingY = h(centre.x, centre.z) + Math.min(depth, lift * (1 - weight));
     const startY = y + (m.fallLift ?? m.lift ?? 0) - (m.lift ?? 0);
-    const tint = m.russian
-      ? foreign(m.colours)
-      : m.kind === 'man'
-        ? ((m.job === 'sergeant' ? companies[m.ci]?.nco : companies[m.ci]?.uniform) ??
-          (m.coat === truce.coat ? truce : allied))
-        : m.echo
-          ? echoTrim(m.echo)
-          : m.kind === 'marshal'
-            ? marshalDress
-            : undefined;
+    const tint =
+      m.job === 'medic' && m.ci === -1
+        ? m.colours
+          ? foreign(m.colours)
+          : dressing
+        : m.russian
+          ? foreign(m.colours)
+          : m.kind === 'man'
+            ? ((m.job === 'sergeant' ? companies[m.ci]?.nco : companies[m.ci]?.uniform) ??
+              (m.coat === truce.coat ? truce : allied))
+            : m.echo
+              ? echoTrim(m.echo)
+              : m.kind === 'marshal'
+                ? marshalDress
+                : undefined;
     const turn = -bodyAngle(m) - m.angle;
     const face = m.angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * progress;
     c.put(
@@ -555,7 +569,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       fallFrame(style, progress),
       size,
       -0.001 - progress,
-      0.948 - 0.168 * progress,
+      (0.948 - 0.168 * progress) * (m.burn ? 1 - 0.79 * clamp((now - m.burn.start) / 3, 0, 1) : 1),
       tint,
       // Keep the pose, equipment and colours when retiring the full mesh.
       (buried || archived) && progress === 1 && c.detail === 'near' ? 'middle' : c.detail,
@@ -593,15 +607,20 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       from.echo ? echoTrim(from.echo) : undefined,
     );
   }
-  for (const site of b.pyres.sites) {
-    const t = site.crew;
-    if (!t || b.victorySeconds) continue;
-    const frame = t.path.length ? period + stepFrame(t.step) : 0;
-    for (const side of [-1, 1]) {
-      const x = t.x + side * 0.42 * Math.cos(t.face),
-        z = t.z - side * 0.42 * Math.sin(t.face);
-      c.put(side < 0 ? 'medic' : 'torch', x, b.surface.level(x, z), z, t.face, frame, 1, 0, 1, dressing);
-    }
+  for (const p of b.bearers.returning) {
+    if (p.hp <= 0) continue;
+    c.put(
+      'medic',
+      p.x,
+      h(p.x, p.z) + p.lift,
+      p.z,
+      p.face,
+      period + stepFrame(p.step),
+      1,
+      0,
+      1,
+      'soldier' in p.carrier && b.rivalCamp ? foreign(b.rivalCamp.rival) : dressing,
+    );
   }
   for (const a of litters) {
     const { x, z, dx, dz, face, front, back } = a;

@@ -1,3 +1,5 @@
+import { russianStart, allFields } from './career';
+import { letter } from './regimental-post';
 import { fieldSupport, supportNames, supportNotes } from './field-support';
 import { legWaypoints, marchDistance } from './atlas-relief';
 import { chart } from './paper';
@@ -202,6 +204,7 @@ export function showLeg(g: Session, holder: HTMLElement) {
     duty = alternateDuty(c);
   const book = itinerary(c);
   const f = book.dispatchAt(c.night);
+  const dispatch = allFields[russian >= 0 ? russianStart + russian : f.mapId];
   const km = russian < 0 && f.index && f.name !== 'Paris' ? marchDistance(f.chapter, f.index) : 0;
   const { ready, survivors } = rolls(c);
   const title =
@@ -223,8 +226,9 @@ export function showLeg(g: Session, holder: HTMLElement) {
     'beforeend',
     `<div class="leg-shade"><section class="leg-window" role="dialog" aria-modal="true" aria-labelledby="leg-caption">
     <div class="leg-top">${icon('scout')} <strong id="leg-caption">${title} · ${safe(here.chapter)}</strong>${button('leg-close', 'close', '', 'Back to camp · Esc', 'square-btn')}</div>
-    <div class="leg-route"><span>${safe(prev.name)}</span><i>${km ? '~' + km + ' km' : ''} →</i><strong>${safe(here.name)}</strong><small>${c.route?.grand ? safe(f.date) : '1812'} · ${c.night} / ${campaignLength(c)}</small></div>
-    <div class="leg-paper ${russian >= 0 ? 'russian-scroll' : ''}">${russian >= 0 ? russianChart(c, c.night, false) : '<canvas></canvas>' + pin}</div>
+    <div class="leg-route"><span>${safe(prev.name)}</span><i>${km ? '~' + km + ' km' : ''} →</i><strong>${safe(here.name)}</strong><small>${safe(dispatch.date)} · ${c.night} / ${campaignLength(c)}</small></div>
+    <div class="leg-spread"><div class="leg-paper ${russian >= 0 ? 'russian-scroll' : ''}">${russian >= 0 ? russianChart(c, c.night, false) : '<canvas></canvas>' + pin}</div>
+    ${letter(dispatch.id)}</div>
     <div class="leg-roll"><b>${icon('people')}${ready.toLocaleString()} fit</b><span>${icon('medic')}${survivors - ready} in care</span><span>${icon('wagon')}${c.baggage?.supplies ?? 0} supplies</span><small>${safe(detail)}</small></div>
     ${orders(g)}
     <div class="leg-actions">${button('leg-atlas', 'scout', 'Campaign map', 'Inspect all campaigns')}${button('camp-deploy', 'flag', g.b.party ? 'Mission briefing' : 'Deploy', 'Review the next battle')}${button('leg-close', 'tent', 'Enter camp', '', 'enter-leg')}</div>
@@ -238,7 +242,7 @@ export function showLeg(g: Session, holder: HTMLElement) {
     if (!host.isConnected || !host.clientHeight || !host.clientWidth) return;
     if (sheet) {
       scrollChart(host);
-      const legs = course.slice(Math.max(0, russian - 1), russian + 1);
+      const legs: Dot[] = russian === 0 ? [[190, 305], course[0]] : course.slice(russian - 1, russian + 1);
       moveFlag(
         sheet,
         legs.map(([x, y]) => [(x * sheet.clientWidth) / 1160, (y * sheet.clientHeight) / 660]),

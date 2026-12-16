@@ -40,7 +40,7 @@ import { billets, markPrice, enlisted, standingWorks, troopCap, workCap } from '
 import { campaignLength, inTrial, stageDay, trials } from './road';
 import { progress, heroics } from './growth';
 import { ammunition, shells } from './battery-orders';
-import { mounted, battery, cardOrder, corps, impactRadius } from './units';
+import { armKeys, mounted, battery, cardOrder, corps, impactRadius } from './units';
 import { fireModes } from './battle';
 import { instructions, reward } from './objectives';
 import { eagle, icon, companyPortrait } from './insignia';
@@ -174,7 +174,7 @@ export function arrangeCards(count: number) {
   const cards = el('cards');
   // Keep the opening army in one rank on a wide screen. Bring the
   // second rank in earlier if cards would disappear behind the clock.
-  const room = innerWidth - (innerWidth > 1080 ? 422 : 362);
+  const room = innerWidth - (innerWidth > 1080 ? 492 : 432);
   const crowded = count > 6 && innerHeight >= 600 && innerWidth > 650 && count * 90 + 20 > room;
   const twoLines = count > 9 || crowded;
   el('hud').classList.toggle('double-rank', twoLines);
@@ -204,44 +204,56 @@ function drawCompanyCards(g: Session) {
   const arranged = cardOrder(c.companies).filter((i) => b.onField(i));
   arrangeCards(arranged.length);
   cards.classList.toggle('in-action', fighting);
-  cards.innerHTML = arranged
-    .map((i, j) => {
-      const co = c.companies[i],
-        arm = co.arm,
-        selectedCard = selected.includes(i);
-      const gap = j > 0 && corps(c.companies[arranged[j - 1]].arm) !== corps(arm);
-      const mark =
-        battery(arm) || mounted(arm)
-          ? unitImage(arm)
-          : `<img class="foot-model" draggable="false" src="${companyPortrait(c, i)}" alt="">`;
-      const title = arms[arm].name;
-      const guard = guardGroup(c, i);
-      const label = guard
-        ? arm === 'light'
-          ? 'Chasseurs'
-          : 'Gren. Garde'
-        : title.replace('-pounders', '-pdr');
-      const tip =
-        ranks[i] +
-        ' · ' +
-        co.name +
-        ' · ' +
-        title +
-        (i < 9 ? ' · F' + (i + 1) : '') +
-        ' · Select company · Shift + L for skills and gear';
-      return `<div class="unit-card ${gap ? 'first-corps' : ''}"><button class="unit ${guard ? 'imperial' : ''} ${selectedCard ? 'chosen' : ''}" data-arm="${arm}" data-action="select:${i}" aria-label="${ranks[i]} · ${safe(co.name)} · ${title}" aria-pressed="${selectedCard}" data-tip="${safe(tip)}">
+  const groups = Object.values(armKeys)
+    .map((arm) => {
+      const ids = arranged.filter((i) => corps(c.companies[i].arm) === arm && b.squads[i].men.length);
+      const on = ids.length > 0 && ids.length === selected.length && ids.every((i) => selected.includes(i));
+      return `<button type="button" data-action="select-arm:${arm}" aria-label="Select all ${arm.toLowerCase()}" aria-keyshortcuts="Alt+${arm[0]}" aria-pressed="${on}" data-tip="Select all ${arm.toLowerCase()} · Option / Alt + ${arm[0]}"><kbd>⌥${arm[0]}</kbd>${arm.slice(0, 3)}</button>`;
+    })
+    .join('');
+  cards.innerHTML =
+    '<div class="arm-keys">' +
+    groups +
+    '</div>' +
+    arranged
+      .map((i, j) => {
+        const co = c.companies[i],
+          arm = co.arm,
+          selectedCard = selected.includes(i);
+        const gap = j > 0 && corps(c.companies[arranged[j - 1]].arm) !== corps(arm);
+        const mark =
+          battery(arm) || mounted(arm)
+            ? unitImage(arm)
+            : `<img class="foot-model" draggable="false" src="${companyPortrait(c, i)}" alt="">`;
+        const title = arms[arm].name;
+        const guard = guardGroup(c, i);
+        const label = guard
+          ? arm === 'light'
+            ? 'Chasseurs'
+            : 'Gren. Garde'
+          : title.replace('-pounders', '-pdr');
+        const tip =
+          ranks[i] +
+          ' · ' +
+          co.name +
+          ' · ' +
+          title +
+          (i < 9 ? ' · F' + (i + 1) : '') +
+          ' · Select company · Shift + L for skills and gear';
+        return `<div class="unit-card ${gap ? 'first-corps' : ''}"><button class="unit ${guard ? 'imperial' : ''} ${selectedCard ? 'chosen' : ''}" data-arm="${arm}" data-action="select:${i}" aria-label="${ranks[i]} · ${safe(co.name)} · ${title}" aria-pressed="${selectedCard}" data-tip="${safe(tip)}">
       ${mark}
       <span class="roman">${ranks[i]}</span><span class="level-tab" id="level${i}"></span><span class="count" id="count${i}"></span>
       ${grade(i)}
       <strong class="arm-label">${label.replace('infantry', 'inf<span>antry</span>')}</strong>${meter('grit' + i)}<span class="reload" id="cool${i}"></span></button>
       <button type="button" class="rankup" id="ready${i}" data-action="train-here:${i}" aria-label="Spend points · ${safe(co.name)}" data-tip="Company training" hidden>+</button></div>`;
-    })
-    .join('');
+      })
+      .join('');
   cards.scrollLeft = scroll;
   const card = cards.querySelector<HTMLElement>('[data-action="select:' + id + '"]');
   if (changed && card && selected.length) {
-    const start = card.parentElement!.offsetLeft - 3,
-      end = start + card.offsetWidth + 6;
+    const left = card.parentElement!.offsetLeft;
+    const start = left - cards.firstElementChild!.clientWidth - 7,
+      end = left + card.offsetWidth + 3;
     if (start < scroll) cards.scrollLeft = start;
     else if (end > scroll + cards.clientWidth) cards.scrollLeft = end - cards.clientWidth;
   }

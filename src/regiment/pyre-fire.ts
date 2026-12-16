@@ -1,0 +1,152 @@
+import type { Battle, Corpse } from './battle';
+import { bodyAngle, bodyCentre } from './surface';
+import { dist2, type Point } from './world';
+
+export type Ash = Point & { angle: number; time: number };
+export type Toss = { from: Point & { y: number }; to: Point & { y: number }; start: number; end: number };
+
+// The surface archive is indexed in 12 m patches. Include both fresh and
+// archived losses, even if they changed lists since the previous tick.
+export function visitDead(b: Battle, at: Point, reach: number, visit: (body: Corpse) => void, blast = false) {
+  const consider = (body: Corpse) => {
+    if (
+      (!blast && (body.transient || body.stirring || body.burn)) ||
+      body.destroyed ||
+      body.patient ||
+      dist2(at, body) > reach * reach ||
+      b.ice?.open(body.x, body.z, 0.68)
+    )
+      return;
+    visit(body);
+  };
+  for (const body of b.corpses) consider(body);
+  for (let z = Math.floor((at.z - reach) / 12); z <= Math.floor((at.z + reach) / 12); z++)
+    for (let x = Math.floor((at.x - reach) / 12); x <= Math.floor((at.x + reach) / 12); x++) {
+      const patch = b.surface.patches.get(x + z * 4096);
+      if (patch) for (const body of patch.bodies) consider(body);
+    }
+}
+
+const scale = 1.5;
+const cell = (p: Point) => Math.floor(p.x / scale) + Math.floor(p.z / scale) * 4096;
+const adjacent = [-4097, -4096, -4095, -1, 1, 4095, 4096, 4097];
+type Hearth = Point & { fuel: Corpse[]; next: number; hot: number; since: number; until: number; ash?: Ash };
+
+// Heat passes between occupied neighbouring cells. A packed cell feeds
+// its own flame one casualty at a time. No all-pairs comparisons.
+export class PyreFire {
+  readonly cells = new Map<number, Hearth>();
+  private burning: Corpse[] = [];
+  private tick = 0;
+  private survey = 0;
+  constructor(
+    b: Battle,
+    readonly origin: Point,
+  ) {
+    this.gather(b);
+    let first: Hearth | undefined;
+    for (const h of this.cells.values()) if (!first || dist2(h, origin) < dist2(first, origin)) first = h;
+    if (first) this.light(b, first);
+  }
+  private gather(b: Battle) {
+    this.survey = b.time + 0.65;
+    for (const h of this.cells.values()) h.fuel.length = 0;
+    visitDead(b, this.origin, 8, (body) => {
+      const at = bodyCentre(body, 1),
+        k = cell(at);
+      let h = this.cells.get(k);
+      if (!h) this.cells.set(k, (h = { ...at, fuel: [], next: 0, hot: 0, since: 0, until: 0 }));
+      h.fuel.push(body);
+    });
+    // Burn downwards from exposed bodies, keeping buried layers in place.
+    for (const h of this.cells.values()) h.fuel.sort((a, d) => (a.lift ?? 0) - (d.lift ?? 0));
+  }
+  private light(b: Battle, h: Hearth) {
+    const now = b.time;
+    while (h.fuel.length) {
+      const body = h.fuel.pop()!;
+      if (
+        body.destroyed ||
+        body.burn ||
+        body.stirring ||
+        body.transient ||
+        body.patient ||
+        b.ice?.open(body.x, body.z, 0.68)
+      )
+        continue;
+      const at = bodyCentre(body, 1);
+      h.x = at.x;
+      h.z = at.z;
+      if (h.until <= now) h.since = now;
+      const variation = (Math.imul(body.id, 2654435761) >>> 0) / 4294967296;
+      body.burn = { start: now, end: now + 4.2 + variation * 1.7 };
+      this.burning.push(body);
+      h.until = Math.max(h.until, body.burn.end);
+      h.next = now + Math.max(0.12, (0.35 + variation * 0.29) / (1 + h.fuel.length * 0.055));
+      return;
+    }
+  }
+  // An impact can remove just one pocket of a larger fire. Extinguish
+  // its heat immediately so it cannot relight the far side of the gap.
+  refreshHeat() {
+    for (const h of this.cells.values()) h.until = 0;
+    for (const body of this.burning) {
+      if (body.destroyed) continue;
+      const h = this.cells.get(cell(bodyCentre(body, 1)))!;
+      h.until = Math.max(h.until, body.burn!.end);
+    }
+  }
+  update(b: Battle, ash: Ash[]) {
+    const now = b.time;
+    if (now < this.tick) return true;
+    this.tick = now + 0.1;
+    if (now >= this.survey) this.gather(b);
+    for (const [k, h] of this.cells) {
+      if (!h.fuel.length || now < h.next) continue;
+      if (h.until <= now) {
+        let near = false;
+        for (const offset of adjacent) {
+          const other = this.cells.get(k + offset);
+          if (
+            other &&
+            other.until > now &&
+            now - other.since > 0.4 &&
+            dist2(other, h) < 2.7 ** 2 &&
+            b.roads.clear(other, h)
+          ) {
+            near = true;
+            break;
+          }
+        }
+        if (!near) {
+          h.hot = 0;
+          continue;
+        }
+        if (!h.hot) h.hot = now + 0.35 + Math.abs(k % 7) * 0.085;
+        if (now < h.hot) continue;
+      }
+      this.light(b, h);
+    }
+    let n = 0;
+    for (const body of this.burning) {
+      if (body.destroyed) continue;
+      if (now < body.burn!.end) {
+        this.burning[n++] = body;
+        continue;
+      }
+      if (b.ice?.open(body.x, body.z, 0.68)) continue;
+      b.surface.unearth(body);
+      const i = b.corpses.indexOf(body);
+      if (i >= 0) b.corpses.splice(i, 1);
+      const at = bodyCentre(body, 1),
+        h = this.cells.get(cell(at))!;
+      if (!h.ash) {
+        h.ash = { ...at, time: now, angle: bodyAngle(body) };
+        if (ash.length >= 768) ash.shift();
+        ash.push(h.ash);
+      }
+    }
+    this.burning.length = n;
+    return n > 0;
+  }
+}

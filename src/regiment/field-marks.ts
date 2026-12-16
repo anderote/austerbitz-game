@@ -5,10 +5,10 @@ import type { Battle } from './battle';
 
 // Quantise in the local ground plane so droplets never rotate to face the
 // camera. The same quad describes a torn patch of earth or a darkening stain.
-export function marks(light: Light, capacity: number, blood: boolean) {
+export function marks(light: Light, capacity: number, blood: boolean, ash = false) {
   const material = new T.ShaderMaterial({
     uniforms: blood ? { ...light.uniforms, stainClock: { value: 0 } } : light.uniforms,
-    defines: blood ? { BLOOD: 1 } : {},
+    defines: blood ? { BLOOD: 1 } : ash ? { ASH: 1 } : {},
     vertexShader: `
     varying vec2 point;
     varying float seed;
@@ -72,6 +72,12 @@ export function marks(light: Light, capacity: number, blood: boolean) {
         color+=vec3(.081,.006,.004)*(1.-ageing.x);
         if(grain>.924&&large>.48)color+=vec3(.21,.112,.098)*(1.-ageing.x);
         color=mix(color,color*vec3(.49,.65,.56)+vec3(.037,.021,.007),ageing.x);
+      #elif defined(ASH)
+        float r=length(p*vec2(1.18,.91))+.29*n;
+        if(r>1.13||(r>.88&&grain>.17))discard;
+        color=mix(vec3(.12,.095,.088),vec3(.42,.40,.38),smoothstep(.31,.91,n));
+        if(grain>.917&&r<.8)color+=vec3(.22,.21,.19);
+        if(r>.77)color*=vec3(.8,.64,.55);
       #else
         float r=length(p)+n*.34;
         if(r>1.02||r>.83&&grain>.19)discard;
@@ -97,8 +103,12 @@ const pose = new T.Object3D();
 export class Scars {
   mesh: T.InstancedMesh;
   next = 0;
-  constructor(scene: T.Scene, light: Light) {
-    this.mesh = marks(light, 384, false);
+  constructor(
+    scene: T.Scene,
+    light: Light,
+    private ash = false,
+  ) {
+    this.mesh = marks(light, ash ? 768 : 384, false, ash);
     scene.add(this.mesh);
   }
   reset() {
@@ -111,7 +121,7 @@ export class Scars {
     const pitch = Math.atan2(ground(x, z - r, b.map) - ground(x, z + r, b.map), 2 * r);
     const roll = Math.atan2(ground(x + r, z, b.map) - ground(x - r, z, b.map), 2 * r);
     pose.rotation.set(pitch, -angle, roll, 'ZXY');
-    pose.position.set(x, h + 0.033, z);
+    pose.position.set(x, h + (this.ash ? 0.061 : 0.033), z);
     const span = Math.min(1.68, 0.51 + radius * 0.59);
     pose.scale.set(bounce ? 0.254 : span, 1, bounce ? 0.562 : span * 1.06);
     pose.updateMatrix();

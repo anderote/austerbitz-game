@@ -973,6 +973,14 @@ try {
   assert.equal(await p.locator('#cards .unit').count(), 12);
   assert.ok(await p.locator('#hud.double-rank').count());
   assert.ok(await p.locator('#cards').evaluate((n) => n.scrollWidth <= n.clientWidth + 1));
+  assert.equal(await p.locator('#cards .arm-keys button:visible').count(), 3);
+  for (const arm of ['Infantry', 'Cavalry', 'Artillery']) {
+    await key('Alt+Key' + arm[0]);
+    await p.locator('[data-action="select-arm:' + arm + '"][aria-pressed="true"]').waitFor();
+  }
+  await click('select-arm:Infantry');
+  assert.equal(await action('select-arm:Infantry').getAttribute('aria-pressed'), 'true');
+  await key('F1');
   const beforeDrill = await snapshot();
   await click('begin');
   await key('F2');
@@ -1184,6 +1192,10 @@ try {
   const route = p.locator('.leg-window');
   await route.waitFor();
   assert.match(await route.innerText(), /Jemappes/i);
+  assert.equal(await route.locator('.leg-letter p').count(), 2);
+  assert.equal(await route.locator('.march-standard').evaluate((n) =>
+    matchMedia('(prefers-reduced-motion: reduce)').matches || getComputedStyle(n).animationDuration === '12s'
+  ), true);
   assert.ok(await p.locator('.camp-office').evaluate((v) => v.inert));
   await p.waitForFunction(() => document.querySelector('.march-standard')?.style.offsetPath);
   assert.match(await action('leg-duty:main').innerText(), /two camps/i);

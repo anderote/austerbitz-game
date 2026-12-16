@@ -302,7 +302,7 @@ function staffOrders(g: Session) {
   }
   if (i === 1 && studied(c, 'nursing')) {
     const p = carePlan(c);
-    if (studied(c, 'relays')) notes.push('Idle stretcher teams burn restless piles. Wounded come first.');
+    if (studied(c, 'relays')) notes.push('Bearer relays · 3 extra stretcher teams.');
     notes.push(`${p.beds} beds · ${p.bearers} teams · ${p.seconds}s per patient`);
   }
   if (i === 2 && studied(c, 'signals')) {

@@ -1,4 +1,4 @@
-import { carryStep, type Carry } from './hospital';
+import { carryStep, dropPatient, type Carry } from './hospital';
 import { arena, dist2 } from './world';
 import { scene } from './road';
 import type { Battle, Corpse, Mob } from './battle';
@@ -29,8 +29,8 @@ export function rivalSite(map: number, nav: Navigation) {
   return { gate, flag: nav.space({ x: gate.x, z }, undefined, (p) => p.z >= front + arrivalDepth + 4) };
 }
 
-type Casualty = { soldier: Mob; body: Corpse };
-type Escort = Carry & Casualty;
+type Casualty = { soldier: Mob; body: Corpse; retry?: number };
+export type Escort = Carry & Casualty;
 export const seizureTime = 8;
 export const seizureRadius = 11;
 
@@ -93,6 +93,13 @@ export class RivalCamp {
     const i = this.teams.findIndex((t) => !t.loaded && t.body === body);
     if (i >= 0) this.teams.splice(i, 1);
   }
+  interrupted(b: Battle, t: Escort) {
+    const i = this.teams.indexOf(t);
+    if (i < 0) return;
+    this.teams.splice(i, 1);
+    if (t.loaded) dropPatient(b, t, t.body, 'rival');
+    this.waiting.push({ soldier: t.soldier, body: t.body, retry: b.time + 4 });
+  }
   private control(b: Battle, dt: number) {
     this.assess += dt;
     if (this.assess < 0.19) return;
@@ -137,25 +144,30 @@ export class RivalCamp {
       b.time >= this.next
     ) {
       const q = this.waiting.shift()!;
-      this.next = b.time + 0.15;
-      const dest = nav.space(bodyCentre(q.body, 1));
-      const path = nav.via(home, dest);
-      if (path)
-        this.teams.push({
-          ...q,
-          ...home,
-          home,
-          face: Math.PI,
-          step: q.soldier.id * 0.12,
-          path: [...path, dest],
-          lower: 0,
-          walking: false,
-          lifting: false,
-          loaded: false,
-          pause: 0,
-          nav,
-          revision: nav.revision,
-        });
+      if ((q.retry ?? 0) > b.time) {
+        this.waiting.push(q);
+      } else {
+        this.next = b.time + 0.15;
+        const dest = nav.space(bodyCentre(q.body, 1));
+        const path = nav.via(home, dest);
+        if (path)
+          this.teams.push({
+            ...q,
+            ...home,
+            home,
+            face: Math.PI,
+            step: q.soldier.id * 0.12,
+            path: [...path, dest],
+            lower: 0,
+            walking: false,
+            lifting: false,
+            loaded: false,
+            pause: 0,
+            nav,
+            revision: nav.revision,
+          });
+        else this.waiting.push({ ...q, retry: b.time + 4 });
+      }
     }
     for (let i = this.teams.length - 1; i >= 0; i--) {
       const t = this.teams[i];

@@ -23,6 +23,7 @@ import {
 } from './road';
 import { el, type Session } from './state';
 import { ordersBrief } from './orders-book';
+import { letter } from './regimental-post';
 import { russianStart } from './career';
 import { levels, battlePlan } from './world';
 import './atlas.css';
@@ -142,7 +143,7 @@ export function showAtlas(g: Session) {
           ${current === 1 && c.roster.length < 2150 ? '<p class="caption">Saved detachment · Start fresh for a full army of 2,150.</p>' + button('new', 'reset', 'New march') : ''}
           <p>${stage.text}</p><p><b>${ordersBrief(russianStart + day - 1, c)}</b></p>
           <div class="weather-line"><b>${icon(opposition === 'Russians' ? 'people' : 'skull')}${foes.toLocaleString()} ${opposition}</b><b>${stage.columns.length} waves</b><b>${trial === 'blackout' ? 'Freezing fog' : stage.weather}</b></div>
-          ${!locked ? atlasReport(c, plan, day) : ''}
+          ${!locked ? letter(russianStart + day - 1, true) + atlasReport(c, plan, day) : ''}
           <div class="chart-subtitle">Difficulty</div>
           <div class="level-switch">${levelsPanel}</div>
           ${revisit ? '<div class="chart-subtitle">Challenges</div><div class="level-switch">' + tests + '</div>' : ''}

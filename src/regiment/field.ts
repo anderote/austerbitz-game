@@ -457,11 +457,12 @@ export class Field {
           [right, rear],
         ],
         '#86d7ff',
-        g.tactical ? '#467cdb26' : '#467cdb0a',
+        g.tactical ? '#467cdb26' : '#467cdb17',
       );
-    if (g.tactical) {
-      if (!g.fighting && this.view.w / this.view.width >= 1.8)
-        this.caption(this.view.screen(-53, blue - 1.2, 1), 'French deployment', '#bde4ff');
+    if (!g.fighting) {
+      const x = clamp(this.view.pick(this.view.w / 2, this.view.h / 2).x, -flankStart + 9, flankStart - 9);
+      this.caption(this.view.screen(x, blue - 1.2, 0.45), 'French deployment', '#bde4ff');
+      this.caption(this.view.screen(x, red - 1.2, 0.45), 'Enemy arrival', '#ffb29f');
     }
   }
   private circle(p: Point, radius: number, color: string, dash: number[] = []) {
@@ -904,7 +905,7 @@ export class Field {
           site.life ? '#ffe8ae' : '#ff9b7f',
         );
       }
-    if (g.tactical || g.tool || g.preview.length) {
+    if (!g.fighting || g.tactical || g.tool || g.preview.length) {
       if (g.c.route) this.zones(g);
       const bounds = arena(b.map);
       const outline = [];
@@ -1372,21 +1373,24 @@ export class Field {
     }
     for (const site of b.pyres.sites) {
       if (site.phase === 'burning' || site.empty || b.fieldSecured) continue;
-      if (!g.tactical && !g.reviewing && (!g.pointer || dist2(g.pointer, site) > 64)) continue;
+      const hover = g.pointer && b.pyres.target(g.pointer) === site;
+      if (!g.tactical && !g.reviewing && !hover && !site.bearer && !site.toss) continue;
       const active = site.phase === 'active',
         lethal = active && site.core >= severeRot;
-      const hue = site.tended ? '#ffdc87' : lethal ? '#f6b1ff' : '#a0ffcd';
+      const hue = site.bearer || site.toss ? '#ffdc87' : lethal ? '#f6b1ff' : '#a0ffcd';
       this.circle(site, active ? site.reach : torchReach, '#85ffc1', [6, 4]);
       if (lethal) this.circle(site, rotRadius, '#ea8bff', [4, 3]);
-      const label = site.tended
-        ? 'Burning the mound'
-        : site.crew
-          ? 'Bearers en route'
-          : lethal
-            ? 'Deadly rot · Evacuate the violet core'
-            : active
-              ? 'Restless mound · ' + site.raised + ' raised'
-              : 'Restless dead · Bring torches';
+      const equipped = b.pyres.equipped(g.group);
+      if (hover && equipped) this.circle(site, rotRadius, '#ffd690', [3, 3]);
+      const label = site.toss
+        ? 'Torch away'
+        : site.bearer
+          ? site.tended
+            ? 'Preparing throw'
+            : 'Torch bearer en route'
+          : (lethal ? 'Deadly rot' : active ? 'Restless mound' : 'Restless dead') +
+            ' · ' +
+            (equipped ? 'Right-click to throw torch' : 'Select torch infantry');
       this.caption(
         this.view.screen(site.x, site.z, 2.8 + b.surface.pile(site.x, site.z)),
         label,
@@ -1452,10 +1456,20 @@ export class Field {
         this.caption(p, label, tint);
       };
       for (const p of b.duty.drops) {
-        const urgent = p.held > 0 || p.mark === g.salvageFocus;
+        const runner = (p.colours || b.victorySeconds) && b.squads.find((s) => s.volunteer?.drop === p);
+        const urgent = !!runner || p.held > 0 || p.mark === g.salvageFocus;
         const screen = this.view.screen(p.x, p.z, 2.4);
         const tint = p.contested ? '#ff874b' : p.held ? '#90facd' : p.colours ? '#fff0bb' : '#ecc17d';
         if (urgent || service) this.circle(p, 5.5, tint, [4, 5]);
+        if (runner && !p.held && (g.tactical || service || g.selected.includes(runner.id))) {
+          const man = runner.volunteer!.runner;
+          this.stroke(
+            [this.view.screen(man.x, man.z, 0.35), this.view.screen(p.x, p.z, 0.35)],
+            tint,
+            1.5,
+            [5, 4],
+          );
+        }
         if (!urgent && !service) {
           if (p.colours) this.symbol(screen, 'fort', tint);
           continue;
@@ -1470,9 +1484,11 @@ export class Field {
                 's'
               : p.enemyHeld
                 ? 'Enemy recovery · ' + Math.ceil(colourTiming.reclaim - p.enemyHeld) + 's'
-                : p.colours
-                  ? p.name
-                  : '+' + p.supplies + ' supplies',
+                : runner
+                  ? ranks[runner.id] + (p.colours ? ' · Fetching colours' : ' · Fetching supplies')
+                  : p.colours
+                    ? p.name
+                    : '+' + p.supplies + ' supplies',
           tint,
           urgent,
         );

@@ -18,7 +18,7 @@ const topics = {
     'medic',
     'Unlock battlefield aid posts with their own beds and mark a priority rescue zone.',
   ],
-  relays: ['Bearer relays', 'people', 'Add three stretcher teams. Idle teams burn restless piles.'],
+  relays: ['Bearer relays', 'people', 'Add three stretcher teams to evacuate more wounded at once.'],
   rounds: ['Ward rounds', 'sun', 'Set ward priority. Discharge four more at dawn.'],
   flying: ['Mobile ward', 'tent', 'Trade four beds for two more stretcher teams.'],
   leave: ['Recovery leave', 'returned', 'Spend four supplies on the road for 12 extra discharges.'],

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { Battle, STEP } from './battle';
 import { newGrand, validate } from './regiment';
 import { dist2 } from './world';
@@ -248,4 +248,64 @@ it('locks a victory for thirty seconds to collect supplies and colours before se
   expect(b.report?.citations?.colours).toHaveLength(1);
   expect(b.conclude()).toBe(false);
   expect(validate(c)).toBe(true);
+});
+
+describe('Volunteer colour parties', () => {
+  it('sends a single private from a stationary line and brings the prize back to his slot', () => {
+    const { b, d, s } = field();
+    const front = s.men.reduce((a, p) => (a.z < p.z ? a : p));
+    // A line between volleys is still able to spare a man.
+    for (const p of b.men) p.recovery = 8;
+    const flag = d.standard({ x: s.at.x, z: front.z - 11 }, 77)!;
+    b.step(0.3);
+    const volunteers = b.squads.filter((q) => q.volunteer?.drop === flag);
+    expect(volunteers).toHaveLength(1);
+    const party = volunteers[0],
+      runner = party.volunteer!.runner;
+    const home = { ...runner.goal };
+    expect(runner.man.role).toBe('private');
+    b.step(2.5);
+    expect(dist2(runner, home)).toBeGreaterThan(5);
+    expect(d.prizes.size).toBe(0);
+    b.step(9);
+    expect(d.carryingPrize(runner)).toBe(true);
+    expect(party.volunteer).toBeUndefined();
+    expect(dist2(runner, home)).toBeLessThan(0.1);
+    expect(runner.goal).toMatchObject(home);
+  });
+  it('sends a volunteer for loose stores once the field is secure', () => {
+    const { b, d, s } = field();
+    const front = s.men.reduce((a, p) => (a.z < p.z ? a : p));
+    const crate = d.drop({ x: s.at.x, z: front.z - 11 }, 'Provisions', true);
+    b.step(0.3);
+    expect(b.squads.some((q) => !!q.volunteer)).toBe(false);
+    b['secureField']();
+    b.step(0.3);
+    expect(b.squads.filter((q) => q.volunteer?.drop === crate)).toHaveLength(1);
+    b.step(6);
+    expect(d.recovered).toBe(1);
+    expect(b.squads.some((q) => !!q.volunteer)).toBe(false);
+  });
+  it('never sends a routing party, across blocked ground or after supplies mid-fight', () => {
+    const { b, d, s } = field();
+    const p = s.men.find((p) => p.man.role === 'private')!;
+    b.friends.update([p]);
+    const at = { x: p.x, z: p.z - 9 };
+    d.drop(at, 'Baggage');
+    d['salvage'](0.25);
+    expect(s.volunteer).toBeUndefined();
+    const f = d.standard(at, 80)!;
+    s.routing = 3;
+    d['salvage'](0.25);
+    expect(s.volunteer).toBeUndefined();
+    s.routing = 0;
+    const wall = vi.spyOn(b.roads, 'clear').mockReturnValue(false);
+    d['salvage'](0.25);
+    expect(s.volunteer).toBeUndefined();
+    wall.mockRestore();
+    d['salvage'](0.25);
+    expect(s.volunteer?.drop).toBe(f);
+    b.halt(s.id);
+    expect(s.volunteer).toBeUndefined();
+  });
 });

@@ -8,7 +8,7 @@ Command a French regiment from 1792 to Waterloo in a pixel-art 3D strategy game.
 
 Between battles, walk the camp, review the troops, promote veterans and decide which companies to bring forward. The wounded can return to duty. Lost standards can change hands again. Your campaign saves in the current browser, separately for each site.
 
-After each march the campaign map opens over camp. Follow the tricolour to your next post and check who made it back to the ranks. At 17 stops in the Grand Campaign, choose which of two assignments to take. Use **Choose orders** in camp to change your mind before deploying. On other days, **March route** reopens the map of your last march.
+After each march the campaign map opens over camp. The tricolour follows your route for 12 seconds. Read the **Regimental post** as you travel, or go straight into camp. Each letter combines war news with a fictional clerk’s account. Reopen letters at visited stops on the map. See the [campaign arc and historical sources](docs/regiment/dispatches/README.md). At 17 stops in the Grand Campaign, choose which of two assignments to take. Use **Choose orders** in camp to change your mind before deploying. On other days, **March route** reopens the map of your last march.
 
 Open **Battles** to try twelve [campaign operations](docs/BATTLE-DESIGN.md), including the breakout at Bailén, the two-stage march at Auerstedt, a moving column, timed relief and a standard raid. Practice leaves your campaign untouched.
 
@@ -21,20 +21,22 @@ Use **Camp** to build facilities, pack a support crew and set rations. On **Para
 * **Attachés** have two starting desks. Appoint a specialist for 24 supplies, then fund their two training paths to qualify for their final skill. Extra desks start at 32 supplies.
 * **Crews** let you bring one of seven services into a battle. Water carriers speed recovery after a run. The repair party restores damaged camp sites after ten seconds of quiet. Crew upgrades take supplies and service marks.
 * **Defences** travel with you. Start with the breastworks and guardhouse to unlock the gabion yard. The guardhouse begins with one tower and adds pairs at levels 7 and 15. Each has its own sentries, damage and range. Hold **Space** to see coverage. Repairs restore the whole chain. A belfry shortens the rally cooldown.
-* **Captured colours** train your reserves. Keep troops in the pickup ring for four seconds. Marching ranks and successive companies can share the time. Enemy guards contest the pickup, and leaving the ring empty resets progress. In **Colours**, select three of one arm or one of each. **Max sets** previews as many trios as the wagons can hold, lower grades first. Review the remaining training bonus before selling. Regular, veteran and elite flags pay 5, 8 and 12 supplies plus 1, 2 and 3 crowns respectively. Sold colours still count toward victory income.
+* **Captured colours** train your reserves. A settled company can send one private up to 16 m to bring back a nearby flag over clear ground. During the 30 seconds after victory, volunteers also collect loose provisions. Keep troops in the pickup ring for four seconds to claim a flag. Marching ranks and successive companies can share the time. Enemy guards contest the pickup, and leaving the ring empty resets progress. In **Colours**, select three of one arm or one of each. **Max sets** previews as many trios as the wagons can hold, lower grades first. Review the remaining training bonus before selling. Regular, veteran and elite flags pay 5, 8 and 12 supplies plus 1, 2 and 3 crowns respectively. Sold colours still count toward victory income.
 * **Renown** buys Traditions. Company skill points and soldier experience stay with the troops that earn them.
 
 Campaign maps use [NOAA ETOPO1](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO1/data/ice_surface/grid_registered/binary/) relief and [Natural Earth](https://www.naturalearthdata.com/downloads/10m-physical-vectors/) geography. The tracks between battle sites illustrate travel over the terrain. See [the atlas generator](scripts/atlas-terrain.py) for source files.
 
 ### Mission briefing
 
+Check the deployment line before placing companies. The three buttons beside the company cards select all deployed infantry, cavalry or artillery. Use **Option / Alt + I**, **C** or **A** respectively.
+
 Hold **Space** to see company orders, their destinations and facing, numbered waypoints, attack arrows and firing arcs. Selected companies show gold routes. Blue routes belong to the rest of the army. Release Space to return to the battle.
 
 Select a battery and click the ammunition name beside its fire orders. **Round shot** has full range and can bounce twice. **Explosive** bursts on impact at 78% range. **Canister** spreads out at 40% range. The order applies to all selected cannons and keeps their current reload progress. Automatic fire looks for the centre of a formation. An explicit target or priority overrides it.
 
-Green lights mark **restless mounds**. A cluster of 18 bodies can awaken. As the pile grows, the dead rise in groups of up to four and the affected ground spreads from 7 m to as far as 28 m. Each rise consumes an actual casualty, including fallen zombies that have rested for ten seconds. Empty ground stays quiet until there are bodies again. In Seven Nights, revival rates build up across the siege. Hold **Space** to see the affected ground.
+Green lights mark **restless mounds**. A cluster of 18 bodies can awaken. As the pile grows, the dead rise in groups of up to eight and the affected ground spreads from 7 m to as far as 28 m. Each rise consumes an actual casualty, including fallen zombies that have rested for six seconds. Explosive impacts destroy corpses in the blast and a direct hit clears the rot source. Empty ground stays quiet until there are bodies again. In Seven Nights, revival rates build up across the siege. Hold **Space** to see the affected ground.
 
-Violet lights warn of **deadly rot**. With at least 54 bodies in a 5 m core, the mound targets one living soldier at a time, including enemies. An exposed soldier turns after 12 seconds, a wounded one after six. March clear or get the wounded onto stretchers to break exposure. A torch bearer within 12 m can burn even an active mound in four seconds.
+Violet lights warn of **deadly rot**. With at least 54 bodies in a 5 m core, the mound targets one living soldier at a time, including enemies. An exposed soldier turns after 12 seconds, a wounded one after six. March clear or get the wounded onto stretchers to break exposure. Select infantry with a torch bearer and right-click the glow to stop even an active mound.
 
 Open **Defences** with **Y** and select Barricade, Rampart or Abatis. Right-click the first post, then each bend or endpoint. Check the price on the preview before placing each span. Left-click to finish. On touchscreens, tap each post and use **Done**. Gatehouses stay under **Build** and accept barriers at both ends.
 
@@ -50,7 +52,7 @@ Completing an assignment leaves surviving troops and reinforcements in play. Bre
 
 ### Marching
 
-Bodies settle more tightly as the pile grows. Deep piles slow troops and block sight. When 18 fallen gather within 5 m, a warning gives you 50 seconds to burn the pile. Appoint a **Torch bearer** under Staff and bring that infantry company within 12 m with a clear path for four seconds. **Bearer relays** lets unoccupied stretcher crews help. Wounded soldiers never count toward a pile.
+Bodies settle more tightly as the pile grows. Deep piles slow troops and block sight. When 18 fallen gather within 5 m, green lights warn you before the pile wakes. Denser piles wake sooner. Appoint a **Torch bearer** under Staff. Select the infantry company and right-click the glow. One bearer moves into throwing range (12 m), winds up and throws, then rejoins the ranks. Movement orders or a rout interrupt the throw before release. On impact the mound stops raising the dead. Fire spreads through nearby bodies, gradually lowering the pile and leaving ash. Wounded soldiers are spared. **Bearer relays** adds three evacuation teams. Zombies attack exposed crews. Soldiers never aim at them, though stray shots and blasts can hit them.
 
 An unburned pile stays active through the battle. It raises one body at a time within 18 m, including zombies killed there again. Each body has to lie still for at least ten seconds. If the ground is empty the pile waits. Killing the same zombie repeatedly pays only once.
 

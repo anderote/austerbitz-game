@@ -45,7 +45,8 @@ export function abandonRun(flag: FallenColours) {
 const range = 16,
   reach = 0.55;
 function reachable(b: Battle, s: Squad | Wing, p: Man, flag: FallenColours) {
-  if (p.hp <= 0 || p.fled || p.pursuit || (p.combat && p.shot > 0) || b.duty?.carryingPrize(p)) return false;
+  if (p.hp <= 0 || p.fled || p.torchPost || p.pursuit || (p.combat && p.shot > 0) || b.duty?.carryingPrize(p))
+    return false;
   if (Math.abs((p.lift ?? 0) - flag.lift) > 1.2 || dist2(p, flag) > range * range) return false;
   // Never send a whole artillery piece, the captain, or another flag.
   if ('routing' in s && !p.man.aide && battery(b.c.companies[s.id].arm)) return false;
