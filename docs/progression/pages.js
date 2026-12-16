@@ -37,7 +37,7 @@ const layers = [
     'RP from victories, orders and the staff college',
     'Learn permanent studies in three branches.',
     'Currently changes costs, medical care, movement and training.',
-    'Unlock new actions. A study might let you designate an aid post, while tents and stretcher teams decide how well it works.',
+    'Extend the stretcher post idea to other branches. Research opens an action. The camp supplies the people and equipment to carry it out.',
   ],
   [
     'award',
@@ -125,8 +125,8 @@ const labs = [
     ],
     ['Battle beds', 'Stretcher teams', 'Seconds per patient', 'Free discharges at dawn'],
     25,
-    'Beds hold patients. Teams bring casualties to the ward. Staff shorten treatment. Discharges happen between battles. A surviving patient retains their record.',
-    'Field nursing and one bed upgrade each add eight beds. I would keep capacity in Camp and let nursing unlock a choice of treatment priority.',
+    'Beds hold patients. Teams collect them. Staff shorten treatment. Discharges happen between battles.',
+    'Show recent evacuation counts next to the upgrades so you can distinguish a shortage of beds from a shortage of teams.',
   ],
   [
     'Supplies',
@@ -177,7 +177,15 @@ const labs = [
 let lab = 0,
   mask = labs[0][6];
 function effects() {
-  const [title, k, heading, table, options, stats, initial, explanation, proposed] = labs[lab];
+  const [, k, heading, table, options, stats, initial, description, proposed] = labs[lab];
+  const explanation =
+    lab === 0
+      ? (mask & 8
+          ? 'Stretcher post available. Two trips in three favour nearby casualties. '
+          : 'No stretcher post. ') +
+        (mask & 16 ? 'Three soldiers returning in a victory earn 1 renown. ' : '') +
+        description
+      : description;
   const picker = `<div class="picker">${labs.map(([name, ico], i) => `<button data-lab="${i}" aria-pressed="${i === lab}">${icon(ico)} ${name}</button>`).join('')}</div>`;
   const test = table
     ? `<div class="sandbox"><div><h2>${icon(k)} ${heading}</h2>
@@ -288,7 +296,7 @@ function proposal() {
       )
       .join('')}</div>
  <div class="tally">${icon('book')} Proposed RP costs &nbsp; · &nbsp; 3 to start &nbsp; → &nbsp; 8 per path &nbsp; → &nbsp; 18 per follow-up &nbsp; → &nbsp; 35 to finish &nbsp; · &nbsp; 90 RP per branch</div>
- <footer>${icon('quill')}<span><b>My first prototype would be Field care.</b> Research unlocks aid posts. Camp supplies the teams. You decide which company to cover. The report names the veterans who returned.</span></footer>`,
+ <footer>${icon('quill')}<span><b>Field care is in play.</b> Field nursing unlocks a stretcher post. Camp supplies the teams. You decide which area to cover. The report names soldiers who returned.</span></footer>`,
     'Design proposal',
   );
 }

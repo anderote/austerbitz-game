@@ -775,6 +775,13 @@ try {
   await p.locator('.commissions').filter({ hasText: 'Flying ambulances · 1/3' }).waitFor();
   assert.equal(await action('fund-service:escort').count(), 0);
   await snap('russia-hospital');
+  await click('camp-tab:hospital');
+  await click('medical-research');
+  await click('camp-study:nursing');
+  await click('camp-tab:hospital');
+  await click('aid-cover:2');
+  assert.ok(await p.locator('.care-orders .chosen[data-action="aid-cover:2"]').isVisible());
+  await snap('stretcher-post');
   await click('service');
   await click('service-page:ranks');
   await click('company:0');
@@ -794,7 +801,11 @@ try {
   await click('camp');
   await click('camp-tab:march');
   await p.locator('.commissions').filter({ hasText: 'Flying ambulances · 1/3' }).waitFor();
+  await click('camp-tab:hospital');
+  assert.ok(await p.locator('.care-orders .chosen[data-action="aid-cover:2"]').isVisible());
   await click('camp-deploy');
+  await click('select:2');
+  assert.ok(await action('aid-post').evaluate((el) => el.classList.contains('active')));
   assert.equal(await p.locator('#cards .unit').count(), 24);
   assert.equal((await snapshot())['austerblitz.regiment.1.grand'], current['austerblitz.regiment.1.grand']);
   // Replay the exact encounter used in the morale tests in both WebGL views.

@@ -100,7 +100,7 @@ describe('Regimental research', () => {
     expect(researchIncome(c)).toBe(6);
     expect(convoyReturn(c)).toBe(returning + 17);
     expect(carePlan(c)).toMatchObject({
-      beds: base.beds + 8,
+      beds: base.beds, // Field nursing opens a stretcher post. Beds come from camp.
       bearers: base.bearers + 3,
       seconds: base.seconds - 2,
       discharge: base.discharge + 12,

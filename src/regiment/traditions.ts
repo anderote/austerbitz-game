@@ -88,7 +88,12 @@ export const traditions = {
   remounts: node('Relay mounts', 'horse', 5, 'All riders move 5% faster, including in pursuit.'),
   optics: node('Optical corps', 'eye', 9, 'Reduce the sight penalty from drifting fog by 30%.'),
   // Medical service
-  lodging: node('Convalescents', 'tent', 3, 'Add 5 beds to the field hospital.'),
+  lodging: node(
+    'Convalescents',
+    'tent',
+    3,
+    'Earn 1 extra renown per rank when three different soldiers rejoin the line from hospital in a campaign victory.',
+  ),
   porters: node('Litter teams', 'medic', 3, 'Send 2 extra teams to evacuate casualties.'),
   rounds: node(
     'Ward rounds',

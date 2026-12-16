@@ -67,7 +67,7 @@ describe('A regimental education', () => {
     const empty = newGrand(212);
     const before = carePlan(empty),
       after = carePlan(c);
-    expect(after.beds).toBe(before.beds + 14);
+    expect(after.beds).toBe(before.beds + 4); // Ambulance corps. Convalescents earns renown.
     expect(after.seconds).toBe(before.seconds - 4);
     expect(after.bearers).toBe(before.bearers + 4);
     expect(after.pace).toBeGreaterThan(before.pace);

@@ -1196,6 +1196,7 @@ export class Battle {
       this.hospital.plan.bearers += teams;
       this.hospital.plan.beds += 2 * teams;
     }
+    this.hospital?.deploy(this);
     this.column = openReturn(this.c, this.issue.ration);
     if (this.issue.morale)
       for (const s of this.squads) s.morale = clamp(s.morale + this.issue.morale, 0, 100);
@@ -4786,8 +4787,13 @@ export class Battle {
       s.merit += xp;
       return { xp, orderXP, bonus: held.reduce((n, f) => n + gradeOf(f), 0) };
     });
+    const care = this.hospital?.report(c, won);
     const glory = won
-      ? reward(prizes) + (imperial ? 12 : 2) + (this.breach === 0 ? 1 : 0) + (mission?.glory || 0)
+      ? (care?.renown ?? 0) +
+        reward(prizes) +
+        (imperial ? 12 : 2) +
+        (this.breach === 0 ? 1 : 0) +
+        (mission?.glory || 0)
       : 0;
     const companies = this.squads.map((s) => ({
       fielded: 0,
@@ -4805,6 +4811,7 @@ export class Battle {
       held: 0,
     }));
     const result: AfterAction = {
+      care,
       column: this.column,
       orders: this.orders?.result(),
       duty: this.duty?.result(),

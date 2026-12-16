@@ -20,9 +20,9 @@ Keep temporary decisions visible together before deployment. Show the next order
 
 ## Try field care first
 
-Today the first bed upgrade adds eight beds. Field nursing adds another eight. The first Convalescents tradition adds five more. All three together take a fresh hospital from six to 27 beds while leaving five teams and a 22-second treatment time. A player with empty beds and stranded casualties needs transport. A player with full beds and waiting teams needs space or faster treatment. Show those counts alongside the upgrade offer.
+Before the prototype, Hospital beds I, Field nursing and Convalescents I together took a fresh hospital from six to 27 beds while leaving five teams and a 22-second treatment time. The prototype retains the extra beds on older saves. New regiments have 14 beds after the same purchases, a dispatch order and a reward for successful rescues. A player with empty beds and stranded casualties needs transport. A player with full beds and waiting teams needs space or faster treatment. Show those counts alongside the upgrade offer.
 
-For the first experiment, put capacity in Camp and let Field nursing unlock **Aid posts**. A post assigns existing teams to a chosen area. The player can favour a distant company while accepting slower collection elsewhere. Make the consequences visible before committing.
+The prototype puts new bed purchases in Camp and lets Field nursing unlock the **stretcher post**. A post assigns existing teams to a chosen area. The player can favour a distant company while accepting slower collection elsewhere. Make the consequences visible before committing.
 
 1. In orders, see that the Russian draft is closed. A vacancy may last the rest of the theatre.
 2. At camp, compare transport and ward capacity. Pick one crew and see the supplies left after rations.

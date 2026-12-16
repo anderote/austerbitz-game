@@ -4,7 +4,8 @@ import { silkTargets } from './colour-book';
 import { gearAction } from './gear-book';
 import { reviewSection, markRecord, returnTitle, headquartersBookmarks } from './review-books';
 import { trophies, strongestSet } from './spoils';
-import { exchangeColours } from './baggage';
+import { rounds, coverage } from './care';
+import { exchangeColours, setWardOrder } from './baggage';
 import { library, runningTime, useRecordings } from './recordings';
 import { RedMill, millHash } from './red-mill';
 import { MillShow } from './mill-show';
@@ -57,7 +58,7 @@ import { pieces, openingCue } from './music';
 import { anchor, deployLine, setDeployment } from './deployment';
 import { trainHere, updateTraining, dismissTraining } from './training';
 import { canEnter, inTrial, campaignLength, scene, stageDay, type Trial } from './road';
-import { arena, landscape, maps } from './world';
+import { arena, landscape, maps, ranks } from './world';
 import { signPostings } from './ranks';
 import { exchange, veteran, novice } from './distinctions';
 import { corps, mounted, type Contract } from './units';
@@ -1899,7 +1900,7 @@ function main() {
         break;
       }
       case 'discharge': {
-        const group = wounded(c).sort((a, b) => b.xp - a.xp);
+        const group = wounded(c).sort((a, b) => rounds(c, a, b));
         const count = group.filter((m) => treat(c, m)).length;
         if (count) {
           g.refresh();
@@ -1946,7 +1947,9 @@ function main() {
         }
         break;
       case 'treat-all': {
-        const group = wounded(c).filter((p) => p.company === id);
+        const group = wounded(c)
+          .filter((p) => p.company === id)
+          .sort((a, b) => rounds(c, a, b));
         const count = group.filter((m) => treat(c, m)).length;
         if (count) {
           g.refresh();
@@ -2085,6 +2088,38 @@ function main() {
         b.issue = issuePlan(c, b.party?.cost);
         g.save();
         break;
+      case 'medical-research':
+        if (g.panel !== 'base' || g.fighting) return;
+        g.studyBranch = 1;
+        return action('camp-tab:research');
+      case 'ward-order':
+        if (!['base', 'hospital'].includes(g.panel ?? '') || !setWardOrder(c, value)) return;
+        g.save();
+        break;
+      case 'aid-cover': {
+        if (
+          g.panel !== 'base' ||
+          g.campTab !== 'hospital' ||
+          g.fighting ||
+          !b.hospital?.assign(b, value === 'none' ? undefined : n)
+        )
+          return;
+        g.save();
+        break;
+      }
+      case 'aid-post': {
+        if (g.panel || g.selected.length !== 1 || !b.hospital) return;
+        const current = g.fighting ? b.hospital.post?.company : c.baggage?.care?.company;
+        const target = current === id ? undefined : id;
+        if (!b.hospital.assign(b, target)) return;
+        if (!g.fighting) g.save();
+        g.toast(
+          target === undefined
+            ? 'Stretcher post cleared'
+            : 'Stretcher post · ' + ranks[id] + ' · ' + coverage + ' m priority area',
+        );
+        break;
+      }
       case 'research-desk':
         if (g.panel !== 'base' && !g.campReview) return;
         if (g.panel !== 'base') open('base');

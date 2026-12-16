@@ -1352,3 +1352,45 @@ body:has(.camp-office) :is(#overlay, #hud, #restore, #station, #training, #quick
     display: none;
   }
 }
+
+.care-orders {
+  border-block: 1px solid #926943;
+  padding: 9px 11px;
+  background: #eddaac;
+  box-shadow: inset 0 1px #fff7ce;
+}
+.care-orders strong {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font:
+    bold 19px/1.05 Marche,
+    sans-serif;
+  color: #622f21;
+}
+.care-orders p {
+  margin: 5px 0;
+  color: #4f3727;
+  font:
+    400 17px/1.08 Marche,
+    sans-serif;
+}
+.care-orders > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 6px 0;
+}
+#shade .care-orders button {
+  min-height: 30px;
+  padding: 3px 8px;
+  background: #a9c9de;
+  color: #162639;
+}
+#shade .care-orders button:is(.chosen, :hover) {
+  background: #ffcf6b;
+}
+#shade .care-orders button.chosen {
+  box-shadow: var(--pressed);
+  border-color: #6d371e;
+}

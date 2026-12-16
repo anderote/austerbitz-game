@@ -20,6 +20,12 @@ Use **Camp** to build facilities, pack a support crew and set rations. In **Revi
 
 Campaign maps use [NOAA ETOPO1](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO1/data/ice_surface/grid_registered/binary/) relief and [Natural Earth](https://www.naturalearthdata.com/downloads/10m-physical-vectors/) geography. The tracks between battle sites illustrate travel over the terrain. See [the atlas generator](scripts/atlas-terrain.py) for source files.
 
+### Field care
+
+In **Camp → Research → Medical corps**, learn **Field nursing** for 3 RP. Open **Hospital** and choose a company for the next battle. Its deployment sets a fixed stretcher post. Hold **Space** to see the 26 m area. Select a company and click **Rescue** to move the post to its position, or press it again to clear. Two trips in three favour casualties in the area. Every third trip takes the oldest reachable request. The separate aid tent heals nearby soldiers still on their feet.
+
+**Ward rounds** lets you prioritise specialists or experienced troops during collection, group treatment and morning discharge. **Convalescents** earns one renown per rank on a campaign victory when three different soldiers have returned from the ward. The report accounts for each stage of evacuation. The next muster distinguishes vacancies from places held for the wounded.
+
 ## Run locally
 
 Use Node.js 22.13 LTS or Node.js 24+ and npm. The game runs in a WebGL 2 browser.

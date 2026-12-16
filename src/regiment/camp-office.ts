@@ -1,3 +1,4 @@
+import { coverage, wardOrder, wardOrders } from './care';
 import { branches, findStudy, researchPoints, studied } from './studies';
 import { engagements } from './engagements';
 import { progress } from './growth';
@@ -17,6 +18,7 @@ import { arms, available, troopCap, workCap, enlisted, type Campaign } from './r
 import { bivouac } from './camp';
 import {
   carePlan,
+  extraTeams,
   researchIncome,
   improvements,
   projectCost,
@@ -230,8 +232,52 @@ function researchPanel(g: Session) {
     <p>Complete all orders for 1 extra point. Upgrade the staff college in Buildings to earn more.</p>
     <div class="branch-tabs">${menu}</div>
     <div class="branch-tree">${tree}</div>
-    <p>Learn both middle studies to unlock the final one. Research lasts for the campaign.</p>
+    ${studyBranch === 1 && studied(c, 'nursing') ? button('camp-tab:hospital', 'medic', 'Set hospital orders', 'Choose cover for the next battle') : '<p>Learn both middle studies to unlock the final one. Research lasts for the campaign.</p>'}
   </section>`;
+}
+function hospitalOrders(g: Session) {
+  const { c, b } = g;
+  if (!b.hospital || !standing(c, 'ward')) return '';
+  const care = c.baggage!.care!;
+  const selected = care.company;
+  const orders = studied(c, 'nursing');
+  const ward = studied(c, 'rounds');
+  const flag = selected !== undefined && b.hospital.eligible(b, selected);
+  const list = c.companies
+    .map((co, i) =>
+      b.hospital!.eligible(b, i)
+        ? button(
+            'aid-cover:' + i,
+            '',
+            ranks[i],
+            co.name + ' · ' + b.squads[i].men.length + ' deployed',
+            flag && selected === i ? 'chosen' : '',
+          )
+        : '',
+    )
+    .join('');
+  const priority = Object.entries(wardOrders)
+    .map(([k, label]) =>
+      button(
+        'ward-order:' + k,
+        '',
+        label,
+        'Applies to crews, group treatment and dawn discharges',
+        wardOrder(c) === k ? 'chosen' : '',
+      ),
+    )
+    .join('');
+  const last = c.history.at(-1);
+  const report = last?.night === c.night - 1 ? last.care : undefined;
+  return `<div class="care-orders">
+    <strong>${icon('medic')} Stretcher post ${orders ? (flag ? '· ' + ranks[selected!] + ' Company' : '· None') : '· Field nursing required'}</strong>
+    <p>${orders ? 'Choose a starting company. Use Rescue in battle to move the post.' : 'Study Field nursing to mark a collection area.'} Casualties within ${coverage} m get priority on two trips in three. Every third trip goes to the oldest request.</p>
+    ${orders ? `<div>${button('aid-cover:none', '', 'None', 'Collect across the field', flag ? '' : 'chosen')}${list}</div>` : ''}
+    ${selected !== undefined && !flag ? '<p class="camp-state">Chosen company absent. Choose another company or clear the post.</p>' : ''}
+    ${ward ? `<strong>Ward priority</strong><div>${priority}</div><p>Applies within each area, to group treatments and at dawn.</p>` : button('medical-research', 'book', orders ? 'Study Ward rounds · Priorities' : 'Medical corps · Research')}
+    ${report ? `<p><b>Last battle</b> · ${report.awaiting} awaiting pickup · ${report.carried} on stretchers · ${report.admitted} in beds · ${report.rescued} rejoined</p>` : ''}
+    ${care.inherited ? `<p>Includes ${care.inherited} beds carried over from earlier service.</p>` : ''}
+  </div>`;
 }
 function goods(g: Session) {
   const { c, b, campTab: tab } = g,
@@ -285,21 +331,31 @@ function goods(g: Session) {
           list.map((s) => repair(c, s)).join('')
       : small('The camp is in good order. Damaged facilities can be repaired here after battle.');
   }
-  if (tab === 'hospital')
+  if (tab === 'hospital') {
+    const ambulance = issuePlan(c, b.party?.cost).detail === 'ambulances' ? extraTeams(r.ambulances) : 0;
     return (
       small(
         standing(c, 'ward')
-          ? h.beds + ' beds · ' + h.bearers + ' teams · ' + h.seconds + 's per patient'
+          ? h.beds +
+              ambulance * 2 +
+              ' beds · ' +
+              (h.bearers + ambulance) +
+              ' teams · ' +
+              h.seconds +
+              's per patient' +
+              (ambulance ? ' · Crew included' : '')
           : 'Hospital destroyed · Repairs needed',
       ) +
-      items +
-      quarantine(c, chest) +
       '<div class="camp-row">' +
       button('hospital', 'medic', 'Triage · ' + b.issue.wounded, 'Treat the wounded on the muster roll') +
       '<span>' +
       h.discharge +
-      ' free discharges at dawn</span></div>'
+      ' free discharges at dawn</span></div>' +
+      hospitalOrders(g) +
+      items +
+      quarantine(c, chest)
     );
+  }
   if (tab === 'defences')
     return (
       small('These defences travel with the camp and deploy on the rear road.') +

@@ -1,3 +1,4 @@
+import { inheritedBeds, validCare, wardOrders, type Care, type WardOrder } from './care';
 import { findStudy, researchBook, researchPoints, studied, validResearch, type Research } from './studies';
 import { trophies, setValue, honoursIncome } from './spoils';
 import type { AfterAction, Campaign } from './regiment';
@@ -161,6 +162,7 @@ export const rations = {
 };
 export type Ration = keyof typeof rations;
 export type Baggage = {
+  care?: Care;
   research?: Research;
   isolation?: number;
   detail?: Detail;
@@ -180,6 +182,7 @@ export type SupplyReport = {
 };
 export function newBaggage(hospital = 0): Baggage {
   return {
+    care: { priority: 'regular' },
     supplies: 56,
     ration: 'normal',
     rank: Object.fromEntries(projects.map((k) => [k, k === 'ward' ? hospital : 0])) as Baggage['rank'],
@@ -192,6 +195,7 @@ export function equipTrain(c: Campaign) {
     c.baggage.rank.school ??= 0;
     for (const k of [...details, ...facilities]) c.baggage.rank[k] ??= 0;
     researchBook(c);
+    c.baggage.care ??= { priority: 'regular', inherited: inheritedBeds(c) };
   }
   return c.baggage;
 }
@@ -207,6 +211,7 @@ export function validBaggage(c: Campaign) {
       Number.isInteger(t.supplies) &&
       t.supplies >= 0 &&
       validResearch(t.research) &&
+      validCare(c, t.care) &&
       t.supplies <= 345 + 30 * studied(c, 'packing') + 25 * (c.tech?.wagons ?? 0) &&
       typeof t.ration === 'string' &&
       Object.hasOwn(rations, t.ration) &&
@@ -251,9 +256,8 @@ export const carePlan = (c: Campaign) => {
   return {
     beds:
       6 +
-      5 * (c.tech.lodging ?? 0) +
+      (c.baggage?.care?.inherited ?? 0) +
       8 * beds +
-      8 * studied(c, 'nursing') +
       6 * tents +
       level * 2 +
       (standing(c, 'ward') ? 3 * commissioned(c, 'ambulance') : 0),
@@ -277,6 +281,19 @@ export const troopBillets = (c: Campaign) =>
 const engaged = new WeakSet<Campaign>();
 export const atCamp = (c: Campaign) =>
   !!c.baggage && c.status === 'camp' && !c.route?.replay && !engaged.has(c);
+export function setWardOrder(c: Campaign, value: string) {
+  const care = c.baggage?.care;
+  if (
+    !care ||
+    !atCamp(c) ||
+    !standing(c, 'ward') ||
+    !studied(c, 'rounds') ||
+    !Object.hasOwn(wardOrders, value)
+  )
+    return false;
+  care.priority = value as WardOrder;
+  return true;
+}
 export function conductResearch(c: Campaign, key: string) {
   const node = findStudy(key);
   if (

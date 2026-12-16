@@ -1,3 +1,4 @@
+import { rollWithGuard } from './guard';
 import { reward, flagXP } from './spoils';
 import { icon } from './insignia';
 import { safe } from './escape';
@@ -117,17 +118,42 @@ export function fieldReturns(c: Campaign, r: AfterAction, practice: boolean) {
     ]);
   if (supply && !practice) camp.push(['Supplies issued', supply.issued], ['Recovered', supply.earned]);
   if (supply?.research && !practice) camp.push(['Research', '+' + supply.research + ' RP']);
+  const care = r.care;
+  const rescued = care?.names.length
+    ? rollWithGuard(c)
+        .filter((m) => care.names.includes(m.id))
+        .map((m) => m.name)
+    : [];
+  const notes = [
+    rescued.length ? 'Rejoined during battle · ' + rescued.join(', ') : '',
+    care?.renown ? 'Convalescents · +' + care.renown + ' renown' : '',
+  ]
+    .filter(Boolean)
+    .join('  /  ');
   const lines = [
     row('skull', 'Enemy', [
       ['Slain', r.kills],
       ['Routed', r.routed ?? 0],
       ['Risen', r.risen ?? 0],
     ]),
-    row('medic', 'Hospital', [
-      ['Wounded', r.hurt.length + (supply?.returned ?? 0)],
-      ['Rejoined', supply?.returned ?? 0],
-      ['In care', r.hurt.length],
-    ]),
+    care
+      ? row(
+          'medic',
+          'Hospital',
+          [
+            ['Awaiting pickup', care.awaiting],
+            ['On stretchers', care.carried],
+            ['In beds', care.admitted],
+            ['Post dispatches', care.covered],
+            ['People returned', care.rescued],
+          ],
+          notes,
+        )
+      : row('medic', 'Hospital', [
+          ['Wounded', r.hurt.length + (supply?.returned ?? 0)],
+          ['Rejoined', supply?.returned ?? 0],
+          ['In care', r.hurt.length],
+        ]),
     row('award', 'Regiment', [
       ['Promotions', promoted],
       ['Levels gained', levels],

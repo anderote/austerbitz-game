@@ -1,3 +1,5 @@
+import { studied } from './studies';
+import { coverage } from './care';
 import { infantry, stance } from './close-order';
 import { fieldRole } from './colour-party';
 import { canResearch } from './traditions';
@@ -387,6 +389,7 @@ export function hud(g: Session) {
     ${fighting && g.group.some(infantry) ? button('bayonet', 'lance', '<span>Charge</span>', 'Bayonet charge · Shift + F · Mark an enemy within 40 m or rush the nearest. Costs fatigue.', 'steel-order') + button('brace', 'shield', '<span>Brace</span>', 'Brace · Shift + X · Halt and give up fire to resist contact after 1.5 s. Repeat to release.', 'steel-order') : ''}
     ${fighting ? button('halt', 'halt', '', riders ? 'Halt and hold • Backspace · I resumes pursuit' : 'Halt and clear the route • Backspace') + '<button data-action="focus" id="focus" data-tip="' + (riders ? 'Charge' : 'Surge') + ' • F' + (heroic ? ' · ' + heroics[heroic].name : '') + '">' + icon('horn') + '<span id="focus-text"></span></button>' : ''}
     ${fighting ? button('refit', 'medic', '', 'Return to the medical tent · Shift + J · Heal, take available replacements and return to the same post') : ''}
+    ${b.hospital && studied(c, 'nursing') && selected.length === 1 ? button('aid-post', 'returned', 'Rescue', 'Place the stretcher post here · ' + coverage + ' m · Click again to clear · Hold Space for area', (fighting ? b.hospital.post?.company : c.baggage?.care?.company) === id ? 'active' : '', !standing(c, 'ward') || !b.hospital.eligible(b, id)) : ''}
     ${kitButton(g)}
     ${button('command', 'flag', '', 'Active bonuses and standards • P')}
     `;
@@ -516,11 +519,14 @@ export function tickHUD(g: Session) {
         h.plan.beds +
         ' beds occupied · ' +
         h.teams.length +
+        '/' +
+        h.plan.bearers +
         ' teams · ' +
         h.waiting.length +
         ' waiting · ' +
         h.returned +
         ' returned' +
+        (h.post ? ' · Stretcher post at ' + ranks[h.post.company] + ' · Hold Space for area' : '') +
         (b.wardQueue.size ? ' · ' + b.wardQueue.size + ' companies waiting' : '')
       : 'Hospital destroyed · Repair between battles';
     txt('beds', working ? h.beds.length + '/' + h.plan.beds : '×');
@@ -529,6 +535,8 @@ export function tickHUD(g: Session) {
       beds.classList.toggle('danger', !working || h.beds.length === h.plan.beds);
       beds.dataset.tip = msg + ' · Click to visit';
     }
+    const aid = document.querySelector<HTMLButtonElement>('#orders [data-action="aid-post"]');
+    if (aid) aid.disabled = !working || (h.post?.company !== g.id && !h.eligible(b, g.id));
     const order = document.querySelector<HTMLButtonElement>('#orders [data-action="refit"]');
     if (order) {
       order.disabled = !working;

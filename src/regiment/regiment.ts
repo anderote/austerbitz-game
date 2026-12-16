@@ -1,3 +1,4 @@
+import { rounds, validCareReport, type CareReport } from './care';
 import { learnTradition, validTraditions, type KnowHow } from './traditions';
 export { traditions, type Tradition } from './traditions';
 import { type Pennant, validPennants, honours } from './colours';
@@ -339,6 +340,7 @@ export type CompanyReport = {
   held: number;
 };
 export type AfterAction = {
+  care?: CareReport;
   outcome?: 'held' | 'routed' | 'fallen' | 'withdrew';
   fled?: number;
   rallies?: number;
@@ -1155,7 +1157,7 @@ function morningRounds(c: Campaign, extra = 0) {
     }
   const recovered = wounded(c)
     .filter((m) => !m.curse)
-    .sort((a, b) => b.returnDay - a.returnDay || b.xp - a.xp)
+    .sort((a, b) => rounds(c, a, b))
     .slice(0, beds + extra);
   for (const m of recovered) m.returnDay = 0;
   return { screened, recovered };
@@ -1545,6 +1547,7 @@ export function validate(c: Campaign): boolean {
         (Number.isInteger(r.detachment) && r.detachment >= -1 && r.detachment < c.companies.length)) &&
       [r.stores, r.glory, r.duration, r.star, r.starKills, r.breach, r.kills].every((n) => whole(n)) &&
       [r.lost, r.hurt].every((a) => Array.isArray(a) && a.every((id) => ids.has(id))) &&
+      validCareReport(r.care, r.hurt.length, r.supply?.returned ?? 0, ids) &&
       notes(r.record),
   );
 }

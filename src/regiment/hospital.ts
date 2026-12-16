@@ -1,13 +1,15 @@
+import { coverage, precedence, wardOrder, type CareReport } from './care';
+import { studied } from './studies';
 import { clinicGate } from './camp';
 import type { Battle, Man, Corpse } from './battle';
 import type { Navigation } from './navigation';
 import type { Campaign } from './regiment';
-import { carePlan, standing } from './baggage';
+import { atCamp, carePlan, standing } from './baggage';
 import { bodyCentre } from './surface';
 import { turnToward } from './drill-motion';
 import { dist2, type Point } from './world';
 
-type Casualty = { man: Man; body: Corpse };
+type Casualty = { man: Man; body: Corpse; retry?: number };
 export type Litter = Point & {
   casualty: Casualty;
   loaded: boolean;
@@ -34,8 +36,72 @@ export class Hospital {
   returned = 0;
   received = 0;
   private next = 0;
+  post?: Point & { company: number };
+  private trips = 0;
+  private covered = 0;
+  private readonly rescued = new Map<number, Man>();
   constructor(c: Campaign) {
     this.plan = carePlan(c);
+  }
+  eligible(b: Battle, i: number) {
+    const squad = b.squads[i];
+    return !!(squad?.men.length && !squad.routing && b.onField(i));
+  }
+  // Only the company number travels in a deployment save. Resolve its actual
+  // position at the start so formation changes never leave the post behind.
+  assign(b: Battle, i: number | undefined) {
+    const care = b.c.baggage?.care;
+    if (
+      !care ||
+      !standing(b.c, 'ward') ||
+      !studied(b.c, 'nursing') ||
+      (i !== undefined && !this.eligible(b, i))
+    )
+      return false;
+    if (b.state === 'deploy' && atCamp(b.c)) {
+      if (i === undefined) delete care.company;
+      else care.company = i;
+    } else if (b.state === 'fight') {
+      this.post = i === undefined ? undefined : this.location(b, i);
+    } else return false;
+    return true;
+  }
+  marker(b: Battle) {
+    if (!standing(b.c, 'ward')) return;
+    const assigned = b.c.baggage?.care?.company;
+    if (b.state === 'deploy' && assigned !== undefined && this.eligible(b, assigned))
+      return { ...b.squads[assigned].at, company: assigned };
+    return this.post;
+  }
+  private location(b: Battle, company: number) {
+    const { x, z } = b.squads[company].at;
+    return { ...b.roads.space({ x, z }), company };
+  }
+  deploy(b: Battle) {
+    const care = b.c.baggage?.care;
+    if (care?.company === undefined) return;
+    if (studied(b.c, 'nursing') && standing(b.c, 'ward') && this.eligible(b, care.company))
+      this.post = this.location(b, care.company);
+    delete care.company;
+  }
+  report(c: Campaign, won: boolean): CareReport | undefined {
+    if (!this.received) return;
+    const carried = this.teams.filter((t) => t.loaded).length;
+    const rescued = this.rescued.size;
+    const names = Array.from(this.rescued.values())
+      .map((p) => p.man)
+      .sort((a, b) => precedence(a, b, 'staff') || b.xp - a.xp)
+      .slice(0, 3)
+      .map((m) => m.id);
+    return {
+      awaiting: this.waiting.length + this.teams.length - carried,
+      carried,
+      admitted: this.beds.length,
+      covered: this.covered,
+      rescued,
+      names,
+      renown: won && !c.route?.replay && rescued >= 3 ? (c.tech.lodging ?? 0) : 0,
+    };
   }
   admit(man: Man, body: Corpse) {
     this.waiting.push({ man, body });
@@ -45,17 +111,40 @@ export class Hospital {
     if (!this.waiting.length || this.teams.length >= this.plan.bearers || b.time < this.next) return;
     // Stagger the route searches even if most of a company falls at once.
     this.next = b.time + 0.12;
-    const casualty = this.waiting.shift()!;
+    // Two expedited trips, then the oldest reachable casualty anywhere.
+    // Do this once per dispatch. Never preempt a team already en route.
+    const expedite = this.trips % 3 !== 2;
+    const order = wardOrder(b.c);
+    let index = -1,
+      covered = false;
+    for (let j = 0; j < this.waiting.length; j++) {
+      const q = this.waiting[j];
+      if ((q.retry ?? 0) > b.time) continue;
+      const near = !!this.post && dist2(this.post, q.body) <= coverage * coverage;
+      if (
+        index < 0 ||
+        (near && !covered) ||
+        (near === covered && precedence(q.man.man, this.waiting[index].man.man, order) < 0)
+      ) {
+        index = j;
+        covered = near;
+      }
+      if (!expedite || (order === 'regular' && (!this.post || covered))) break;
+    }
+    if (index < 0) return;
+    const casualty = this.waiting[index];
     const id = casualty.man.man.id;
     const { entrance, door: home } = clinicGate(b.ward, id);
     const pickup = nav.space(bodyCentre(casualty.body, 1));
     const direct = pickup.z >= entrance.z && nav.clear(home, pickup);
     const path = direct ? [] : nav.via(entrance, pickup);
     if (!path) {
-      this.waiting.push(casualty);
-      this.next = b.time + (this.waiting.length === 1 ? 2 : 0.35);
+      casualty.retry = b.time + 2;
       return;
     }
+    this.waiting.splice(index, 1);
+    this.trips++;
+    if (covered) this.covered++;
     this.teams.push({
       casualty,
       x: home.x,
@@ -84,6 +173,7 @@ export class Hospital {
       }
       this.beds.splice(i, 1);
       this.returned++;
+      this.rescued.set(patient.man.man.id, patient.man);
     }
     this.dispatch(b, nav);
     for (let i = this.teams.length - 1; i >= 0; i--) {

@@ -61,6 +61,7 @@ export class Table {
   private gates = new Map<Building, T.Mesh>();
   private works!: T.Mesh;
   private worksKey = '';
+  private postFlag?: T.Mesh;
   private mills: T.Mesh[] = [];
   private clock = 0;
   private darkness = 0;
@@ -395,6 +396,22 @@ export class Table {
   }
   draw(b: Battle, dt: number, selection?: Highlight) {
     this.change(b);
+    // Keep the movable pennant out of the static scenery and its shadow bake.
+    const post = b.hospital?.marker(b);
+    if (post) {
+      if (!this.postFlag) {
+        const pole = new Sculpt();
+        pole.box(0, 1.91, 0, 0.09, 3.92, 0.09, 0x553727);
+        pole.box(0, 3.91, 0, 0.14, 0.15, 0.14, 0xf9c558);
+        pole.box(-0.84, 3.14, 0, 1.64, 1.12, 0.065, 0xfff7dd);
+        pole.box(-0.84, 3.14, 0, 0.27, 0.94, 0.09, 0xbb2622);
+        pole.box(-0.84, 3.14, 0, 0.94, 0.27, 0.093, 0xbb2622);
+        this.postFlag = new T.Mesh(pole.geometry(), this.light.village);
+        this.scene.add(this.postFlag);
+      }
+      this.postFlag.visible = true;
+      this.postFlag.position.set(post.x, ground(post.x, post.z, b.map), post.z);
+    } else if (this.postFlag) this.postFlag.visible = false;
     this.fieldWear(b.duty?.air);
     this.updateCamera();
     this.clock += dt;

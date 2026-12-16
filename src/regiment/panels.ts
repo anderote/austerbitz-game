@@ -25,6 +25,8 @@ import { guardAction, bindReturns, journal, companyBook, count, disciplineLine, 
 import { quarantineLine, requiem } from './blight-book';
 import { personalDetails, citationLine, serviceBook } from './service-book';
 import { showCamp, reviewGround } from './camp-office';
+import { rounds, wardOrders, wardOrder } from './care';
+import { studied } from './studies';
 import { standing, trainedSurgeons, carePlan, projectCost } from './baggage';
 import { pieces, programme } from './music';
 import './music.css';
@@ -327,7 +329,7 @@ function infirmary(g: Session) {
   const { c } = g,
     station = hospitals[c.hospital],
     next = hospitals[c.hospital + 1];
-  const hurt = wounded(c);
+  const hurt = wounded(c).sort((a, b) => Number(!!a.curse) - Number(!!b.curse) || rounds(c, a, b));
   const ordinary = hurt.filter((m) => !m.curse).length;
   const left = treatmentLeft(c),
     able = Math.min(ordinary, left, Math.floor(c.stores / 2));
@@ -341,7 +343,24 @@ function infirmary(g: Session) {
     ${c.baggage ? row('medic', station.name + ' · Level ' + c.hospital, base + '% base survival · ' + carePlan(c).beds + ' beds · ' + carePlan(c).bearers + ' teams · ' + carePlan(c).discharge + ' discharges at dawn.', 'expand', projectCost(c, 'ward') ? 'Upgrade · ' + projectCost(c, 'ward') + ' supplies' : 'Fully upgraded', !projectCost(c, 'ward') || projectCost(c, 'ward')! > c.baggage.supplies || !!g.practice) + button('camp', 'tent', 'Camp facilities', 'Manage beds, surgeons and bearers', 'minor', g.practice) : row('medic', station.name + ' · Level ' + c.hospital, base + '% base chance to survive a casualty before company surgeons and luck. ' + (station.beds + c.tech.hospital + 3 * (c.tech.rounds ?? 0)) + ' free beds at dawn.' + (next ? '<br><strong>Next · ' + next.name + '</strong> — +8 percentage points to survival and ' + (next.beds + c.tech.hospital + 3 * (c.tech.rounds ?? 0)) + ' beds.' : ''), 'expand', next ? 'Upgrade · ' + next.cost : 'Fully upgraded', !next || next.cost > c.stores)}
     ${quarantineLine(c)}
     <h4>Triage · ${hurt.length} in care ${Number.isFinite(left) ? ' · ' + left + ' immediate treatments left' : ''}</h4>
-    <p class="caption">Beds go to the longest recoveries first, then to veterans. A company surgeon adds another 10 percentage points to survival.</p>
+    ${
+      studied(c, 'rounds')
+        ? '<div class="ribbon">' +
+          Object.entries(wardOrders)
+            .map(([k, label]) =>
+              button(
+                'ward-order:' + k,
+                '',
+                label,
+                'Applies to group treatment, dawn rounds and stretcher teams',
+                wardOrder(c) === k ? 'primary' : 'minor',
+              ),
+            )
+            .join('') +
+          '</div>'
+        : ''
+    }
+    <p class="caption">${wardOrder(c) === 'regular' ? 'Longest recoveries first, then experience.' : wardOrders[wardOrder(c)] + ' first, then longest recovery.'} Group treatment follows this list and skips isolation. A company surgeon adds 10 percentage points to survival.</p>
     ${ordinary ? '<div class="ribbon">' + button('discharge', 'medic', 'Treat ' + able + ' · ' + 2 * able + ' crowns', '', 'minor', !able) + '</div>' : ''}
     ${hurt.map((m) => row('medic', ranks[m.company] + ' · ' + safe(m.name), jobs[m.role] + ' · ' + gradeName(m) + ' · ' + m.xp + ' XP · ' + (m.ailing ? 'Sick · ' : '') + 'Returns day ' + m.returnDay, 'treat:' + m.id, m.curse ? 'Isolated' : 'Treat · 2', !!m.curse || !able)).join('') || '<p>No one is awaiting treatment.</p>'}`;
 }
@@ -356,7 +375,13 @@ function muster(g: Session) {
   const max = capacity(co.arm, c),
     cost = priceEach(co.arm, c);
   const amt = Math.min(freePlaces(c), max - strength(c, id), Math.floor(c.stores / cost), 5);
-  const hurt = wounded(c).filter((m) => m.company === id);
+  const hurt = wounded(c)
+    .filter((m) => m.company === id)
+    .sort((a, b) => rounds(c, a, b));
+  const last = c.history.at(-1);
+  const back = last && last.night === c.night - 1 && last.hurt.length ? new Set(last.hurt) : undefined;
+  const returned = back ? active.filter((m) => back.has(m.id)) : [];
+  const due = hurt.filter((m) => !m.curse).sort((a, b) => a.returnDay - b.returnDay)[0];
   const officer = active.find((m) => m.role === 'officer');
   const absent = absentCaptain(c, id);
   const stats = arms[co.arm];
@@ -394,6 +419,7 @@ function muster(g: Session) {
     ${g.campReview ? '' : button('staff', 'flag', 'Staff', 'Review vacancies and appointments • N', 'minor')}
     ${button('memorial', 'grave', 'Fallen', '', 'minor')}</div>
     ${co.honours.length ? '<p class="honours">' + icon('award') + co.honours.slice(-2).map(safe).join('   /   ') + '</p>' : ''}
+    ${c.baggage && (hurt.length || returned.length) ? `<p class="caption">${icon('medic')} ${Math.max(0, max - strength(c, id))} vacancies · ${hurt.length} places held for recovery. ${due ? 'Next due on day ' + due.returnDay + ' · ' + viewPerson(due) + '. ' : ''}${returned.length ? 'Back on duty · ' + returned.slice(0, 3).map(viewPerson).join(', ') + (returned.length > 3 ? ' and ' + (returned.length - 3) + ' more' : '') : ''}</p>` : ''}
     <h4>Company roll · ${group.length} / ${max}</h4>
     <p class="caption">Hover a name or tap + to appoint. Sergeant · 10 XP. Captain · 12 XP.</p>
     <div class="roster">${group.map((m) => rosterRow(g, m, group)).join('') || (closing(c) ? (battery(co.arm) ? '<p>No surviving crews. New guns cannot reach Russia.</p>' : '<p>No survivors. Open Reassign to post other privates here.</p>') : '<p>No men remain in this company. Enlist new soldiers to restore it.</p>')}</div>`;
@@ -678,6 +704,7 @@ const manual = (g: Session) => `
   ${row('fort', 'Redoubts', 'Right-click the courtyard with one company selected to send it inside. The walls stop enemies, but the rear gate stays open. Cover reduces harm by 28% and boosts morale. Repair an inherited redoubt or open Defences to build one. Click to upgrade its firing steps, flanks and elevated galleries. Abandoning inherited ruins yields no crowns.')}
   ${row('tent', 'Army camp', 'Between battles, spend supplies on wagons, barracks, medical staff, the workshop and rear defences. Pick rations for the army. Victories bring fresh stores. Complete the optional mission for 8 extra supplies. Facilities can be destroyed. Repair them in camp.')}
   ${row('medic', 'Evacuation', 'In campaign battles, stretcher teams take the wounded back to a bed. After treatment, soldiers march back to their own company. Click the bed count to see the tent. Shift + J or a right-click on the tent sends selected companies to recover and return to post.')}
+  ${g.c.route ? row('returned', 'Stretcher post', 'Research Field nursing and choose a company in Camp → Hospital. Select one company and click Rescue to put the post at its current position. Click again to clear. Hold Space to see the area. Two trips in three favour this area. Every third trip goes to the oldest request on the field.') : ''}
   ${row('medic', 'Aid posts', 'Injured soldiers within 8m heal after three seconds clear of close combat. Surgeons and hospital upgrades help. Wounded men taken off the field still need time or treatment at camp.')}
   ${row('eye', 'Camera', 'WASD or Shift + middle-drag pans. Hold middle and drag to orbit. Click middle for isometric. Q / E rotate, wheel zooms, Home resets. Click the map to travel. On a trackpad, pinch or scroll and use the keyboard. Touch supports drag, pinch and two-finger rotation.')}
   ${row('book', 'Quick reference', 'K quartermaster · J hospital at camp, Hold Fire in battle · P command bonuses · R muster · V expedition · T traditions · B field works · L line · X square · C centre on selection · H hide interface · M audio · Esc menu. Click + on a company card for quick training. Shift + M opens the music player.')}

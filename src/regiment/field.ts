@@ -1,3 +1,4 @@
+import { coverage } from './care';
 import { fieldRole } from './colour-party';
 import { FieldReview } from './field-review';
 import { impactRadius } from './units';
@@ -199,6 +200,21 @@ export class Field {
     for (const s of b.squads) {
       ctx.fillStyle = g.selected.includes(s.id) ? '#ffda70' : '#a4d7ff';
       for (const p of s.men) ctx.fillRect(p.x - 0.59, p.z - 0.59, 1.18, 1.18);
+    }
+    const post = b.hospital?.marker(b);
+    if (post) {
+      ctx.save();
+      ctx.strokeStyle = '#d8ffd6';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(post.x, post.z, coverage, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.fillStyle = '#fff1d9';
+      ctx.fillRect(post.x - 3, post.z - 3, 6, 6);
+      ctx.fillStyle = '#ad2925';
+      ctx.fillRect(post.x - 1, post.z - 2.5, 2, 5);
+      ctx.fillRect(post.x - 2.5, post.z - 1, 5, 2);
+      ctx.restore();
     }
     ctx.fillStyle = '#fff5ce';
     for (const w of b.c.works)
@@ -1148,6 +1164,27 @@ export class Field {
     }
     if (g.showSupport && !g.tool && g.selected.length) this.drawSupport(g);
     this.details(g);
+    const aidPost = b.hospital?.marker(b);
+    if (
+      aidPost &&
+      (g.reviewing ||
+        g.tactical ||
+        (g.selected.includes(aidPost.company) && !g.fighting) ||
+        (g.pointer && Math.hypot(g.pointer.x - aidPost.x, g.pointer.z - aidPost.z) < 3))
+    ) {
+      this.circle(aidPost, coverage, '#173d34ee');
+      this.circle(aidPost, coverage, '#abffce', [7, 5]);
+      const base = this.view.screen(aidPost.x, aidPost.z, 3.9);
+      const offsets = [-41, 36, -70, 64];
+      const shift =
+        offsets.find(
+          (d) => !flags.some((f) => Math.abs(f.x - base.x) < 96 && Math.abs(f.y - base.y - d) < 27),
+        ) ?? -41;
+      const label = { x: base.x, y: base.y + shift };
+      this.stroke([base, label], '#25402c', 2);
+      this.caption(label, '✚ Stretcher post · ' + coverage + ' m', '#c7ffcb');
+    }
+
     if (!g.tool)
       for (const s of b.squads) {
         const f = s.fallenColours;
