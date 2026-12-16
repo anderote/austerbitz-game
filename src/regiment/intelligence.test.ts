@@ -47,7 +47,15 @@ it('reveals only purchased information and preserves it when the next field is d
       expect(wave.detail!.men + wave.detail!.dead).toBe(next.waveCounts[i]);
       expect(wave.detail!.guns).toBe(next.guns[i]);
       const main = wave.detail!.men - wave.detail!.guns - wave.detail!.flanks;
-      const ranks = formColumns(fieldIndex(saved), i + 1, phase(saved), next.fronts[i], main, next.frontage);
+      const ranks = formColumns(
+        fieldIndex(saved),
+        i + 1,
+        phase(saved),
+        next.fronts[i],
+        main,
+        next.frontage,
+        next.support === 'both',
+      );
       expect(wave.detail!.horses).toBe(ranks.filter((m) => m.troop.role === 'horse').length);
       expect(wave.detail!.guard).toBe(next.hollow[i]);
       expect(wave.detail!.flanks).toBe(next.wings.length * next.flanks[i]);

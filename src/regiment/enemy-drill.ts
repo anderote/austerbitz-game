@@ -1,3 +1,4 @@
+import { coordinate, type Position } from './pitched';
 import { marchInContact, enemySignal, enemyBand } from './exchange';
 import type { Appearance, Battle, Mob } from './battle';
 import type { Detachment, Trooper } from './columns';
@@ -23,7 +24,13 @@ export const motions: Record<Manoeuvre, string> = {
   cross: 'Crossing',
 };
 
-type Contact = Point & { id: number; weight: number; routing: boolean; guns: boolean; assigned: number };
+export type Contact = Point & {
+  id: number;
+  weight: number;
+  routing: boolean;
+  guns: boolean;
+  assigned: number;
+};
 type Prize = Point & { name: string; mark?: OrderMark; party?: Party };
 const spacing = (unit: Detachment) => (unit.cavalry ? 2.36 : 1.43);
 const rows = (unit: Detachment) =>
@@ -68,6 +75,12 @@ export class EnemyLine {
   clearance = 1;
   discharged = 0;
   lastStep = -1;
+  battery = false;
+  reserve = false;
+  committed = false;
+  deployed = 0;
+  relieve?: EnemyLine;
+  position?: Position;
   private previous: Point = { x: 0, z: 0 };
   constructor(readonly unit: Detachment) {
     this.halfDepth = (rows(unit) - 1) * spacing(unit) * 0.5;
@@ -79,7 +92,8 @@ export class EnemyLine {
   get caption() {
     const text = motions[this.motion];
     if (this.motion === 'cross') return text;
-    return this.objective ? text + ' · ' + this.objective : text;
+    const duty = this.position?.task ?? this.objective;
+    return duty ? text + ' · ' + duty : text;
   }
   fired(command: FieldCommand) {
     this.discharged++;
@@ -234,11 +248,24 @@ export class EnemyArmy {
   private revision = -1;
   private waiting = false;
   constructor(private readonly command: FieldCommand) {}
-  muster(entries: Appearance[]) {
+  muster(entries: Appearance[], camp?: Point) {
+    const foot: EnemyLine[] = [];
     for (const a of entries) {
       const t = a.troop;
-      if (!t || t.role === 'crew') continue;
-      t.unit.drill ??= new EnemyLine(t.unit);
+      if (!t || t.unit.drill || (t.role === 'crew' && !camp)) continue;
+      const f = (t.unit.drill = new EnemyLine(t.unit));
+      f.battery = t.role === 'crew';
+      if (camp && !f.battery && !t.unit.cavalry && !t.unit.flankGuard && !t.unit.post) {
+        t.unit.salvos = 4;
+        foot.push(f);
+      }
+    }
+    if (camp && foot.length >= 4) {
+      // Leave the forward party and the objective detachments available.
+      const choices = foot
+        .slice(2)
+        .sort((a, b) => Math.abs(a.unit.approach - camp.x) - Math.abs(b.unit.approach - camp.x));
+      choices[0].reserve = true;
     }
   }
   arrive(m: Mob) {
@@ -254,9 +281,17 @@ export class EnemyArmy {
   get situation() {
     let volley = 0,
       posted = 0,
-      turn = 0;
+      turn = 0,
+      reserves = 0,
+      screening = 0,
+      batteries = 0,
+      defending = 0;
     for (const f of this.lines)
       if (!f.unit.retreat) {
+        if (f.position?.task === 'Reserve') reserves++;
+        if (f.position?.task === 'Screen') screening++;
+        if (f.position?.task === 'Camp guard') defending++;
+        if (f.battery) batteries++;
         if (f.motion === 'volley' || f.motion === 'form') volley++;
         if (f.mark || f.party) posted++;
         if (f.motion === 'wheel') turn++;
@@ -265,6 +300,10 @@ export class EnemyArmy {
       posted && posted + ' on objectives',
       volley && volley + ' firing lines',
       turn && turn + ' turning',
+      batteries && batteries + (batteries === 1 ? ' battery' : ' batteries'),
+      reserves && reserves + ' in reserve',
+      screening && screening + ' screening',
+      defending && 'Defending camp',
     ]
       .filter(Boolean)
       .join(' · ');
@@ -346,7 +385,16 @@ export class EnemyArmy {
       let chosen: EnemyLine | undefined,
         best = Infinity;
       for (const f of ready) {
-        if (f.unit.post || tasked.has(f) || f.unit.flankGuard || f.alive < 5 || b.time - f.joined > 122)
+        if (
+          f.battery ||
+          (f.reserve && !f.committed) ||
+          (b.rivalCamp && f.unit.cavalry && !p.party) ||
+          f.unit.post ||
+          tasked.has(f) ||
+          f.unit.flankGuard ||
+          f.alive < 5 ||
+          b.time - f.joined > 122
+        )
           continue;
         const assigned = p.mark ? f.mark === p.mark : f.party === p.party;
         const commuting = f.unit.cavalry;
@@ -365,6 +413,7 @@ export class EnemyArmy {
       if (chosen) tasked.set(chosen, p);
     }
     for (const f of ready) {
+      f.position = undefined;
       const prize = tasked.get(f);
       const old = f.mark ?? f.party;
       f.mark = prize?.mark;
@@ -399,7 +448,7 @@ export class EnemyArmy {
         }
       }
       f.target = pick?.id;
-      if (pick) pick.assigned++;
+      if (pick && !f.battery && !(f.reserve && !f.committed)) pick.assigned++;
       if (prize) f.order = prize.party ? 'escort' : 'post';
       else if (u.flankGuard) f.order = 'wing';
       else if (
@@ -407,10 +456,14 @@ export class EnemyArmy {
         ((method === 'wheel' || method === 'feint') && Math.abs(u.approach) > 41 && u.number % 2 === 0)
       )
         f.order = 'turn';
-      else if (!pick || b.time - f.joined > 105 || (method === 'rush' && u.number % 5 === 0))
+      else if (
+        !pick ||
+        (!b.rivalCamp && (b.time - f.joined > 105 || (method === 'rush' && u.number % 5 === 0)))
+      )
         f.order = 'breakthrough';
       else f.order = 'line';
     }
+    if (b.rivalCamp) coordinate(b, ready, targets);
   }
   // Stay in line until a crossing is necessary. Do not make the whole
   // regiment chase a moving target from one bridge to the next.
@@ -452,7 +505,8 @@ export class EnemyArmy {
     const age = b.time - f.joined;
     // A trapped remnant must not pin a wave forever. If the flag has
     // been cut off for too long the survivors disengage by the normal route.
-    if (!u.post && (age > 160 || f.stalled > 24)) {
+    const pitched = !!b.rivalCamp;
+    if (!u.post && (age > (pitched ? 195 : 160) || f.stalled > 24)) {
       u.retreat = true;
       this.command.report.extracted++;
       return;
@@ -474,7 +528,10 @@ export class EnemyArmy {
     const occupied = !!mark && (dist2(at, mark) < 4.1 ** 2 || (f.occupied >= 8 && dist2(at, mark) < 7 ** 2));
     const fast = u.cavalry;
     let turn = false;
-    if (u.post) {
+    if (f.position) {
+      goal.x = f.position.x;
+      goal.z = f.position.z;
+    } else if (u.post) {
       // Posted infantry holds the village. Riders may intercept nearby
       // companies but return to the post once they leave the perimeter.
       const intercept = fast && target && !target.routing && dist2(target, u.post) < 38 ** 2;
@@ -502,7 +559,7 @@ export class EnemyArmy {
     }
     goal.x = clamp(goal.x, bounds.left + f.halfWidth + 2, bounds.right - f.halfWidth - 2);
     const range = separation(goal, at);
-    const sit = (!!u.post && range < 3) || occupied || (!!escort && range < 2);
+    const sit = (!!f.position && range < 3) || (!!u.post && range < 3) || occupied || (!!escort && range < 2);
     if (sit && !f.holdSince) f.holdSince = b.time;
     if (!sit) f.holdSince = 0;
     if (sit) f.passage = undefined;
@@ -516,15 +573,30 @@ export class EnemyArmy {
       dist < enemyBand(b.enemyDrill, u.guard) * 0.8 &&
       (f.order !== 'breakthrough' || dist < 14) &&
       (!mark || range < 31 || dist < 15);
-    const fire = !fast && contact && !target?.routing && !close && !passed && age < 108;
+    const fire =
+      !fast && !f.battery && contact && !target?.routing && !close && !passed && age < (pitched ? 155 : 108);
     if (fire && first && !sit) {
       f.engaged = b.time;
-      f.until = b.time + (this.command.method === 'rush' ? 4.1 : u.salvos === 3 ? 23.7 : 13.6);
+      f.until =
+        b.time +
+        (pitched
+          ? this.command.method === 'rush'
+            ? 24
+            : 35
+          : this.command.method === 'rush'
+            ? 4.1
+            : u.salvos === 3
+              ? 23.7
+              : 13.6);
       f.nextVolley = b.time + 1.25;
       guide.x = at.x;
       guide.z = at.z;
     }
     if (close) f.until = 0;
+    // When there is no exchange, move up instead of waiting on a
+    // blocked sightline or continuing to face a fleeing company.
+    if (pitched && f.engaged && (target?.routing || dist > 54 || (!f.discharged && b.time > f.engaged + 7)))
+      f.until = 0;
     const dress = f.engaged && b.time < f.until && !close && dist < 56;
     if (sit) {
       f.motion = 'guard';
@@ -540,14 +612,14 @@ export class EnemyArmy {
     }
     if (f.halted) {
       f.speed = 0;
-      if (target && dist < 47) {
+      if (target && dist < (f.battery ? 100 : 47)) {
         f.toward.x = target.x;
         f.toward.z = target.z;
       } else {
         f.toward.x = guide.x;
         f.toward.z = guide.z + 16;
       }
-      if (b.time - f.nextVolley > 1.28) f.nextVolley += enemySignal;
+      if (b.time - f.nextVolley > 1.28) f.nextVolley += enemySignal * (1 - ((u.level ?? 1) - 1) * 0.007);
       return;
     }
     const rate =

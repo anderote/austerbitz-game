@@ -8,11 +8,15 @@ const radius = 5,
   limit = 8;
 export const moundSize = 18,
   warningTime = 50,
-  torchReach = 12;
+  torchReach = 12,
+  riseReach = 18,
+  restTime = 10;
 type Detail = Point & { face: number; step: number; path: Point[]; nav: Navigation; revision: number };
 type Heap = Point & { count: number };
 type Site = Point & {
-  phase: 'warning' | 'burning' | 'risen';
+  phase: 'warning' | 'burning' | 'active';
+  raised: number;
+  empty?: boolean;
   due: number;
   lit: number;
   tended: number;
@@ -62,7 +66,16 @@ export class Pyres {
     if (++nearest.count !== moundSize || this.sites.some((s) => dist2(s, nearest!) < (radius * 2) ** 2))
       return;
     const { x, z } = nearest;
-    this.sites.push({ x, z, phase: 'warning', due: this.b.time + warningTime, lit: 0, tended: 0, retry: 0 });
+    this.sites.push({
+      x,
+      z,
+      phase: 'warning',
+      raised: 0,
+      due: this.b.time + warningTime,
+      lit: 0,
+      tended: 0,
+      retry: 0,
+    });
     if (this.sites.length === 1)
       this.b.message('Restless dead · Bring a torch bearer within 12 m before they rise', true);
   }
@@ -79,7 +92,13 @@ export class Pyres {
     const b = this.b;
     site.crew = undefined;
     site.lit = b.time;
-    site.phase = burn ? 'burning' : 'risen';
+    site.phase = burn ? 'burning' : 'active';
+    if (!burn) {
+      site.tended = 0;
+      b.message('Restless dead · The mound has awakened', true);
+      this.pulse(site);
+      return;
+    }
     // Preserve stretcher patients and scripted sleepers. Both may still
     // need to leave this location even after the permanent pile is gone.
     b.surface.submerge(site, radius, true);
@@ -87,13 +106,43 @@ export class Pyres {
       const body = b.corpses[i];
       if (!body.transient && dist2(site, body) <= radius ** 2) b.corpses.splice(i, 1);
     }
-    if (burn) return;
-    const n = b.c.difficulty === 'story' ? 3 : 6;
-    for (let i = 0; i < n; i++) {
-      const angle = (2 * Math.PI * i) / n;
-      const p = { x: site.x + 1.4 * Math.cos(angle), z: site.z + 1.4 * Math.sin(angle) };
-      if (!b.ice?.open(p.x, p.z, 0.68)) b.revenant(p, 'lost', site.x).fromPile = true;
-    }
+  }
+  // A dormant source checks for fresh casualties but cannot manufacture
+  // attackers out of empty ground. Only search on a pulse, never per tick.
+  private pulse(site: Site) {
+    const b = this.b;
+    const seconds = b.c.difficulty === 'story' ? 10 : b.c.difficulty === 'imperial' ? 5 : 6;
+    site.due = b.time + seconds;
+    // The last few risen must be clearable without extending the mop-up.
+    if (
+      b.wave === b.plan.waveCounts.length &&
+      !b.pending &&
+      !b.mobs.some((m) => m.health > 0 && !m.fromPile && !m.troop?.unit.retreat)
+    )
+      return;
+    let chosen: Corpse | undefined,
+      best = -Infinity;
+    const consider = (body: Corpse) => {
+      if (body.transient || body.stirring || b.time - body.time < restTime) return;
+      const distance = dist2(body, site);
+      if (distance > riseReach ** 2 || b.ice?.open(body.x, body.z, 0.68)) return;
+      // Outside bodies go first. Then peel the visible crest off the heap.
+      const score = (distance > radius ** 2 ? 10 : 0) + (body.lift ?? 0) - distance * 0.001;
+      if (score > best) {
+        chosen = body;
+        best = score;
+      }
+    };
+    for (const body of b.corpses) consider(body);
+    for (let z = Math.floor((site.z - riseReach) / 12); z <= Math.floor((site.z + riseReach) / 12); z++)
+      for (let x = Math.floor((site.x - riseReach) / 12); x <= Math.floor((site.x + riseReach) / 12); x++) {
+        const patch = b.surface.patches.get(x + z * 4096);
+        if (patch) for (const body of patch.bodies) consider(body);
+      }
+    site.empty = !chosen;
+    if (!chosen) return;
+    b.stirFromPile(chosen);
+    site.raised++;
   }
   private dispatch(site: Site) {
     const b = this.b,
@@ -148,13 +197,12 @@ export class Pyres {
     const h = b.hospital;
     // Rescue dispatch always owns first claim on the shared team budget.
     let spare = h && studied(b.c, 'relays') && !h.waiting.length ? h.plan.bearers - h.teams.length : 0;
-    if (!this.sites.some((site) => site.phase === 'warning')) return;
+    if (b.fieldSecured) return;
     const busy = new Set<Man>();
     for (const site of this.sites) {
-      if (site.phase !== 'warning') continue;
-      if (b.ice?.open(site.x, site.z, 0.68)) {
-        site.phase = 'risen';
-        site.crew = undefined;
+      if (site.phase === 'burning' || b.ice?.open(site.x, site.z, 0.68)) continue;
+      if (site.phase === 'active') {
+        if (now >= site.due) this.pulse(site);
         continue;
       }
       const torch = this.torches.find(

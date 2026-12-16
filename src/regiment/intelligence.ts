@@ -33,7 +33,9 @@ export function intelligence(c: Campaign, plan: ReturnType<typeof battlePlan>, d
             men,
             dead: total - men,
             guns,
-            horses: horseCompanies(phase(c, day), i + 1, men - flanks - guns) * horseStrength,
+            horses:
+              horseCompanies(phase(c, day), i + 1, men - flanks - guns, plan.support === 'both') *
+              horseStrength,
             guard: plan.hollow[i] ?? 0,
             flanks,
           }

@@ -209,6 +209,10 @@
   background: transparent;
   padding: 0 5px;
 }
+.leg-duties .fixed-duty small {
+  margin: 0;
+  text-transform: none;
+}
 .leg-actions {
   padding: 6px;
   background: #2c445d;
@@ -252,7 +256,7 @@
   .leg-duties {
     gap: 4px;
   }
-  .leg-duties small {
+  .leg-duties > div:not(.fixed-duty) small {
     display: none;
   }
   #shade .leg-duties button {

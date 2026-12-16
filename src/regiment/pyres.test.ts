@@ -32,11 +32,12 @@ function mound(b: Battle, p: Point) {
 function advance(b: Battle, seconds: number) {
   for (let i = 0; i < seconds * 10; i++) {
     b.time += 0.1;
+    b['wake']();
     b.pyres.update();
   }
 }
 describe('Restless ground', () => {
-  it('raises one group in an early human battle, even across a spatial boundary', () => {
+  it('raises one real body per pulse, waits when empty and accepts fresh casualties', () => {
     const b = new Battle(newGrand(64));
     b.begin();
     for (let i = 0; i < 18; i++)
@@ -46,11 +47,68 @@ describe('Restless ground', () => {
     advance(b, warningTime - 1);
     expect(b.risen).toBe(0);
     advance(b, 2);
-    expect(site.phase).toBe('risen');
-    expect(b.mobs.filter((m) => m.fromPile)).toHaveLength(6);
-    mound(b, site);
-    advance(b, 60);
-    expect(b.risen).toBe(6);
+    expect(site.phase).toBe('active');
+    expect(b.mobs.filter((m) => m.fromPile)).toHaveLength(1);
+    expect(b.corpses.length + b.surface.remains.length).toBe(moundSize - 1);
+    advance(b, 6);
+    expect(b.risen).toBe(2);
+    const patient: Corpse = { x: 8, z: 0, ci: 0, id: 42, time: 0, kind: 'man', angle: 0, transient: true };
+    const distant = { ...patient, x: 20, transient: false, permanent: true };
+    b.corpses.push(patient, distant);
+    advance(b, 123);
+    expect(b.risen).toBe(moundSize);
+    expect(site.empty).toBe(true);
+    expect(b.corpses).toContain(patient);
+    expect(b.corpses).toContain(distant);
+    expect(b.surface.remains).toHaveLength(0);
+    expect(b.surface.patches.size).toBe(0);
+    const next = { ...distant, x: 13 };
+    b.surface.deposit(next, 1);
+    b.surface.archive(next);
+    advance(b, 17);
+    expect(b.risen).toBe(moundSize + 1);
+    expect(b.mobs.at(-1)!.x).toBe(next.x);
+    expect(b.surface.pile(13, 0)).toBeCloseTo(0);
+    expect(site.phase).toBe('active');
+  });
+  it('advances the wave clock even when a mound is still putting bodies back on the field', () => {
+    const b = new Battle(newGrand(66));
+    b.begin();
+    b['spawns'].length = 0;
+    const m = b.revenant({ x: 0, z: -16 }, 'lost', 0);
+    m.fromPile = true;
+    b.step(0.25);
+    expect(b.countdown).toBeGreaterThan(0);
+    b.step(5);
+    expect(b.wave).toBe(2);
+  });
+  it('recycles the same zombie after each rest, without duplicating it, its bounty or a final wave', () => {
+    const b = new Battle(newGrand(66));
+    b.begin();
+    const site = mound(b, { x: 0, z: 0 });
+    advance(b, warningTime + 120);
+    expect(site.empty).toBe(true);
+    const zombie = b.revenant({ x: 9, z: 0 }, 'runner', 0);
+    b['damageMob'](zombie, 999);
+    const count = b.kills;
+    const purse = b.c.marks;
+    for (let i = 0; i < 3; i++) {
+      const prior = b.risen;
+      advance(b, 9);
+      expect(b.risen).toBe(prior);
+      advance(b, 9);
+      expect(b.risen).toBe(prior + 1);
+      const risen = b.mobs.at(-1)!;
+      expect(risen).toMatchObject({ x: 9, z: 0, kind: 'runner', fromPile: true, recycled: true });
+      b['damageMob'](risen, 999);
+      expect(b.kills).toBe(count);
+      expect(b.c.marks).toBe(purse);
+    }
+    b.wave = b.plan.waveCounts.length;
+    b['spawns'].length = 0;
+    const final = b.risen;
+    advance(b, 35);
+    expect(b.risen).toBe(final);
   });
   it('staffs only infantry, interrupts the torch on rout and keeps the wounded', () => {
     const c = newMarch(11);

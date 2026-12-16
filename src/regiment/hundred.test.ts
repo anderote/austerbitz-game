@@ -111,7 +111,7 @@ describe('Grand Campaign and Hundred Days', () => {
     expect(nextDay(c)).toBe(true);
     expect(a.away).toHaveLength(0);
     expect(a.returnDay).toBe(174);
-    expect(slots(c)).toBe(26);
+    expect(slots(c)).toBe(52);
     expect(a.groups.map((g) => c.companies[g.to!].arm)).toEqual(['grenadier', 'light']);
     expect(c.history.at(-1)!.column!.next).toEqual(arriving);
     expect(presentOn(c, 141).some((m) => ids.has(m.id))).toBe(false);

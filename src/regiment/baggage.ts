@@ -9,6 +9,7 @@ import {
   type Appointments,
 } from './attaches';
 import { inheritedBeds, validCare, wardOrders, type Care, type WardOrder } from './care';
+import { detached } from './field-support';
 import { campaignLength } from './road';
 import {
   settings,
@@ -797,6 +798,7 @@ export function packDetail(c: Campaign, k: Detail, attachments = 0) {
   t.detail = k;
   return true;
 }
+export const needsTrain = (k: Detail) => k === 'teamsters' || k === 'ambulances' || k === 'wrights';
 export function issuePlan(c: Campaign, attachments = 0, choice = c.baggage?.detail) {
   let personnel = 0,
     horses = 0,
@@ -838,7 +840,7 @@ export function issuePlan(c: Campaign, attachments = 0, choice = c.baggage?.deta
   const ration = supply >= cost ? selected : supply >= need ? 'normal' : 'lean';
   const issued = Math.min(supply, Math.ceil(need * (ration === 'hearty' ? 2 : ration === 'lean' ? 0.5 : 1)));
   // Troop attachments and rations always have priority over optional services.
-  const rank = choice && !c.route?.replay ? activeRank(c, choice) : 0;
+  const rank = choice && !c.route?.replay && !(needsTrain(choice) && detached(c)) ? activeRank(c, choice) : 0;
   const fee = rank && choice ? detailPrice(choice, t!.rank[choice]) : 0;
   const detail = rank && issued + fee <= supply ? choice : undefined;
   const extra = ration === 'hearty' ? 1 : ration === 'normal' ? 0 : -1;

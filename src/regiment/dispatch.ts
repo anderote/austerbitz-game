@@ -99,18 +99,30 @@ export function fieldReturns(c: Campaign, r: AfterAction, practice: boolean) {
   if (k?.volleys) command.push(['Volleys', k.volleys]);
   if (k?.captured) command.push(['Posts lost', k.captured], ['Retaken', k.retaken ?? 0]);
   if (k?.allied) command.push(['Allies relieved', k.allied]);
-  const damage = !supply
-    ? ''
-    : [
-        supply.destroyed.length ? 'Destroyed · ' + supply.destroyed.map((a) => stations[a]).join(', ') : '',
-        supply.damaged.length ? 'Damaged · ' + supply.damaged.map((a) => stations[a]).join(', ') : '',
+  const detached = r.fieldSupport === 'detached';
+  const damage =
+    !supply || detached
+      ? ''
+      : [
+          supply.destroyed.length ? 'Destroyed · ' + supply.destroyed.map((a) => stations[a]).join(', ') : '',
+          supply.damaged.length ? 'Damaged · ' + supply.damaged.map((a) => stations[a]).join(', ') : '',
+        ]
+          .filter(Boolean)
+          .join(' / ');
+  const camp: Metric[] = detached
+    ? [
+        ['Train', 'In reserve'],
+        ['Wounded', r.hurt.length],
       ]
-        .filter(Boolean)
-        .join(' / ');
-  const camp: Metric[] = [
-    ['Convoy', c.refugees + '%'],
-    ['Breaches', r.penetrations ?? (r.breach ? 'Yes' : 0)],
-  ];
+    : [
+        ['Convoy', c.refugees + '%'],
+        ['Breaches', r.penetrations ?? (r.breach ? 'Yes' : 0)],
+      ];
+  if (r.enemyCare)
+    camp.push(
+      ['Enemy returned', r.enemyCare.returned],
+      ['Enemy baggage', r.enemyCare.overrun ? 'Taken' : 'Held'],
+    );
   if (supply?.detail && !practice)
     camp.push([
       improvements[supply.detail].name,
@@ -173,7 +185,12 @@ export function fieldReturns(c: Campaign, r: AfterAction, practice: boolean) {
         )
       : '',
     row('flag', 'Orders', orders, orderNote),
-    row('tent', r.campLost ? 'Camp lost' : 'Camp', camp, damage),
+    row(
+      'tent',
+      detached ? 'Fixed force' : r.campLost ? 'Camp lost' : r.enemyCare ? 'Two camps' : 'Camp',
+      camp,
+      damage,
+    ),
     wing
       ? row('people', 'Allied wings', [
           ['Fielded', wing.fielded],

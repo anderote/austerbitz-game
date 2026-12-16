@@ -25,7 +25,7 @@ import { fieldProfile, marchInContact, enemyBand, rangeAccuracy, volleyInterval 
 import { flagXP, gradeOf, reward, trophyDrill } from './spoils';
 import { ammunition, formationTarget, isShell, piecePower, type Shell } from './battery-orders';
 import { infantryPrecision } from './flight';
-import { fieldParty, type FieldParty } from './field-party';
+import { fieldParty, reinforcementPlan, type FieldParty } from './field-party';
 import {
   encirclement,
   gallop,
@@ -58,6 +58,8 @@ import { FieldOrders } from './field-orders';
 import { Wing, wingBlue, wingSize } from './wings';
 import { trained } from './attaches';
 import { setting, studied } from './studies';
+import { RivalCamp } from './rival-camp';
+import type { FieldSupport } from './field-support';
 import { Hospital } from './hospital';
 import {
   activeRank,
@@ -99,6 +101,7 @@ import { colours, occupiedBy, underCanvas, strength, freePlaces, markPrice, mobi
 import {
   columnPath,
   flankColumn,
+  enemyLevel,
   formColumns,
   gunSections,
   hollowColumns,
@@ -251,7 +254,9 @@ export type Effect = Point & {
   ci?: number;
 };
 export type Mob = Point & {
+  treated?: boolean;
   fromPile?: boolean;
+  recycled?: boolean;
   call?: Call;
   dodge?: number;
   pressure?: number;
@@ -406,15 +411,17 @@ export { fallenTime as fallDuration } from './falls';
 // becomes an attacker. No extra actors are added to the simulation.
 export const riseDuration = 0.64;
 export const riseKind = (m: Corpse) =>
-  m.echo?.role === 'horse'
-    ? 'runner'
-    : m.echo && ['captain', 'flag', 'drum'].includes(m.echo.role)
-      ? 'captain'
-      : m.echo?.medals
-        ? 'hollow'
-        : m.id % 5 === 1
-          ? 'runner'
-          : 'lost';
+  m.kind !== 'man' && !m.russian
+    ? m.kind
+    : m.echo?.role === 'horse'
+      ? 'runner'
+      : m.echo && ['captain', 'flag', 'drum'].includes(m.echo.role)
+        ? 'captain'
+        : m.echo?.medals
+          ? 'hollow'
+          : m.id % 5 === 1
+            ? 'runner'
+            : 'lost';
 export type Corpse = Point & {
   /** Visual identity at the instant of loss, independent of later transfers. */
   job?: Soldier['role'];
@@ -426,6 +433,7 @@ export type Corpse = Point & {
   aide?: boolean;
   echo?: Echo;
   stirring?: boolean;
+  moundCells?: number[];
   permanent?: boolean;
   transient?: boolean;
   restAngle?: number;
@@ -515,10 +523,17 @@ export function batteryBonus(value: number, full: number, extra: number) {
   const gain = value - full;
   return full + (extra * gain) / (extra + gain);
 }
-function setup(c: Campaign, id: number, nav: Navigation, occupied: Reservations, inCamp = false): Squad {
+function setup(
+  c: Campaign,
+  id: number,
+  nav: Navigation,
+  occupied: Reservations,
+  inCamp = false,
+  entry?: Formation,
+): Squad {
   const co = c.companies[id],
     arm = arms[co.arm],
-    order = { ...co.order };
+    order = { ...(entry ?? co.order) };
   const start = inCamp ? [] : available(c, id);
   const gallery = places(postAt(c, order), co.arm, start);
   const men = start.map((man, i) => {
@@ -693,7 +708,7 @@ export function squadStats(c: Campaign, s: Squad, weather: string, all: Squad[],
   if (!mounted(co.arm)) s.reach *= s.kit.sight;
   if (impactRadius(co.arm)) s.reach *= ammunition[co.shell ?? 'round'].reach;
 }
-export const recovery = (c: Campaign, s: Squad) =>
+export const recovery = (c: Campaign, s: Squad, supported = true) =>
   Math.min(
     0.94,
     0.42 +
@@ -702,7 +717,7 @@ export const recovery = (c: Campaign, s: Squad) =>
       (hasPerk(c.companies[s.id], 'aid') ? (benefit.aid * intensity(c.companies[s.id], 'aid')) / 100 : 0) +
       s.medics * 0.1 +
       c.tech.hospital * 0.05 +
-      (standing(c, 'ward')
+      (supported && standing(c, 'ward')
         ? (c.baggage ? 0.08 * wardPower(c) : hospitals[c.hospital].survival) + trainedSurgeons(c)
         : 0),
   );
@@ -921,7 +936,7 @@ export function companyFigures(b: Battle, s: Squad) {
     cycle: s.cycle,
     protection: 100 * (1 - protection(c, s) * (s.sheltered ? 0.72 : 1)),
     march: movement(c, s) * b.issue.pace * s.kit.pace * (guides ? 1 + guideBonus(guides) / 100 : 1),
-    survival: recovery(c, s) * 100,
+    survival: recovery(c, s, b.hasCamp) * 100,
     morale: s.morale,
     depth: firingDepth(co) / 100,
   };
@@ -932,6 +947,9 @@ export class Battle {
   readonly c: Campaign;
   readonly plan: ReturnType<typeof battlePlan>;
   readonly party?: FieldParty;
+  readonly reinforcements: ReturnType<typeof reinforcementPlan>;
+  private musterFloor = 0;
+  private nextColumn = 0;
   onField(i: number) {
     return (!this.party || this.party.ids.includes(i)) && !this.orders?.relief?.waiting(i);
   }
@@ -940,6 +958,14 @@ export class Battle {
   readonly squads: Squad[];
   readonly surface: Surface;
   readonly ice?: Ice;
+  readonly support: FieldSupport;
+  readonly rivalCamp?: RivalCamp;
+  get hasCamp() {
+    return this.support !== 'detached';
+  }
+  get canReinforce() {
+    return this.state !== 'fight' || (this.hasCamp && !inTrial(this.c, 'isolated'));
+  }
   readonly base: CampSite[];
   readonly hospital?: Hospital;
   readonly towers: CampSite[];
@@ -951,11 +977,12 @@ export class Battle {
   readonly gates = new Map<Building, GateState>();
   readonly projectiles: Projectile[] = [];
   readonly incoming: Incoming[] = [];
-  readonly restless: { from: Corpse; due: number }[] = [];
+  readonly restless: { from: Corpse; due: number; pile?: boolean }[] = [];
   private readonly sleepers: Corpse[] = [];
   private mixedWave = false;
   private readonly undeadTargets: Mob[] = [];
   enemyDrill = 0;
+  private pressure = 0;
   readonly wings: Wing[];
   readonly allies: Man[];
   routed = 0;
@@ -1032,6 +1059,7 @@ export class Battle {
   unsteady = 0;
   get campLost() {
     // The defensive outworks do not count as a refuge on their own.
+    if (!this.hasCamp) return false;
     return (
       this.resolve <= 0 ||
       (this.base.length > 0 &&
@@ -1112,12 +1140,20 @@ export class Battle {
     this.sortie = new Sortie(this, request(stageDay(c), c));
     this.party = fieldParty(c);
     this.plan = battlePlan(c);
-    if (c.route) this.enemyDrill = opposition(c).experience;
+    this.reinforcements = this.party
+      ? reinforcementPlan(this.party, this.party.ids, this.plan.waveCounts.length)
+      : [];
+    if (c.route) {
+      const forces = opposition(c);
+      this.enemyDrill = forces.experience;
+      this.pressure = forces.pressure;
+    }
     this.map = fieldIndex(c);
     equipTrain(c);
-    this.base = pitch(c, this.map);
-    this.convoyZ = convoyLine(this.map, c.baggage?.rank.walls);
-    if (c.route) this.hospital = new Hospital(c);
+    this.support = this.plan.support;
+    this.base = this.hasCamp ? pitch(c, this.map) : [];
+    this.convoyZ = convoyLine(this.map, this.hasCamp ? c.baggage?.rank.walls : 0);
+    if (c.route && this.hasCamp) this.hospital = new Hospital(c);
     this.towers = this.base.filter((w) => w.id === 'guard');
     this.issue = issuePlan(c, this.party?.cost);
     this.surface = new Surface(this.map);
@@ -1125,7 +1161,7 @@ export class Battle {
     if (sheets) this.ice = new Ice(sheets);
     this.ward = medicalTent(this.map);
     this.wardRadius = c.route ? 16 : 8;
-    this.reserves = inTrial(c, 'isolated') ? 0 : reservesAtCamp(c);
+    this.reserves = !this.hasCamp || inTrial(c, 'isolated') ? 0 : reservesAtCamp(c);
     this.rng = randomStream(c.seed + 3291 * c.night);
     if (c.route && c.status === 'camp') {
       // Older saves and end-of-battle orders may be inside a new restricted zone.
@@ -1144,6 +1180,7 @@ export class Battle {
     this.allies = this.wings.flatMap((w) => w.men);
     this.damage = levels[c.difficulty].damage * (1 + Math.min(14, phase(c) - 1) * 0.018);
     this.resolve = c.refugees;
+    if (this.support === 'both') this.rivalCamp = new RivalCamp(this);
     this.orders = FieldOrders.create(this);
     if (this.orders) this.command = new FieldCommand(this);
     if (this.orders && phase(c) >= 4) this.blight = new Blight(this);
@@ -1360,9 +1397,13 @@ export class Battle {
     if (this.securedUntil) return 0;
     return this.spawns.length - this.spawnIndex + (this.orders?.march?.pending ?? 0);
   }
+  // Recoveries and repeat rises are real combatants but grant no second kill credit.
+  repeatLosses = 0;
   get remaining() {
     return (
       this.plan.total +
+      (this.rivalCamp?.returned ?? 0) -
+      this.repeatLosses +
       this.risen +
       this.restless.length -
       this.crossfire -
@@ -1392,6 +1433,7 @@ export class Battle {
     if (this.issue.morale)
       for (const s of this.squads) s.morale = clamp(s.morale + this.issue.morale, 0, 100);
     this.orders?.relief?.plan();
+    this.musterFloor = Math.ceil(this.fit * 0.72);
     this.state = 'fight';
     this.sendWave();
     this.orders?.begin();
@@ -1399,7 +1441,7 @@ export class Battle {
     return true;
   }
   nearWard(p: Point) {
-    return standing(this.c, 'ward') && dist2(p, this.ward) <= sq(this.wardRadius);
+    return this.hasCamp && standing(this.c, 'ward') && dist2(p, this.ward) <= sq(this.wardRadius);
   }
   resting(s: Squad) {
     return !!s.men.length && !s.routing && this.nearWard(s.order) && this.nearWard(s.at);
@@ -1410,7 +1452,8 @@ export class Battle {
   }
   private visitWard(i: number, offset: number, queue: boolean) {
     const s = this.squads[i];
-    if (this.state !== 'fight' || !s?.men.length || s.routing || !standing(this.c, 'ward')) return false;
+    if (!this.hasCamp || this.state !== 'fight' || !s?.men.length || s.routing || !standing(this.c, 'ward'))
+      return false;
     const arm = this.c.companies[i].arm;
     const files = battery(arm) ? 6 : mounted(arm) ? 10 : this.c.route ? 16 : 10;
     // Reserve space for the men who will rejoin, even when only a few remain.
@@ -1445,7 +1488,7 @@ export class Battle {
     return (vacancies + wounds) / size;
   }
   sendToWard(ids: number[], queue = false) {
-    if (this.state !== 'fight' || !standing(this.c, 'ward')) return 0;
+    if (!this.hasCamp || this.state !== 'fight' || !standing(this.c, 'ward')) return 0;
     if (ids.length === 1) return Number(this.refit(ids[0], 0, 1, queue));
     const visits = ids.map((id) => ({ id, need: this.needCare(this.squads[id]) })).filter((o) => o.need > 0);
     visits.sort((a, b) => b.need - a.need);
@@ -1586,8 +1629,7 @@ export class Battle {
     return this.draft(i, kind, 0);
   }
   private draft(i: number, kind: Contract | 'reinforce', reserve: number, role?: StaffRole) {
-    if (allowance(this.c) < Math.max(1, reserve) || (this.state === 'fight' && inTrial(this.c, 'isolated')))
-      return -1;
+    if (allowance(this.c) < Math.max(1, reserve) || !this.canReinforce) return -1;
     if (this.state === 'over' || this.c.status !== 'camp' || !this.squads[i]) return -1;
     const c = this.c,
       purse = c.stores,
@@ -1655,7 +1697,9 @@ export class Battle {
     if (this.state === 'deploy' && c.route) {
       this.issue = issuePlan(c, this.party?.cost);
       Object.assign(this.plan, battlePlan(c));
-      this.enemyDrill = opposition(c).experience;
+      const forces = opposition(c);
+      this.enemyDrill = forces.experience;
+      this.pressure = forces.pressure;
     }
     if (this.state === 'deploy') this.deploy();
     else if (s.order.station) this.fillPosts(s, arrivals);
@@ -1905,7 +1949,7 @@ export class Battle {
     }
   }
   equip(i: number, apply: () => boolean) {
-    if (this.state === 'fight' && inTrial(this.c, 'isolated')) return false;
+    if (!this.canReinforce) return false;
     if (this.state === 'over' || !this.squads[i]) return false;
     const purse = this.c.stores;
     if (!apply()) return false;
@@ -1954,7 +1998,7 @@ export class Battle {
     const reason =
       this.state === 'over' || this.c.status !== 'camp'
         ? 'Closed'
-        : this.state === 'fight' && inTrial(this.c, 'isolated')
+        : !this.canReinforce
           ? 'Cut off'
           : !targets.length
             ? held >= total
@@ -2001,7 +2045,7 @@ export class Battle {
       this.c.status === 'camp' &&
       count <= freePlaces(this.c) &&
       cost <= this.c.stores &&
-      !(this.state === 'fight' && inTrial(this.c, 'isolated'));
+      this.canReinforce;
     return { targets, cost, count, ready };
   }
   reinforceGroup(ids: number[]) {
@@ -2059,8 +2103,50 @@ export class Battle {
     this.alertLife = 3.2;
     if (save && this.chronicle.length < 12) this.chronicle.push(txt);
   }
+  private bringUpColumn() {
+    const party = this.party,
+      next = this.reinforcements[0];
+    if (!party || !next) return;
+    this.nextColumn = this.time + 36;
+    const occupied = new Reservations();
+    for (const p of [...this.men, ...this.allies]) if (p.hp > 0) occupied.push(p);
+    for (const p of this.mobs) if (p.health > 0) occupied.push(p);
+    const { rear, right } = arena(this.map);
+    const arriving: string[] = [];
+    while (this.reinforcements[0]?.wave === next.wave) {
+      const { id } = this.reinforcements.shift()!;
+      const co = this.c.companies[id];
+      const index = arriving.length;
+      const side = (index % 2 ? -1 : 1) * (next.wave % 2 ? -1 : 1);
+      const x = side * Math.min(right - 16, 22 + Math.floor(index / 2) * 28);
+      const entry = {
+        x,
+        z: rear - 8 - Math.floor(index / 8) * 11,
+        angle: 0,
+        files: battery(co.arm) ? 8 : mounted(co.arm) ? 10 : 20,
+        spread: co.order.spread,
+      };
+      const s = setup(this.c, id, this.nav, occupied, false, entry);
+      if (!s.men.length) continue;
+      party.ids.push(id);
+      party.rest.splice(party.rest.indexOf(id), 1);
+      this.squads[id] = s;
+      s.kit.serving = true;
+      s.morale = clamp(s.morale + this.issue.morale, 0, 100);
+      squadStats(this.c, s, this.plan.weather, this.squads);
+      this.men.push(...s.men);
+      // Keep the entry road clear without ordering fresh companies to
+      // charge or teleporting them to their previous battle's position.
+      const z = 8 + (Math.floor((next.wave - 2) / 2) % 3) * 13;
+      this.move(id, { ...entry, x: x + (next.wave % 2 ? -12 : 12), z });
+      this.effects.push({ kind: 'march', x, z: entry.z });
+      arriving.push(ranks[id]);
+    }
+    if (arriving.length) this.message('Reinforcements · ' + arriving.join(', ') + ' on the rear road', true);
+  }
   protected startWave() {
     this.wave++;
+    if (this.reinforcements[0]?.wave <= this.wave) this.bringUpColumn();
     this.counterDue = 0;
     this.countdown = 0;
     this.waveTime = 0;
@@ -2117,7 +2203,15 @@ export class Battle {
     if (regulars) {
       for (const group of gunSections(this.map, this.wave, guns, frontage))
         this.spawns.push({ ...group, kind: 'lost' });
-      for (const group of formColumns(this.map, this.wave, day, front, regulars - guns, frontage))
+      for (const group of formColumns(
+        this.map,
+        this.wave,
+        day,
+        front,
+        regulars - guns,
+        frontage,
+        !!this.rivalCamp,
+      ))
         this.spawns.push({ ...group, kind: group.troop.role === 'horse' ? 'runner' : 'lost' });
     }
     if (c.route?.itinerary && this.orders?.number === 143) {
@@ -2239,7 +2333,11 @@ export class Battle {
       : st.hp * (0.93 + rng() * 0.21) * (1.03 + Math.min(day - 1, 14) * (c.route ? 0.159 : 0.112));
     if (a.guard && a.kind === 'captain') hp *= 1.4;
     if (a.troop?.role === 'crew') hp = 6.75;
-    if (a.troop) hp *= 1 + this.enemyDrill * 0.6;
+    if (a.troop) {
+      const unit = a.troop.unit;
+      if (c.route && !c.route.custom) unit.level ??= enemyLevel(this.enemyDrill, this.wave, unit);
+      hp *= 1 + this.enemyDrill * 0.6 + ((unit.level ?? 1) - 1) * 0.015;
+    }
     const speed = a.troop
       ? (a.troop.unit.cavalry ? enemyHorsePace : 2.92) * (c.blessing ? 0.86 : 1)
       : (a.guard ? strains.hollow.speed : st.speed) *
@@ -2283,6 +2381,68 @@ export class Battle {
     }
     this.mobs.push(enemy);
     if (enemy.troop?.unit.drill) this.command?.army.arrive(enemy);
+  }
+  returnTrooper(m: Mob, gate: Point) {
+    const t = m.troop;
+    if (
+      !this.rivalCamp ||
+      this.rivalCamp.overrun ||
+      this.fieldSecured ||
+      this.state !== 'fight' ||
+      !t ||
+      m.treated ||
+      !t.unit.lost ||
+      m.health > 0 ||
+      this.orders?.pact
+    )
+      return false;
+    // A round trip can outlast an entire wave. Return to the same file
+    // first, otherwise fall in behind an intact company of the same army.
+    // Never re-form a broken regiment or create a wave for patients alone.
+    let partner: Mob | undefined,
+      best = Infinity;
+    for (const other of this.mobs) {
+      const u = other.troop;
+      if (other.health <= 0 || !u || u.unit.retreat || u.unit.rival !== t.unit.rival) continue;
+      if (u.unit === t.unit) {
+        partner = other;
+        break;
+      }
+      if (u.role !== 'line' && u.role !== 'guard') continue;
+      const score = dist2(other, gate);
+      if (score < best) {
+        partner = other;
+        best = score;
+      }
+    }
+    if (!partner) return false;
+    m.treated = true;
+    const troop = { ...t, station: undefined, target: undefined, aim: 0, stood: 0, shot: 0, delay: 1 };
+    const file = partner.troop!;
+    if (file.unit === t.unit) t.unit.lost--;
+    else {
+      troop.unit = file.unit;
+      troop.unit.size++;
+      troop.file = file.file;
+      troop.flank = file.flank;
+      troop.row = file.row + 1;
+      for (const other of this.mobs)
+        if (other.troop?.unit === troop.unit && other.troop.file === troop.file)
+          troop.row = Math.max(troop.row, other.troop.row + 1);
+    }
+    this.spawn({
+      x: gate.x + ((m.id % 5) - 2) * 0.65,
+      z: gate.z,
+      goal: troop.unit === t.unit ? m.goalX : partner.goalX,
+      kind: m.kind,
+      time: 0,
+      troop,
+    });
+    const soldier = this.mobs.at(-1)!;
+    soldier.treated = true;
+    soldier.health = 0.8 * soldier.max;
+    this.effects.push({ kind: 'march', x: soldier.x, z: soldier.z });
+    return true;
   }
   // Use the same company and rank order as setup so overlapping deployment
   // orders resolve to exactly the same positions after a save and reload.
@@ -2815,7 +2975,8 @@ export class Battle {
       angle: p.face,
       ci: s.id,
     });
-    const alive = this.rng() < Math.min(0.97, recovery(c, s) + (man.trait === 'lucky' ? 0.24 : 0));
+    const alive =
+      this.rng() < Math.min(0.97, recovery(c, s, this.hasCamp) + (man.trait === 'lucky' ? 0.24 : 0));
     if (!alive) {
       // Vacancies open now. The live campaign is a copy of the dusk checkpoint.
       man.fallen = c.night;
@@ -2823,10 +2984,10 @@ export class Battle {
       this.rise(this.corpses[this.corpses.length - 1]);
     }
     if (alive && cursed) this.blight?.wound(p);
-    if (alive && this.hospital) {
+    if (alive) {
       const body = this.corpses.at(-1)!;
       body.transient = true;
-      this.hospital.admit(p, body);
+      this.hospital?.admit(p, body);
     }
     (alive ? this.hurt : this.lost).push(man.id);
     if (man.role === 'officer' || p.xp >= 2)
@@ -2884,7 +3045,16 @@ export class Battle {
             z.troop.unit.number +
             (z.troop.role === 'crew' ? ' Battery is fleeing' : ' Regiment is fleeing'),
         );
-      if (!submerged) this.rise(this.corpses[this.corpses.length - 1]);
+      if (!submerged) {
+        const body = this.corpses.at(-1)!;
+        if (!this.rivalCamp?.admit(z, body)) this.rise(body);
+      }
+    }
+    // One bounty, set of colours and entry in the roll per original
+    // enemy, however often a nearby source brings the same body back.
+    if (z.treated || z.recycled) {
+      this.repeatLosses++;
+      return;
     }
     if (z.echo) this.blight?.defeat(z);
     if (!submerged) this.duty?.abandon(z);
@@ -3030,6 +3200,7 @@ export class Battle {
       t.target = undefined;
       return t.shot > 0;
     }
+    const service = ((t.unit.level ?? 1) - 1) / 19;
     const limit = crew ? 3 : (t.unit.salvos ?? 2);
     if (t.salvos >= limit) {
       // The section withdraws together after its last volley.
@@ -3103,7 +3274,11 @@ export class Battle {
         crew ? 15.8 : (t.unit.guard ? 0.92 : 0.74) * (1 + this.enemyDrill * 0.38),
         (crew
           ? 0.65
-          : rangeAccuracy(dist2(p, z), radius, (t.unit.guard ? 0.1 : 0.03) + this.enemyDrill * 0.13)) -
+          : rangeAccuracy(
+              dist2(p, z),
+              radius,
+              (t.unit.guard ? 0.1 : 0.03) + this.enemyDrill * 0.13 + service * 0.085,
+            )) -
           veil * 0.52,
         this.rng,
         crew ? 3.35 : 0,
@@ -3121,11 +3296,12 @@ export class Battle {
         size: shot.size,
       });
       t.salvos++;
-      if (line) line.fired(this.command!);
+      if (line?.battery) line.discharged++;
+      else if (line) line.fired(this.command!);
       if (t.salvos >= limit) t.target = undefined;
       t.aim = 0;
       t.shot = 0.28;
-      t.delay = (crew ? 9.4 : 8.25) + this.rng() * 0.55;
+      t.delay = (crew ? 9.4 : 8.25) * (1 - service * 0.14) + this.rng() * 0.55;
       t.reloadSpan = t.delay;
     }
     return true;
@@ -3205,6 +3381,12 @@ export class Battle {
     if (first) this.sleepers.push(from);
     else this.restless.push({ from, due: this.time + 3.4 + (from.id % 7) * 0.23 });
   }
+  stirFromPile(from: Corpse) {
+    // Claim the actual casualty before any adjacent site can select it.
+    this.surface.unearth(from);
+    from.stirring = from.transient = true;
+    this.restless.push({ from, due: this.time + riseDuration, pile: true });
+  }
   private wake() {
     if (!this.restless.length) return;
     let n = 0;
@@ -3227,6 +3409,12 @@ export class Battle {
         echo: from.echo,
         emerge: true,
       });
+      if (rising.pile) {
+        const zombie = this.mobs.at(-1)!;
+        zombie.fromPile = true;
+        zombie.recycled = from.kind !== 'man' && !from.russian;
+        this.mixedWave = true;
+      }
       this.risen++;
     }
     this.restless.length = n;
@@ -3314,7 +3502,7 @@ export class Battle {
           z.climbing ? (z.climbing.kind === 'rampart' ? 2.25 : z.climbing.kind === 'wire' ? 0.72 : 1.32) : 0,
         );
       }
-      const rear = c.route && z.z >= bounds.rear - 11;
+      const rear = c.route && this.hasCamp && z.z >= bounds.rear - 11;
       const nearby = defences.at(z);
       let blocked = false;
       if (nearby)
@@ -3453,6 +3641,14 @@ export class Battle {
             (!target && this.skirt(z, place)) ||
             place ||
             (z.troop ? columnPath(z, this.map) : undefined);
+          if (!this.hasCamp && !target && z.z > bounds.rear - 6) {
+            let d = Infinity;
+            for (const s of this.squads)
+              if (s.men.length && !s.routing && dist2(z, s.at) < d) {
+                d = dist2(z, s.at);
+                target = s.men[0];
+              }
+          }
           const tx = target
             ? target.x
             : route
@@ -3624,7 +3820,12 @@ export class Battle {
       if (!aiming && !z.troop?.target) z.face = turnToward(oldFace, z.face, (cavalry ? 5.2 : 9) * dt);
       const travel = Math.hypot(z.x - prevX, z.z - prevZ);
       z.step += travel * (cavalry ? (travel > 4.4 * dt ? 1.39 : 2.48) : z.troop ? 3.72 : 2.9);
-      if (z.z >= this.convoyZ) {
+      if (z.z >= this.convoyZ && !this.hasCamp) {
+        // With no convoy here, turn stragglers back towards the nearest
+        // standing company. Nobody escapes off an empty southern road.
+        z.z = this.convoyZ - 1;
+        z.call = undefined;
+      } else if (z.z >= this.convoyZ) {
         this.escaped++;
         const convoyLost = this.resolve > 0 && this.resolve <= st.weight * 3;
         this.resolve = Math.max(0, this.resolve - st.weight * 3);
@@ -4899,6 +5100,7 @@ export class Battle {
             Math.max(19, (-arena(this.map).front - 45) / 6.8 + 9),
             this.mobs.length,
             this.waveSize,
+            this.pressure,
           ))
     );
   }
@@ -4966,7 +5168,8 @@ export class Battle {
       for (const w of this.wings)
         w.update(this, STEP, this.nav, this.hostiles, this.cover, this.clock, this.wingMelee);
       if (this.hospital?.received) this.hospital.update(this, this.nav, STEP, this.rejoin);
-      if (this.clock % 5 === 0) this.tendCamp();
+      if (this.hasCamp && this.clock % 5 === 0) this.tendCamp();
+      this.rivalCamp?.update(this, STEP);
       this.commandChanged = false;
       let k = 0;
       for (const z of this.mobs) if (z.health > 0) this.mobs[k++] = z;
@@ -4984,6 +5187,15 @@ export class Battle {
       this.sortie.update(STEP);
       // A breach or missed order costs the train and its rewards. Decide
       // ownership of the field by the regiment that can still contest it.
+      // A large assault can last several minutes. Let the rear column
+      // relieve a depleted line even if the next hostile wave is delayed.
+      if (
+        this.reinforcements.length &&
+        (!this.fit || this.unsteady >= 8 || (this.time >= this.nextColumn && this.fit < this.musterFloor))
+      ) {
+        this.bringUpColumn();
+        this.unsteady = 0;
+      }
       if (!this.fit) {
         this.finish(false);
         break;
@@ -5024,8 +5236,12 @@ export class Battle {
         this.sendWave();
       } else if (
         !this.pending &&
-        !this.mobs.length &&
-        !this.restless.length &&
+        // A mound may keep recycling while the army reforms. Its own
+        // dead cannot hold the next wave in the queue indefinitely.
+        ((!this.mobs.length && !this.restless.length) ||
+          (this.wave < this.plan.waveCounts.length &&
+            this.mobs.every((m) => m.fromPile) &&
+            this.restless.every((r) => r.from.stirring))) &&
         !this.incoming.length &&
         !this.blight?.pending
       ) {
@@ -5089,7 +5305,7 @@ export class Battle {
       ? (care?.renown ?? 0) +
         reward(prizes) +
         (imperial ? 12 : 2) +
-        (this.breach === 0 ? 1 : 0) +
+        (this.hasCamp && this.breach === 0 ? 1 : 0) +
         (mission?.glory || 0)
       : 0;
     const companies = this.squads.map((s) => ({
@@ -5108,6 +5324,8 @@ export class Battle {
       held: 0,
     }));
     const result: AfterAction = {
+      fieldSupport: this.support,
+      enemyCare: this.rivalCamp?.report,
       care,
       column: this.column,
       orders: this.orders?.result(),

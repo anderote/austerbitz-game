@@ -1,3 +1,4 @@
+import { fieldSupport, supportNames, supportNotes } from './field-support';
 import { legWaypoints, marchDistance } from './atlas-relief';
 import { chart } from './paper';
 import { inkCompass } from './destinations';
@@ -182,10 +183,12 @@ function orders(g: Session) {
     const current = (c.route?.alternate === c.night) === alt;
     const words = order.path.map((i) => safe(i.name)).join(' → ');
     const name = orderName(order);
+    const support = fieldSupport(order, g.b.plan.regiments.some(Boolean), stageAt(c.night, c).name);
     const extract = ['colours', 'ambush', 'breakout', 'withdrawal'].includes(order.engagement ?? '');
     const inside = `<b>${icon(alt ? 'scout' : 'flag')}${name}</b><span>${words}</span>`;
-    if (!other) return `<div class="fixed-duty">${inside}</div>`;
-    return `<button type="button" data-action="leg-duty:${alt ? 'other' : 'main'}" aria-pressed="${current}" data-tip="${order.engagement ? engagements[order.engagement][1] + ' ' : ''}Changing orders resets starting positions.">${inside}<i>${current ? '✓' : ''}</i><small>${extract ? 'Complete the escort to leave early' : 'Repel all waves'}</small></button>`;
+    if (!other)
+      return `<div class="fixed-duty" data-tip="${supportNotes[support]}">${inside}<small>${supportNames[support]} · ${supportNotes[support]}</small></div>`;
+    return `<button type="button" data-action="leg-duty:${alt ? 'other' : 'main'}" aria-pressed="${current}" data-tip="${supportNotes[support]} ${order.engagement ? engagements[order.engagement][1] + ' ' : ''}Changing orders resets starting positions.">${inside}<i>${current ? '✓' : ''}</i><small>${supportNames[support]} · ${extract ? 'Early exit possible' : 'Repel all waves'}</small></button>`;
   };
   return `<div class="leg-duties">${other ? '<div>Choose your assignment <small>The other column takes the remaining duty.</small></div>' : ''}${item(main, false)}${other ? item(other, true) : ''}</div>`;
 }

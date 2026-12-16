@@ -121,7 +121,7 @@ export function anchor(map: number, i: number, arm: Arm, layout: Campaign['deplo
     [120, 24],
     [-13, depth + 32],
     [13, depth + 32],
-  ][i];
+  ][i] ?? [(((i - 26) % 7) - 3) * 27, depth + 12 + 10 * Math.floor((i - 26) / 7)];
   // Cover breakthroughs on the rear road without pulling the two Guard
   // companies out of their own posts. The final fit checks nearby works.
   if (layout === 'reserve') {
@@ -169,7 +169,12 @@ function detachmentAnchor(c: Campaign, map: number, ids: number[], i: number, or
 }
 // Find room for the *whole* formation. Per-man nudges alone let distinct
 // battalions interleave. Leave the other companies untouched when recruiting.
-export function deployLine(c: Campaign, ids = c.companies.map((_, i) => i), detachment = false) {
+export function deployLine(c: Campaign, selection?: number[], detachment = false) {
+  // Only the vanguard occupies deployment ground. Reinforcements keep their
+  // company records and take a fresh position when they arrive on the road.
+  const party = c.companies.length > 24 ? fieldParty(c) : undefined;
+  const ids = selection ?? party?.ids ?? c.companies.map((_, i) => i);
+  if (!selection && party) detachment = true;
   const map = fieldIndex(c),
     bounds = arena(map);
   const sizes: number[] = c.companies.map((co) => (c.route?.custom ? 0 : initialSize(co.arm, c))),
@@ -178,7 +183,8 @@ export function deployLine(c: Campaign, ids = c.companies.map((_, i) => i), deta
   for (let i = 0; i < sizes.length; i++) sizes[i] = Math.max(1, sizes[i], live[i]);
   const taken = obstacles(c, map);
   for (const [i, co] of c.companies.entries()) {
-    if (!detachment && !ids.includes(i) && live[i]) taken.push(block(map, co.order, live[i]));
+    if (!detachment && !ids.includes(i) && (!party || party.ids.includes(i)) && live[i])
+      taken.push(block(map, co.order, live[i]));
   }
   const chosen = new Map<number, Formation>();
   const engagement =

@@ -384,7 +384,8 @@ describe('Banks of fallen dead', () => {
       q = { x: 3, z: 0 };
     expect(cover.clear(p, q)).toBe(true);
     const normal = surface.stride({ x: -0.75, z: 0 }, 1, 0);
-    for (let i = 0; i < 19; i++) surface.deposit(body(), 1);
+    // At the same footprint a compacted wall takes more layers to fill.
+    for (let i = 0; i < 45; i++) surface.deposit(body(), 1);
     expect(surface.peak).toBeCloseTo(moundLimit);
     expect(surface.pile(0, 0)).toBeGreaterThan(3);
     expect(surface.stride({ x: -0.75, z: 0 }, 1, 0)).toBeLessThan(normal);
@@ -405,6 +406,31 @@ describe('Banks of fallen dead', () => {
     advance(shot, 0.2, 3, [], cover);
     expect(shot.x).toBeLessThan(0);
     expect(shot.x).toBeGreaterThan(-2);
+  });
+  it('compacts loaded layers and unpacks the exact surviving weight in any order', () => {
+    const s = new Surface(3),
+      baseline = s.level(0, 0);
+    const bodies = Array.from({ length: 50 }, () => body());
+    const heights: number[] = [];
+    for (const m of bodies) {
+      s.deposit(m, 1);
+      heights.push(s.pile(0, 0));
+      expect(s.level(0, 0) - baseline).toBeCloseTo(s.pile(0, 0), 4);
+    }
+    expect(heights[0]).toBeCloseTo(0.36);
+    expect(heights[7] - heights[6]).toBeLessThan(heights[1] - heights[0]);
+    expect(heights[9]).toBeLessThan(2.3);
+    expect(heights[49]).toBe(moundLimit);
+    s.unearth(bodies[0]);
+    expect(s.pile(0, 0)).toBe(moundLimit);
+    for (const m of bodies.slice(1).reverse()) s.unearth(m);
+    expect(s.pile(0, 0)).toBe(0);
+    expect(s.level(0, 0)).toBeCloseTo(baseline, 5);
+    expect(s['compressed'].size).toBe(0);
+    for (let i = 0; i < 18; i++) s.deposit(body(), 1);
+    s.submerge({ x: 0, z: 0 }, 5, true);
+    s.deposit(body(), 1);
+    expect(s.pile(0, 0)).toBe(heights[0]);
   });
   it('keeps one byte per metre for pile depth, and never rebuilds the grid on a crowded day', () => {
     const s = new Surface(3);

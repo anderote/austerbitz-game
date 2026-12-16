@@ -33,13 +33,19 @@ Select a battery and click the ammunition name beside its fire orders. **Round s
 
 A garrison can buy **Firing steps** for six crowns each, up to three raised rows. **Walls** add durability independently. At wall level III choose a company bonus path. Play **Lobau** or **Winter depot** to defend the camp. Keep the wagons and hospital standing for the mission bonus.
 
+Campaign armies can grow to **50 companies** as you expand the barracks. Returning Guard companies have their own places. Most battles call for a detachment or a field army of up to 24 companies. With a larger army at Austerlitz, Jena, Eylau, Borodino or Waterloo, pick up to 20 for the opening line. The other cards show when each column will arrive. Up to 6,000 troops can take part across as many as 12 waves.
+
 Before choosing companies, check the objectives, weather and opposing force. Click the map to enlarge it. Hire Colette Vallin in **Review army → Attachés** to learn more about the enemy. Her two paths reveal wave sizes and planned approaches. The spy report also appears in the campaign atlas.
+
+The briefing tells you which camps will be present. A **Fixed force** leaves the hospital and wagons behind. **Regimental camp** brings your train. In **Two camps** the opposing army has its own stretcher teams and beds. Hold its baggage flag uncontested with four soldiers for eight seconds to cut the evacuation route. Hover over an enemy to check its level and current orders.
 
 Completing an assignment leaves surviving troops and reinforcements in play. Breakouts, ambushes, standard raids and withdrawals let you leave with victory after fulfilling your orders. Other battles continue until the enemy is defeated or routed. Marching battles also require both posts.
 
 ### Marching
 
-In any battle, 18 fallen in a 5 m radius can form a restless pile. You have 50 seconds before a group rises. Appoint a **Torch bearer** under Staff and bring that infantry company within 12 m with a clear path for four seconds. **Bearer relays** lets unoccupied stretcher crews help. Casualties always come first. Wounded soldiers never count toward a pile.
+Bodies settle more tightly as the pile grows. Deep piles slow troops and block sight. When 18 fallen gather within 5 m, a warning gives you 50 seconds to burn the pile. Appoint a **Torch bearer** under Staff and bring that infantry company within 12 m with a clear path for four seconds. **Bearer relays** lets unoccupied stretcher crews help. Wounded soldiers never count toward a pile.
+
+An unburned pile stays active through the battle. It raises one body at a time within 18 m, including zombies killed there again. Each body has to lie still for at least ten seconds. If the ground is empty the pile waits. Killing the same zombie repeatedly pays only once.
 
 Right-click open ground to walk. Double right-click to run that leg. Hold Shift to add a waypoint. Press **R** or use the pace button to switch selected infantry and cavalry between walking and running. Running costs more fatigue. Right-drag to set frontage. During deployment, R opens the muster book and rotates a placement while building.
 

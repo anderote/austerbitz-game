@@ -1,5 +1,7 @@
 import type { Campaign } from './regiment';
 import { stageAt, stageDay } from './road';
+import { orderBook } from './orders-book';
+import { detachedOrders } from './field-support';
 import { corps } from './units';
 
 export const branches = ['Infantry', 'Cavalry', 'Artillery'] as const;
@@ -17,7 +19,7 @@ const posting = (
 
 // A field keeps its character whether played alone or inside a longer march.
 // Open slots take any branch. Attachments exceed the normal establishment.
-// A major action, workshop battle or drill uses the complete roster.
+// A major action can also bring the rest of a large regiment up by stages.
 const orders: Record<string, Posting> = {};
 function assign(fields: string, order: Posting) {
   for (const name of fields.split('|')) orders[name] = order;
@@ -31,7 +33,7 @@ assign(
     0,
     7,
     1,
-    'Choose any seven companies. One additional company can march with the train.',
+    'Choose any seven companies. You can attach one more company before departure.',
   ),
 );
 assign(
@@ -87,9 +89,49 @@ assign(
   ),
 );
 export const attachmentPrice = 4;
+const majorFields = new Set(['Austerlitz', 'Jena', 'Eylau', 'Borodino', 'Waterloo']);
+const grandBattle = posting(
+  'Grand battle',
+  0,
+  0,
+  0,
+  20,
+  0,
+  'Choose up to 20 companies for the opening line. Up to 6,000 troops can serve. Columns arrive by the wave shown or sooner after heavy losses.',
+);
+const fieldArmy = posting(
+  'Field army',
+  0,
+  0,
+  0,
+  24,
+  0,
+  'Choose up to 24 companies. Those left in camp can train.',
+);
 export function postingAt(c: Campaign, day = stageDay(c)) {
   if (!c.route || c.route.custom) return;
-  return orders[stageAt(day, c)?.name] as Posting | undefined;
+  const name = stageAt(day, c)?.name;
+  if (Object.hasOwn(orders, name)) return orders[name];
+  if (c.companies.length <= 24 + (c.guard?.returnDay ? c.guard.groups.length : 0)) return;
+  const script = orderBook(c);
+  return majorFields.has(name) && script && !detachedOrders(script) ? grandBattle : fieldArmy;
+}
+
+// Group the actual fit companies, including their veterans, by arrival wave.
+// The opening selection can change without rerolling the enemy army.
+export function reinforcementPlan(party: FieldParty, picks: readonly number[], waves: number) {
+  let total = picks.reduce((n, i) => n + party.fit[i], 0);
+  const reserve = party.extended
+    ? party.ready.filter((i) => {
+        if (picks.includes(i) || total + party.fit[i] > 6000) return false;
+        total += party.fit[i];
+        return true;
+      })
+    : [];
+  return reserve.map((id, i) => ({
+    id,
+    wave: 2 + Math.floor((i * Math.max(1, waves - 2)) / reserve.length),
+  }));
 }
 export function quotaText(order?: Posting) {
   if (!order) return 'Full regiment';
@@ -158,6 +200,6 @@ export function fieldParty(c: Campaign, day = stageDay(c)) {
   const ids = Array.isArray(saved) && valid(saved) ? [...saved] : [...recommended];
   const rest = ready.filter((i) => !ids.includes(i));
   const cost = slotUse(c, order, ids).cost;
-  return { order, ids, ready, fit, recommended, rest, cost, valid };
+  return { order, ids, ready, fit, recommended, rest, cost, valid, extended: order === grandBattle };
 }
 export type FieldParty = NonNullable<ReturnType<typeof fieldParty>>;

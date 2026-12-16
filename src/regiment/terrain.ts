@@ -327,7 +327,7 @@ export function surface(map: number) {
 
 export type Glow = { x: number; y: number; z: number; size: number; fire: boolean };
 export type Setting = ReturnType<typeof village>;
-export function village(map: number) {
+export function village(map: number, hasCamp = true) {
   const land = surface(map);
   const place = country(map),
     bounds = arena(map),
@@ -771,11 +771,12 @@ export function village(map: number) {
   if (yard) {
     const rear = bounds.rear;
     // The first rank is the destructible field train in rear-art.
-    for (const [u, v, count, step, angle] of yard.rows) {
-      if (v < 8) continue;
-      for (let j = 0; j < count; j++)
-        tent(u + step * j, rear + v + Math.sin(j * 1.6) * 0.18, Math.PI + angle);
-    }
+    if (hasCamp)
+      for (const [u, v, count, step, angle] of yard.rows) {
+        if (v < 8) continue;
+        for (let j = 0; j < count; j++)
+          tent(u + step * j, rear + v + Math.sin(j * 1.6) * 0.18, Math.PI + angle);
+      }
     if (yard.village) {
       const [u, d] = yard.village,
         sign = Math.sign(u);
@@ -803,58 +804,60 @@ export function village(map: number) {
       }
       fence(u + sign * 6, rear + d + 6, u + sign * 25, rear + d + 6, 8);
     }
-    for (const x of yard.towers ?? []) watchtower(x, rear + 5.6);
-    const [tx, d] = yard.train,
-      sign = Math.sign(tx);
-    // Tarp-covered caissons, piled supplies, guidons and a picket line.
-    for (let j = 0; j < 5; j++) {
-      const x = tx + sign * (j * 5.6 + 2),
-        z = rear + d + (j % 2) * 0.9;
-      cart(x, z, sign * 0.16);
-      if (j % 2 === 0)
-        for (let k = 0; k < 5; k++) {
-          const X = x + sign * 2.3,
-            Z = z - 1.9 + k * 1.1,
-            y = floor(X, Z);
-          if (k % 2) {
-            art.cone(X, y - 0.12, Z, 0.42, 0.43, 1.36, 8, planks);
-            for (const h of [0.13, 1.03]) art.cone(X, y + h, Z, 0.46, 0.46, 0.085, 8, iron);
-          } else {
-            art.box(X, y + 0.35, Z, 1.14, 0.91, 0.88, planks);
-            art.box(X, y + 0.84, Z, 1.15, 0.095, 0.89, winter ? snow : 0xbd8e55);
-            for (const dx of [-0.39, 0.39]) art.box(X + dx, y + 0.43, Z, 0.068, 0.93, 0.9, iron);
+    if (hasCamp) {
+      for (const x of yard.towers ?? []) watchtower(x, rear + 5.6);
+      const [tx, d] = yard.train,
+        sign = Math.sign(tx);
+      // Tarp-covered caissons, piled supplies, guidons and a picket line.
+      for (let j = 0; j < 5; j++) {
+        const x = tx + sign * (j * 5.6 + 2),
+          z = rear + d + (j % 2) * 0.9;
+        cart(x, z, sign * 0.16);
+        if (j % 2 === 0)
+          for (let k = 0; k < 5; k++) {
+            const X = x + sign * 2.3,
+              Z = z - 1.9 + k * 1.1,
+              y = floor(X, Z);
+            if (k % 2) {
+              art.cone(X, y - 0.12, Z, 0.42, 0.43, 1.36, 8, planks);
+              for (const h of [0.13, 1.03]) art.cone(X, y + h, Z, 0.46, 0.46, 0.085, 8, iron);
+            } else {
+              art.box(X, y + 0.35, Z, 1.14, 0.91, 0.88, planks);
+              art.box(X, y + 0.84, Z, 1.15, 0.095, 0.89, winter ? snow : 0xbd8e55);
+              for (const dx of [-0.39, 0.39]) art.box(X + dx, y + 0.43, Z, 0.068, 0.93, 0.9, iron);
+            }
+            land.ao(X, Z, 1.23, 1.14);
           }
-          land.ao(X, Z, 1.23, 1.14);
+      }
+      for (const side of [-1, 1]) {
+        const x = side * 5,
+          z = rear + 6,
+          y = floor(x, z);
+        art.box(x, y + 3.73, z, 0.16, 7.9, 0.16, timber);
+        art.cone(x, y + 7.65, z, 0.33, 0, 0.74, 6, brassTrim);
+        for (let i = 0; i < 3; i++)
+          art.box(
+            x + side * (i + 0.5) * 0.95,
+            y + 6.27,
+            z,
+            0.97,
+            1.96,
+            0.095,
+            [0x214084, 0xf9efcd, 0xbf3426][i],
+          );
+        const start =
+          yard.village && Math.sign(yard.village[0]) === side
+            ? Math.abs(yard.village[0]) + 42
+            : yard.mill && Math.sign(yard.mill[0]) === side
+              ? 49
+              : 39;
+        fence(side * (start + 5), rear + 2.2, side * (start + 27), rear + 2.2, 10);
+        for (let i = 0; i < 16; i++) {
+          const x = side * (start + 5 + rng() * 44),
+            z = rear + 6 + rng() * 13;
+          if (map === 7 || map === 11 || rng() > 0.65) pine(x, z, 4 + rng() * 6);
+          else bare(x, z, 4 + rng() * 5);
         }
-    }
-    for (const side of [-1, 1]) {
-      const x = side * 5,
-        z = rear + 6,
-        y = floor(x, z);
-      art.box(x, y + 3.73, z, 0.16, 7.9, 0.16, timber);
-      art.cone(x, y + 7.65, z, 0.33, 0, 0.74, 6, brassTrim);
-      for (let i = 0; i < 3; i++)
-        art.box(
-          x + side * (i + 0.5) * 0.95,
-          y + 6.27,
-          z,
-          0.97,
-          1.96,
-          0.095,
-          [0x214084, 0xf9efcd, 0xbf3426][i],
-        );
-      const start =
-        yard.village && Math.sign(yard.village[0]) === side
-          ? Math.abs(yard.village[0]) + 42
-          : yard.mill && Math.sign(yard.mill[0]) === side
-            ? 49
-            : 39;
-      fence(side * (start + 5), rear + 2.2, side * (start + 27), rear + 2.2, 10);
-      for (let i = 0; i < 16; i++) {
-        const x = side * (start + 5 + rng() * 44),
-          z = rear + 6 + rng() * 13;
-        if (map === 7 || map === 11 || rng() > 0.65) pine(x, z, 4 + rng() * 6);
-        else bare(x, z, 4 + rng() * 5);
       }
     }
   } else {
@@ -1217,19 +1220,20 @@ export function village(map: number) {
       }
     }
   }
-  for (const [x, z] of fires(map)) fire(x, z);
-  for (const x of [-5.2, 5.2, -26.9, 26.9]) {
-    const z = yard ? bounds.rear + (Math.abs(x) > 20 ? 1 : 4) : Math.abs(x) > 20 ? 12 : 18;
-    const y = floor(x, z);
-    art.box(x, y + 1.87, z, 0.26, 4.1, 0.23, timber);
-    art.box(x, y + 3.58, z, 1.76, 0.23, 0.21, timber);
-    for (const side of [-1, 1]) {
-      const u = x + 0.71 * side;
-      art.box(u, y + 3.03, z, 0.42, 0.87, 0.41, iron);
-      luminous(u, y + 3.05, z, 0.5, 0.58, 0.49, 0xffcc63);
-      glow(u, y + 3.1, z, 3.27);
+  if (hasCamp) for (const [x, z] of fires(map)) fire(x, z);
+  if (hasCamp)
+    for (const x of [-5.2, 5.2, -26.9, 26.9]) {
+      const z = yard ? bounds.rear + (Math.abs(x) > 20 ? 1 : 4) : Math.abs(x) > 20 ? 12 : 18;
+      const y = floor(x, z);
+      art.box(x, y + 1.87, z, 0.26, 4.1, 0.23, timber);
+      art.box(x, y + 3.58, z, 1.76, 0.23, 0.21, timber);
+      for (const side of [-1, 1]) {
+        const u = x + 0.71 * side;
+        art.box(u, y + 3.03, z, 0.42, 0.87, 0.41, iron);
+        luminous(u, y + 3.05, z, 0.5, 0.58, 0.49, 0xffcc63);
+        glow(u, y + 3.1, z, 3.27);
+      }
     }
-  }
   // Keep the whole forest in one draw. Remove just the crowns and trunks
   // cleared by engineering without rebuilding the terrain or its texture.
   const geometry = art.geometry(),

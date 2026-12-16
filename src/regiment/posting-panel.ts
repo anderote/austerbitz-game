@@ -2,7 +2,7 @@ import { missionBrief } from './briefing';
 import { studied } from './studies';
 import { trophyDrill } from './spoils';
 import { award, issuePlan } from './baggage';
-import { branches, slotUse, attachmentPrice } from './field-party';
+import { branches, slotUse, attachmentPrice, reinforcementPlan } from './field-party';
 import { icon, companyPortrait } from './insignia';
 import { unitImage } from './miniatures';
 import { button } from './hud';
@@ -22,6 +22,8 @@ export function postingPanel(g: Session) {
     flags = trophyDrill(c),
     rank = award(c, 'school') + flags + (c.tech.instructors ?? 0) + 2 * studied(c, 'instructors');
   const total = picks.reduce((n, i) => n + party.fit[i], 0);
+  const columns = reinforcementPlan(party, picks, b.plan.waveCounts.length);
+  const relief = columns.reduce((n, p) => n + party.fit[p.id], 0);
   const plan = issuePlan(c, used.cost);
   const limit = (label: string, n: number, max: number) =>
     !max
@@ -48,12 +50,15 @@ export function postingPanel(g: Session) {
         arm = co.arm,
         title = arms[arm].name,
         n = party.fit[i];
+      const arrival = columns.find((p) => p.id === i);
       const selected = picks.includes(i),
         allowed = !selected && n > 0 && party.valid([...picks, i]);
       const more = slotUse(c, order, [...picks, i]);
       const extra = more.cost > used.cost;
       const reason = selected
-        ? 'Move to reserve'
+        ? party.extended
+          ? 'Remove from the opening line'
+          : 'Move to reserve'
         : !n
           ? 'None fit to serve'
           : allowed
@@ -66,14 +71,18 @@ export function postingPanel(g: Session) {
       const art =
         mounted(arm) || battery(arm) ? unitImage(arm) : '<img src="' + companyPortrait(c, i) + '" alt="">';
       const tag = selected
-        ? 'Field'
-        : !n
-          ? 'Absent'
-          : allowed
-            ? extra
-              ? '+' + attachmentPrice
-              : 'Add'
-            : 'Reserve';
+        ? party.extended
+          ? 'Opening'
+          : 'Field'
+        : arrival
+          ? 'By wave ' + arrival.wave
+          : !n
+            ? 'Absent'
+            : allowed
+              ? extra
+                ? '+' + attachmentPrice
+                : 'Add'
+              : 'Reserve';
       const tip = co.name + ' · ' + title + ' · ' + reason;
       return (
         '<button type="button" class="detail-card ' +
@@ -124,8 +133,11 @@ export function postingPanel(g: Session) {
     '<div class="detail-school">' +
     icon('tent') +
     '<span><b>' +
-    (party.ready.length - picks.length) +
-    ' in reserve</b> · ' +
+    (columns.length
+      ? columns.length + ' marching · ' + (total + relief).toLocaleString() + ' total · '
+      : '') +
+    (party.ready.length - picks.length - columns.length) +
+    ' in camp</b> · ' +
     grade +
     '</span></div>' +
     '<div class="detail-totals"><b>' +

@@ -8,6 +8,14 @@ The regiment follows the same calendar whichever assignment it takes. At Jemappe
 
 The choice carries through to the map, briefing, starting positions and field objectives. Changing assignments in camp resets deployment and relief orders. The march, its supply cost and any changes to the roll happen only once. The game saves your choice until you move on to the next battlefield.
 
+## Support and scale
+
+Jemappes illustrates the choice between two camps on the ridge and a fixed force on the ambush. Other assignments bring only the French camp. Enemy stretcher teams use the same terrain and carrying rules as the French. A recovered soldier rejoins a standing regiment and can only be treated once. Taking the enemy baggage flag cuts off treatment. The player still has to win the battle.
+
+In a pitched action the commander assigns companies to objectives and keeps a reserve near the baggage. The foot form a front, batteries follow it and mounted companies screen the wings. A threatened camp, faltering line, isolated battery or retreating company changes their orders. Company levels rise with the campaign and later waves. Experienced formations resist shock and hold their firing lines longer.
+
+Most assignments keep their original unit restrictions. A large army on a grand battlefield can send up to 20 companies ahead and bring the rest along the rear road. Reinforcements have scheduled waves. If the French line falls below 72% of its opening strength, the next column can arrive early. A 36-second interval separates these early calls unless the line collapses. Only companies that stayed in camp receive reserve training.
+
 ## Play the twelve examples
 
 Open **Battles** on the title screen or append the fragment to the local game URL. These drills borrow the campaign map and a fresh regiment. They leave the player's campaign alone.

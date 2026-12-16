@@ -525,11 +525,14 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     const centre = bodyCentre(m, size);
     // A depth sample at the centre says nothing about exposed ends or
     // side views. Keep the supporting silhouette at a cheaper mesh level.
-    const buried =
-      progress === 1 &&
-      !m.transient &&
-      b.surface.pile(centre.x, centre.z) > (m.lift ?? 0) + (m.mounted ? 1.24 : 0.82) * size;
-    const restingY = h(centre.x, centre.z) + (m.lift ?? 0);
+    const lift = m.lift ?? 0;
+    const depth = m.moundCells ? b.surface.pile(centre.x, centre.z) : lift;
+    const buried = progress === 1 && !m.transient && depth > lift + (m.mounted ? 1.24 : 0.82) * size;
+    // Settle older layers under the weight above them. When the dead rise,
+    // remaining bodies follow the lower surface. Patients and raised posts
+    // retain their own support height.
+    const weight = clamp((depth - lift - 0.4) * 0.06, 0, 0.1);
+    const restingY = h(centre.x, centre.z) + Math.min(depth, lift * (1 - weight));
     const startY = y + (m.fallLift ?? m.lift ?? 0) - (m.lift ?? 0);
     const tint = m.russian
       ? foreign(m.colours)
@@ -602,9 +605,10 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
   }
   for (const a of litters) {
     const { x, z, dx, dz, face, front, back } = a;
+    const service = a.rival ? foreign(a.rival) : dressing;
     const frame = a.walking ? carryStart + stepFrame(a.step) : liftStart + a.lower * (footfall - 1);
-    c.put('medic', x + dx, front, z + dz, face, frame, 1, 0, 1, dressing);
-    c.put('medic', x - dx, back, z - dz, face, frame, 1, 0, 1, dressing);
+    c.put('medic', x + dx, front, z + dz, face, frame, 1, 0, 1, service);
+    c.put('medic', x - dx, back, z - dz, face, frame, 1, 0, 1, service);
   }
   c.flush();
 }

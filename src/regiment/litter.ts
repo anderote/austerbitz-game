@@ -6,7 +6,14 @@ export const grip = 0.83;
 export const drop = 0.675;
 export const carryBob = (phase: number) => 0.026 * Math.cos(2 * phase);
 
-type Team = Point & { face: number; step: number; walking: boolean; lower: number; loaded: boolean };
+type Team = Point & {
+  rival?: import('./career').Rival;
+  face: number;
+  step: number;
+  walking: boolean;
+  lower: number;
+  loaded: boolean;
+};
 
 // Solve the horizontal reach of the poles on the actual surface. Shortening
 // the projected span keeps the poles rigid and each carrier above his own feet.
@@ -39,6 +46,7 @@ export function litterPose(a: Team, height: (x: number, z: number) => number) {
   const lower = a.walking ? 0 : Math.min(a.lower, Math.max(0, (middle + grip - sample(0) - 0.08) / drop));
   const bed = middle - drop * lower + (a.walking ? carryBob(a.step) : 0);
   return {
+    rival: a.rival,
     x: a.x,
     z: a.z,
     face: a.face,
@@ -59,6 +67,9 @@ export function fieldLitters(b: Battle) {
   const result: ReturnType<typeof litterPose>[] = [];
   const height = (x: number, z: number) => ground(x, z, b.map) + b.surface.pile(x, z);
   if (b.hospital) for (const a of b.hospital.teams) result.push(litterPose(a, height));
+  if (b.rivalCamp)
+    for (const team of b.rivalCamp.teams)
+      result.push(litterPose({ ...team, rival: b.rivalCamp.rival }, height));
   if (b.orders)
     for (const u of b.orders.parties) {
       if (u.cargo !== 'wounded' || u.settled || (u.waiting && u.delay > 0)) continue;

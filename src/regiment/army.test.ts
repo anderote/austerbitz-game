@@ -55,10 +55,10 @@ describe('Scale of the field army', () => {
     const b = new Battle(c);
     expect(available(c, 23).length).toBe(120);
     expect(b.fit).toBe(2583);
-    expect(slots(c)).toBe(24);
+    expect(slots(c)).toBe(50);
     expect(cardOrder(c.companies)).toHaveLength(24);
-    expect(ranks[slots(c) - 1]).toBe('XXIV');
-    expect(enlist(c, 'six')).toBe(-1);
+    expect(ranks[23]).toBe('XXIV');
+    expect(enlist(c, 'six')).toBe(24);
     expect(validate(JSON.parse(JSON.stringify(c)))).toBe(true);
   });
   it('keeps a clear evacuation road on twelve different fields', () => {

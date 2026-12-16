@@ -81,7 +81,9 @@ describe('Paper field plans', () => {
         expect(s.posts.filter((p) => p.kind === 'orders').map(({ name, x, z }) => [name, x, z])).toEqual(
           b.orders!.marks.map(({ name, x, z }) => [name, x, z]),
         );
-        expect(s.posts.at(-1)).toMatchObject({ x: b.ward.x, z: b.ward.z });
+        expect(s.support).toBe(b.support);
+        if (b.hasCamp) expect(s.posts.at(-1)).toMatchObject({ x: b.ward.x, z: b.ward.z });
+        else expect(s.posts.some((p) => p.kind === 'ward')).toBe(false);
       }
     }
   });

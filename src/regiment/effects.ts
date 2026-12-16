@@ -703,8 +703,28 @@ export class Effects {
     }
     for (const site of b.pyres.sites) {
       const { x, z, phase } = site;
-      if (phase === 'risen' || (b.victorySeconds && phase === 'warning')) continue;
+      if (b.fieldSecured && phase !== 'burning') continue;
       const y = b.surface.level(x, z);
+      if (phase === 'active') {
+        const pulse = site.empty ? 0.18 : Math.max(0, 1 - (site.due - now) * 0.55);
+        this.glow.put(x, y + 0.64, z, 3.8 + pulse, 2.4 + pulse, 0x55efb6, 0.38 + pulse * 0.28);
+        for (let i = 0; i < 9; i++) {
+          const f = frac(clock * 0.38 + i / 9),
+            a = clock * 0.85 + 2.4 * i,
+            r = 1.95 * (1 - f) + 0.36;
+          this.glow.put(
+            x + Math.cos(a) * r,
+            y + 0.33 + f * 2.8,
+            z + Math.sin(a) * r,
+            0.38,
+            0.82,
+            0x74ffc5,
+            (1 - f) * 0.8,
+            3,
+          );
+        }
+        continue;
+      }
       if (phase === 'warning') {
         const strength = 1 - Math.max(0, site.due - now) / warningTime;
         for (let i = 0; i < 6; i++) {

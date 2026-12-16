@@ -109,6 +109,7 @@ function tools(g: Session) {
       (g.defences ? 'posts' : '') +
       '"><div class="capacity-line"><span id="billets"></span><span id="plots"></span></div>' +
       (Object.keys(fortifications) as Work[])
+        .filter((k) => g.b.hasCamp || k !== 'aid')
         .filter((k) => isPosition(k) === g.defences && (!c.route || k !== 'barracks'))
         .map(work)
         .join('') +
@@ -288,7 +289,14 @@ export function hud(g: Session) {
     (fighting && b.hospital
       ? button('ward-focus', 'medic', '<b id="beds"></b>', 'Locate the field hospital', 'bed-count')
       : '') +
-    stat('cart', 'convoy', 'Convoy integrity · Defend the southern road') +
+    (b.rivalCamp
+      ? button('rival-camp', 'flag', '<b id="rival-ward"></b>', 'Locate enemy baggage', 'bed-count')
+      : '') +
+    stat(
+      b.hasCamp ? 'cart' : 'people',
+      'convoy',
+      b.hasCamp ? 'Convoy integrity · Defend the southern road' : 'Fixed force',
+    ) +
     stat('coin', 'stores', 'Crowns · Spend on recruits, equipment and field works') +
     (fighting ? stat('skull', 'dead', 'Enemies slain') : stat('star', 'glory', 'Renown · Learn traditions')) +
     '</div>' +
@@ -324,17 +332,19 @@ export function hud(g: Session) {
       label('Skills') + '<b id="readyCount"></b>',
       'Company skills, gear and standards • Shift + L',
     ) +
-    button(
-      'hire',
-      closing(c) ? 'medic' : 'horse',
-      label(closing(c) ? 'Care' : fighting ? 'Refit' : 'Hire'),
-      closing(c)
-        ? 'Recover survivors · No replacements in Russia • Shift + R'
-        : fighting
-          ? 'Reinforce the selected company • Shift + R'
-          : 'Hire troops at camp or reinforce a company • Shift + R',
-      closing(c) ? 'care' : '',
-    ) +
+    (fighting && !b.hasCamp
+      ? ''
+      : button(
+          'hire',
+          closing(c) ? 'medic' : 'horse',
+          label(closing(c) ? 'Care' : fighting ? 'Refit' : 'Hire'),
+          closing(c)
+            ? 'Recover survivors · No replacements in Russia • Shift + R'
+            : fighting
+              ? 'Reinforce the selected company • Shift + R'
+              : 'Hire troops at camp or reinforce a company • Shift + R',
+          closing(c) ? 'care' : '',
+        )) +
     button(
       'build',
       'hammer',
@@ -406,7 +416,7 @@ export function hud(g: Session) {
     ${guns.length ? button('shell:' + next, 'aim', '<span>' + (mixed ? 'Mixed ammo' : ammunition[shell].name) + '</span>', (mixed ? 'Selected batteries' : ammunition[shell].hint) + ' · Click for ' + ammunition[next].name + ' · ' + ammunition[next].hint, 'ammo-order') : ''}
     ${fighting && g.group.some(infantry) ? button('melee', 'lance', '<span>Melee</span>', 'Toggle melee · F · Right-click an enemy to close. Repeat F to restore fire orders.', 'steel-order') + button('bayonet', 'lance', '<span>Charge</span>', 'Bayonet charge · Shift + F · Mark an enemy within 40 m or rush the nearest. Costs fatigue.', 'steel-order') + button('brace', 'shield', '<span>Brace</span>', 'Brace · Shift + X · Halt and give up fire to resist contact after 1.5 s. Repeat to release.', 'steel-order') : ''}
     ${fighting ? button('halt', 'halt', '', riders ? 'Halt and hold • Backspace · I resumes pursuit' : 'Halt and clear the route • Backspace') + '<button data-action="focus" id="focus" data-tip="' + (riders ? 'Charge' : 'Surge') + ' • Shift + G' + (heroic ? ' · ' + heroics[heroic].name : '') + '">' + icon('horn') + '<span id="focus-text"></span></button>' : ''}
-    ${fighting ? button('refit', 'medic', '', 'Return to the medical tent · Shift + J · Heal, take available replacements and return to the same post') : ''}
+    ${fighting && b.hasCamp ? button('refit', 'medic', '', 'Return to the medical tent · Shift + J · Heal, take available replacements and return to the same post') : ''}
     ${b.hospital && studied(c, 'nursing') && selected.length === 1 ? button('aid-post', 'returned', 'Rescue', 'Place the stretcher post here · ' + coverage + ' m · Click again to clear · Hold Space for area', (fighting ? b.hospital.post?.company : c.baggage?.care?.company) === id ? 'active' : '', !standing(c, 'ward') || !b.hospital.eligible(b, id)) : ''}
     ${kitButton(g)}
     ${button('command', 'flag', '', 'Active bonuses and standards • P')}
@@ -467,7 +477,7 @@ export function hud(g: Session) {
           'field-party',
           'people',
           b.party.ids.length +
-            ' companies' +
+            (b.reinforcements.length ? ' + ' + b.reinforcements.length + ' marching' : ' companies') +
             (b.party.cost ? ' · −' + b.party.cost + ' supplies' : '') +
             ' ▸',
           b.party.order.name +
@@ -497,7 +507,11 @@ export function hud(g: Session) {
           'begin',
           c.route ? 'flag' : 'moon',
           c.route ? 'Begin battle' : 'Begin night',
-          b.orders?.march ? 'Start the march · Enter' : 'Defend the convoy • Enter',
+          b.orders?.march
+            ? 'Start the march · Enter'
+            : !b.hasCamp
+              ? 'Deploy fixed force · Enter'
+              : 'Defend the convoy • Enter',
           'primary',
           !b.fit,
         );
@@ -581,10 +595,23 @@ export function tickHUD(g: Session) {
     ' bounty marks' +
     (fighting ? ' · +' + b.bounty + ' this night' : ' · Hire, equip and build');
   const riders = selected.length > 0 && selected.every((s) => mounted(c.companies[s.id].arm));
-  txt('convoy', b.resolve ? b.resolve + '%' : 'Lost');
-  el('convoy').parentElement!.dataset.tip = b.campLost
-    ? 'Camp lost · Broken companies will leave the field. Keep a company fighting and rebuild between battles.'
-    : 'Convoy integrity · Protect the train and at least one camp facility to rally routing companies.';
+  const foe = b.rivalCamp;
+  if (foe) {
+    txt('rival-ward', foe.overrun ? 'Taken' : foe.beds.length + '/' + foe.plan.beds);
+    el('rival-ward').parentElement!.dataset.tip = foe.overrun
+      ? 'Enemy baggage taken · Evacuation halted'
+      : 'Locate enemy baggage · ' +
+        foe.teams.length +
+        ' stretchers · ' +
+        foe.returned +
+        ' returned · Hold flag with four men for 8s';
+  }
+  txt('convoy', !b.hasCamp ? 'Fixed' : b.resolve ? b.resolve + '%' : 'Lost');
+  el('convoy').parentElement!.dataset.tip = !b.hasCamp
+    ? 'Fixed force · No train, replacements or hospital in the field'
+    : b.campLost
+      ? 'Camp lost · Broken companies will leave the field. Keep a company fighting and rebuild between battles.'
+      : 'Convoy integrity · Protect the train and at least one camp facility to rally routing companies.';
   if (fighting) {
     txt('dead', b.kills);
     const signal = el('signal');

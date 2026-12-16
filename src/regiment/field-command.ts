@@ -247,7 +247,7 @@ export class FieldCommand {
   muster(entries: Appearance[]) {
     const { b, plan } = this;
     this.reserve = [];
-    this.army.muster(entries);
+    this.army.muster(entries, b.rivalCamp?.site.flag);
     this.lastAttack = undefined;
     this.flank = b.currentFront === 1 ? ((b.map + b.wave) % 2 === 0 ? 1 : -1) : b.currentFront - 1;
     this.line = readLine(b);
@@ -263,10 +263,10 @@ export class FieldCommand {
         continue;
       }
       const u = t.unit;
-      if (t.role === 'crew' || u.flankGuard) continue;
+      if (t.role === 'crew' || u.flankGuard || u.drill?.reserve) continue;
       if (!formations.has(u)) formations.set(u, []);
       formations.get(u)!.push(a);
-      if (this.method === 'siege' && b.wave >= 2 && b.c.difficulty !== 'story') u.salvos = 3;
+      if (!b.rivalCamp && this.method === 'siege' && b.wave >= 2 && b.c.difficulty !== 'story') u.salvos = 3;
       if (!u.cavalry) this.detachments.add(u);
     }
     const candidates = [...formations.keys()].reverse().sort((a, b) => Number(b.cavalry) - Number(a.cavalry));
@@ -357,7 +357,11 @@ export class FieldCommand {
         this.detachments.delete(u);
         continue;
       }
-      if (u.lost < Math.ceil(u.size * (this.plan.withdraw + (u.guard ? 0.09 : 0)))) continue;
+      if (
+        u.lost <
+        Math.ceil(u.size * (this.plan.withdraw + (u.guard ? 0.09 : 0) + ((u.level ?? 1) - 1) * 0.006))
+      )
+        continue;
       const lead = this.b.mobs.find((m) => m.health > 0 && m.troop?.unit === u);
       if (!lead || lead.z > 4 || lead.z < -62) continue;
       u.retreat = true;

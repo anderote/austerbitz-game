@@ -1170,6 +1170,8 @@ try {
   assert.match(await route.innerText(), /Jemappes/i);
   assert.ok(await p.locator('.camp-office').evaluate((v) => v.inert));
   await p.waitForFunction(() => document.querySelector('.march-standard')?.style.offsetPath);
+  assert.match(await action('leg-duty:main').innerText(), /two camps/i);
+  assert.match(await action('leg-duty:other').innerText(), /fixed force/i);
   await click('leg-duty:other');
   await snap('jemappes-march');
   await click('leg-atlas');
@@ -1178,6 +1180,12 @@ try {
   await click('leg-open');
   await p.locator('.leg-actions [data-action="camp-deploy"]').click();
   assert.match(await p.locator('.mission-brief').innerText(), /column ambush/i);
+  assert.match(await p.locator('.brief-support').innerText(), /no replacements/i);
+  await click('pick-apply');
+  await click('begin');
+  await p.waitForSelector('#dead');
+  assert.equal(await p.locator('#convoy').innerText(), 'Fixed');
+  assert.equal(await p.locator('#beds, [data-action="rival-camp"], #actions [data-action="hire"]').count(), 0);
   await visit('grand');
   await click('camp');
   await click('leg-open');
@@ -1185,6 +1193,13 @@ try {
   await click('leg-duty:main');
   await close();
   assert.equal(await route.count(), 0);
+  await click('camp-deploy');
+  assert.match(await p.locator('.brief-support').innerText(), /enemy baggage/i);
+  await click('pick-apply');
+  await click('begin');
+  await p.waitForSelector('#beds');
+  await click('rival-camp');
+  await snap('rival-camp');
   assert.deepEqual(errors, []);
   console.log('March from Valmy to Jemappes, alternate orders, camp return and reload passed.');
 } finally {

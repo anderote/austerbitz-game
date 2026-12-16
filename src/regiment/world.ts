@@ -1,3 +1,4 @@
+import { fieldSupport } from './field-support';
 import { orderBook } from './orders-book';
 import { marches } from './march-routes';
 import { landscapeSampler, farmland, freezeLakes } from './landforms';
@@ -441,6 +442,32 @@ export const ranks = [
   'XXIV',
   'XXV',
   'XXVI',
+  'XXVII',
+  'XXVIII',
+  'XXIX',
+  'XXX',
+  'XXXI',
+  'XXXII',
+  'XXXIII',
+  'XXXIV',
+  'XXXV',
+  'XXXVI',
+  'XXXVII',
+  'XXXVIII',
+  'XXXIX',
+  'XL',
+  'XLI',
+  'XLII',
+  'XLIII',
+  'XLIV',
+  'XLV',
+  'XLVI',
+  'XLVII',
+  'XLVIII',
+  'XLIX',
+  'L',
+  'LI',
+  'LII',
 ];
 export const formationPitch = (f: Pick<Formation, 'spread' | 'station' | 'files'>) =>
   f.station
@@ -655,6 +682,7 @@ export function battlePlan(c: Campaign) {
   if (!stage || (endless && (!c.route?.grand || c.difficulty === 'story')))
     return {
       ...forecast(day, c.difficulty, c.expanded ? 1.6 : 1),
+      support: 'camp' as const,
       frontage: 43,
       regiments: [] as number[],
       guns: [] as number[],
@@ -674,6 +702,7 @@ export function battlePlan(c: Campaign) {
     return {
       title: stage.title,
       report: stage.text,
+      support: 'camp' as const,
       weather: stage.weather,
       fronts: f.waves.map((w) => w.side),
       waveCounts: counts,
@@ -708,7 +737,7 @@ export function battlePlan(c: Campaign) {
   // The dead close on both armies during the retreat. Preserve the older
   // campaign's order of battle and its repeatable endless mode.
   const hundred = !endless && stage.field?.chapter === 'belgium' && !!c.route?.itinerary;
-  const columns = hundred
+  const original = hundred
     ? baseColumns.map(([size, sector], i): Column => {
         const living =
           stage.name === 'Waterloo'
@@ -720,6 +749,32 @@ export function battlePlan(c: Campaign) {
       })
     : baseColumns;
   const forces = opposition(c);
+  // Sustain the middle of the battle. Preserve the opening, rising of the
+  // dead and final assault. Alternate the approach between successive waves.
+  const columns = original.slice();
+  const field = fieldSupport(
+    orderBook(c),
+    original.some(([, , men]) => men > 0),
+    stage.name,
+  );
+  const depth =
+    !forces.pressure || endless || original.length < 3
+      ? 0
+      : (field === 'detached' ? 1 : 2) +
+        Number(forces.pressure >= 0.95) +
+        Number(c.difficulty === 'imperial');
+  const extraWaves = endless ? 0 : Math.min(12 - original.length, depth + forces.extraWaves);
+  if (extraWaves > 0) {
+    const middle = original[Math.floor((original.length - 1) / 2)];
+    for (let i = 0; i < extraWaves; i++) {
+      const size = Math.round(middle[0] * (0.7 + (i % 3) * 0.09));
+      columns.splice(2 + i, 0, [
+        size,
+        ((middle[1] + i + 1) % 3) as Sector,
+        Math.round((size * middle[2]) / middle[0]),
+      ]);
+    }
+  }
   // Let the outer columns meet a growing French line. A small detachment
   // still faces a concentrated attack it can cover with its starting men.
   const frontage = Math.min(
@@ -734,7 +789,7 @@ export function battlePlan(c: Campaign) {
   // and equipment. Budget across the entire field. A fourth, larger wave
   // used to double the size of some opening battles for the same nine units.
   // Keep each wave's share and the extra allied fronts on the original map.
-  const force = columns.reduce((sum, [size]) => sum + size, 0);
+  const force = original.reduce((sum, [size]) => sum + size, 0);
   const budget = 343 + (day - 1) * 38 + Math.max(0, day - 4) ** 2 * 7 + (columns.length > 3 ? 38 : 0);
   const detached = book.solo
     ? book.late
@@ -747,7 +802,7 @@ export function battlePlan(c: Campaign) {
     : 1;
   // Expand campaign columns without changing individual stats, fixed
   // editor rosters or the size of the supporting armies on either wing.
-  const reinforcement = c.difficulty === 'story' ? 1.05 : 1.1;
+  const reinforcement = c.difficulty === 'story' ? 1.05 : 1.1 + (endless ? 0 : 0.23 * forces.pressure);
   const factor = columnScale(phase(c), c.difficulty) * forces.scale * introductory * detached * reinforcement;
   const march = !endless && stage.field && marches[stage.field.name];
   const breakout = !endless && orderBook(c)?.engagement === 'breakout';
@@ -763,6 +818,7 @@ export function battlePlan(c: Campaign) {
       report: stage.text,
       weather: inTrial(c, 'blackout') ? ('Freezing fog' as const) : stage.weather,
       fronts: [west ? 0 : 2, west ? 2 : 0] as Sector[],
+      support: 'detached' as const,
       waveCounts: [a, b],
       regiments: [a, b],
       total: a + b,
@@ -777,7 +833,7 @@ export function battlePlan(c: Campaign) {
   // Distribute the extra flank columns over alternating waves. The enemy
   // strength in the player's sector remains independent of these supports.
   const flanks = columns.map(([, , men], i) => {
-    if (!wings.length || (i % 2 === 1 && i !== stage.columns.length - 1)) return 0;
+    if (!wings.length || (i % 2 === 1 && i !== columns.length - 1)) return 0;
     const pressure = 1 + Math.min(0.32, forces.strength * 0.17 + forces.experience * 0.16);
     return Math.min(
       men ? 144 : 224,
@@ -788,9 +844,13 @@ export function battlePlan(c: Campaign) {
       ),
     );
   });
-  const counts = columns.map(
-    ([size], i) => Math.min(4600, Math.round(size * factor)) + wings.length * flanks[i],
-  );
+  const mode = field;
+  const counts = columns.map(([size, , men], i) => {
+    // Put a second line behind substantial living armies. Keep small
+    // postings, the undead and the simultaneous wave ceiling unchanged.
+    const extra = mode === 'both' && c.difficulty !== 'story' ? Math.max(0, men * factor - 650) * 0.12 : 0;
+    return Math.min(4600, Math.round(size * factor + extra)) + wings.length * flanks[i];
+  });
   const regiments = columns.map(([size, , men], i) => {
     const flank = flanks[i] * wings.length;
     return Math.round(((counts[i] - flank) * men) / size) + (men ? flank : 0);
@@ -801,7 +861,13 @@ export function battlePlan(c: Campaign) {
   const guns = regiments.map((men, i) => {
     const line = men - flanks[i] * wings.length;
     const n = Math.min(16, Math.floor((line * support) / (c.difficulty === 'story' ? 360 : 192)));
-    return n >= 2 ? n : 0;
+    // Even an inexperienced French regiment should encounter batteries
+    // on a pitched field. Count crews inside the wave and the spy report.
+    const sections =
+      mode === 'both' && (day > 1 || c.route?.grand)
+        ? Math.min(8, 2 * Math.floor(line / (c.difficulty === 'story' ? 650 : 450)))
+        : 0;
+    return Math.max(sections, n >= 2 ? n : 0);
   });
   const share = hollowGuardShare(c, forces.strength, stage.field?.type ?? '');
   const hollow = counts.map((count, i) => {
@@ -811,6 +877,7 @@ export function battlePlan(c: Campaign) {
   });
   return {
     hollow,
+    support: mode,
     title: endless ? 'Endless march · ' + (day - campaignLength(c)) : stage.title,
     report: endless
       ? 'The dead have reached ' + stage.name + '. Hold the road for five waves while the wagons pass.'

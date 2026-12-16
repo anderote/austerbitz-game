@@ -1,3 +1,5 @@
+import { enemyGrade, enemyLevel } from './columns';
+import { supportNames, supportNotes } from './field-support';
 import type { Session } from './state';
 import { safe } from './state';
 import { intelligence } from './intelligence';
@@ -84,7 +86,11 @@ export function missionBrief(g: Session) {
   const arrow = sector
     ? `<path transform="translate(${(plan.fronts[0] - 1) * w * 0.31} ${front + 5})" d="M-6 0h12v13h8L0 29l-14-16h8Z" fill="#a43120" stroke="#ffedc8" stroke-width="2"/>`
     : '';
-  const terrain = `<label class="brief-terrain" title="Enlarge or reduce the field map"><input type="checkbox" aria-label="Enlarge field map"><span class="post-map"><canvas aria-hidden="true"></canvas><svg role="img" aria-label="Selected companies in blue, first objectives in gold" viewBox="${left} ${front} ${w} ${h}"><g fill="#8a573b" stroke="#4c2e1e">${works}</g>${units}${goals}${arrow}</svg></span>
+  const camp = b.rivalCamp;
+  const flags = camp
+    ? `<g transform="translate(${camp.site.flag.x} ${camp.site.flag.z})"><title>Enemy baggage · Hold for 8 seconds</title><circle r="12" fill="#9b251f" stroke="#ffeaba" stroke-width="2"/><path d="M-4 7V-7H6L3-4L6 0H-4" stroke="#ffeaba" stroke-width="2" fill="#ffeaba"/></g>`
+    : '';
+  const terrain = `<label class="brief-terrain" title="Enlarge or reduce the field map"><input type="checkbox" aria-label="Enlarge field map"><span class="post-map"><canvas aria-hidden="true"></canvas><svg role="img" aria-label="Selected companies in blue, first objectives in gold" viewBox="${left} ${front} ${w} ${h}"><g fill="#8a573b" stroke="#4c2e1e">${works}</g>${units}${goals}${arrow}${flags}</svg></span>
  </label>`;
   const sites = marks.map((m, i) => String.fromCharCode(65 + i) + ' · ' + safe(m.name)).join(' &nbsp; ');
   const troops = plan.regiments.reduce((a, b) => a + b, 0);
@@ -105,7 +111,8 @@ export function missionBrief(g: Session) {
  <div class="brief-text"><b>${mission}</b><div>${orders}</div>
  ${kind ? '<div class="brief-tactic">' + engagements[kind][1] + '</div>' : ''}
  ${sites ? '<div class="brief-sites">' + sites + (range !== undefined ? ' &nbsp; · &nbsp; Nearest post ' + range + ' m' : '') + '</div>' : ''}
- <div class="brief-enemy">${icon(troops ? 'people' : 'skull')} <b>${army} · ${o?.march && !intel ? 'Scout for strength' : fmt(plan.total)}</b> · ${plan.waveCounts.length} waves${guns ? ' · ' + guns + ' guns' : ''}${plan.wings.length ? ' · ' + plan.wings.length + ' allied regiments' : ''}</div>
+ <div class="brief-support">${icon(b.hasCamp ? 'tent' : 'people')} <b>${supportNames[b.support]}</b> · ${supportNotes[b.support]}</div>
+ <div class="brief-enemy">${icon(troops ? 'people' : 'skull')} <b>${army}${troops && !g.c.route?.custom ? ' · ' + enemyGrade(enemyLevel(b.enemyDrill, 1)) : ''} · ${o?.march && !intel ? 'Scout for strength' : fmt(plan.total)}</b> · ${plan.waveCounts.length} waves${guns ? ' · ' + guns + ' guns' : ''}${plan.wings.length ? ' · ' + plan.wings.length + ' allied regiments' : ''}</div>
  ${intel ? dispatch(intel) : '<div class="spy-hint">' + icon('scout') + ' Appoint a spy in Review army → Attachés for a closer count.</div>'}${commander}
  </div></div></section>`;
 }

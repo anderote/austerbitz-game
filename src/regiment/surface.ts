@@ -7,6 +7,16 @@ import type { Corpse } from './battle';
 const unit = 0.02;
 const offset = 40;
 export const moundLimit = 3.6;
+// Keep the first layer loose. Each additional metre of packed depth takes
+// progressively more mass. Precompute the inverse curve in 2 cm increments.
+const loose = 0.4;
+const compaction = 1.5;
+const maxWeight = Math.ceil((moundLimit + (compaction * (moundLimit - loose) ** 2) / 2) / unit);
+const packed = Uint8Array.from({ length: maxWeight + 1 }, (_, i) => {
+  const extra = Math.max(0, i * unit - loose);
+  const depth = Math.min(i * unit, loose) + (Math.sqrt(1 + 2 * compaction * extra) - 1) / compaction;
+  return Math.round(Math.min(moundLimit, depth) / unit);
+});
 export const restingLimit = 32768;
 export const bodyAngle = (body: Corpse) => body.restAngle ?? -body.angle + ((body.id % 5) - 2) * 0.17;
 export const bodyCentre = (body: Corpse, size: number) => {
@@ -20,6 +30,9 @@ export class Surface {
   private readonly front: number;
   private height?: Float32Array;
   private heaps?: Uint8Array;
+  // Only compacted cells need a separate weight. Even at the height limit
+  // we must remember excess mass so one resurrection cannot hollow a bank.
+  private readonly compressed = new Map<number, number>();
   readonly remains: Corpse[] = [];
   // Keep the original casualty and pose, not a second proxy mesh. Group
   // by patch so a close camera never traverses the entire archive.
@@ -51,6 +64,7 @@ export class Surface {
         for (let i = Math.ceil(x - r); i <= x + r; i++) {
           if ((i - x) ** 2 + (j - z) ** 2 > r * r) continue;
           const k = (j - this.front) * this.width + i - this.left;
+          this.compressed.delete(k);
           this.heaps[k] = 0;
           this.height[k] = 0;
         }
@@ -127,6 +141,20 @@ export class Surface {
     if (i < 0 || j < 0 || i >= w - 1 || j >= this.depth - 1) return 0;
     return unit * this.interpolate(this.heaps, j * w + i, u - i, v - j);
   }
+  private loadCell(k: number, change: number) {
+    const heaps = this.heaps!,
+      heights = this.height!;
+    const old = heaps[k];
+    const weight = Math.max(0, (this.compressed.get(k) ?? old) + change);
+    const depth = packed[Math.min(weight, packed.length - 1)];
+    if (weight !== depth) this.compressed.set(k, weight);
+    else this.compressed.delete(k);
+    if (old === depth) return;
+    heaps[k] = depth;
+    const j = Math.floor(k / this.width);
+    heights[k] = depth ? this.sample(heights, k, k - j * this.width, j) + (depth - old) * unit : 0;
+    this.peak = Math.max(this.peak, depth * unit);
+  }
   deposit(body: Corpse, size: number) {
     if ((!body.permanent && (body.kind === 'man' || body.russian)) || water(body.x, body.z, this.map)) return;
     let p = bodyCentre(body, size),
@@ -164,18 +192,17 @@ export class Surface {
       return;
     }
     const sizeOfGrid = this.width * this.depth;
-    const a = (this.heaps ??= new Uint8Array(sizeOfGrid));
-    const level = (this.height ??= new Float32Array(sizeOfGrid));
+    this.heaps ??= new Uint8Array(sizeOfGrid);
+    this.height ??= new Float32Array(sizeOfGrid);
     const u = p.x - this.left,
       v = p.z - this.front;
     const angle = bodyAngle(body),
       c = Math.cos(angle),
       s = Math.sin(angle);
-    const width = (body.mounted ? 1.32 : 0.92 + h * 0.14) * size,
-      length = (body.mounted ? 1.72 : 1.39 + h * 0.13) * size;
+    const width = (body.mounted ? 1.32 : 0.9 + h * 0.055) * size,
+      length = (body.mounted ? 1.72 : 1.35 + h * 0.07) * size;
     const mass =
-      ((body.mounted ? 0.53 : body.permanent ? 0.24 : body.impact === undefined ? 0.36 : 0.23) * size) /
-      (unit * (1 + h * 0.13));
+      ((body.mounted ? 0.53 : body.permanent ? 0.24 : body.impact === undefined ? 0.36 : 0.23) * size) / unit;
     for (let j = Math.ceil(v - length); j <= v + length; j++)
       for (let i = Math.ceil(u - length); i <= u + length; i++) {
         if (i < 0 || j < 0 || i >= this.width || j >= this.depth) continue;
@@ -184,13 +211,33 @@ export class Surface {
           d = ((x * c - z * s) / width) ** 2 + ((x * s + z * c) / length) ** 2;
         if (d >= 1) continue;
         const k = j * this.width + i;
-        const gain = Math.min(moundLimit / unit - a[k], Math.round(mass * (1 - d)));
-        if (gain <= 0) continue;
-        a[k] += gain;
-        level[k] = this.sample(level, k, i, j) + gain * unit;
-        this.peak = Math.max(this.peak, a[k] * unit);
+        const weight = Math.round(mass * (1 - d));
+        if (weight <= 0) continue;
+        // Record the uncompressed contribution for removal in any order.
+        (body.moundCells ??= []).push(k * 256 + weight);
+        this.loadCell(k, weight);
       }
     this.count++;
+  }
+  unearth(body: Corpse) {
+    if (this.heaps && this.height && body.moundCells) {
+      for (const cell of body.moundCells) this.loadCell(Math.floor(cell / 256), -(cell % 256));
+      delete body.moundCells;
+      this.count = Math.max(0, this.count - 1);
+    }
+    // Most rising bodies are still in the live list. Check the spatial
+    // index before touching the chronological archive.
+    const key = Math.floor(body.x / 12) + Math.floor(body.z / 12) * 4096;
+    if (!this.patches.get(key)?.bodies.has(body)) return;
+    this.index(body, true);
+    const i = this.remains.indexOf(body);
+    if (i < 0) return;
+    // Once below capacity archive() appends, so unwrap a full ring first.
+    if (this.oldest) {
+      this.remains.push(...this.remains.splice(0, this.oldest));
+      this.oldest = 0;
+    }
+    this.remains.splice(this.remains.indexOf(body), 1);
   }
   // Compare the ground just ahead with the ground under the feet. Downhill
   // travel is quicker on easy slopes. A steep drop or a heap costs time.

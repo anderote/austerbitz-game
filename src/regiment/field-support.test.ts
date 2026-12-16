@@ -1,0 +1,172 @@
+import { describe, it, expect, vi } from 'vitest';
+import { newExpedition, nextDay, validate } from './regiment';
+import { Battle, STEP } from './battle';
+import { offLimits, selectDuty } from './deployment';
+import { formColumns } from './columns';
+import { conductResearch, issuePlan } from './baggage';
+import { fieldLitters } from './litter';
+import { continental } from './itinerary';
+import { battlePlan, fieldIndex } from './world';
+import { fieldSupport } from './field-support';
+import { orderBook } from './orders-book';
+import { rivalSite } from './rival-camp';
+import { Navigation } from './navigation';
+
+function jemappes() {
+  const c = newExpedition(44, 'regular', true, 'europe');
+  const first = new Battle(c);
+  expect(first.begin()).toBe(true);
+  first['finish'](true);
+  expect(nextDay(c)).toBe(true);
+  return c;
+}
+function battlefield() {
+  const b = new Battle(jemappes());
+  expect(b.support).toBe('both');
+  expect(b.begin()).toBe(true);
+  const camp = b.rivalCamp!;
+  const { gate, flag } = camp.site;
+  const ranks = formColumns(b.map, 1, 2, 1, 240);
+  const post = (i: number) => {
+    b['spawn']({ ...ranks[i], x: gate.x, z: gate.z + 7, kind: 'lost' });
+    return b.mobs.at(-1)!;
+  };
+  const clock = (seconds: number) => {
+    for (let i = 0; i < seconds * 24; i++) {
+      b.time += STEP;
+      camp.update(b, STEP);
+    }
+  };
+  return { b, camp, clock, post, flag };
+}
+
+describe('Support on campaign', () => {
+  it('keeps the train at headquarters on the ambush and resumes care on the next field', () => {
+    const c = jemappes();
+    expect(conductResearch(c, 'nursing')).toBe(true);
+    c.baggage!.rank.ambulances = 1;
+    c.baggage!.detail = 'ambulances';
+    expect(issuePlan(c).detail).toBe('ambulances');
+    expect(selectDuty(c, true)).toBe(true);
+    expect(issuePlan(c).detailCost).toBe(0);
+    const b = new Battle(c);
+    expect(b.support).toBe('detached');
+    expect(b.hospital).toBeUndefined();
+    expect(b.rivalCamp).toBeUndefined();
+    expect(b.base).toHaveLength(0);
+    expect(b.reserves).toBe(0);
+    expect(b.begin()).toBe(true);
+    expect(b.duty!.teams).toBe(0);
+    expect(b.issue.detail).toBeUndefined();
+    const s = b.squads.find((s) => s.men.length > 1)!;
+    const p = s.men[0];
+    vi.spyOn(b, 'rng').mockReturnValueOnce(0.01);
+    b['hurtMan'](p, 1000);
+    expect(b.hurt).toContain(p.man.id);
+    expect(b.nearWard(b.ward)).toBe(false);
+    expect(b.refit(s.id)).toBe(false);
+    expect(b.hire(s.id, 'reinforce')).toBe(-1);
+    expect(b.reinforceGroup([s.id])).toBe(0);
+    expect(b.build([{ kind: 'aid', x: 5, z: 10, angle: 0 }])).toContain('train');
+    expect(b.campLost).toBe(false);
+    const integrity = c.refugees;
+    b.revenant({ x: 2, z: b.convoyZ + 1 }, 'lost', 0);
+    b.step(STEP * 2);
+    expect(b.resolve).toBe(integrity);
+    b['finish'](true);
+    expect(b.report?.fieldSupport).toBe('detached');
+    expect(b.report!.hurt).toContain(p.man.id);
+    expect(validate(structuredClone(c))).toBe(true);
+    expect(nextDay(c)).toBe(true);
+    expect(new Battle(c).hospital).toBeDefined();
+  });
+  it('physically evacuates a wounded enemy and returns him once to his file', () => {
+    const { b, camp, post, clock } = battlefield();
+    const soldier = post(0);
+    post(1);
+    const unit = soldier.troop!.unit;
+    b['damageMob'](soldier, 1000);
+    expect(unit.lost).toBe(1);
+    const remaining = b.remaining;
+    const body = b.corpses.at(-1)!;
+    expect(body.transient).toBe(true);
+    clock(1);
+    expect(camp.teams).toHaveLength(1);
+    expect(fieldLitters(b).some((t) => t.rival === camp.rival)).toBe(true);
+    clock(7);
+    expect(b.corpses).not.toContain(body);
+    expect(camp.beds).toHaveLength(1);
+    expect(camp.returned).toBe(0);
+    clock(camp.plan.seconds);
+    expect(camp.returned).toBe(1);
+    expect(unit.lost).toBe(0);
+    const survivor = b.mobs.at(-1)!;
+    expect(survivor.troop!.unit).toBe(unit);
+    expect(b.remaining).toBe(remaining + 1);
+    const kills = b.kills;
+    b['damageMob'](survivor, 999);
+    expect(b.remaining).toBe(remaining);
+    expect(b.kills).toBe(kills);
+    clock(40);
+    expect(camp.returned).toBe(1);
+    b['finish'](true);
+    expect(b.report!.enemyCare).toEqual({ returned: 1, overrun: false });
+    expect(validate(structuredClone(b.c))).toBe(true);
+  });
+  it('can replace a lost formation with another active unit but never revives a rout', () => {
+    const { camp, b, post, clock } = battlefield();
+    const casualty = post(0),
+      other = post(131);
+    expect(other.troop?.role).toBe('line');
+    b['damageMob'](casualty, 1000);
+    casualty.troop!.unit.retreat = true;
+    clock(40);
+    expect(camp.returned).toBe(1);
+    expect(b.mobs.at(-1)!.troop!.unit).toBe(other.troop!.unit);
+    expect(casualty.troop!.unit.retreat).toBe(true);
+  });
+  it('requires an uncontested post, cuts off further treatment and never counts as an automatic victory', () => {
+    const { b, camp, post, clock, flag } = battlefield();
+    const enemy = post(0);
+    const four = b.men.slice(0, 4);
+    for (const p of four) Object.assign(p, flag);
+    b.friends.update(four);
+    Object.assign(enemy, flag);
+    b.hostiles.update([enemy]);
+    clock(9);
+    expect(camp.contested).toBe(true);
+    b['damageMob'](enemy, 100);
+    clock(7);
+    expect(camp.overrun).toBe(false);
+    b.friends.update(four.slice(0, 3));
+    clock(1);
+    expect(camp.occupied).toBe(0);
+    b.friends.update(four);
+    clock(8);
+    expect(camp.overrun).toBe(true);
+    expect(camp.teams.length + camp.beds.length).toBe(0);
+    b['damageMob'](post(1), 100);
+    clock(60);
+    expect(camp.returned).toBe(0);
+    expect(b.state).toBe('fight');
+  });
+  it('puts the baggage flag inside the playable area on every two-camp field', () => {
+    const c = newExpedition(44, 'regular', true, 'europe');
+    const totals = { camp: 0, detached: 0, both: 0 };
+    for (const f of continental.fields) {
+      c.night = f.id + 1;
+      const plan = battlePlan(c),
+        script = orderBook(c);
+      const mode = fieldSupport(script, plan.regiments.some(Boolean), f.name);
+      totals[mode]++;
+      if (script?.engagement === 'camp') expect(mode).toBe('camp');
+      if (mode !== 'both') continue;
+      expect(plan.regiments.some(Boolean)).toBe(true);
+      const map = fieldIndex(c);
+      const nav = new Navigation([], map);
+      const { flag, gate } = rivalSite(map, nav);
+      expect(offLimits(map, true, flag) || nav.solid(flag) || nav.solid(gate), f.name).toBe(false);
+    }
+    expect(Math.min(...Object.values(totals))).toBeGreaterThan(25);
+  });
+});

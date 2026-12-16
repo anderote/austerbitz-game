@@ -20,11 +20,14 @@ export function commitReserves(
   approach: number,
   left: number,
   original: number,
+  pressure = 0,
 ) {
   const { delay, remaining } = reserves[mode];
   return (
-    age >= approach * delay &&
-    left < original * (age > 42 * delay ? Math.min(0.89, remaining + 0.33) : remaining)
+    age >= approach * delay * (1 - pressure * 0.13) &&
+    left <
+      original *
+        (age > 42 * delay ? Math.min(1.12, remaining + 0.33 + pressure * 0.22) : remaining + pressure * 0.24)
   );
 }
 
@@ -36,7 +39,7 @@ export function fieldStrength(c: Campaign, party: FieldParty | undefined = field
   let manpower = 0,
     service = 0;
   for (const [i, co] of c.companies.entries()) {
-    if (party && !party.recommended.includes(i)) continue;
+    if (party && !party.extended && !party.recommended.includes(i)) continue;
     const weight = sizes[i] * (battery(co.arm) ? 14 : mounted(co.arm) ? 1.45 : 1);
     const skills = Object.values(co.training?.points ?? {}).reduce((a, b) => a + b, 0);
     const expertise =
@@ -75,7 +78,12 @@ export function opposition(c: Campaign) {
     : 1;
   const scale = (1 + strength * 0.79 + training * 0.34) * commitment;
   const experience = Math.min(1, advance * 0.68 + training * 0.66);
-  return { scale, experience, strength, late: act >= 4 };
+  const pressure =
+    !c.route || c.route.custom || c.difficulty === 'story' || day === 1
+      ? 0
+      : Math.min(1.22, 0.65 + 0.2 * advance + 0.12 * strength + (c.difficulty === 'regular' ? 0 : 0.16));
+  const extraWaves = party?.extended ? Math.min(8, Math.ceil(Math.max(0, party.ready.length - 20) / 4)) : 0;
+  return { scale, experience, strength, late: act >= 4, extraWaves, pressure };
 }
 
 // Five files, four ranks, one officer in the second rank.

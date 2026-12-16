@@ -1,3 +1,4 @@
+import { uniforms } from './career';
 import { tentCount, campRanks } from './baggage';
 import type { Battle } from './battle';
 import type { CampSite } from './rear';
@@ -170,13 +171,22 @@ function breastwork(a: Sculpt, s: CampSite, map: number, damage: number) {
 }
 export function campKey(b: Battle) {
   const train = b.c.baggage;
-  return train ? Object.values(train.rank).join(',') + '/' + b.base.map(damageStage).join('') : '';
+  return train
+    ? Object.values(train.rank).join(',') +
+        '/' +
+        b.base.map(damageStage).join('') +
+        '/' +
+        b.support +
+        '/' +
+        b.rivalCamp?.overrun
+    : '';
 }
 export function drawBase(a: Sculpt, b: Battle) {
   const t = b.c.baggage;
   if (!t) return;
   const map = b.map,
     r = campRanks(b.c, true);
+  if (b.rivalCamp) drawRivalCamp(a, b);
   // Quartermaster's yard grows behind the live supply point.
   const yard = b.base.find((s) => s.id === 'wagons');
   if (yard?.life) {
@@ -257,4 +267,32 @@ export function drawBase(a: Sculpt, b: Battle) {
         );
       }
   }
+}
+
+function drawRivalCamp(a: Sculpt, b: Battle) {
+  const camp = b.rivalCamp!,
+    map = b.map;
+  const { gate, flag } = camp.site;
+  const colors = uniforms[camp.rival];
+  const build = (dx: number, dz: number, angle: number, draw: () => void, scale = 1) => {
+    const x = gate.x + dx,
+      z = gate.z + dz;
+    a.local(x, ground(x, z, map), z, angle, draw, scale);
+  };
+  for (const side of [-1, 1]) {
+    build(side * 8, -9, side * 0.14, () => barracks(a, 0, [colors.coat, colors.flag, colors.facing]), 0.91);
+    build(side * 9, -2.8, side * 0.23, () => cart(a, 2));
+    build(side * 5.5, 0, side * 0.16, () => crates(a, 6));
+    build(side * 13, -6, side * 0.6, () => crates(a, 5));
+  }
+  build(0, -3.4, 0, () => infirmary(a, 0, map), 1.35);
+  if (camp.plan.beds > 10) build(0, -9, 0, () => infirmary(a, 0, map), 1.12);
+  // The forward post changes colours when the evacuation route is cut.
+  a.local(flag.x, ground(flag.x, flag.z, map), flag.z, 0, () => {
+    a.box(0, 2.75, 0, 0.16, 5.75, 0.16, timber);
+    a.cone(0, 5.68, 0, 0.21, 0.05, 0.55, 6, gold);
+    const stripes = camp.overrun ? [blue, canvas, 0xb83526] : [colors.coat, colors.flag, colors.facing];
+    for (let j = 0; j < 3; j++) a.box(0.43 + 0.86 * j, 4.31, 0, 0.87, 1.75, 0.093, stripes[j]);
+    a.local(-1.59, 0, 0, -0.35, () => crates(a, 4), 0.78);
+  });
 }

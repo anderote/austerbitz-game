@@ -225,7 +225,7 @@ export function gateLeaf(a: Sculpt, w: Building, map: number) {
 
 // A travelling timber barracks. Blue shutters and the twin canvas roofs
 // keep it distinct from white aid tents when viewed from overhead.
-export function barracks(a: Sculpt, stage: number) {
+export function barracks(a: Sculpt, stage: number, colours?: number[]) {
   const blue = 0x294e75,
     light = 0xf4cf85,
     siding = 0xa87851;
@@ -255,7 +255,7 @@ export function barracks(a: Sculpt, stage: number) {
   if (!stage) {
     a.box(-2.03, 3.13, 0.2, 0.082, 3.08, 0.082, beam);
     for (let j = 0; j < 3; j++)
-      a.box(-1.77 + 0.45 * j, 4.1, 0.21, 0.455, 0.89, 0.063, [blue, snow, 0xc43429][j]);
+      a.box(-1.77 + 0.45 * j, 4.1, 0.21, 0.455, 0.89, 0.063, (colours ?? [blue, snow, 0xc43429])[j]);
   }
   a.box(2.12, 2.86, -0.73, 0.46, 1.4, 0.51, 0x934632);
   a.box(2.12, 3.56, -0.73, 0.62, 0.21, 0.62, 0x493b3a);

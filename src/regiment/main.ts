@@ -604,6 +604,25 @@ function main() {
       open(g.registerFrom);
       return;
     }
+    if (
+      g.fighting &&
+      !b.hasCamp &&
+      [
+        'refit',
+        'ward-focus',
+        'aid-post',
+        'hire',
+        'enlist',
+        'reinforce-group',
+        'staff-hire',
+        'issue',
+        'supply',
+        'issue-flag',
+        'buy-banner',
+        'raise',
+      ].includes(key)
+    )
+      return g.toast('Fixed force · The train stayed behind');
     if (g.practice && ['new', 'newgame', 'import', 'export', 'next'].includes(key)) return;
     if (
       g.fighting &&
@@ -658,7 +677,20 @@ function main() {
     if (c.baggage && !standing(c, 'ward') && ['expand', 'discharge', 'treat', 'treat-all'].includes(key))
       return g.toast('Repair the hospital at camp first');
     const soldier = c.roster.find((m) => m.id === g.person);
-    if (key === 'ward-focus' && g.fighting) {
+    if (key === 'rival-camp' && b.rivalCamp) {
+      detach(true);
+      exitMap();
+      const { flag, gate } = b.rivalCamp.site;
+      view.focus({ x: flag.x, z: (flag.z + gate.z) * 0.5 }, 0.77);
+      g.ping = { ...b.rivalCamp.site.flag, time: performance.now() };
+      g.toast(
+        b.rivalCamp.overrun
+          ? 'Evacuation route cut'
+          : 'Hold the flag with four men for 8 seconds · Clear nearby enemies',
+      );
+      return;
+    }
+    if (key === 'ward-focus' && g.fighting && b.hasCamp) {
       detach(true);
       exitMap();
       const h = b.hospital;

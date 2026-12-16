@@ -247,7 +247,10 @@ export class FieldOrders {
     if (this.failed) return 'The objective is lost. Drive off the remaining waves to win.';
     if (this.script.engagement === 'colours' && this.step?.action === 'escort')
       return 'Keep a company within 15 m of the bearer. The flag stops if the escort falls behind.';
-    if (!this.step) return 'Keep the convoy safe until the field is clear.';
+    if (!this.step)
+      return this.b.hasCamp
+        ? 'Keep the convoy safe until the field is clear.'
+        : 'Hold the field with the troops you brought.';
     return (
       describeOrder(this.step) +
       (this.step.via

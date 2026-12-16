@@ -32,6 +32,7 @@ export class Table {
   private cast: CompanyCast;
   private effects: Effects;
   private map = -1;
+  private campOnMap = true;
   private fieldAir?: Conditions;
   private trafficRev = 0;
   private fieldWear(air?: Conditions) {
@@ -290,7 +291,8 @@ export class Table {
   }
   private gateBattle?: Battle;
   private change(b: Battle) {
-    if (this.map !== b.map) {
+    if (this.map !== b.map || this.campOnMap !== b.hasCamp) {
+      this.campOnMap = b.hasCamp;
       if (this.set) {
         for (const item of this.mills) item.parent?.removeFromParent();
         for (const item of [this.props, this.terrain, ...this.mills])
@@ -304,7 +306,7 @@ export class Table {
       this.darkness = 0;
       this.map = b.map;
       this.home();
-      this.set = village(b.map);
+      this.set = village(b.map, b.hasCamp);
       this.terrain = new T.Mesh(this.set.land.geo, this.light.landscape);
       this.light.uniforms.groundMap.value = this.set.land.tex;
       this.light.uniforms.landSize.value = extent(this.map) * 2;
@@ -395,7 +397,7 @@ export class Table {
           }
         });
       }
-    this.light.updateLights(this.map, b.c.works);
+    this.light.updateLights(this.map, b.c.works, b.hasCamp);
     this.works = new T.Mesh(a.geometry(), this.light.village);
     this.scene.add(this.works);
     this.light.bake(this.render, [this.props, this.works]);

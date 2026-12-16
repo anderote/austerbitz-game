@@ -18,6 +18,7 @@ import {
 export type Detachment = {
   post?: Point;
   drill?: EnemyLine;
+  level?: number;
   rival?: Rival;
   flankGuard?: boolean;
   salvos?: number;
@@ -58,6 +59,23 @@ const russianNames = {
   officer: 'Russian officer',
   standard: 'Russian standard',
 };
+// Individual regiments vary around an army's campaign and training level.
+export function enemyLevel(experience: number, wave: number, unit?: Detachment) {
+  const distinction = !unit ? 0 : unit.guard ? 3 : ((unit.number * 7) % 3) - 1;
+  return clamp(1 + Math.round(15 * experience) + Math.min(5, Math.max(0, wave - 1)) + distinction, 1, 20);
+}
+export const enemyGrade = (level: number) =>
+  (level >= 17
+    ? 'Elite'
+    : level >= 12
+      ? 'Veteran'
+      : level >= 7
+        ? 'Seasoned'
+        : level >= 3
+          ? 'Regular'
+          : 'Conscript') +
+  ' Lv ' +
+  level;
 export const troopName = (p: Trooper) =>
   (p.role === 'horse' && p.unit.number % 2 === 0
     ? 'Russian cuirassier'
@@ -66,6 +84,7 @@ export const troopName = (p: Trooper) =>
       : russianNames[p.role]
   ).replace('Russian', p.unit.rival ?? 'Russian') +
   ' · ' +
+  (p.unit.level ? enemyGrade(p.unit.level) + ' · ' : '') +
   (p.unit.retreat
     ? 'Retreating'
     : p.unit.number +
@@ -74,8 +93,10 @@ export const troopName = (p: Trooper) =>
       '/' +
       p.unit.size);
 // Count mounted companies without allocating the full formation for a report.
-export const horseCompanies = (day: number, wave: number, total: number) =>
-  day >= 2 && wave > 1 && total >= 300 ? Math.min(3, Math.ceil(total / 1200)) : 0;
+export const horseCompanies = (day: number, wave: number, total: number, pitched = false) =>
+  (pitched && total >= 720) || (day >= 2 && wave > 1 && total >= 300)
+    ? Math.min(3, Math.ceil(total / 1200))
+    : 0;
 export const horseStrength = 48;
 // Companies assemble in staggered echelons, concertina through the three
 // openings in the river and spread back into files on the opposite bank.
@@ -86,13 +107,14 @@ export function formColumns(
   front: Sector,
   total: number,
   frontage = 43,
+  pitched = false,
 ) {
   const deployments: Deployment[] = [];
   if (total <= 0) return deployments;
   const width = arena(map).right;
   // The vanguard deploys as a continuous front. Smaller fast cavalry
   // formations take an outer lane. The next line follows behind the first.
-  const horse = horseCompanies(day, wave, total);
+  const horse = horseCompanies(day, wave, total, pitched);
   const infantry = total - horse * horseStrength;
   const foot = Math.max(1, Math.ceil(infantry / 144)),
     count = foot + horse;
@@ -253,7 +275,7 @@ export function loseTrooper(t: Trooper) {
   u.lost++;
   // The same headcount can represent very different losses of nerve.
   // Weight the casualty once, so a fresh order never rewrites old losses.
-  u.shock += t.stood >= 0.5 ? 0.87 : 1.11;
+  u.shock += (t.stood >= 0.5 ? 0.87 : 1.11) * (1 - ((u.level ?? 1) - 1) * 0.009);
   if (t.role === 'standard' || t.guidon) u.colours = false;
   if (u.shock >= Math.ceil(u.size * (u.guard ? 0.8 : u.colours ? 0.69 : 0.52))) u.retreat = true;
 }

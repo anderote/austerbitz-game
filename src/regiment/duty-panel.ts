@@ -31,7 +31,9 @@ export function kitButton(g: Session) {
         bar(
           'ammo',
           'Ammunition',
-          'At half stock a team sets out from the wagon park. Halt near a lost chest to recover it.',
+          !g.b.hasCamp
+            ? 'No supply wagons. Recover dropped chests on the field.'
+            : 'At half stock a team sets out from the wagon park. Halt near a lost chest to recover it.',
         ) +
         bar(
           'energy',
@@ -100,7 +102,11 @@ export function dutyPanel(g: Session) {
   show('energy', 100 - k.fatigue, Math.round(100 - k.fatigue) + '%');
   label(el('kit-label'), s.routing ? 'Routing' : k.state);
   const report = f
-    ? (f.ready ? f.loads + ' loads · ' + f.carts.length + '/' + f.teams + ' out' : 'Wagons lost') +
+    ? (!b.hasCamp
+        ? 'Fixed force · No wagons'
+        : f.ready
+          ? f.loads + ' loads · ' + f.carts.length + '/' + f.teams + ' out'
+          : 'Wagons lost') +
       (w
         ? ' · ' + Math.round(w.health) + '% cart HP'
         : k.smoke > 0.18

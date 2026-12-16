@@ -467,13 +467,19 @@ export class Blight {
         q.warned = true;
         if (b.time >= this.watch) {
           this.watch = b.time + 22;
-          b.message('Black fever · A shade gathers by the hospital');
+          b.message(
+            b.hasCamp
+              ? 'Black fever · A shade gathers by the hospital'
+              : 'Black fever · A shade gathers among the wounded',
+          );
         }
       }
       if (b.time < q.due) continue;
       q.due = Infinity;
       if (this.report.shades >= 12 || b.c.difficulty === 'story') continue;
-      const from = b.roads.space({ x: b.ward.x + (q.man.man.id % 2 ? 10 : -10), z: b.ward.z - 9 });
+      const from = b.hasCamp
+        ? b.roads.space({ x: b.ward.x + (q.man.man.id % 2 ? 10 : -10), z: b.ward.z - 9 })
+        : b.roads.space({ x: q.man.x, z: q.man.z });
       b.revenant(from, 'lost', b.ward.x);
       this.report.shades++;
     }

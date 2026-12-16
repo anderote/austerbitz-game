@@ -359,9 +359,9 @@ export class Light {
       side: T.DoubleSide,
     });
   }
-  updateLights(map: number, works: Building[]) {
+  updateLights(map: number, works: Building[], hasCamp = true) {
     let i = 0;
-    for (const [x, z] of fires(map)) this.lights[i++].set(x, ground(x, z, map) + 1.3, z);
+    if (hasCamp) for (const [x, z] of fires(map)) this.lights[i++].set(x, ground(x, z, map) + 1.3, z);
     for (const w of works)
       if (w.kind === 'beacon' && i < 18) this.lights[i++].set(w.x, ground(w.x, w.z, map) + 1.8, w.z);
     while (i < 18) this.lights[i++].set(999, 999, 999);

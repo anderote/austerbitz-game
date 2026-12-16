@@ -39,8 +39,18 @@ export function orderRibbon(g: Session) {
   const request = (!o.decision && field?.request) || undefined;
   const haunt = g.b.blight,
     source = o.decision ? undefined : haunt?.signal;
-  const fever = haunt?.unwell.size ?? 0;
+  const fever = g.b.hasCamp ? (haunt?.unwell.size ?? 0) : 0;
   const info = details ? field?.sign : '';
+  const incoming = g.b.reinforcements;
+  const column = incoming.length
+    ? 'French reinforcements · ' +
+      incoming
+        .filter((p) => p.wave === incoming[0].wave)
+        .map((p) => ranks[p.id])
+        .join(', ') +
+      ' by wave ' +
+      incoming[0].wave
+    : '';
   const lines = details && field?.seen ? field.army.situation : '';
   const available = (g.c.baggage?.supplies ?? 0) >= 5;
   const canSend = g.selected.length > 0 && !!g.squad.men.length && !g.squad.routing;
@@ -58,6 +68,7 @@ export function orderRibbon(g: Session) {
     march?.instruction,
     march?.report,
     march?.response,
+    column,
     waves.map((w) => w.id).join(','),
     condition,
     pair?.map((p) => p.s.id + '-' + p.hold).join(','),
@@ -308,6 +319,7 @@ export function orderRibbon(g: Session) {
           safe(field.plan.description) +
           '</span>' +
           (lines ? '<small>' + safe(lines) + '</small>' : '') +
+          (column ? '<small>' + safe(column) + '</small>' : '') +
           (g.b.wings.length
             ? '<small>' + g.b.wings.map((w) => safe(w.rank + 'e ' + w.assignment)).join(' · ') + '</small>'
             : '') +

@@ -35,6 +35,8 @@ import { Navigation } from './navigation';
 import { applyPosting, orderSites } from './order-sites';
 import { wingRank, wingSize, wingStation } from './wings';
 import { touches } from './engineering';
+import { fieldSupport } from './field-support';
+import { rivalSite } from './rival-camp';
 import { medicalTent } from './camp';
 import { battery, mounted } from './units';
 
@@ -64,7 +66,13 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
   const current = !!c;
   const works = c ? c.works.filter((w) => w.life > 0) : oldForts(map);
   const script = (c && orderBook(c)) || historicalOrders[number - 1];
-  const site = orderSites(map, number, new Navigation(works, map), script);
+  const nav = new Navigation(works, map);
+  const support = fieldSupport(
+    script,
+    plan?.regiments.some(Boolean) ?? stage.columns.some(([, , men]) => men > 0),
+    stage.name,
+  );
+  const site = orderSites(map, number, nav, script);
   const posting = current && script.posts?.[c.route?.posting ?? 0] ? (c.route?.posting ?? 0) : 0;
   applyPosting(site, number, script, posting);
   const posts: SurveyMark[] = [];
@@ -105,7 +113,15 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
       name: { signal: 'First signal', escort: 'Rendezvous', hold: 'Outpost', screen: 'Perimeter' }[task],
       detail: name,
     });
-  posts.push({ x: ward.x, z: ward.z, kind: 'ward', name: 'Hospital', detail: 'Behind the line' });
+  if (support === 'both')
+    posts.push({
+      ...rivalSite(map, nav).flag,
+      kind: 'outpost',
+      name: 'Enemy baggage',
+      detail: 'Hold for 8s to cut enemy evacuation',
+    });
+  if (support !== 'detached')
+    posts.push({ x: ward.x, z: ward.z, kind: 'ward', name: 'Hospital', detail: 'Behind the line' });
   const wings = (plan?.wings ?? (march ? [] : wingPosts(map))).map((x, i) => ({
     ...wingStation(x),
     name: wingRank(map, i) + 'e de ligne',
@@ -150,7 +166,8 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
     stage,
     bounds,
     current,
-    base: current ? pitch(c, map) : [],
+    support,
+    base: current && support !== 'detached' ? pitch(c, map) : [],
     works,
     companies,
     approaches,

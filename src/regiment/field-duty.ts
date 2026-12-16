@@ -236,11 +236,14 @@ export class FieldDuty {
     const r = activeRank(b.c, 'wagons');
     const team = b.issue.detail === 'teamsters' ? activeRank(b.c, 'teamsters') : 0;
     this.teams =
-      standing(b.c, 'wagons') && !inTrial(b.c, 'isolated')
+      b.hasCamp && standing(b.c, 'wagons') && !inTrial(b.c, 'isolated')
         ? 2 + teamBonus(team) + trained(b.c, 'teams') + Math.floor(r / 2)
         : 0;
     this.loads = this.teams
-      ? Math.ceil((b.party?.ids.length ?? b.squads.length) * (1.05 + 0.16 * (b.plan.waveCounts.length - 2))) +
+      ? Math.ceil(
+          ((b.party?.ids.length ?? b.squads.length) + b.reinforcements.length) *
+            (1.05 + 0.16 * (b.plan.waveCounts.length - 2)),
+        ) +
         3 * trained(b.c, 'cargo') +
         2 * trained(b.c, 'proof') +
         Math.round(r * 4) +

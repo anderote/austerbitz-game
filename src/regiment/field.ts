@@ -3,7 +3,7 @@ import { coverage } from './care';
 import { colourTiming, fieldRole } from './colour-party';
 import { FieldReview } from './field-review';
 import { impactRadius } from './units';
-import { torchReach } from './pyres';
+import { riseReach, torchReach } from './pyres';
 import { towerRange, standing, stations } from './baggage';
 import { lineLimit, flankStart, flankRear } from './deployment';
 import { positions, isPost, isPosition, postTitle } from './defences';
@@ -17,6 +17,7 @@ import { troopName } from './columns';
 import type { EnemyLine } from './enemy-drill';
 
 import { RADIUS, patrolRadius } from './objectives';
+import { seizureRadius, seizureTime } from './rival-camp';
 import { Session, el } from './state';
 import { Table } from './view';
 import { clamp, Formation, Point, road, slot } from './world';
@@ -38,6 +39,7 @@ export class Field {
   private map = (el('map') as HTMLCanvasElement).getContext('2d')!;
   private parchment = document.createElement('canvas');
   private last = -1;
+  private convoy = false;
   constructor(private view: Table) {
     this.resize();
   }
@@ -57,7 +59,8 @@ export class Field {
     const line = b.convoyZ,
       range = limits.right + 4,
       front = land ? limits.front - 30 : -69;
-    if (this.last !== b.map) {
+    if (this.last !== b.map || this.convoy !== b.hasCamp) {
+      this.convoy = b.hasCamp;
       this.last = b.map;
       this.parchment.width = this.parchment.height = 420;
       const a = this.parchment.getContext('2d')!;
@@ -153,17 +156,19 @@ export class Field {
         }
       }
       a.lineWidth = 0.6;
-      a.strokeStyle = '#f8cb81';
-      a.beginPath();
-      a.moveTo(-30, line);
-      a.lineTo(30, line);
-      a.stroke();
-      const ward = medicalTent(b.map);
-      a.fillStyle = '#ffefe2';
-      a.fillRect(ward.x - 3, ward.z - 3, 6, 6);
-      a.fillStyle = '#c53222';
-      a.fillRect(ward.x - 1, ward.z - 2.5, 2, 5);
-      a.fillRect(ward.x - 2.5, ward.z - 1, 5, 2);
+      if (b.hasCamp) {
+        a.strokeStyle = '#f8cb81';
+        a.beginPath();
+        a.moveTo(-30, line);
+        a.lineTo(30, line);
+        a.stroke();
+        const ward = medicalTent(b.map);
+        a.fillStyle = '#ffefe2';
+        a.fillRect(ward.x - 3, ward.z - 3, 6, 6);
+        a.fillStyle = '#c53222';
+        a.fillRect(ward.x - 1, ward.z - 2.5, 2, 5);
+        a.fillRect(ward.x - 2.5, ward.z - 1, 5, 2);
+      }
       if (b.map === 2) {
         a.fillStyle = '#2b5164';
         a.fillRect(-42, 23, 39, 12);
@@ -191,6 +196,13 @@ export class Field {
         ctx.arc(p.x, p.z, p.radius, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
+    if (b.rivalCamp) {
+      const { x, z } = b.rivalCamp.site.flag;
+      ctx.fillStyle = '#fff0bc';
+      ctx.fillRect(x - 6, z - 6, 12, 12);
+      ctx.fillStyle = b.rivalCamp.overrun ? '#214889' : '#a32818';
+      ctx.fillRect(x - 4, z - 4, 8, 8);
     }
     for (const site of b.base) {
       if (site.id === 'ward' && site.life) continue;
@@ -779,9 +791,41 @@ export class Field {
         a.globalAlpha = 1;
       }
     }
+    if (b.rivalCamp) {
+      const camp = b.rivalCamp,
+        { flag } = camp.site;
+      const hover = g.pointer && dist2(g.pointer, flag) < 225;
+      if (g.tactical || hover || camp.occupied || camp.contested || (g.ping && dist2(g.ping, flag) < 1)) {
+        const color = camp.overrun ? '#99ffce' : '#ffc292';
+        this.circle(flag, seizureRadius, color, [5, 4]);
+        const msg = camp.overrun
+          ? 'Baggage taken · Evacuation cut'
+          : camp.contested
+            ? 'Baggage contested'
+            : camp.occupied
+              ? 'Taking baggage · ' + Math.ceil(seizureTime - camp.occupied) + 's'
+              : 'Enemy baggage · Hold 8s';
+        this.caption(view.screen(flag.x, flag.z, 6.5), msg, color);
+        if (!camp.overrun)
+          this.caption(
+            view.screen(camp.site.gate.x, camp.site.gate.z - 3, 5),
+            '✚ ' +
+              camp.beds.length +
+              '/' +
+              camp.plan.beds +
+              ' · ' +
+              camp.teams.length +
+              ' teams out · ' +
+              camp.returned +
+              ' returned',
+            color,
+          );
+      }
+    }
     if (
-      g.tactical ||
-      (g.fighting && (g.group.some((s) => b.nearWard(s.order)) || (g.pointer && b.nearWard(g.pointer))))
+      b.hasCamp &&
+      (g.tactical ||
+        (g.fighting && (g.group.some((s) => b.nearWard(s.order)) || (g.pointer && b.nearWard(g.pointer)))))
     ) {
       const h = b.hospital,
         working = standing(b.c, 'ward');
@@ -874,14 +918,16 @@ export class Field {
             '#ffad90',
           );
         }
-        const convoy = view.screen(
-          -(Math.sign(b.ward.x) || 1) * Math.min(bounds.right - 12, Math.max(23, 126 / pixels)),
-          b.convoyZ,
-          1.7,
-        );
-        if (g.pointer && Math.abs(g.pointer.z - b.convoyZ) < 4)
-          this.caption(convoy, 'Convoy  ·  ' + b.resolve + '%', '#ffe0a5');
-        else this.symbol(convoy, 'wagon', '#ffe0a5');
+        if (b.hasCamp) {
+          const convoy = view.screen(
+            -(Math.sign(b.ward.x) || 1) * Math.min(bounds.right - 12, Math.max(23, 126 / pixels)),
+            b.convoyZ,
+            1.7,
+          );
+          if (g.pointer && Math.abs(g.pointer.z - b.convoyZ) < 4)
+            this.caption(convoy, 'Convoy  ·  ' + b.resolve + '%', '#ffe0a5');
+          else this.symbol(convoy, 'wagon', '#ffe0a5');
+        }
         for (const x of decks[b.map]) {
           const z = brook(x, b.map),
             p = view.screen(x, z, 1.02);
@@ -1271,7 +1317,7 @@ export class Field {
         this.circle(p, 5, color, [4, 4]);
         this.caption(this.view.screen(p.x, p.z, 3.4), p.text, color);
       }
-      if (b.duty && studied(b.c, 'forward'))
+      if (b.duty?.ready && studied(b.c, 'forward'))
         for (const [i, point] of b.duty.depots.entries()) {
           this.caption(this.view.screen(point.x, point.z, 2.8), 'Depot ' + (i + 1), '#ffde89');
         }
@@ -1298,7 +1344,20 @@ export class Field {
       if (g.tactical || hover) this.circle(tower, towerRange(tower.rank), '#edcc84ab', [6, 6]);
     }
     for (const site of b.pyres.sites) {
-      if (site.phase !== 'warning' || b.victorySeconds) continue;
+      if (site.phase === 'burning' || b.fieldSecured) continue;
+      if (site.phase === 'active') {
+        const focus = g.tactical || !!(g.pointer && dist2(g.pointer, site) < 64);
+        if (focus) this.circle(site, riseReach, '#85ffc1', [6, 4]);
+        const n = Math.max(0, Math.ceil(site.due - b.time));
+        this.caption(
+          this.view.screen(site.x, site.z, 3 + b.surface.pile(site.x, site.z)),
+          (focus ? 'Restless mound · ' + site.raised + ' raised' : '☠') +
+            (site.empty ? ' · Waiting' : ' · ' + n + 's'),
+          '#a0ffcd',
+          '#162a29ef',
+        );
+        continue;
+      }
       const busy = site.tended > 0,
         remaining = Math.ceil(site.due - b.time);
       const hue = busy ? '#ffd46c' : remaining <= 12 ? '#ff9182' : '#deb3ff';

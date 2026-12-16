@@ -27,6 +27,8 @@ import './camp-office.css';
 import { type Session, el, safe } from './state';
 import { button } from './hud';
 import { eagle, icon, companyPortrait } from './insignia';
+import { supportNames, supportNotes } from './field-support';
+import { needsTrain } from './baggage';
 import { canShowLeg, showLeg } from './arrival';
 import { alternateDuty } from './orders-book';
 import { paintCamp } from './camp-paint';
@@ -188,20 +190,22 @@ function support(g: Session) {
             )
           : '<b>Max</b>';
       const pack =
-        rank && !broken
-          ? button(
-              'camp-pack:' + k,
-              '',
-              queued ? (available ? 'Packed ✓' : 'Unpack') : 'Pack ' + chest + fee,
-              queued
-                ? 'Remove from the march'
-                : available
-                  ? 'Reserve for this battle'
-                  : 'Short of supplies after rations and attachments',
-              queued ? 'chosen' : '',
-              !queued && !available,
-            )
-          : '';
+        !b.hasCamp && needsTrain(k)
+          ? '<b>Stays in camp</b>'
+          : rank && !broken
+            ? button(
+                'camp-pack:' + k,
+                '',
+                queued ? (available ? 'Packed ✓' : 'Unpack') : 'Pack ' + chest + fee,
+                queued
+                  ? 'Remove from the march'
+                  : available
+                    ? 'Reserve for this battle'
+                    : 'Short of supplies after rations and attachments',
+                queued ? 'chosen' : '',
+                !queued && !available,
+              )
+            : '';
       const earned =
         rank && price
           ? '<p class="crew-marks">' +
@@ -526,6 +530,9 @@ function goods(g: Session) {
   if (tab === 'hospital') {
     const ambulance = issuePlan(c, b.party?.cost).detail === 'ambulances' ? extraTeams(r.ambulances) : 0;
     return (
+      (!b.hasCamp
+        ? small('Fixed force · The hospital stays here. No treatment during the next battle.')
+        : '') +
       small(
         standing(c, 'ward')
           ? tentCount(c) +
@@ -780,7 +787,7 @@ function campFooter(g: Session) {
         b.party ? b.party.order.name : 'Arrange your companies before battle',
         'camp-deploy',
       );
-  return `<footer>${button('road', 'scout', 'Campaign map')}${g.panel === 'base' && canShowLeg(g.c) ? button('leg-open', 'flag', alternateDuty(g.c) ? 'Choose orders' : 'March route') : ''}<span>${b.plan.total.toLocaleString()} attackers · ${b.plan.waveCounts.length} waves</span>${deploy}</footer>`;
+  return `<footer>${button('road', 'scout', 'Campaign map')}${g.panel === 'base' && canShowLeg(g.c) ? button('leg-open', 'flag', alternateDuty(g.c) ? 'Choose orders' : 'March route') : ''}<span data-tip="${supportNotes[b.support]}">${supportNames[b.support]} · ${b.plan.total.toLocaleString()} attackers · ${b.plan.waveCounts.length} waves</span>${deploy}</footer>`;
 }
 export function reviewGround(g: Session, book: string) {
   const c = g.c,

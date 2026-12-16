@@ -1,3 +1,4 @@
+import { detached } from './field-support';
 import { isShell, type Shell } from './battery-orders';
 import { studied } from './studies';
 import { levelForPower, campLimit, tentCount } from './baggage';
@@ -169,7 +170,8 @@ export const jobsInfo = {
   fifer: 'Adds 10% march speed and reduces volley time by 3% within 16m. Two fifes can combine.',
   bearer:
     'Carries this company’s standard. Its bonus reaches companies within 16m. Losing the colours costs 12 morale. A soldier within 16m can recover them while the company stands.',
-  torch: 'Infantry only. Stay within 12 m of a restless pile for 4 seconds to burn it before the dead rise.',
+  torch:
+    'Infantry only. Stay within 12 m for 4 seconds to burn a pile before it awakens. Active piles keep raising the dead.',
   sapper: 'Adds 6% durability to new works across the regiment. Up to ten sappers.',
   medic: 'Adds 10 percentage points to this company’s casualty survival chance.',
   sergeant: '+4% company power and +0.25 morale per second per sergeant.',
@@ -349,6 +351,8 @@ export type CompanyReport = {
   held: number;
 };
 export type AfterAction = {
+  fieldSupport?: import('./field-support').FieldSupport;
+  enemyCare?: { returned: number; overrun: boolean };
   care?: CareReport;
   outcome?: 'held' | 'routed' | 'fallen' | 'withdrew';
   fled?: number;
@@ -562,7 +566,9 @@ export function mobilise(c: Campaign) {
   return c;
 }
 export const slots = (c: Campaign) =>
-  c.route ? 24 + (c.guard?.returnDay ? c.guard.groups.length : 0) : initialOrders.length;
+  c.route
+    ? (c.route.custom ? 24 : 50) + (c.guard?.returnDay ? c.guard.groups.length : 0)
+    : initialOrders.length;
 export const billets = (c: Campaign) => (c.route ? 216 : 64);
 export const markPrice = (c: Campaign) => (c.route ? 16 : 5);
 export function newMarch(
@@ -954,6 +960,7 @@ export function occupiedBy(site: Footprint, p: Point) {
 }
 function checkSite(c: Campaign, site: Footprint, fighting = false) {
   if (!c.route && site.kind === 'redoubt') site = { ...site, compact: true };
+  if ((site.kind === 'aid' || site.kind === 'barracks') && detached(c)) return 'The train stayed behind';
   const bounds = arena(fieldIndex(c));
   if (
     !Number.isFinite(site.x) ||
@@ -965,6 +972,7 @@ function checkSite(c: Campaign, site: Footprint, fighting = false) {
   if (
     c.route &&
     site.z > bounds.rear - 18 &&
+    !detached(c) &&
     Array.from({ length: tentCount(c) }, (_, i) => i).some((i) =>
       touches(site, clinicGate(medicalTent(fieldIndex(c), i), 1).entrance, 1.4),
     )
@@ -1560,6 +1568,9 @@ export function validate(c: Campaign): boolean {
           r.seals.trial === 'standard')) &&
       typeof r.won === 'boolean' &&
       (r.outcome === undefined || ['held', 'routed', 'fallen', 'withdrew'].includes(r.outcome)) &&
+      (r.fieldSupport === undefined || ['camp', 'both', 'detached'].includes(r.fieldSupport)) &&
+      (r.enemyCare === undefined ||
+        (!!r.enemyCare && whole(r.enemyCare.returned, 100000) && typeof r.enemyCare.overrun === 'boolean')) &&
       (r.campLost === undefined || typeof r.campLost === 'boolean') &&
       [r.fled, r.rallies, r.penetrations].every((n) => n === undefined || whole(n)) &&
       [r.bounty, r.spent, r.hired].every((k) => k === undefined || whole(k)) &&

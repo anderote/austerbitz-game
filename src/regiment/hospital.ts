@@ -13,9 +13,8 @@ import { dist2, type Point } from './world';
 type Clinic = Point & { work?: Building; capacity: number; seconds: number; used: number; inbound: number };
 type Gate = ReturnType<typeof clinicGate>;
 type Casualty = { man: Man; body: Corpse; retry?: number };
-export type Litter = Point & {
-  clinic?: Clinic;
-  casualty: Casualty;
+export type Litter = Carry & { clinic?: Clinic; casualty: Casualty };
+export type Carry = Point & {
   loaded: boolean;
   lower: number;
   walking: boolean;
@@ -292,43 +291,51 @@ export class Hospital {
         t.nav = nav;
         t.revision = nav.revision;
       }
-      while (t.path.length && dist2(t, t.path[0]) < 0.018) t.path.shift();
-      if (!t.path.length) {
-        t.lower = Math.min(1, t.lower + dt / 0.32);
-        if (t.lower < 1) continue;
-        if (!t.loaded) {
-          b.surface.pending.delete(body);
-          const index = b.corpses.indexOf(body);
-          if (index >= 0) b.corpses.splice(index, 1);
-          t.loaded = true;
-          t.nav = undefined;
-          t.lifting = true;
-        } else {
-          this.teams.splice(i, 1);
-          const cursed = man.man.curse;
-          if (cursed) b.blight?.tend(man);
-          this.beds.push({
-            man,
-            body,
-            clinic: t.clinic,
-            until: b.time + t.clinic.seconds + (cursed ? 12 - 3 * (b.blight?.isolation ?? 0) : 0),
-          });
-        }
-        continue;
+      if (carryStep(b, t, body, dt, this.plan.pace)) {
+        this.teams.splice(i, 1);
+        const cursed = man.man.curse;
+        if (cursed) b.blight?.tend(man);
+        this.beds.push({
+          man,
+          body,
+          clinic: t.clinic,
+          until: b.time + t.clinic.seconds + (cursed ? 12 - 3 * (b.blight?.isolation ?? 0) : 0),
+        });
       }
-      const d = t.path[0],
-        dx = d.x - t.x,
-        dz = d.z - t.z;
-      const heading = Math.atan2(dx, -dz);
-      t.face = turnToward(t.face, heading, dt * (t.loaded ? 5 : 6.2));
-      t.walking = true;
-      const alignment = Math.max(0, Math.cos(heading - t.face));
-      const speed = this.plan.pace * (t.loaded ? 0.8 : 1.08) * alignment * b.surface.stride(t, dx, dz);
-      const step = Math.min(1, (speed * dt) / Math.sqrt(dx * dx + dz * dz));
-      t.lower = Math.max(0, t.lower - dt * 3);
-      t.x += dx * step;
-      t.z += dz * step;
-      t.step += Math.max(dt * 0.9, Math.hypot(dx, dz) * step) * 3.72;
     }
   }
+}
+
+// Both services cross the same ground, lower their poles, lift the
+// wounded and remove the body from the field only on physical pickup.
+export function carryStep(b: Battle, t: Carry, body: Corpse, dt: number, pace: number) {
+  while (t.path.length && dist2(t, t.path[0]) < 0.018) t.path.shift();
+  if (!t.path.length) {
+    t.lower = Math.min(1, t.lower + dt / 0.32);
+    if (t.lower < 1) return false;
+    if (!t.loaded) {
+      b.surface.pending.delete(body);
+      const index = b.corpses.indexOf(body);
+      if (index >= 0) b.corpses.splice(index, 1);
+      t.loaded = true;
+      t.nav = undefined;
+      t.lifting = true;
+    } else return true;
+
+    return false;
+  }
+  const d = t.path[0],
+    dx = d.x - t.x,
+    dz = d.z - t.z;
+  const heading = Math.atan2(dx, -dz);
+  t.face = turnToward(t.face, heading, dt * (t.loaded ? 5 : 6.2));
+  t.walking = true;
+  const alignment = Math.max(0, Math.cos(heading - t.face));
+  const speed = pace * (t.loaded ? 0.8 : 1.08) * alignment * b.surface.stride(t, dx, dz);
+  const step = Math.min(1, (speed * dt) / Math.sqrt(dx * dx + dz * dz));
+  t.lower = Math.max(0, t.lower - dt * 3);
+  t.x += dx * step;
+  t.z += dz * step;
+  t.step += Math.max(dt * 0.9, Math.hypot(dx, dz) * step) * 3.72;
+  return false;
 }
