@@ -43,6 +43,8 @@ Open **dist/Austerbitz.html** directly in a browser. The single file contains th
 
 ## Change the game
 
+The [progression study](docs/progression/README.md) maps camp services, company and soldier experience, and the research tree. Its interactive diagrams compare current rules with proposed changes.
+
 - Start in the [campaign editor](https://www.deep-tech-week.com/games/austerbitz#editor) to experiment with terrain and orders.
 - For a custom campaign, see the [atlas guide](docs/regiment/README.md) and the [scenario files](src/regiment/scenarios).
 - The [game entry point](src/regiment/main.ts) connects the interface to the [battle simulation](src/regiment/battle.ts) and [campaign state](src/regiment/regiment.ts).
