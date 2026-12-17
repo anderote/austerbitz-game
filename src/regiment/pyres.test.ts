@@ -9,7 +9,7 @@ import { conductResearch, restore } from './baggage';
 import { supply } from './quartermaster';
 import { carryStep } from './hospital';
 import { clinicGate } from './camp';
-import { strike } from './rear';
+import { sentryPosition, strike } from './rear';
 import type { Point } from './world';
 
 function mound(b: Battle, p: Point, count = moundSize) {
@@ -477,6 +477,18 @@ describe('Restless ground', () => {
   });
 });
 describe('Guard towers', () => {
+  it('provides four firing positions initially and twelve per floor at full strength', () => {
+    for (const [level, floors, total] of [[1, 1, 4], [50, 4, 48]]) {
+      const c = newGrand(42);
+      c.baggage!.rank.guard = level;
+      const tower = new Battle(c).towers[0];
+      expect(tower.floors).toBe(floors);
+      expect(tower.sentries).toBe(total);
+      const posts = Array.from({length: total}, (_, i) => sentryPosition(tower, i));
+      expect(new Set(posts.map(p => JSON.stringify(p))).size).toBe(total);
+      expect(posts.every(p => Math.abs(p.x - tower.x) < tower.w)).toBe(true);
+    }
+  });
   it('adds pairs, distributes the garrison, fires independently and saves individual damage', () => {
     const c = newGrand(44);
     const train = c.baggage!;
@@ -492,7 +504,7 @@ describe('Guard towers', () => {
       expect(new Battle(c).towers).toHaveLength(n);
     }
     const b = new Battle(c);
-    expect(b.towers.reduce((n, t) => n + t.sentries!, 0)).toBe(11);
+    expect(b.towers.every(t => t.floors === 2 && t.sentries === 14)).toBe(true);
     const battle = new Battle(structuredClone(c));
     battle.begin();
     for (const t of battle.towers) battle.revenant({ x: t.x, z: t.z - 7 }, 'lost', t.x);

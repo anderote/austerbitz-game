@@ -320,6 +320,8 @@ export const projectPower = (k: Project, level: number) =>
       ? 1 + ((level - 1) * (established(k) - 1)) / (firstTier - 1)
       : established(k) + ((level - firstTier) * (top(k) - established(k))) / (campLimit - firstTier);
 export const towerCount = (level: number) => (level >= 15 ? 5 : level >= 7 ? 3 : level ? 1 : 0);
+export const guardFloors = (level: number) => level >= 40 ? 4 : level >= 25 ? 3 : level >= 10 ? 2 : level ? 1 : 0;
+export const guardFiles = (level: number) => level ? Math.min(12, 4 + Math.floor((level - 1) / 6)) : 0;
 export const towerRange = (power: number) => 24 + 3 * power;
 export const levelForPower = (k: Project, value: number) => {
   for (let n = 0; n <= campLimit; n++) if (projectPower(k, n) >= value) return n;
@@ -673,7 +675,7 @@ export function projectBenefit(c: Campaign, k: Project, level: number) {
   const count = (factor: number) => Math.round(power * factor);
   switch (k) {
     case 'guard':
-      return `${towerCount(level)} ${towerCount(level) === 1 ? 'tower' : 'towers'} · ${count(1)} sentries · ${Number(towerRange(power).toFixed(1))} m`;
+      return `${towerCount(level)} ${towerCount(level) === 1 ? 'tower' : 'towers'} · ${guardFloors(level)} ${guardFloors(level) === 1 ? 'floor' : 'floors'} × ${guardFiles(level)} shooters per floor · ${Number(towerRange(power).toFixed(1))} m`;
     case 'walls':
       return `${level >= 15 ? 'Four walls' : level >= 7 ? 'Front and sides' : 'Front works'} · ${200 + count(130)} HP per wing`;
     case 'gabions':

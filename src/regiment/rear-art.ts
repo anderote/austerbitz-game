@@ -1,7 +1,7 @@
 import { uniforms } from './career';
 import { tentCount, campRanks } from './baggage';
 import type { Battle } from './battle';
-import type { CampSite } from './rear';
+import { deckSpacing, type CampSite } from './rear';
 import { barracks, infirmary, damageStage } from './forts';
 import { Sculpt, shade } from './mesh';
 import { ground } from './world';
@@ -92,7 +92,15 @@ export function forge(a: Sculpt) {
   a.box(0.84, 0.75, -1.12, 0.55, 0.65, 0.6, bar);
   a.box(0.84, 1.12, -1.12, 1.01, 0.18, 0.64, iron);
 }
-export function platform(a: Sculpt) {
+export function platform(a: Sculpt, floors = 1, sentries = 4) {
+  for (let i = 0; i < floors; i++)
+    a.local(0, i * deckSpacing, 0, 0, () => {
+      gallery(a);
+      if (sentries > floors * 6) a.box(0, 3.08, 0.64, 4.32, 0.38, 1.32, oak);
+    });
+  guidon(a, -2, 4.23 + (floors - 1) * deckSpacing, 1.33);
+}
+function gallery(a: Sculpt) {
   for (const x of [-2, 2])
     for (const z of [-1.34, 1.34]) {
       a.box(x, 2, z, 0.26, 5.04, 0.26, bar);
@@ -105,7 +113,6 @@ export function platform(a: Sculpt) {
   a.box(0, 3.8, -1.63, 4.95, 0.15, 0.48, 0xc49765);
   a.box(0, 3.29, -1.81, 1.1, 1.04, 0.05, blue);
   a.box(0, 3.3, -1.85, 0.64, 0.64, 0.05, gold, 0.785);
-  guidon(a, -2, 4.23, 1.33);
 }
 function rubble(a: Sculpt, s: CampSite, map: number) {
   const n = Math.min(32, Math.ceil(4 * s.w));
@@ -250,7 +257,7 @@ export function drawBase(a: Sculpt, b: Battle) {
         a.local(s.x, y, s.z, 0, () => forge(a));
         break;
       case 'guard':
-        a.local(s.x, y, s.z, 0, () => platform(a));
+        a.local(s.x, y, s.z, 0, () => platform(a, s.floors, s.sentries));
         break;
     }
     if (d && s.id !== 'west' && s.id !== 'east')

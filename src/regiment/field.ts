@@ -899,7 +899,7 @@ export class Field {
         const at = view.screen(site.x, site.z, site.id === 'guard' ? 6.2 : 4.9);
         this.caption(
           at,
-          (site.id === 'guard' ? `Tower · ${site.sentries} on duty` : stations[site.id]) +
+          (site.id === 'guard' ? `Guardhouse · ${site.floors} floors · ${site.sentries} shooters` : stations[site.id]) +
             ' · ' +
             (site.life ? Math.ceil(site.life) + ' / ' + site.max : 'Destroyed'),
           site.life ? '#ffe8ae' : '#ff9b7f',

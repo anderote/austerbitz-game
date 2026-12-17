@@ -1,4 +1,4 @@
-import { campRanks, towerCount, towerRange } from './baggage';
+import { campRanks, guardFiles, guardFloors, towerCount, towerRange } from './baggage';
 import type { Cover } from './cover';
 import { type Station, activeRank, stations, rebuildPercent } from './baggage';
 import { campDepth, medicalTent } from './camp';
@@ -11,6 +11,7 @@ export type CampSite = Point & {
   id: Station;
   // Sections on a flank share its condition, repairs and breach state.
   walls?: (Point & { w: number; depth: number })[];
+  floors?: number;
   sentries?: number;
   lastShot?: number;
   facing?: number;
@@ -61,7 +62,8 @@ export function pitch(c: Campaign, map: number) {
     const x = i === 0 ? 0 : side * (i < 3 ? 46 : Math.min(75, arena(map).right - 5));
     add('guard', x, 1.92, 2.3, 1.54, r.guard, timber + 220 + r.guard * 70);
     const post = sites.at(-1)!;
-    post.sentries = Math.floor((Math.round(r.guard) + n - i - 1) / n);
+    post.floors = guardFloors(t.rank.guard);
+    post.sentries = post.floors * guardFiles(t.rank.guard);
     if (t.towers && t.condition.guard > 0) post.life = Math.ceil((post.max * (t.towers[i] ?? 100)) / 100);
   }
   add('ward', 8 * side, 3.75, 2.48, 2.13, r.ward, shelter + 195 + r.ward * 65 + r.beds * 12);
@@ -132,16 +134,25 @@ export function repairCamp(b: Battle, dt: number) {
     damageRecord(b, site);
   }
 }
+export const deckSpacing = 2.65;
+export function sentryPosition(site: CampSite, index: number) {
+  const floors = site.floors ?? 1;
+  const width = (site.sentries ?? 1) / floors;
+  // Alternate floors, then fill a staggered rear rank behind six front files.
+  const file = Math.floor(index / floors);
+  const rear = file >= 6;
+  const count = rear ? width - 6 : Math.min(6, width);
+  return {
+    x: site.x + (file % 6 - (count - 1) / 2) * 0.68 + (rear ? 0.16 : -0.08),
+    z: site.z + (rear ? 0.55 : -0.92),
+    lift: 2.89 + (index % floors) * deckSpacing + (rear ? 0.38 : 0),
+  };
+}
 export function defend(b: Battle, site: CampSite, near: Mob[], cover: Cover) {
   if (!site.life || b.time < site.fire) return;
   const level = site.rank,
     men = site.sentries ?? 1;
-  const muzzle = {
-    x: site.x + ((site.shot % men) - (men - 1) / 2) * Math.min(0.78, 4 / men),
-    z: site.z - 0.92,
-    lift: 2.85,
-    face: 0,
-  };
+  const muzzle = { ...sentryPosition(site, site.shot % men), face: 0 };
   let best: Mob | undefined,
     d2 = towerRange(level) ** 2;
   for (const m of near) {
@@ -163,6 +174,6 @@ export function defend(b: Battle, site: CampSite, near: Mob[], cover: Cover) {
   b.effects.push({ kind: 'shot', ...muzzle, angle: muzzle.face, to: { x: best.x, z: best.z } });
   site.lastShot = b.time;
   site.facing = muzzle.face;
-  site.fire = b.time + (2.1 * Math.round(level)) / (level * men);
+  site.fire = Math.max(site.fire, b.time - 1 / 24) + 2.1 / men;
   site.shot++;
 }

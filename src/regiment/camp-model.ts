@@ -745,8 +745,8 @@ function gate(a: Sculpt, b: Battle) {
       fallen(a, x, 16);
       return;
     }
-    a.local(x, 0, 16, Math.PI, () => platform(a), 0.89);
-    if (r.guard >= 5) a.box(x, 4.89, 16, 4.8, 0.19, 3.71, 0x455472, 0, -0.19);
+    a.local(x, 0, 16, Math.PI, () => platform(a, tower.floors, tower.sentries), 0.89);
+    if (r.guard >= 5) a.box(x, 4.89 + ((tower.floors ?? 1) - 1) * 2.65 * 0.89, 16, 4.8, 0.19, 3.71, 0x455472, 0, -0.19);
   });
 }
 

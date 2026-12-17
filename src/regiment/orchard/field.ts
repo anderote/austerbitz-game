@@ -33,6 +33,7 @@ import {
   type Strain,
 } from '../battle';
 import type { Trooper } from '../columns';
+import { sentryPosition } from '../rear';
 import type { Silk } from '../spoils';
 import type { Echo } from '../blight';
 import { ground, clamp } from '../world';
@@ -445,12 +446,13 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     if (tower.life) {
       const { x, z, sentries: rank = 1, shot } = tower;
       for (let j = 0; j < rank; j++) {
+        const post = sentryPosition(tower, j);
         const firing = j === (shot - 1) % rank && b.time - (tower.lastShot ?? -1) < 0.31;
         c.put(
           'guard',
-          x + (j - (rank - 1) / 2) * 0.78,
-          h(x, z) + 2.89,
-          z - 0.92,
+          post.x,
+          h(x, z) + post.lift,
+          post.z,
           tower.facing ?? 0,
           firing ? 18 : 12,
           1,

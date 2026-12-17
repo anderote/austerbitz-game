@@ -4,6 +4,8 @@ import {
   campRanks,
   tentCount,
   towerCount,
+  guardFloors,
+  guardFiles,
   towerRange,
   projectPower,
   projectBenefit,
@@ -109,12 +111,12 @@ function project(c: Campaign, k: Project) {
   const effect = projectBenefit(c, k, rank || 1);
   const upcoming = rank && cost ? projectBenefit(c, k, rank + 1) : '';
   const threshold = (key: Project, n: number) =>
-    key === 'ward' ? 1 + Math.floor(projectPower(key, n)) : key === 'guard' ? towerCount(n) : 0;
+    key === 'ward' ? 1 + Math.floor(projectPower(key, n)) : key === 'guard' ? towerCount(n) * guardFloors(n) * guardFiles(n) : 0;
   let milestone = '';
   if (cost && (k === 'guard' || k === 'ward')) {
     for (let n = rank + 1; n <= campLimit; n++)
       if (threshold(k, n) > threshold(k, rank)) {
-        milestone = ' · Next ' + (k === 'ward' ? 'tent' : 'tower pair') + ' at level ' + n;
+        milestone = ' · Next ' + (k === 'ward' ? 'tent' : towerCount(n) > towerCount(rank) ? 'tower pair' : guardFloors(n) > guardFloors(rank) ? 'floor' : 'shooter per floor') + ' at level ' + n;
         break;
       }
   }
