@@ -2444,6 +2444,7 @@ function main() {
         if (c.route) {
           if (g.routeAvailable) {
             open('base');
+            if (c.baggage?.condition.billets === 0) return action('camp-tab:repairs');
             action('inspect:billets');
             el('camp-orders')
               .querySelector('[data-project="billets"]')

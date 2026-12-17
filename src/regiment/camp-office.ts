@@ -134,7 +134,7 @@ function project(c: Campaign, k: Project) {
         ' · ' +
         projectBenefit(c, k, campLimit) +
         milestone;
-  return `<div class="camp-item"><canvas data-project="${k}" aria-hidden="true"></canvas><div><strong>${a.name}</strong> <span class="camp-level">${rank}/${a.cost.length}</span><p>${rank ? '' : 'Build · '}${effect}${bank}${upcoming && effect !== upcoming ? '<br><b class="camp-next">Next · ' + upcoming + '</b>' : ''}${needs ? '<br><b>Build ' + improvements[needs].name + ' first</b>' : ''}</p></div>${button(broken ? 'camp-tab:repairs' : 'camp-buy:' + k, '', status, tip, broken ? 'damaged' : 'camp-buy', !broken && !funded(c, k))}</div>`;
+  return `<div class="camp-item"><canvas data-project="${k}" aria-hidden="true"></canvas><div><strong>${a.name}</strong> <span class="camp-level">${rank}/${a.cost.length}</span><p>${broken && k === 'billets' ? 'Inactive · ' : rank ? '' : 'Build · '}${effect}${bank}${upcoming && effect !== upcoming ? '<br><b class="camp-next">Next · ' + upcoming + '</b>' : ''}${needs ? '<br><b>Build ' + improvements[needs].name + ' first</b>' : ''}</p></div>${button(broken ? 'camp-tab:repairs' : 'camp-buy:' + k, '', status, tip, broken ? 'damaged' : 'camp-buy', !broken && !funded(c, k))}</div>`;
 }
 function repair(c: Campaign, k: Station) {
   const price = repairCost(c, k),
@@ -861,7 +861,7 @@ export function reviewGround(g: Session, book: string) {
  <div><strong>${ranks[i]} · ${safe(co.name)}${title ? ' · ★ ' + title : ''}</strong><small>Lv ${level} · ${arms[co.arm].name} · ${men.length} fit${g.picking && g.b.party ? (g.lineCompanies!.includes(i) ? ' · Field' : ' · Reserve') : !g.b.onField(i) ? ' · Reserve' : ''}</small></div>
  ${button('review-step:1', 'right', '', 'Next company · →', '', single)}</div>
  <nav class="parade-list" aria-label="Company cards" data-current="${i}">${picker}
- ${g.campReview && !closing(c) ? button('review-ledger:hire', 'people', '+ Company ' + c.companies.length + '/' + slots(c) + '<br>' + openBillets(c) + ' free beds', 'Open recruitment. New companies bring their own recruits.', 'minor') : ''}</nav>
+ ${g.campReview && !closing(c) ? button('review-ledger:hire', 'people', '+ Company ' + c.companies.length + '/' + slots(c) + '<br>' + openBillets(c) + ' free troop spaces', 'Open recruitment. New companies bring their own recruits.', 'minor') : ''}</nav>
  ${combatReadout(g, ids)}</div></aside>
  ${headquartersBooks(g)}${campFooter(g)}</div>${book}</div>`;
 }

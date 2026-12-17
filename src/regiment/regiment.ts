@@ -761,16 +761,19 @@ export function underCanvas(c: Campaign, w: Building) {
     (enlisted(c) > troopCap(c) - billets(c) || standingWorks(c) - 1 > workCap(c) - 3)
   );
 }
+// A small detachment can form around an officer, colours and a first file.
+// Artillery contracts still supply whole batteries.
+export function companyOffer(c: Campaign, k: Contract, spaces = openBillets(c)) {
+  const full = initialSize(k, c);
+  const minimum = c.route?.grand && !c.route.custom && !battery(k) ? 8 : full;
+  const size = Math.min(full, Math.max(minimum, spaces));
+  return { size, full, cost: Math.ceil(contracts[k] * size / full), short: Math.max(0, minimum - spaces) };
+}
 export function enlist(c: Campaign, k: Contract) {
   const id = c.companies.length;
-  if (
-    c.status !== 'camp' ||
-    id >= slots(c) ||
-    !Object.hasOwn(contracts, k) ||
-    c.stores < contracts[k] ||
-    closing(c) || openBillets(c) < initialSize(k, c)
-  )
-    return -1;
+  if (c.status !== 'camp' || id >= slots(c) || !Object.hasOwn(contracts, k) || closing(c)) return -1;
+  const offer = companyOffer(c, k);
+  if (offer.short || c.stores < offer.cost) return -1;
   const name = openingNames[id - 6 - (c.guard?.returnDay ? c.guard.groups.length : 0)];
   c.companies.push({
     ...(c.route?.grand ? { career: impactRadius(k) ? ('battery' as const) : (true as const) } : {}),
@@ -788,7 +791,7 @@ export function enlist(c: Campaign, k: Contract) {
     gear: issue(),
     standard: 'eagle',
   });
-  for (let j = 0; j < initialSize(k, c); j++)
+  for (let j = 0; j < offer.size; j++)
     addMan(
       c,
       id,
@@ -805,7 +808,7 @@ export function enlist(c: Campaign, k: Contract) {
       true,
     );
   if (c.route) deployLine(c, [id]);
-  c.stores -= contracts[k];
+  c.stores -= offer.cost;
   return id;
 }
 // Re-check the footprint when a new rear rank becomes necessary.

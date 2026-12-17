@@ -11,6 +11,7 @@ import {
   addMan,
   newExpedition,
   newMarch,
+  newGrand, openBillets, companyOffer,
   type Campaign,
   nextDay,
   validate,
@@ -487,4 +488,22 @@ it('can raise whole companies in spare billets even with an empty replacement po
   expect(b.hire(0, 'reinforce')).toBe(-1);
   expect(c.column!.replacements).toBe(0);
   expect(validate(structuredClone(c))).toBe(true);
+});
+
+it('prices a smaller company to fit the remaining spaces and retains its roster', () => {
+  const c = newGrand(42);
+  c.stores = 5000;
+  const b = new Battle(c);
+  const first = companyOffer(c, 'line');
+  expect(b.hire(0, 'line')).toBe(9);
+  expect(openBillets(c)).toBe(57);
+  const before = c.stores;
+  expect(b.hire(0, 'line')).toBe(10);
+  expect(before - c.stores).toBe(Math.ceil(first.cost * 57 / 120));
+  expect(b.squads[10].men).toHaveLength(57);
+  expect(openBillets(c)).toBe(0);
+  expect(b.hire(0, 'line')).toBe(-1);
+  const saved = JSON.parse(JSON.stringify(c));
+  expect(validate(saved)).toBe(true);
+  expect(new Battle(saved).squads[10].men).toHaveLength(57);
 });

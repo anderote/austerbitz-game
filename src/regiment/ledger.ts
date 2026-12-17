@@ -1,6 +1,6 @@
 import { colourRange, fieldRole } from './colour-party';
 import { fieldProfile } from './exchange';
-import { slots, openBillets } from './regiment';
+import { slots, openBillets, companyOffer, wounded } from './regiment';
 import { course, scopeSwitch } from './training';
 import { gearBook } from './gear-book';
 import './supply.css';
@@ -9,9 +9,7 @@ import { inTrial } from './road';
 import { levelBonus, progress, companyTitle } from './growth';
 import { arms, billets, strength, troopCap, enlisted, freePlaces, barracksCount, expenses } from './regiment';
 import {
-  contracts,
   corps,
-  initialSize,
   hireTypes,
   draftSize,
   priceEach,
@@ -202,6 +200,7 @@ function standardsSheet(g: Session, crest: (k: keyof typeof standards) => string
     '</div>'
   );
 }
+import { projectCost, standing, projectPower } from './baggage';
 import { allowance, closing, treatmentLeft } from './column';
 function hire(g: Session) {
   const c = g.c,
@@ -218,8 +217,9 @@ function hire(g: Session) {
     ),
   );
   const atLimit = c.companies.length >= slots(c);
-  const beds = openBillets(c);
-  const canExpand = barracksCount(c) < (c.route ? 12 : 8),
+  const spaces = openBillets(c);
+  const lost = !standing(c, 'billets') ? Math.round(projectPower('billets', c.baggage!.rank.billets) * billets(c)) : 0;
+  const canExpand = c.baggage ? lost > 0 || !!projectCost(c, 'billets') : barracksCount(c) < (c.route ? 12 : 8),
     free = freePlaces(c);
   const q = g.b.reinforcementOrder(g.memberIds);
   const serving = g.b.squads[i].men.filter((p) => !p.man.aide && p.hp > 0).length,
@@ -246,12 +246,12 @@ function hire(g: Session) {
   const reinforce =
     g.companyScope === 'Company'
       ? `<div class="choice draft">${unitImage(arm)}<div><h3>Reinforce ${ranks[i]} · ${serving} ${battery(arm) ? 'guns' : 'fit'}${recovering ? ' · ' + recovering + ' wounded' : ''} / ${capacity(arm, c)}</h3><p>${g.fighting ? 'Shift + J to recover at the tent. Fresh recruits march up the rear road.' : 'All recruits begin with 0 XP.'} ${priceEach(arm, c)} ${priceEach(arm, c) === 1 ? 'crown' : 'crowns'} per ${mounted(arm) ? 'rider' : battery(arm) ? 'gun and crew' : 'soldier'}.</p></div>
-  ${button('enlist:reinforce', 'coin', n ? (battery(arm) ? 'Buy gun' : 'Add ' + n) + ' · ' + n * priceEach(arm, c) : strength(c, i) === capacity(arm, c) ? (recovering ? 'In care' : 'Full') : !free ? 'At cap' : 'No funds', '', 'minor', !n || !!g.squad.routing)}</div>`
-      : `<div class="choice draft">${unitImage(c.companies[g.memberIds[0]].arm)}<div><h3>Reinforce ${g.companyScope.toLowerCase()}</h3><p>${q.count ? q.count + ' recruits across ' + q.targets.length + (q.targets.length === 1 ? ' company' : ' companies') : 'At full strength or routing'}${q.count > free ? ' · Need ' + (q.count - free) + ' spaces' : ''}</p></div>
+  ${button('enlist:reinforce', 'coin', n ? (battery(arm) ? 'Buy gun' : 'Add ' + n) + ' · ' + n * priceEach(arm, c) : strength(c, i) === capacity(arm, c) ? (recovering ? 'In care' : 'Full') : !free ? (spaces ? 'Draft empty' : 'Barracks full') : 'No funds', '', 'minor', !n || !!g.squad.routing)}</div>`
+      : `<div class="choice draft">${unitImage(c.companies[g.memberIds[0]].arm)}<div><h3>Reinforce ${g.companyScope.toLowerCase()}</h3><p>${q.count ? q.count + ' recruits across ' + q.targets.length + (q.targets.length === 1 ? ' company' : ' companies') : 'At full strength or routing'}${q.count > spaces ? ' · Need ' + (q.count - spaces) + ' troop spaces' : q.count > free ? ' · Need ' + (q.count - free) + ' more recruits in draft' : ''}</p></div>
   ${button('reinforce-group', 'coin', q.count ? 'Add ' + q.count + ' · ' + q.cost : 'Full', '', 'minor', !q.ready)}</div>`;
   return `<div class="capacity-line">
     <strong>${icon('people')}${enlisted(c)} / ${troopCap(c)} troops${Number.isFinite(allowance(c)) ? ' · ' + allowance(c) + ' in draft' : ''}</strong>
-    ${canExpand && c.route && !g.practice && !g.fighting ? button('commission-tent', 'tent', 'Expand barracks in camp', '', 'minor') : canExpand && !c.route ? button('commission-tent', '', buildingImage('barracks') + 'Build barracks · +' + billets(c) + ' ' + icon('coin') + expenses(c, 'barracks'), 'Surviving barracks move with your army. Wounded soldiers keep their spaces.', 'minor', g.fighting && inTrial(c, 'isolated')) : ''}
+    ${canExpand && c.route && !g.practice && !g.fighting ? button('commission-tent', 'tent', lost ? 'Repair barracks in camp' : 'Expand barracks in camp', '', 'minor') : canExpand && !c.route ? button('commission-tent', '', buildingImage('barracks') + 'Build barracks · +' + billets(c) + ' ' + icon('coin') + expenses(c, 'barracks'), 'Surviving barracks move with your army. Wounded soldiers keep their spaces.', 'minor', g.fighting && inTrial(c, 'isolated')) : ''}
     </div>
     ${reinforce}
   ${
@@ -259,18 +259,18 @@ function hire(g: Session) {
       ? '<p class="caption">Raise new companies at camp between battles.</p>'
       : c.route && !g.campReview
         ? '<div class="ribbon">' + button('camp', 'tent', 'Visit camp to hire new companies') + '</div>'
-        : `<h4>New company · ${c.companies.length} / ${slots(c)} · ${beds} free beds</h4><p class="caption">Company contracts include recruits. Only individual replacements use the draft pool.</p>
+        : `<h4>New company · ${c.companies.length} / ${slots(c)} · ${spaces} free troop spaces</h4><p class="caption">${lost ? 'Barracks destroyed · Repair to restore ' + lost + ' spaces. ' : ''}${wounded(c).length} wounded retain their spaces. New companies bring their own recruits.</p>
   <div class="recruit-cards">${hireTypes
     .filter((k) => g.companyScope === 'Company' || corps(k) === g.companyScope)
     .map((k) => {
       const d = arms[k];
       const band = fieldProfile(c, k);
       const desc = band ? d.desc.replace(/^\d+ m range/, band[0] + ' m range') : d.desc;
-      const full = initialSize(k, c) > beds;
-      return `<button class="talent recruit-card" ${c.stores < contracts[k] || atLimit || full ? 'disabled' : ''} data-action="enlist:${k}">
-      ${unitImage(k)}<span><em>${initialSize(k, c)} ${unitNoun(k)}</em><b>${d.name}</b>
-      <small>${atLimit ? 'All company slots filled' : full ? 'Need ' + (initialSize(k, c) - beds) + ' more beds' : c.stores < contracts[k] ? 'Need ' + (contracts[k] - c.stores) + ' more crowns' : desc}</small></span>
-      <strong>${icon('coin')}${contracts[k]}</strong></button>`;
+      const { size, full, cost, short } = companyOffer(c, k, spaces);
+      return `<button class="talent recruit-card" ${c.stores < cost || atLimit || short ? 'disabled' : ''} data-action="enlist:${k}">
+      ${unitImage(k)}<span><em>${size} ${unitNoun(k)}</em><b>${d.name}</b>
+      <small>${atLimit ? 'All company slots filled' : short ? 'Need ' + short + ' more troop space' + (short === 1 ? '' : 's') : c.stores < cost ? 'Need ' + (cost - c.stores) + ' more crowns' : size < full ? 'Under strength · Reinforce later' : desc}</small></span>
+      <strong>${icon('coin')}${cost}</strong></button>`;
     })
     .join('')}</div>`
   }
