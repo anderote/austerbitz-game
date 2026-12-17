@@ -342,6 +342,7 @@ export class Wing {
         );
         shot.picket = true;
         shot.wing = this.id;
+        b.combatNoise(p);
         b.incoming.push(shot);
         b.effects.push({
           kind: 'shot',

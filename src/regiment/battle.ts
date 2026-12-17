@@ -22,7 +22,7 @@ import { fieldRole, lowerColours, recoverColours, abandonRun, type FallenColours
 import { stageWave } from './opening-lines';
 import { rallyPlaces } from './rally';
 import { edgeOf, firingRanks, threatenedEdges } from './firing-ranks';
-import { Horde, type Call } from './horde';
+import { Horde, pileSight, type Call } from './horde';
 import { wheelPlan, advanceWheel, turnToward, rideStep, type Wheel } from './drill-motion';
 import { fieldProfile, marchInContact, enemyBand, rangeAccuracy, volleyInterval } from './exchange';
 import { flagXP, gradeOf, reward, trophyDrill } from './spoils';
@@ -1074,6 +1074,9 @@ export class Battle {
   private readonly cells = new Uint16Array(512 * 320);
   private readonly following: number[] = [];
   private readonly horde = new Horde();
+  combatNoise(at: Point) {
+    this.horde.signal(at, this.time, false, true);
+  }
   private readonly leaders = new Vicinity<Mob>();
   private readonly defences = new Vicinity<Building>();
   private readonly spawns: Appearance[] = [];
@@ -3443,6 +3446,7 @@ export class Battle {
         crew ? 3.35 : 0,
       );
       this.incoming.push(shot);
+      this.combatNoise(z);
       this.returnFire++;
       this.effects.push({
         kind: 'shot',
@@ -3475,6 +3479,7 @@ export class Battle {
   }
   private meleeHit = (m: Mob, amount: number, p: Man, direction?: number) => {
     const start = this.effects.length;
+    this.combatNoise(m);
     this.damageMob(m, amount, p, false, undefined, direction);
     if (!m.troop) this.muteContact(start);
   };
@@ -3715,11 +3720,12 @@ export class Battle {
         (z.echo ? this.blight!.cadence(z) : 1) *
         (z.stun > 0 ? 0.29 : 1);
       blockers.length = 0;
+      const sight = z.troop ? 5.7 : z.fromPile ? pileSight : 6.5;
       let target: Man | Mob | Bearer | undefined,
-        near = z.fromPile ? 4 ** 2 : 5.7 ** 2;
+        near = sight ** 2;
       if (!blocked && (z.fromPile || z.z > bounds.front - 6)) {
-        for (const p of c.route ? this.friends.near(z, 5.7) : men) {
-          if (p.hp <= 0 || Math.abs(p.x - z.x) > 5.7) continue;
+        for (const p of c.route ? this.friends.near(z, sight) : men) {
+          if (p.hp <= 0 || Math.abs(p.x - z.x) > sight) continue;
           const d = dist2(z, p);
           if (d < 5) blockers.push(p);
           if (d < near && this.nav.clear(z, p)) {
@@ -3731,7 +3737,7 @@ export class Battle {
           // The 2 m crowd cells miss opponents across a cell boundary
           // at normal engagement range. Query the opposing side directly.
           const opposing = z.troop ? this.hostiles : this.regulars;
-          for (const p of opposing.near(z, 5.7)) {
+          for (const p of opposing.near(z, sight)) {
             if (p.health <= 0) continue;
             const d = dist2(z, p);
             if (d < 5) blockers.push(p);
@@ -3743,7 +3749,7 @@ export class Battle {
         }
       }
       if (!z.troop && !target && !blocked) {
-        for (const p of this.bearers.positions.near(z, 5.7)) {
+        for (const p of this.bearers.positions.near(z, sight)) {
           const d = dist2(z, p);
           if (p.hp > 0 && d < near && this.nav.clear(z, p)) {
             target = p;
@@ -3751,18 +3757,18 @@ export class Battle {
           }
         }
       }
-      // A raised casualty has no march order. Only a reachable living
-      // target may draw it away, never the convoy, a beacon or a horde call.
-      if (z.fromPile) {
-        z.idle = !target;
-        if (!target) {
-          z.vx = z.vz = 0;
-          continue;
-        }
-      } else if (!z.troop) {
+      if (!z.troop) {
         if (target || blocked || z.passage?.length || z.climbing || rear) z.call = undefined;
         else if (((this.clock + z.id) & 3) === 0) z.call = this.horde.listen(z, this.nav, this.time);
         if (z.call && (z.call.until <= this.time || dist2(z, z.call) < 1.5)) z.call = undefined;
+      }
+      // Pile zombies have no fallback march order once a fight goes quiet.
+      if (z.fromPile) {
+        z.idle = !target && !z.call;
+        if (z.idle) {
+          z.vx = z.vz = 0;
+          continue;
+        }
       }
       const recover = z.fromPile ? undefined : this.duty?.seek(z);
       const drill = z.troop?.unit.drill;
@@ -3828,6 +3834,7 @@ export class Battle {
             else this.damageMob(target, 0.97 * blow, undefined, true, undefined, z.face);
             if (!z.troop || ('health' in target && !target.troop)) this.muteContact(start);
             if (!z.troop) this.horde.signal(target, this.time);
+            else this.combatNoise(target);
             z.swipe = 0.48;
             z.attack = 0.94 + this.rng() * 0.41;
           }
@@ -3849,7 +3856,7 @@ export class Battle {
             (!target && this.skirt(z, place)) ||
             place ||
             (z.troop ? columnPath(z, this.map) : undefined);
-          if (!this.hasCamp && !target && z.z > bounds.rear - 6) {
+          if (!this.hasCamp && !target && !z.fromPile && z.z > bounds.rear - 6) {
             let d = Infinity;
             for (const s of this.squads)
               if (s.men.length && !s.routing && dist2(z, s.at) < d) {
@@ -4454,6 +4461,7 @@ export class Battle {
       (p.man.trait === 'tireless' ? 0.92 : 1) *
       (scar(p.man, 'arm') ? 1.06 : 1);
     p.reloadSpan = p.recovery;
+    this.combatNoise(p);
     this.effects.push({
       kind: 'shot',
       actorId: p.man.id,
@@ -4467,6 +4475,7 @@ export class Battle {
     });
   }
   private clearBlast(at: Point, splash: number) {
+    this.combatNoise(at);
     // Only the small impact crater consumes remains. The surrounding
     // shock still reaches troops and stretcher crews at the full radius.
     const r = Math.min(0.85, splash * 0.2);

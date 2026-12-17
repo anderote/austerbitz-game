@@ -659,11 +659,13 @@ describe('Blast and rot', () => {
 });
 
 describe('Zombies from corpse piles', () => {
-  it('stands idle until a living soldier comes within 4 m and stops when he leaves', () => {
+  it('stands idle until a living soldier comes within 5.5 m and stops when he leaves', () => {
     const b = new Battle(newGrand(31));
     b.plan.regiments[0] = b.plan.waveCounts[0] = 0;
     b.begin();
     b.countdown = 200;
+    // Isolate sight from the separate response to nearby shooting.
+    for (const s of b.squads) b.setFire(s.id, 'hold');
     for (const x of [0, 2])
       b.stirFromPile({ x, z: -60, id: 30000 + x, time: 0, kind: 'man', ci: 0, angle: 0 });
     advance(b, 2);
@@ -674,12 +676,12 @@ describe('Zombies from corpse piles', () => {
       Object.assign(p, goal, { goal });
       b.step(0.2);
     };
-    approach(4.5);
+    approach(6);
     expect(z).toMatchObject({ idle: true, vx: 0, vz: 0 });
-    approach(3.5);
+    approach(5);
     expect(z.idle).toBe(false);
     expect(z.vz).toBeGreaterThan(0);
-    approach(4.5);
+    approach(6);
     expect(z).toMatchObject({ idle: true, vx: 0, vz: 0 });
   });
 

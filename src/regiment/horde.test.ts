@@ -42,6 +42,34 @@ describe('Horde response', () => {
     b.step(3);
     expect(flank.call).toBeUndefined();
   });
+  it('draws pile zombies to close gunfire and stops them after the sound fades', () => {
+    const { b, add } = field();
+    const s = b.squads[0], p = s.men.find(q => q.ranged)!;
+    Object.assign(p, { x: 0, z: -10, goal: { x: 0, z: -10 } });
+    const close = add(7, -10), far = add(10, -10);
+    close.fromPile = far.fromPile = true;
+    b['fire'](s, p, { x: 0, z: -20 }, false);
+    p.x = p.goal.x = -35;
+    b.step(0.5);
+    expect(close.call).toMatchObject({ x: 0, z: -10 });
+    expect(close.vx).toBeLessThan(0);
+    expect(far.idle).toBe(true);
+    b.step(3);
+    expect(close).toMatchObject({ idle: true, vx: 0, vz: 0 });
+  });
+  it('allows pile zombies to hear nearby melee but ignore breaches and distant fights', () => {
+    const { b, add } = field();
+    const m = add(0, -10, 'runner');
+    m.fromPile = true;
+    const horde = new Horde();
+    horde.signal({ x: 0, z: -7 }, 0, true);
+    horde.signal({ x: 9, z: -10 }, 0);
+    horde.update(0.1);
+    expect(horde.listen(m, b.roads, 0.1)).toBeUndefined();
+    horde.signal({ x: 7, z: -10 }, 0);
+    horde.update(0.2);
+    expect(horde.listen(m, b.roads, 0.2)?.x).toBe(7);
+  });
   it('respects walls, call lifetime and longer runner hearing', () => {
     const { b, add, work } = field(true),
       signal = new Horde();

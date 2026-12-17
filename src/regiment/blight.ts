@@ -416,6 +416,7 @@ export class Blight {
           b.rng,
         );
         if (strength > 0) shot.cursed = true;
+        b.combatNoise(m);
         b.incoming.push(shot);
         b.returnFire++;
         this.report.lastShots++;
