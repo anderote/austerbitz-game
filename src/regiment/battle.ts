@@ -2461,7 +2461,8 @@ export class Battle {
   }
   protected spawn(a: Appearance) {
     const { rng, c } = this;
-    if (a.emerge) this.effects.push({ kind: 'break', x: a.x, z: a.z });
+    // Keep the debris, without stacking the collapse cue for every rising body.
+    if (a.emerge) this.effects.push({ kind: 'break', x: a.x, z: a.z, silent: true });
     const st = strains[a.kind];
     const day = phase(c);
     let hp = a.troop

@@ -23,6 +23,14 @@ function clash(rider: boolean, enemy: 'line' | 'horse' | 'lost') {
 }
 
 describe('Melee lines', () => {
+  it('raises a crowd with debris but without playing a collapse for each body', () => {
+    const { b } = clash(false, 'lost');
+    const start = b.effects.length;
+    for (let i = 0; i < 24; i++) b.revenant({ x: i, z: -15 }, 'lost', 0);
+    const debris = b.effects.slice(start).filter(e => e.kind === 'break');
+    expect(debris).toHaveLength(24);
+    expect(debris.every(e => e.silent)).toBe(true);
+  });
   it('keeps ranged impacts audible on the same zombie', () => {
     const { b, m, p } = clash(false, 'lost');
     b['meleeHit'](m, 0.2, p);

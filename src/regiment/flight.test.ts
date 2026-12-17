@@ -310,6 +310,15 @@ describe('Field sound', () => {
       expect(wave.slice(0, 256)).not.toEqual(samples(key, 1).slice(0, 256));
     }
   });
+  it('keeps the impact tail short and free of a sustained bass knock', () => {
+    for (let i = 0; i < takes.snow.count; i++) {
+      const wave = samples('snow', i);
+      expect(Math.abs(wave[0])).toBe(0);
+      expect(Math.abs(wave.at(-1)!)).toBe(0);
+      const rms = Math.sqrt(wave.reduce((sum, x) => sum + x * x, 0) / wave.length);
+      expect(rms).toBeLessThan(.02);
+    }
+  });
   it('pans with camera rotation and fades distant sources', () => {
     const view = { x: 0, z: 0, yaw: 0, width: 60 };
     const left = position({ x: -10, z: 0 }, view);

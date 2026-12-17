@@ -12,7 +12,7 @@ export const takes = {
   heavy: { count: 3, duration: 1.68, seed: 8492 },
   clop: { count: 4, duration: 0.32, seed: 1842 },
   steel: { count: 3, duration: 0.27, seed: 2718 },
-  snow: { count: 2, duration: 0.62, seed: 3791 },
+  snow: { count: 2, duration: 0.26, seed: 3791 },
   signal: { count: 2, duration: 0.83, seed: 7241 },
 };
 export type Cue = keyof typeof takes;
@@ -31,14 +31,11 @@ export function samples(cue: Cue, variant: number) {
     low = 0.72 * low + 0.28 * noise;
     let v = 0;
     const t = i / sampleRate;
-    const phase = 2 * PI * t;
     switch (cue) {
       case 'snow': {
-        const grit = exp(-t * 5.6) * min(1, t * 220);
-        v =
-          (low * 0.24 + noise * 0.12) * grit +
-          sin(phase * 82) * 0.25 * exp(-8.5 * t) +
-          sin(phase * 164) * 0.07 * exp(-13 * t);
+        // Soft debris instead of a pitched drumbeat under sustained fire.
+        const grit = min(1, t / .018) * exp(-t * 18) * min(1, (pcm.length - i - 1) / 320);
+        v = (low * .19 + noise * .025) * grit;
         break;
       }
       case 'signal': {
@@ -187,9 +184,9 @@ export class FieldAudio {
   }
   impact(source: Point, listener: Listener) {
     const now = this.ctx.currentTime;
-    if (now - this.lastImpact < 0.093) return;
+    if (now - this.lastImpact < 0.19) return;
     this.lastImpact = now;
-    this.cue('snow', source, listener, 0.32);
+    this.cue('snow', source, listener, 0.19);
   }
   signal(source: Point, listener: Listener) {
     const now = this.ctx.currentTime;
