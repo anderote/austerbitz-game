@@ -37,7 +37,15 @@ export function visitDead(
 
 const scale = 1.5;
 const cell = (p: Point) => Math.floor(p.x / scale) + Math.floor(p.z / scale) * 4096;
-const adjacent = [-4097, -4096, -4095, -1, 1, 4095, 4096, 4097];
+// Test actual distances even when a short gap spans multiple grid cells.
+const spread = 3.6;
+const steps = Math.ceil(spread / scale);
+const adjacent: number[] = [];
+for (let z = -steps; z <= steps; z++)
+  for (let x = -steps; x <= steps; x++) {
+    const gap = Math.hypot(Math.max(0, Math.abs(x) - 1), Math.max(0, Math.abs(z) - 1));
+    if ((x || z) && gap * scale <= spread) adjacent.push(x + z * 4096);
+  }
 type Hearth = Point & { fuel: Corpse[]; next: number; hot: number; since: number; until: number; ash?: Ash };
 
 // Heat passes between occupied neighbouring cells. A packed cell feeds
@@ -75,7 +83,7 @@ export class PyreFire {
       });
   }
   touches(p: Point, now: number) {
-    if (Math.abs(this.origin.x - p.x) > 11 || Math.abs(this.origin.z - p.z) > 11) return false;
+    if (!this.inRange(p, 1.5)) return false;
     const k = cell(p);
     for (let dz = -4096; dz <= 4096; dz += 4096)
       for (let dx = -1; dx <= 1; dx++) {
@@ -84,13 +92,33 @@ export class PyreFire {
       }
     return false;
   }
+  // Follow the burning bodies instead of stopping eight metres from the
+  // first torch. Leave room for the next hop and the offset of a fallen body.
+  private centre: Point = { x: 0, z: 0 };
+  private radius = 8;
+  inRange(p: Point, margin: number) {
+    return dist2(this.centre, p) <= (this.radius + margin) ** 2;
+  }
   private gather(b: Battle) {
     this.survey = b.time + 0.65;
     for (const h of this.cells.values()) h.fuel.length = 0;
+    this.centre = this.origin;
+    this.radius = 8;
+    if (this.burning.length) {
+      let left = Infinity, right = -Infinity, front = Infinity, rear = -Infinity;
+      for (const body of this.burning) {
+        left = Math.min(left, body.x);
+        right = Math.max(right, body.x);
+        front = Math.min(front, body.z);
+        rear = Math.max(rear, body.z);
+      }
+      this.centre = { x: (left + right) / 2, z: (front + rear) / 2 };
+      this.radius += Math.hypot(right - left, rear - front) / 2;
+    }
     visitDead(
       b,
-      this.origin,
-      8,
+      this.centre,
+      this.radius,
       (body) => {
         const at = bodyCentre(body, 1),
           k = cell(at);
@@ -124,7 +152,7 @@ export class PyreFire {
       body.burn = { start: now, end: now + 6.4 + variation * 2.2 };
       this.burning.push(body);
       h.until = Math.max(h.until, body.burn.end);
-      h.next = now + Math.max(0.2, (0.5 + variation * 0.35) / (1 + h.fuel.length * 0.055));
+      h.next = now + Math.max(0.14, (0.36 + variation * 0.24) / (1 + h.fuel.length * 0.055));
       return;
     }
   }
@@ -152,8 +180,8 @@ export class PyreFire {
           if (
             other &&
             other.until > now &&
-            now - other.since > 0.4 &&
-            dist2(other, h) < 2.7 ** 2 &&
+            now - other.since >= 0.2 &&
+            dist2(other, h) <= spread ** 2 &&
             b.roads.clear(other, h)
           ) {
             near = true;
@@ -164,7 +192,7 @@ export class PyreFire {
           h.hot = 0;
           continue;
         }
-        if (!h.hot) h.hot = now + 0.35 + Math.abs(k % 7) * 0.085;
+        if (!h.hot) h.hot = now + 0.18 + Math.abs(k % 7) * 0.04;
         if (now < h.hot) continue;
       }
       this.light(b, h);

@@ -523,6 +523,27 @@ describe('Restless ground', () => {
     expect(site.phase).toBe('warning');
     expect(site.core).toBe(moundSize);
   });
+  it('carries fire down a broken line of casualties beyond the original impact', () => {
+    const b = new Battle(newGrand(42));
+    b.begin();
+    const line = [0, 3.2, 6.4, 9.6, 12.8, 16, 20.5].map((x, i): Corpse => ({
+      x, z: -9, id: 7000 + i, time: 0, ci: -1, kind: 'man', angle: 0, restAngle: 0, permanent: true,
+    }));
+    line.forEach((body, i) => {
+      b.surface.deposit(body, 1);
+      if (i % 2) b.surface.archive(body);
+      else b.corpses.push(body);
+    });
+    b.pyres.ignite(line[0], 2);
+    advance(b, 5);
+    for (let i = 1; i <= 5; i++)
+      expect(line[i].burn!.start).toBeGreaterThan(line[i - 1].burn!.start);
+    expect(b.pyres.sites[0].fire!.touches(line[5], b.time)).toBe(true);
+    advance(b, 15);
+    expect(line[6].burn).toBeUndefined();
+    expect(b.corpses).toEqual([line[6]]);
+    expect(b.surface.remains).toHaveLength(0);
+  });
   it('passes fire to neighbours and new bodies but spares an isolated casualty', () => {
     const c = newMarch(11);
     c.stores = 222;

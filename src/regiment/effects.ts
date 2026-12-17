@@ -852,12 +852,16 @@ export class Effects {
         continue;
       }
       if (!site.fire) continue;
+      let brightest = site.fire.origin;
       let flames = 0,
         fade = 0;
       for (const h of site.fire.cells.values()) {
         if (h.until <= now) continue;
         const f = Math.min(1, 0.3 + (now - h.since) * 2, (h.until - now) / 1.9);
-        fade = Math.max(fade, f);
+        if (f > fade) {
+          brightest = h;
+          fade = f;
+        }
         const height = b.surface.level(h.x, h.z);
         if (
           emberBudget &&
@@ -871,9 +875,9 @@ export class Effects {
       }
       if (fade)
         this.light.flares.add(
-          site.fire.origin.x,
-          b.surface.level(site.fire.origin.x, site.fire.origin.z) + 1,
-          site.fire.origin.z,
+          brightest.x,
+          b.surface.level(brightest.x, brightest.z) + 1,
+          brightest.z,
           fade * (1.29 + 0.27 * Math.sin(clock * 13)),
         );
     }

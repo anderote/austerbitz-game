@@ -240,7 +240,7 @@ export class Pyres {
     this.submerge(at, r);
     for (const site of this.sites) {
       if (site.fire) {
-        if (dist2(site.fire.origin, at) <= (8 + r) ** 2) site.fire.refreshHeat();
+        if (site.fire.inRange(at, r)) site.fire.refreshHeat();
         continue;
       }
       if (site.manual || dist2(site, at) > (site.reach + r) ** 2) continue;
