@@ -273,9 +273,35 @@ it('varies pressure and counts only time in control during a timed defence', () 
   expect(o.time).toBe(5);
   expect(b.canConclude).toBe(false);
   b.mobs.length = 0;
-  o.update(41);
+  o.update(116);
   station(b);
-  o.update(61);
+  o.update(136);
   expect(o.complete).toBe(true);
   expect(b.canConclude).toBe(true);
+});
+
+it('keeps replacing routed attackers after the scheduled waves until the objective ends', () => {
+  const b = battle('rivoli');
+  b.begin();
+  const orders = b.orders!;
+  b.wave = b.plan.waveCounts.length;
+  for (let cycle = 0; cycle < 8; cycle++) {
+    for (const enemy of b.mobs) if (enemy.troop) enemy.troop.unit.retreat = true;
+    const before = b.mobs.length;
+    b.time += 25;
+    b['sectorAttack']();
+    expect(b.mobs.length).toBeGreaterThan(before);
+  }
+  expect(orders.complete).toBe(false);
+  expect(b.canConclude).toBe(false);
+  for (const enemy of b.mobs) enemy.health = 0;
+  station(b);
+  orders.update(121);
+  station(b);
+  orders.update(136);
+  expect(orders.complete).toBe(true);
+  const after = b.mobs.length;
+  b.time += 30;
+  b['sectorAttack']();
+  expect(b.mobs.length).toBe(after);
 });

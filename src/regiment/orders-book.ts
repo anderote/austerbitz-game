@@ -1151,9 +1151,9 @@ function sectors(first: string, last: string) {
   return operation('sectors', patrol({ ...take(first, 'west', 'east'), seconds: 8 },
     { ...take(last, 'upper'), seconds: 12 }));
 }
-book[13] = holdout('Defend the Rivoli plateau', 'Cover the road to Verona', 45);
-book[81] = holdout('Hold the centre at Eckmühl', 'Defend the road junction', 60);
-book[126] = holdout('Hold the forward line at the Nive', 'Protect the withdrawal road', 55);
+book[13] = holdout('Defend the Rivoli plateau', 'Cover the road to Verona', 120);
+book[81] = holdout('Hold the centre at Eckmühl', 'Defend the road junction', 150);
+book[126] = holdout('Hold the forward line at the Nive', 'Protect the withdrawal road', 135);
 book[44] = sectors('Take both approaches to Elchingen', 'Secure the upper road');
 book[51] = sectors('Capture the two forward posts at Jena', 'Cut the Prussian reserve road');
 book[113] = sectors('Take the outposts at Lützen', 'Seize the reinforcement route');
@@ -1202,11 +1202,19 @@ export function alternateDuty(c: Campaign) {
   if (!c.route || c.route.replay || c.route.custom || c.night > campaignLength(c)) return;
   return secondDuty[docket(c)];
 }
+const grandObjectives: Record<string, DispatchOrders> = {
+  Austerlitz: sectors('Capture the forward approaches', 'Secure the plateau'),
+  Jena: sectors('Capture the two forward posts at Jena', 'Cut the Prussian reserve road'),
+  Eylau: holdout('Hold the centre at Eylau', 'Cover the road behind the line', 180),
+  Borodino: sectors('Capture the outer defences', 'Secure the main redoubt'),
+  Waterloo: holdout('Hold the forward line', 'Secure the ridge', 180),
+};
 export const orderBook = (c: Campaign) =>
   c.route?.custom
     ? stageOf(c)?.orders
     : c.route && stageDay(c) <= campaignLength(c)
-      ? (c.route.alternate === c.night && alternateDuty(c)) || book[docket(c)]
+      ? (c.route.alternate === c.night && alternateDuty(c)) ||
+        (c.route.grand && grandObjectives[stageOf(c)?.name ?? '']) || book[docket(c)]
       : undefined;
 export const historicalOrders = allFields.map((f) => book[f.id]);
 

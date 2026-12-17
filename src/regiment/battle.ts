@@ -2271,7 +2271,9 @@ export class Battle {
     const opening = pulse === 0;
     const phaseIndex = pulse % 5;
     this.nextPush = this.time + (defence ? [16, 11, 23, 19, 11][phaseIndex] : 24);
-    const pressure = defence ? [36, 68, 108, 24, 82][phaseIndex] : opening ? 36 : 28;
+    const major = !!this.party?.extended;
+    const scale = major ? Math.min(5, Math.max(2, this.party!.ready.length / 8)) : 1;
+    const pressure = Math.round((defence ? [36, 68, 108, 24, 82][phaseIndex] : opening ? 36 : 28) * scale);
     const { front, right } = arena(this.map);
     const offset = defence ? [0, -22, 9, 28, -10][phaseIndex] : (pulse % 2 ? -14 : 14);
     const targets: Point[] = o.marks.filter(m => m.progress < 1);
@@ -2279,12 +2281,12 @@ export class Battle {
     // player reaches it. Never materialise a garrison on top of the advance.
     if (!defence && !o.index) targets.push(o.sites.upper);
     for (const post of targets) {
-      if (this.mobs.length + this.pending + pressure > 5700) continue;
+      if (this.mobs.length + this.pending + pressure > 7500) continue;
       const occupied = this.mobs.filter(m => {
         const t = m.troop;
         return t && t.unit.post && !t.unit.retreat && dist2(t.unit.post, post) < 1 && m.health > 0;
       }).length;
-      const count = Math.min(pressure, (defence ? 180 : 68) - occupied);
+      const count = Math.min(pressure, (defence ? 180 : 68) * scale - occupied);
       if (count < 8) continue;
       const x = clamp(post.x + (!defence && opening ? 0 : offset), -right + 13, right - 13);
       const z = !defence && opening ? post.z : Math.max(front + 12, post.z - (defence ? 58 : 42));
