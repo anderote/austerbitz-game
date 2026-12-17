@@ -847,11 +847,13 @@ export function battlePlan(c: Campaign) {
     );
   });
   const mode = field;
+  const expanded = !endless && mode === 'both' && c.route?.grand;
+  const waveLimit = endless ? 4600 : 6000;
   const counts = columns.map(([size, , men], i) => {
-    // Put a second line behind substantial living armies. Keep small
-    // postings, the undead and the simultaneous wave ceiling unchanged.
+    // Expand the historical grand battles while retaining the endless-mode
+    // wave limit and leaving the supporting wings on their own budget.
     const extra = mode === 'both' && c.difficulty !== 'story' ? Math.max(0, men * factor - 650) * 0.12 : 0;
-    return Math.min(6000, Math.round((size * factor + extra) * (field === 'both' && c.route?.grand ? 1.25 : 1))) + wings.length * flanks[i];
+    return Math.min(waveLimit, Math.round((size * factor + extra) * (expanded ? 1.25 : 1))) + wings.length * flanks[i];
   });
   const regiments = columns.map(([size, , men], i) => {
     const flank = flanks[i] * wings.length;

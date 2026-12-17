@@ -5573,10 +5573,12 @@ export class Battle {
     // manoeuvre, but never make an optional or stalled order mandatory.
     const captured = o.index >= this.wave;
     const limit = trigger.action === 'escort' || trigger.action === 'cross' ? 105 : 85;
+    const nextWave = this.plan.waveCounts[this.wave];
+    const roomForWave = this.mobs.length + nextWave <= Math.max(5800, nextWave);
     if (
       !this.counterDue &&
       !this.pending &&
-      this.mobs.length + this.plan.waveCounts[this.wave] <= 5800 &&
+      roomForWave &&
       (captured || this.waveTime >= limit)
     ) {
       this.counterDue = this.waveTime + 6;
@@ -5586,7 +5588,7 @@ export class Battle {
       this.counterDue &&
       this.waveTime >= this.counterDue &&
       !this.pending &&
-      this.mobs.length + this.plan.waveCounts[this.wave] <= 5800
+      roomForWave
     ) {
       this.sendWave();
     }

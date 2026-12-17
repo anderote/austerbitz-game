@@ -148,6 +148,11 @@ const raid = (name: string, from: 'orchard' | 'gate', to: 'west' | 'east' | 'rea
     'colours',
     patrol(effect(stand(name, from, 8), 'colours'), carry('Cover the captured standard', from, ['flag'], to)),
   );
+const waterlooPosts: Posting[] = [
+  ['left', 'Hougoumont'],
+  ['line', 'La Haye Sainte'],
+  ['right', 'Papelotte'],
+];
 const book: DispatchOrders[] = [
   // First Coalition
   patrol(stand('Hold the mill approach', 'line', 10), second(stand('Keep the crest', 'crest', 16))),
@@ -917,11 +922,7 @@ const book: DispatchOrders[] = [
     ),
   ),
   choose(
-    [
-      ['left', 'Hougoumont'],
-      ['line', 'La Haye Sainte'],
-      ['right', 'Papelotte'],
-    ],
+    waterlooPosts,
     stand('Hold your sector', 'seat', 22),
     second(relieve('Reinforce the shaken sector')),
     effect(second(stand('Seal the sunken lane', 'road', 14), 4), 'dusk'),
@@ -1207,7 +1208,10 @@ const grandObjectives: Record<string, DispatchOrders> = {
   Jena: sectors('Capture the two forward posts at Jena', 'Cut the Prussian reserve road'),
   Eylau: holdout('Hold the centre at Eylau', 'Cover the road behind the line', 180),
   Borodino: sectors('Capture the outer defences', 'Secure the main redoubt'),
-  Waterloo: holdout('Hold the forward line', 'Secure the ridge', 180),
+  Waterloo: operation(
+    'holdout',
+    choose(waterlooPosts, stand('Hold the forward line', 'seat', 180), stand('Secure the ridge', 'road', 195)),
+  ),
 };
 export const orderBook = (c: Campaign) =>
   c.route?.custom
