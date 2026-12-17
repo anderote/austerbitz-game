@@ -649,7 +649,7 @@ try {
   await click('review');
   await p.locator('.army-desk').waitFor();
   const chosenCompany = () => p.locator('.parade-list .chosen').getAttribute('data-action');
-  const order = await p.locator('.parade-list button').evaluateAll((bs) => bs.map((b) => b.dataset.action));
+  const order = await p.locator('.parade-list .company-card').evaluateAll((bs) => bs.map((b) => b.dataset.action));
   await click('review-ledger:growth');
   await click('scope:Infantry');
   assert.equal(await p.locator('.army-desk .ledger-units').count(),0);
