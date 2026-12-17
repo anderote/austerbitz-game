@@ -573,7 +573,7 @@ describe('Blast and rot', () => {
 });
 
 describe('Zombies from corpse piles', () => {
-  it('stands idle until a living soldier comes within 24 m and stops when he leaves', () => {
+  it('stands idle until a living soldier comes within 4 m and stops when he leaves', () => {
     const b = new Battle(newGrand(31));
     b.plan.regiments[0] = b.plan.waveCounts[0] = 0;
     b.begin();
@@ -588,12 +588,12 @@ describe('Zombies from corpse piles', () => {
       Object.assign(p, goal, { goal });
       b.step(0.2);
     };
-    approach(25);
+    approach(4.5);
     expect(z).toMatchObject({ idle: true, vx: 0, vz: 0 });
-    approach(23);
+    approach(3.5);
     expect(z.idle).toBe(false);
     expect(z.vz).toBeGreaterThan(0);
-    approach(26);
+    approach(4.5);
     expect(z).toMatchObject({ idle: true, vx: 0, vz: 0 });
   });
 

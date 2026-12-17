@@ -95,7 +95,7 @@ export class FieldKit {
     return clamp((this.fatigue - 29) / 71, 0, 1);
   }
   get pace() {
-    return 1 - this.burden * 0.24 - (100 - this.cohesion) * 0.00083;
+    return 1 - this.burden * 0.24 - (100 - this.cohesion) * (corps(this.arm) === 'Infantry' ? 0.0003 : 0.00083);
   }
   get cycle() {
     return 1 + this.burden * 0.35 + (100 - this.cohesion) * 0.0018;

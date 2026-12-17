@@ -134,3 +134,33 @@ it('keeps a living enemy regiment and a risen soldier on opposite sides of conta
   expect(dead.health).toBeLessThan(100);
   expect(m.health).toBeLessThan(100);
 });
+
+it('halves a zombie strike against infantry relative to a living attacker of the same power', () => {
+  function damage(enemy: 'line' | 'lost') {
+    const { b, p, m } = clash(false, enemy);
+    Object.assign(m, { z: p.z - 1.1, attack: 0 });
+    b.step(STEP);
+    return 100 - p.hp;
+  }
+  const living = damage('line');
+  expect(living).toBeGreaterThan(0);
+  expect(damage('lost')).toBeCloseTo(living * 0.5);
+});
+
+it('lets flanked and scattered infantry move out of contact at nearly full pace', () => {
+  function distance(condition: 'hold' | 'free' | 'flank' | 'rear' | 'scattered') {
+    const { b, p, s } = clash(false, 'line');
+    b.setFire(s.id, condition === 'hold' ? 'hold' : 'free');
+    s.marchUntil = 10;
+    if (condition === 'flank' || condition === 'rear') s.kit[condition] = 3;
+    if (condition === 'scattered') s.kit.cohesion = 10;
+    const start = p.z;
+    b.step(STEP);
+    return start - p.z;
+  }
+  const full = distance('hold');
+  expect(full).toBeGreaterThan(0);
+  expect(distance('free') / full).toBeCloseTo(0.6);
+  for (const state of ['flank', 'rear', 'scattered'] as const)
+    expect(distance(state) / full).toBeGreaterThan(0.85);
+});

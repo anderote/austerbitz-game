@@ -14,6 +14,10 @@ Open **Battles** to try twelve [campaign operations](docs/BATTLE-DESIGN.md), inc
 
 ## Headquarters
 
+After defeat, refit in camp or retry the same battle. Your original force and defences return with combat XP, training, bounties and recovered supplies up to capacity. Field purchases reset. Victory rewards still require a win.
+
+Enemy regiments match the average earned level of deployed companies at deployment. Later waves keep that level. Campaign infantry on Volley fire one extra rank. Infantry firing on the move march at 60% pace, or 90% while flanked, exposed from behind or scattered.
+
 Camp and Parade share the same two rows of shortcuts. Find **Banners** and **Pennants** inside **Colours**. **Start next mission** opens the briefing or deployment.
 
 Use **Camp** to build facilities, pack a support crew and set rations. On **Parade**, use **←** and **→** to cycle through the companies in card order, or select a company to manage its skills, kit, banners and recruits. **Personnel** covers the muster roll, staff appointments and service records. **Regiment** includes Traditions, Colours and the campaign journal. **Orders** covers expeditions and deployment.
@@ -40,7 +44,7 @@ Hold **Space** to see company orders, their destinations and facing, numbered wa
 
 Select a battery and click the ammunition name beside its fire orders. **Round shot** has full range and can bounce twice. **Explosive** bursts on impact at 78% range. **Canister** spreads out at 40% range. The order applies to all selected cannons and keeps their current reload progress. Automatic fire looks for the centre of a formation. An explicit target or priority overrides it.
 
-Zombies raised from corpse piles stand idle when nobody living is within 24 m. They can still attack nearby troops, but you can clear the field without hunting them down. Regular waves advance as usual.
+Zombies raised from casualties and corpse piles stand idle unless a living target is visible within 4 m. They ignore the convoy and camp. Zombie melee strikes deal half their old damage. They can still attack nearby troops, but you can clear the field without hunting them down. Regular waves advance as usual.
 
 Green lights mark **restless mounds**. A cluster of 18 bodies can awaken. As the pile grows, the dead rise in groups of up to eight and the affected ground spreads from 7 m to as far as 28 m. Each rise consumes an actual casualty, including fallen zombies that have rested for six seconds. Explosive impacts damage living targets throughout the blast. Only the central fifth of its radius (at most 0.85 m) clears remains and rot. Risen soldiers keep their uniforms. Empty ground stays quiet until there are bodies again. In Seven Nights, revival rates build up across the siege. Hold **Space** to see the affected ground.
 

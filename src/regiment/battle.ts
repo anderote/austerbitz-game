@@ -275,6 +275,7 @@ export function fallenDress(body: Corpse): FallenDress | undefined {
 export type Mob = Point & {
   dress?: FallenDress;
   treated?: boolean;
+  // Includes individual fallen soldiers who rise before a pile forms.
   fromPile?: boolean;
   idle?: boolean;
   recycled?: boolean;
@@ -393,7 +394,6 @@ export type Squad = {
   engagedUntil?: number;
   rallyHome?: Formation;
   signal?: number;
-  advancing?: boolean;
   wait: number;
   id: number;
   men: Man[];
@@ -935,6 +935,12 @@ function shotAccuracy(
     (100 - s.kit.cohesion) * 0.0016
   );
 }
+function firingDepthForOrder(c: Campaign, s: Squad) {
+  const co = c.companies[s.id];
+  const volley = c.route && s.fireMode === 'volley' && !mounted(co.arm) && !battery(co.arm);
+  return firingDepth(co) + (volley ? 100 : 0);
+}
+
 export function companyFigures(b: Battle, s: Squad) {
   // Reserve companies have no live men. Reconstruct only the company being
   // read and never add its staff to the actual battlefield support radius.
@@ -970,7 +976,7 @@ export function companyFigures(b: Battle, s: Squad) {
     march: movement(c, s) * b.issue.pace * s.kit.pace * (guides ? 1 + guideBonus(guides) / 100 : 1),
     survival: recovery(c, s, b.hasCamp) * 100,
     morale: s.morale,
-    depth: firingDepth(co) / 100,
+    depth: firingDepthForOrder(c, s) / 100,
   };
 }
 
@@ -1357,7 +1363,6 @@ export class Battle {
       !this.wave ||
       this.wave !== this.plan.waveCounts.length ||
       this.pending ||
-      this.restless.some((r) => !r.pile) ||
       this.incoming.length ||
       this.blight?.pending ||
       this.unsteady
@@ -1453,8 +1458,7 @@ export class Battle {
       this.plan.total +
       (this.rivalCamp?.returned ?? 0) -
       this.repeatLosses +
-      this.risen +
-      this.restless.reduce((n, r) => n + Number(!r.pile), 0) -
+      this.risen -
       this.mobs.reduce((n, m) => n + Number(!!m.fromPile && m.health > 0), 0) -
       this.crossfire -
       this.joined -
@@ -3531,11 +3535,9 @@ export class Battle {
       });
       const zombie = this.mobs.at(-1)!;
       zombie.dress = fallenDress(from);
-      if (rising.pile) {
-        zombie.fromPile = true;
-        zombie.recycled = from.kind !== 'man' && !from.russian;
-        this.mixedWave = true;
-      }
+      zombie.fromPile = true;
+      zombie.recycled = !!rising.pile && from.kind !== 'man' && !from.russian;
+      this.mixedWave = true;
       this.risen++;
     }
     this.restless.length = n;
@@ -3588,20 +3590,6 @@ export class Battle {
   private readonly regulars = new Spatial<Mob>();
   private readonly livingEnemies: Mob[] = [];
 
-  private sensesLife(z: Mob) {
-    const radius = 24;
-    for (const tower of this.towers)
-      if (tower.life && dist2(z, tower) <= radius ** 2) return true;
-    for (const p of this.c.route ? this.friends.near(z, radius) : this.men)
-      if (p.hp > 0 && dist2(z, p) <= radius ** 2) return true;
-    for (const p of this.bearers.positions.near(z, radius))
-      if (p.hp > 0 && dist2(z, p) <= radius ** 2) return true;
-    if (this.livingEnemies.length)
-      for (const p of this.regulars.near(z, radius))
-        if (p.health > 0 && dist2(z, p) <= radius ** 2) return true;
-    return false;
-  }
-
   private updateMobs(dt: number) {
     const bounds = arena(this.map);
     const { mobs, men, c, cells } = this;
@@ -3646,22 +3634,8 @@ export class Battle {
           z.climbing ? (z.climbing.kind === 'rampart' ? 2.25 : z.climbing.kind === 'wire' ? 0.72 : 1.32) : 0,
         );
       }
-      if (z.fromPile) {
-        // Sample on emergence, then stagger the checks over four ticks.
-        if (z.idle === undefined || ((this.clock + z.id) & 3) === 0) z.idle = !this.sensesLife(z);
-        if (z.idle) {
-          z.vx = z.vz = 0;
-          z.call = z.passage = z.pressure = undefined;
-          z.frenzy = false;
-          if (z.echo) {
-            z.echo.aim = 0;
-            z.echo.target = undefined;
-          }
-          continue;
-        }
-      }
-      const rear = c.route && this.hasCamp && z.z >= bounds.rear - 11;
-      const nearby = defences.at(z);
+      const rear = !z.fromPile && c.route && this.hasCamp && z.z >= bounds.rear - 11;
+      const nearby = !z.fromPile && defences.at(z);
       let blocked = false;
       if (nearby)
         for (const w of nearby)
@@ -3691,7 +3665,7 @@ export class Battle {
           : Math.min(1, pace(z.x, z.z, this.map)) *
             (this.duty?.air.stride(z, z.troop?.role === 'horse' || z.echo?.role === 'horse') ?? 1);
       const v =
-        (c.route && z.z < -56 && !z.contact
+        (c.route && !z.fromPile && z.z < -56 && !z.contact
           ? Math.max(z.speed, 5.6 + Math.min(1, (-z.z - 56) / 24) * 1.8)
           : z.speed) *
         z.footing! *
@@ -3700,8 +3674,8 @@ export class Battle {
         (z.stun > 0 ? 0.29 : 1);
       blockers.length = 0;
       let target: Man | Mob | Bearer | undefined,
-        near = 5.7 * 5.7;
-      if (!blocked && z.z > bounds.front - 6) {
+        near = z.fromPile ? 4 ** 2 : 5.7 ** 2;
+      if (!blocked && (z.fromPile || z.z > bounds.front - 6)) {
         for (const p of c.route ? this.friends.near(z, 5.7) : men) {
           if (p.hp <= 0 || Math.abs(p.x - z.x) > 5.7) continue;
           const d = dist2(z, p);
@@ -3735,12 +3709,20 @@ export class Battle {
           }
         }
       }
-      if (!z.troop) {
+      // A raised casualty has no march order. Only a reachable living
+      // target may draw it away, never the convoy, a beacon or a horde call.
+      if (z.fromPile) {
+        z.idle = !target;
+        if (!target) {
+          z.vx = z.vz = 0;
+          continue;
+        }
+      } else if (!z.troop) {
         if (target || blocked || z.passage?.length || z.climbing || rear) z.call = undefined;
         else if (((this.clock + z.id) & 3) === 0) z.call = this.horde.listen(z, this.nav, this.time);
         if (z.call && (z.call.until <= this.time || dist2(z, z.call) < 1.5)) z.call = undefined;
       }
-      const recover = this.duty?.seek(z);
+      const recover = z.fromPile ? undefined : this.duty?.seek(z);
       const drill = z.troop?.unit.drill;
       const formed = !recover && drill?.joined ? drill : undefined;
       const place = recover ?? (formed ? placeInLine(z, formed) : undefined);
@@ -3783,12 +3765,13 @@ export class Battle {
           z.contact = true;
           z.face = Math.atan2(target.x - z.x, z.z - target.z);
           if (z.attack <= 0) {
-            if ('carrier' in target) this.bearers.hit(target, st.power * this.damage, z.face);
+            const blow = st.power * (z.troop ? 1 : 0.5);
+            if ('carrier' in target) this.bearers.hit(target, blow * this.damage, z.face);
             else if ('hp' in target)
               this.hurtMan(
                 target,
                 0.94 *
-                  st.power *
+                  blow *
                   (!target.wing && meetsCharge(this.squads[target.man.company], target, z, this.time)
                     ? z.troop?.role === 'horse' || z.echo?.role === 'horse'
                       ? 0.38
@@ -3799,7 +3782,7 @@ export class Battle {
                 z.face,
                 !z.troop,
               );
-            else this.damageMob(target, 0.97 * st.power, undefined, true, undefined, z.face);
+            else this.damageMob(target, 0.97 * blow, undefined, true, undefined, z.face);
             if (!z.troop) this.horde.signal(target, this.time);
             z.swipe = 0.48;
             z.attack = 0.94 + this.rng() * 0.41;
@@ -4016,7 +3999,7 @@ export class Battle {
       if (!aiming && !z.troop?.target) z.face = turnToward(oldFace, z.face, (cavalry ? 5.2 : 9) * dt);
       const travel = Math.hypot(z.x - prevX, z.z - prevZ);
       z.step += travel * (cavalry ? (travel > 4.4 * dt ? 1.39 : 2.48) : z.troop ? 3.72 : 2.9);
-      if (z.z >= this.convoyZ && !this.hasCamp) {
+      if (z.z >= this.convoyZ && (!this.hasCamp || z.fromPile)) {
         // With no convoy here, turn stragglers back towards the nearest
         // standing company. Nobody escapes off an empty southern road.
         z.z = this.convoyZ - 1;
@@ -4877,7 +4860,7 @@ export class Battle {
         s.fireMode === 'volley' ? (s.volleyCount ?? 0) : Math.floor(this.time / Math.max(1, s.cycle));
       if (!s.threats || this.clock % 4 === s.id % 4 || s.edgeCos !== Math.cos(s.order.angle))
         s.threats = threatenedEdges(s, this.mobs);
-      fusiliers = firingRanks(s, firingDepth(co), cycle, s.threats);
+      fusiliers = firingRanks(s, firingDepthForOrder(c, s), cycle, s.threats);
     } else {
       for (const p of s.men) if (p.ranged) fusiliers++;
     }
@@ -4892,10 +4875,23 @@ export class Battle {
       // The signal opens a single short window to all eligible men. An
       // isolated straggler cannot start another volley while the line reloads.
       const ready = s.ready >= Math.ceil(fusiliers * 0.75);
-      const inReach = s.ready > 0 && this.mobs.some((m) => m.health > 0 && dist2(m, s.at) < sq(s.reach));
+      // The near edge of a wide line may have a shot well before the centre.
+      const inReach =
+        s.ready > 0 &&
+        (rifle
+          ? s.men.some((p) => {
+              if (!p.ranged || (ranked && p.rearRank) || p.recovery || p.settle) return false;
+              return this.hostiles.near(p, p.reach).some(
+                (m) =>
+                  m.health > 0 &&
+                  dist2(m, p) <= sq(p.reach) &&
+                  (!ranked || !!((p.fireEdges ?? 1) & edgeOf(s, m))),
+              );
+            })
+          : this.mobs.some((m) => m.health > 0 && dist2(m, s.at) < sq(s.reach)));
       s.wait = inReach ? s.wait + dt : 0;
       if (inReach && (ready || s.wait > 1.4)) {
-        s.volley = rifle ? 0.81 : 0.65;
+        s.volley = rifle ? 1.35 : 0.65;
         s.wait = 0;
       }
     }
@@ -4909,29 +4905,20 @@ export class Battle {
     // An active sighting slows the entire company together, including
     // officers and musicians. No second area search for every soldier.
     s.fightingMarch = mobile && (s.marchUntil ?? 0) > this.time && this.mobs.length > 0;
-    if (rifle && this.clock % 6 === s.id % 6) {
-      const dx = s.order.x - s.at.x,
-        dz = s.order.z - s.at.z;
-      s.advancing =
-        dx * dx + dz * dz > 6.25 &&
-        this.mobs.some(
-          (m) =>
-            m.troop &&
-            !m.troop.unit.retreat &&
-            m.health > 0 &&
-            (m.x - s.at.x) * dx + (m.z - s.at.z) * dz > 0 &&
-            dist2(s.at, m) < sq(s.reach),
-        );
-    }
+    // Firing on the march is one slowdown. Let disrupted files regroup
+    // promptly, even when the move points toward a nearby enemy.
+    const disrupted = s.kit.flank > 0 || s.kit.rear > 0 || s.kit.cohesion < 32;
+    const minimumPace = foot && disrupted ? 0.65 : s.order.station && !routing ? 0.31 : 0;
     const contactPace = rushing
       ? 1 + 0.38 * clamp((this.time - s.steel!.started) / 1.4, 0, 1)
-      : foot && s.advancing && rifle
-        ? marchInContact / 4.15
+      : s.fightingMarch
+        ? disrupted
+          ? 0.9
+          : march.pace
         : 1;
     const guides =
       this.issue.detail === 'guides' &&
       !s.fightingMarch &&
-      !s.advancing &&
       !s.routing &&
       !s.firing &&
       (s.engagedUntil ?? 0) <= this.time &&
@@ -4942,8 +4929,7 @@ export class Battle {
       (guides ? 1 + guideBonus(guides) / 100 : 1) *
       this.issue.pace *
       s.kit.pace *
-      contactPace *
-      (s.fightingMarch ? march.pace : 1);
+      contactPace;
     let wheel = s.wheel;
     const segments = wheel?.lengths.length ?? 0;
     if (
@@ -5041,7 +5027,7 @@ export class Battle {
                   : running
                     ? 1.36
                     : 1) *
-                Math.max(s.order.station && !routing ? 0.31 : 0, this.interval(p, dx, dz)) *
+                Math.max(minimumPace, this.interval(p, dx, dz)) *
                 pace(p.x, p.z, this.map) *
                 (air?.stride(p, mounted(co.arm)) ?? 1) *
                 (c.route ? this.surface.stride(p, dx, dz) : 1) *
@@ -5185,7 +5171,9 @@ export class Battle {
         p.safeFor = 0;
         this.holdFile(p, 4 * STEP);
         pressure +=
-          (p.man.trait === 'resolute' ? 0.35 : 1) * shock(p) * (rider && !enemy.troop ? undeadContact(p) : 1);
+          (p.man.trait === 'resolute' ? 0.35 : 1) *
+          shock(p) *
+          (enemy.troop ? 1 : 0.5 * (rider ? undeadContact(p) : 1));
         if (rushing) contact = true;
         if (!p.shot && p.energy > 0) {
           if (foot && p.ranged) {
@@ -5481,7 +5469,6 @@ export class Battle {
         !this.pending &&
         // A mound is a local hazard, never part of a wave or the victory condition.
         this.mobs.every((m) => m.fromPile) &&
-        this.restless.every((r) => r.pile || (this.wave < this.plan.waveCounts.length && r.from.stirring)) &&
         !this.incoming.length &&
         !this.blight?.pending
       ) {
