@@ -38,7 +38,7 @@ export function visitDead(
 const scale = 1.5;
 const cell = (p: Point) => Math.floor(p.x / scale) + Math.floor(p.z / scale) * 4096;
 // Test actual distances even when a short gap spans multiple grid cells.
-const spread = 3.6;
+const spread = 2.5;
 const steps = Math.ceil(spread / scale);
 const adjacent: number[] = [];
 for (let z = -steps; z <= steps; z++)
@@ -152,14 +152,14 @@ export class PyreFire {
       h.z = at.z;
       if (h.until <= now) h.since = now;
       const variation = (Math.imul(body.id, 2654435761) >>> 0) / 4294967296;
-      body.burn = { start: now, end: now + 6.4 + variation * 2.2 };
+      body.burn = { start: now, end: now + 9 + variation * 3 };
       // Anchor the growing scorch mark to the first layer to burn away.
       if (!h.bed || body.burn.end < h.bed.time)
         h.bed = { ...at, time: body.burn.end, angle: bodyAngle(body) };
       this.burning.push(body);
       h.until = Math.max(h.until, body.burn.end);
       // Rain wets the exposed layer even when a deep stack holds heat.
-      const feed = Math.max(0.14, (0.36 + variation * 0.24) / (1 + h.fuel.length * 0.055));
+      const feed = Math.max(0.14, (0.85 + variation * 0.45) / (1 + h.fuel.length * 0.055));
       h.next = now + (this.rain ? .85 + 2 * feed : feed);
       return;
     }
@@ -179,7 +179,7 @@ export class PyreFire {
     if (now < this.tick) return true;
     this.tick = now + 0.1;
     if (now >= this.survey) this.gather(b);
-    const reach = this.rain ? 1.35 : spread;
+    const reach = this.rain ? 1.1 : spread;
     for (const [k, h] of this.cells) {
       if (!h.fuel.length || now < h.next) continue;
       if (h.until <= now) {
@@ -201,7 +201,7 @@ export class PyreFire {
           h.hot = 0;
           continue;
         }
-        if (!h.hot) h.hot = now + (this.rain ? 1.35 : .18) + Math.abs(k % 7) * .04;
+        if (!h.hot) h.hot = now + (this.rain ? 2.4 : .9) + Math.abs(k % 7) * .04;
         if (now < h.hot) continue;
       }
       this.light(b, h);

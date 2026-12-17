@@ -97,9 +97,9 @@ const grandBattle = posting(
   0,
   0,
   0,
-  20,
+  24,
   0,
-  'Choose up to 20 companies for the opening line. Up to 6,000 troops can serve. Columns arrive by the wave shown or sooner after heavy losses.',
+  'Choose up to 24 companies for the opening line. Up to 8,000 troops can serve. Columns arrive by the wave shown or sooner after heavy losses.',
 );
 const fieldArmy = posting(
   'Field army',
@@ -125,7 +125,7 @@ export function reinforcementPlan(party: FieldParty, picks: readonly number[], w
   let total = picks.reduce((n, i) => n + party.fit[i], 0);
   const reserve = party.extended
     ? party.ready.filter((i) => {
-        if (picks.includes(i) || total + party.fit[i] > 6000) return false;
+        if (picks.includes(i) || total + party.fit[i] > 8000) return false;
         total += party.fit[i];
         return true;
       })

@@ -459,7 +459,7 @@ describe('Restless ground', () => {
     expect(b.corpses.length + b.surface.remains.length).toBe(moundSize);
     advance(b, 5.7);
     expect(b.corpses.length + b.surface.remains.length).toBe(moundSize);
-    advance(b, 3);
+    advance(b, 5);
     const left = b.corpses.length + b.surface.remains.length;
     expect(left).toBeGreaterThan(0);
     expect(left).toBeLessThan(moundSize);
@@ -538,12 +538,11 @@ describe('Restless ground', () => {
     }
     b.pyres.ignite({ x: .9, z: -9.84 }, .5);
     advance(b, 1);
-    const rain = weather === 'Rain';
-    expect(line.filter(c => c.burn).length).toBe(rain ? 1 : 4);
+    expect(line.filter(c => c.burn).length).toBe(1);
     advance(b, 3);
     expect(line.slice(0, 3).every(c => !!c.burn)).toBe(true);
     advance(b, 15);
-    expect(!!line[3].burn).toBe(!rain);
+    expect(line[3].burn).toBeUndefined();
   });
   it('limits incendiary ignition near a wet building while allowing a direct hit', () => {
     const b = new Battle(newGrand(41));
@@ -558,7 +557,7 @@ describe('Restless ground', () => {
   it('carries fire down a broken line of casualties beyond the original impact', () => {
     const b = new Battle(newGrand(42));
     b.begin();
-    const line = [0, 3.2, 6.4, 9.6, 12.8, 16, 20.5].map((x, i): Corpse => ({
+    const line = [0, 2.2, 4.4, 6.6, 8.8, 11, 20.5].map((x, i): Corpse => ({
       x, z: -9, id: 7000 + i, time: 0, ci: -1, kind: 'man', angle: 0, restAngle: 0, permanent: true,
     }));
     line.forEach((body, i) => {
@@ -567,11 +566,11 @@ describe('Restless ground', () => {
       else b.corpses.push(body);
     });
     b.pyres.ignite(line[0], 2);
-    advance(b, 5);
+    advance(b, 15);
     for (let i = 1; i <= 5; i++)
       expect(line[i].burn!.start).toBeGreaterThan(line[i - 1].burn!.start);
     expect(b.pyres.sites[0].fire!.touches(line[5], b.time)).toBe(true);
-    advance(b, 15);
+    advance(b, 20);
     expect(line[6].burn).toBeUndefined();
     expect(b.corpses).toEqual([line[6]]);
     expect(b.surface.remains).toHaveLength(0);

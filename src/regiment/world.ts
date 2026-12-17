@@ -849,7 +849,7 @@ export function battlePlan(c: Campaign) {
     // Put a second line behind substantial living armies. Keep small
     // postings, the undead and the simultaneous wave ceiling unchanged.
     const extra = mode === 'both' && c.difficulty !== 'story' ? Math.max(0, men * factor - 650) * 0.12 : 0;
-    return Math.min(4600, Math.round(size * factor + extra)) + wings.length * flanks[i];
+    return Math.min(6000, Math.round((size * factor + extra) * (field === 'both' && c.route?.grand ? 1.25 : 1))) + wings.length * flanks[i];
   });
   const regiments = columns.map(([size, , men], i) => {
     const flank = flanks[i] * wings.length;

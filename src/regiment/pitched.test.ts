@@ -40,14 +40,14 @@ describe('Pitched actions', () => {
     const b = new Battle(c);
     const plan = b.plan;
     expect(b.support).toBe('both');
-    expect(b.party!.ids).toHaveLength(20);
-    expect(b.reinforcements).toHaveLength(30);
+    expect(b.party!.ids).toHaveLength(24);
+    expect(b.reinforcements).toHaveLength(26);
     const ids = b.reinforcements.map((p) => p.id);
     const first = c.roster.find((m) => m.company === ids[0])!;
     expect(b.squads[ids[0]].men.length).toBe(0);
     expect(plan.waveCounts).toHaveLength(12);
     expect(plan.total).toBe(plan.waveCounts.reduce((n, i) => n + i, 0));
-    expect(Math.max(...plan.waveCounts)).toBeLessThanOrEqual(5800);
+    expect(Math.max(...plan.waveCounts)).toBeLessThanOrEqual(7400);
     expect(b.begin()).toBe(true);
     const start = b.fit;
     for (let i = 1; i < plan.waveCounts.length; i++) {
@@ -89,15 +89,15 @@ describe('Pitched actions', () => {
     expect(b.onField(next.id)).toBe(false);
   }, 15000);
 
-  it('holds fully upgraded companies back at camp beyond six thousand', () => {
+  it('brings all fifty fully upgraded companies to a grand battle', () => {
     const a = roster();
     a.night = 179;
     const party = fieldParty(a)!;
     expect(party.extended).toBe(true);
     party.fit.fill(144);
     const ids = party.ids.concat(reinforcementPlan(party, party.ids, 12).map((p) => p.id));
-    expect(ids.length * 144).toBeLessThanOrEqual(6000);
-    expect((ids.length + 1) * 144).toBeGreaterThan(6000);
+    expect(ids).toHaveLength(50);
+    expect(ids.length * 144).toBeLessThanOrEqual(8000);
   });
 
   it('screens intact companies, takes a pursuit opportunity and responds to a threat to the camp', () => {
