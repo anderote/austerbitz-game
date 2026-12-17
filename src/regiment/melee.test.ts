@@ -23,6 +23,12 @@ function clash(rider: boolean, enemy: 'line' | 'horse' | 'lost') {
 }
 
 describe('Melee lines', () => {
+  it('keeps ranged impacts audible on the same zombie', () => {
+    const { b, m, p } = clash(false, 'lost');
+    b['meleeHit'](m, 0.2, p);
+    b['damageMob'](m, 0.2, p);
+    expect(b.effects.filter(e => e.kind === 'hit').map(e => !!e.silent)).toEqual([true, false]);
+  });
   it.each([
     [false, 'line', 1.02],
     [false, 'horse', 1.3],
@@ -37,6 +43,9 @@ describe('Melee lines', () => {
       expect(p.z).toBeGreaterThan(m.z);
       expect(Math.hypot(m.x - p.x, m.z - p.z)).toBeGreaterThanOrEqual(gap - 1e-6);
     }
+    const contacts = b.effects.filter(e => e.kind === 'hit' || e.kind === 'clash');
+    expect(contacts.length).toBeGreaterThan(0);
+    expect(contacts.every(e => !!e.silent === (enemy === 'lost'))).toBe(true);
     expect(p.hp).toBeLessThan(100);
     expect(m.health).toBeLessThan(100);
     expect(p.moving).toBe(false);

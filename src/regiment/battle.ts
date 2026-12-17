@@ -236,6 +236,7 @@ export const strains = {
 export type Strain = keyof typeof strains;
 export const bountyMarks = { lost: 1, runner: 2, hollow: 3, brute: 5, captain: 10, marshal: 50 };
 export type Effect = Point & {
+  silent?: boolean;
   lift?: number;
   kind:
     | 'shot'
@@ -3464,7 +3465,19 @@ export class Battle {
     }
     return true;
   }
-  private wingMelee = (m: Mob, amount: number, p: Man) => this.damageMob(m, amount, p);
+  // Keep hit particles and combat reactions. Only the contact that produced
+  // these effects is silent, so a simultaneous gunshot still has an impact.
+  private muteContact(start: number) {
+    for (let i = start; i < this.effects.length; i++) {
+      const e = this.effects[i];
+      if (e.kind === 'hit' || e.kind === 'clash') e.silent = true;
+    }
+  }
+  private meleeHit = (m: Mob, amount: number, p: Man, direction?: number) => {
+    const start = this.effects.length;
+    this.damageMob(m, amount, p, false, undefined, direction);
+    if (!m.troop) this.muteContact(start);
+  };
   // Area damage honours the same ground and line of sight as the visible
   // trajectory. No soldier earns experience from opposing bombardment.
   private incomingBurst(shot: Incoming) {
@@ -3794,6 +3807,7 @@ export class Battle {
           z.contact = true;
           z.face = Math.atan2(target.x - z.x, z.z - target.z);
           if (z.attack <= 0) {
+            const start = this.effects.length;
             const blow = st.power * (z.troop ? 1 : 0.5);
             if ('carrier' in target) this.bearers.hit(target, blow * this.damage, z.face);
             else if ('hp' in target)
@@ -3812,6 +3826,7 @@ export class Battle {
                 !z.troop,
               );
             else this.damageMob(target, 0.97 * blow, undefined, true, undefined, z.face);
+            if (!z.troop || ('health' in target && !target.troop)) this.muteContact(start);
             if (!z.troop) this.horde.signal(target, this.time);
             z.swipe = 0.48;
             z.attack = 0.94 + this.rng() * 0.41;
@@ -4358,26 +4373,26 @@ export class Battle {
     if (close && 'kind' in z) {
       if (this.duty) s.kit.engage();
       const momentum = mounted(co.arm) ? (p.gallop ?? 0) : 0;
-      if (mounted(co.arm)) this.effects.push({ kind: 'clash', x: p.x, z: p.z, ci: s.id });
+      if (mounted(co.arm)) this.effects.push({ kind: 'clash', silent: !z.troop, x: p.x, z: p.z, ci: s.id });
       const rush =
         momentum * (!z.troop ? 1 : z.troop.unit.retreat ? 0.93 : co.arm === 'cuirassier' ? 0.52 : 0.31);
       const impact = thrust ? thrust.momentum * 1.18 + thrust.guard : 0;
       if (thrust && impact > 0.25) {
-        this.effects.push({ kind: 'clash', x: z.x, z: z.z, ci: s.id });
+        this.effects.push({ kind: 'clash', silent: !z.troop, x: z.x, z: z.z, ci: s.id });
         if (z.troop && !z.troop.unit.retreat) z.troop.unit.shock += impact * 0.36;
         z.attack = Math.max(z.attack, 0.16 + impact * 0.21);
       }
       const force = contactPower(this.c, s, p, power, impact, rush, p.moving);
-      this.damageMob(z, force, p);
+      this.meleeHit(z, force, p);
       if (thrust && thrust.momentum >= 0.66 && z.health <= 0) {
         const next = secondContact(this, p, thrust, this.localMobs(p));
-        if (next) this.damageMob(next, force * 0.42, p);
+        if (next) this.meleeHit(next, force * 0.42, p);
       }
       if (rush > 0.62 && !z.troop && z.health <= 0) {
         // A breakthrough carries the blow straight ahead, never sideways
         // into a bystander or through a still-standing first defender.
         const next = secondContact(this, p, { angle: p.bearing ?? p.face, foe: z }, this.localMobs(p));
-        if (next && !next.troop) this.damageMob(next, power * rush * 0.93, p, false, undefined, p.face);
+        if (next && !next.troop) this.meleeHit(next, power * rush * 0.93, p, p.face);
         if (p.pursuit && !s.marked) {
           const d = 3.94,
             angle = p.bearing ?? p.face;
@@ -5422,7 +5437,7 @@ export class Battle {
         }
       for (const s of this.squads) this.updateSquad(s, STEP);
       for (const w of this.wings)
-        w.update(this, STEP, this.nav, this.hostiles, this.cover, this.clock, this.wingMelee);
+        w.update(this, STEP, this.nav, this.hostiles, this.cover, this.clock, this.meleeHit);
       if (this.hospital?.received) this.hospital.update(this, this.nav, STEP, this.rejoin);
       if (this.hasCamp && this.clock % 5 === 0) this.tendCamp();
       this.rivalCamp?.update(this, STEP);

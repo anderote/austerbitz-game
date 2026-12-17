@@ -152,6 +152,7 @@ function fieldSound() {
   return {
     play(b: ValmyDrill, i: number, view: Table) {
       for (const e of b.effects) {
+        if (e.silent) continue;
         if (e.kind === 'shot') banks[i].report(e, view, e.ci ?? -1);
         else if (e.kind === 'hit') banks[i].impact(e, view);
         else if (e.kind === 'rally') banks[i].signal(e, view);

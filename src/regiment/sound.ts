@@ -193,6 +193,7 @@ export class Sound {
       if (horse && closest < 900) this.battle?.hoof(horse, view, horse.gallop ?? 0);
     }
     for (const e of events) {
+      if (e.silent) continue;
       if (e.kind === 'shot') this.battle?.report(e, view, e.ci ?? -1, !!e.size);
       if (e.kind === 'clash') this.battle?.strike(e, view);
       if (e.kind === 'miss' || e.kind === 'hit') this.battle?.impact(e, view);
