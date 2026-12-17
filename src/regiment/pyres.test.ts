@@ -525,6 +525,36 @@ describe('Restless ground', () => {
     expect(site.phase).toBe('warning');
     expect(site.core).toBe(moundSize);
   });
+  it.each(['Rain', 'Clear skies'] as const)('models spread through a stack and across gaps in %s', weather => {
+    const b = new Battle(newGrand(42));
+    b.plan.weather = weather;
+    b.begin();
+    const line = [.9, .9, 1.9, 4.5].map((x, i): Corpse => ({
+      x, z: -9, id: 7000 + i, time: 0, ci: -1, kind: 'man', angle: 0, restAngle: 0, permanent: true,
+    }));
+    for (const body of line) {
+      b.surface.deposit(body, 1);
+      b.corpses.push(body);
+    }
+    b.pyres.ignite({ x: .9, z: -9.84 }, .5);
+    advance(b, 1);
+    const rain = weather === 'Rain';
+    expect(line.filter(c => c.burn).length).toBe(rain ? 1 : 4);
+    advance(b, 3);
+    expect(line.slice(0, 3).every(c => !!c.burn)).toBe(true);
+    advance(b, 15);
+    expect(!!line[3].burn).toBe(!rain);
+  });
+  it('limits incendiary ignition near a wet building while allowing a direct hit', () => {
+    const b = new Battle(newGrand(41));
+    b.plan.weather = 'Rain';
+    b.begin();
+    const mill = landmarks(b.map).find(f => f.kind === 'mill')!;
+    b.pyres.ignite({x: mill.x + mill.w + 3, z: mill.z}, 4);
+    expect(b.pyres.buildings.burning.has(mill)).toBe(false);
+    b.pyres.ignite(mill, 4);
+    expect(b.pyres.buildings.burning.has(mill)).toBe(true);
+  });
   it('carries fire down a broken line of casualties beyond the original impact', () => {
     const b = new Battle(newGrand(42));
     b.begin();
@@ -829,6 +859,20 @@ it('requires both a minimum body count and a dense centre before the first rise'
   drop(0, 0);
   advance(b, 52);
   expect(b.risen).toBeGreaterThan(0);
+});
+
+it('puts out exposed zombies in rain once they escape the fire', () => {
+  const b = new Battle(newGrand(42));
+  b.plan.weather = 'Rain';
+  b.begin();
+  b.countdown = 100;
+  for (const s of b.squads) b.setFire(s.id, 'hold');
+  const z = b.revenant({ x: 0, z: -16 }, 'lost', 0);
+  b.scorch(p => p === z);
+  b.step(2);
+  expect(z.burning).toBeUndefined();
+  expect(z.health).toBeGreaterThan(0);
+  expect(z.health).toBeLessThan(z.max);
 });
 
 it('keeps an ignited zombie burning even after it leaves the fire', () => {

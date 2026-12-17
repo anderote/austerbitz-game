@@ -216,7 +216,11 @@ export class Pyres {
     visitDead(this.b, at, 1.5, () => { found = true; }, 'fire');
     return found;
   }
+  ignitionRadius(radius: number) {
+    return this.b.plan.weather === 'Rain' ? radius * .55 : radius;
+  }
   ignite({ x, z }: Point, radius: number) {
+    radius = this.ignitionRadius(radius);
     const at = { x, z };
     this.buildings.ignite(this.b, at, radius);
     const fire = new PyreFire(this.b, at, radius);

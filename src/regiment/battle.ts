@@ -3080,7 +3080,7 @@ export class Battle {
   private igniteZombie(m: Mob, owner?: Man) {
     if (m.troop || m.health <= 0 || water(m.x, m.z, this.map) || this.ice?.open(m.x, m.z)) return;
     m.burning ??= { until: 0, next: this.time };
-    m.burning.until = this.time + 4;
+    m.burning.until = this.time + (this.plan.weather === 'Rain' ? 1.25 : 4);
     if (owner) m.burning.owner = owner;
   }
   // Resolve each exposure once per pulse, even where multiple fires overlap.
@@ -3295,7 +3295,7 @@ export class Battle {
       if (!z.troop) {
         const body = this.corpses.at(-1)!;
         this.surface.deposit(body, strains[z.kind].scale);
-        if (z.burning) this.pyres.ignite(body, 1.25);
+        if (z.burning && this.plan.weather !== 'Rain') this.pyres.ignite(body, 1.25);
         if (!z.fromPile && !body.burn) this.pyres.deposit(body);
       }
     }
@@ -4793,7 +4793,7 @@ export class Battle {
       if (d >= sq(radius) || !this.cover.clear(shot, other)) continue;
       mark();
       ball.touched.add(other.id);
-      if (incendiary) this.igniteZombie(other, p);
+      if (incendiary && d <= sq(this.pyres.ignitionRadius(radius))) this.igniteZombie(other, p);
       const force = shot.power * ball.energy * (0.055 + 0.43 * (1 - Math.sqrt(d) / radius));
       this.damageMob(
         other,
