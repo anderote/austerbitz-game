@@ -418,7 +418,7 @@ export class Cast {
             f === 'mountedColour' ||
             saddleStaff(f) ||
             attendant(f) ||
-            f === 'colour'
+            f === 'colour' || f === 'looseColour'
           ? makeFigure(f)
           : reducedFigure(f, detail);
     const tex = paint.rig(f, duty);

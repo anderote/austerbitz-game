@@ -3,7 +3,6 @@ import { fieldLitters, grip, handle } from './litter';
 import { coatGeometry, wagonGeometry, chestGeometry } from './transport-art';
 import { blackSilk, burial, lamp, medalPin } from './black-art';
 import { cavalry } from './specialists';
-import { uniforms } from './career';
 import { specialistGeometry, isSpecialist, type Specialist } from './specialists';
 import { mounted, battery } from './units';
 import { crests, Standard, standards, standardKeys } from './quartermaster';
@@ -465,8 +464,6 @@ export class People {
     const kits: Kit[] = [
       'burial',
       'lamp',
-      'blackSilk',
-      'greenStandard',
       'stretcher',
       'patient',
       'eagle',
@@ -623,41 +620,10 @@ export class People {
           cart.load ? 0x92fae5 : 0xbaa77e,
         );
       }
-      const prize = (x: number, z: number, bearing: number, rider: boolean, f: import('./spoils').Silk) => {
-        // A compact captured standard carried over the far shoulder.
-        this.sets[f.corrupt ? 'blackSilk' : 'greenStandard'].put(
-          x - 0.26 * Math.cos(bearing),
-          height(x, z) + (rider ? 1.45 : 0.58),
-          z - 0.26 * Math.sin(bearing),
-          bearing + Math.PI,
-          0,
-          0,
-          0,
-          0.62,
-          f.corrupt ? 0x391937 : uniforms[f.enemy].flag,
-          brass,
-        );
-      };
-      for (const [f, p] of b.duty.prizes) prize(p.x, p.z, p.face, p.gallop !== undefined, f);
-      for (const [m, f] of b.duty.recaptured)
-        prize(m.x, m.z, m.face, m.troop?.role === 'horse' || m.echo?.role === 'horse', f);
       for (const item of b.duty.drops) {
         const { x, z } = item,
           y = height(x, z);
-        if (item.colours) {
-          this.sets[item.colours.corrupt ? 'blackSilk' : 'greenStandard'].put(
-            x,
-            y - 0.76,
-            z,
-            item.mark * 0.55,
-            0,
-            0,
-            0,
-            0.91,
-            item.colours.corrupt ? 0x391937 : uniforms[item.colours.enemy].flag,
-            brass,
-          );
-        } else this.sets.cache.put(x, y, z, item.mark * 0.79, 0, 0, 0, 1, 0x6b6e61, 0xeda634);
+        if (!item.colours) this.sets.cache.put(x, y, z, item.mark * 0.79, 0, 0, 0, 1, 0x6b6e61, 0xeda634);
         this.blob(x, y, z, 1.26);
       }
     }

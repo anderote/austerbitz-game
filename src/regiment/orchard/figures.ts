@@ -7,6 +7,7 @@ export type Figure =
   | 'fusilier'
   | 'sergeant'
   | 'colour'
+  | 'looseColour'
   | 'guard'
   | 'drum'
   | 'bay'
@@ -66,7 +67,7 @@ export const mounted = (f: Figure) =>
   f === 'revenant';
 export const staff = (f: Figure) => f === 'rider' || f === 'officer' || f === 'fallenOfficer';
 export const flag = (f: Figure) =>
-  f === 'colour' || f === 'fallenColour' || f === 'fanion' || f === 'mountedColour';
+  f === 'colour' || f === 'looseColour' || f === 'fallenColour' || f === 'fanion' || f === 'mountedColour';
 export const dressedDead = (f: Figure) => f.startsWith('fallen') || f === 'armoured' || f === 'revenant';
 export const infantryman = (f: Figure) =>
   !risen(f) &&
@@ -1050,7 +1051,8 @@ export function carriage(s: Carve, rotary = false, simple = false) {
   s.oval(0, 1.064, 0.592, 0.094, 0.089, 0.117, brass);
 }
 export function makeFigure(f: Figure) {
-  const s = gun(f) || f === 'bay' || f === 'grey' ? new Carve() : infantry(f);
+  const s = f === 'looseColour' || gun(f) || f === 'bay' || f === 'grey' ? new Carve() : infantry(f);
+  if (f === 'looseColour') prop(s, 'colour');
   if (gun(f)) carriage(s, f === 'rotary');
   if (mounted(f)) mount(s);
   const out = s.geometry();

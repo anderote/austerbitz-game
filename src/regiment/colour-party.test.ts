@@ -4,7 +4,8 @@ import { Battle, STEP, type Man } from './battle';
 import { fieldRole } from './colour-party';
 import { newGrand, newCampaign, validate } from './regiment';
 import { dist2 } from './world';
-import { troopModel } from './orchard/field';
+import { flag, makeFigure, Joint } from './orchard/figures';
+import { displayField, type Stage, troopModel } from './orchard/field';
 
 function field(id = 1, classic = false) {
   const c = classic ? newCampaign(9) : newGrand(9);
@@ -155,6 +156,53 @@ describe('Retrieving the company standard', () => {
     expect(w.routingOut).toBe(true);
     expect(w.fallenColours).toBeDefined();
     expect(w.fallenColours?.runner).toBeUndefined();
+  });
+  it('moves the original standard off the fallen bearer and onto the captor', () => {
+    const b = new Battle(newGrand(41));
+    b.begin();
+    const s = b.squads[1];
+    const p = s.men.find((m) => fieldRole(m) === 'private')!;
+    const slot = formColumns(b.map, 1, 4, 1, 120).find((d) => d.troop.role === 'standard')!;
+    slot.troop.unit.rival = 'Austrian';
+    b['spawn']({ ...slot, kind: 'lost', x: p.x, z: p.z });
+    const m = b.mobs.at(-1)!;
+    const calls: Parameters<Stage['put']>[] = [];
+    const stage: Stage = {
+      detail: 'near', inside: () => true, begin() { calls.length = 0; },
+      flush() {}, put(...args) { calls.push(args); },
+    };
+    const flags = () => {
+      displayField(stage, b, true);
+      return calls.filter(([f, , , , , , , , , u]) => flag(f) && u?.flag === 0xffcb37);
+    };
+    const [original] = flags();
+    expect(original[0]).toBe('colour');
+    b['damageMob'](m, 10000);
+    b.mobs.pop();
+    b.time += 4;
+    expect(flags().map((a) => a[0])).toEqual(['looseColour']);
+    b.friends.update([p]);
+    b.duty!['salvage'](4);
+    p.x += 10;
+    const held = flags();
+    expect(held).toHaveLength(1);
+    expect(held[0][1]).toBe(p.x);
+    expect(held[0][9]).toEqual(original[9]);
+  });
+  it('uses the bearer’s pole and cloth without a second soldier', () => {
+    const parts = (f: 'looseColour' | 'colour') => {
+      const g = makeFigure(f);
+      const tags = g.getAttribute('tag');
+      const vertices = [];
+      for (let i = 0; i < tags.count; i++) {
+        const tag = tags.getX(i);
+        if (f === 'colour' && tag !== Joint.Prop && tag !== Joint.Cloth) continue;
+        const v = g.getAttribute('position');
+        vertices.push(tag, v.getX(i), v.getY(i), v.getZ(i), g.getAttribute('fabric').getX(i));
+      }
+      return vertices;
+    };
+    expect(parts('looseColour')).toEqual(parts('colour'));
   });
   it('gives an enemy guard the same speedup when recovering its own dropped colours', () => {
     const b = new Battle(newGrand(41));

@@ -194,7 +194,7 @@ export class Table {
   }
   orbit(angle: number, pitch = 0) {
     this.yaw += angle;
-    this.pitch = clamp(this.pitch + pitch, 0.18, 1.49);
+    this.pitch = clamp(this.pitch + pitch, 0.072, 1.49);
     this.updateCamera();
   }
   focus(p: Point, zoom = this.zoom) {

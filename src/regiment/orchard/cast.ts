@@ -77,12 +77,12 @@ export class CompanyCast {
     }
     if (!g) {
       const count =
-        f === 'colour' || f === 'drum' || f.startsWith('mounted') || f === 'kettledrum' ? 48 : 2304;
+        f === 'colour' || f === 'looseColour' || f === 'drum' || f.startsWith('mounted') || f === 'kettledrum' ? 48 : 2304;
       this.groups.set(key, (g = new Cast(this.paint, f, count, detail)));
     }
     this.visible++;
     g.add(x, y, z, angle, frame, size, fall, brightness, uniform, stride, turn);
-    if (detail === 'far' && !fall && this.shadow.count < this.shadow.instanceMatrix.count) {
+    if (f !== 'looseColour' && detail === 'far' && !fall && this.shadow.count < this.shadow.instanceMatrix.count) {
       this.transform
         .makeScale(0.513 * size, 1, 0.398 * size)
         .setPosition(x - 0.286 * size, y + 0.071, z - 0.135 * size);

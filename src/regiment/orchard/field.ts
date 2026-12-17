@@ -33,6 +33,7 @@ import {
   type Strain,
 } from '../battle';
 import type { Trooper } from '../columns';
+import type { Silk } from '../spoils';
 import type { Echo } from '../blight';
 import { ground, clamp } from '../world';
 import { colours, type Arm, type Company, type Job } from '../regiment';
@@ -296,12 +297,13 @@ export function companyPiece(
   }
 }
 const marshalDress: Uniform = { coat: 0x591f35, trim: 0xe9b646, flag: 0x301434, kit: braid };
+const blackStandard = { flag: 0x23192e, kit: 6 << 11 };
 function echoTrim(e: Echo): Uniform {
   return {
     coat: e.coat,
     trim: e.trim,
-    flag: 0x23192e,
-    kit: (e.medals ? braid : 0) | (e.role === 'flag' ? 6 << 11 : 0),
+    flag: blackStandard.flag,
+    kit: (e.medals ? braid : 0) | (e.role === 'flag' ? blackStandard.kit : 0),
   };
 }
 // Resolve the same uniform during the rise, on the march and after the
@@ -319,6 +321,9 @@ export function risenModel(b: Battle, kind: Strain, id: number, e?: Echo, dress?
   return dress ? 'fallen' : foe(kind, id, e?.role);
 }
 function lossModel(b: Battle, m: Corpse): Figure {
+  // The pickup owns the pole and cloth, including after the body is archived.
+  if (m.russian && m.enemyRole === 'standard') return 'fusilier';
+  if (m.echo?.role === 'flag' && !m.russian && m.kind !== 'man') return 'fallen';
   if (m.kind === 'man') {
     const co = b.c.companies[m.ci];
     const kind = troopModel(co?.arm ?? 'line', m.job ?? 'private', !!m.aide);
@@ -648,6 +653,23 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     const frame = a.walking ? carryStart + stepFrame(a.step) : liftStart + a.lower * (footfall - 1);
     c.put('medic', x + dx, front, z + dz, face, frame, 1, 0, 1, service);
     c.put('medic', x - dx, back, z - dz, face, frame, 1, 0, 1, service);
+  }
+  if (b.duty) {
+    const standard = (f: Silk, x: number, y: number, z: number, face: number) => {
+      if (!c.inside(x, y, z)) return;
+      const uniform = foreign(f.enemy);
+      c.put('looseColour', x, y, z, face, idle(now, f.number), 1, 0, 1,
+        f.corrupt ? { ...uniform, ...blackStandard } : uniform);
+    };
+    for (const { colours, x, z, mark } of b.duty.drops)
+      if (colours) standard(colours, x, b.surface.level(x, z), z, mark * 0.55);
+    // The far shoulder leaves room for a bearer's own colours.
+    for (const [f, p] of b.duty.prizes)
+      standard(f, p.x, h(p.x, p.z) + (p.lift ?? 0) + (p.gallop !== undefined ? 0.87 : 0), p.z, p.face + Math.PI);
+    for (const [m, f] of b.duty.recaptured) {
+      const rider = m.troop?.role === 'horse' || m.echo?.role === 'horse';
+      standard(f, m.x, h(m.x, m.z) + (m.lift ?? 0) + (rider ? 0.87 : 0), m.z, m.face + Math.PI);
+    }
   }
   c.flush();
 }
