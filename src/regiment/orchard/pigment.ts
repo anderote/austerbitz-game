@@ -1,8 +1,8 @@
 import { dutyFigure, dutyTable, type Duty } from './duties';
 import { illumination } from '../battle-light';
 import * as T from 'three';
-import { Joint, infantryman, makeFigure, attendant, saddleStaff, type Figure } from './figures';
-import { forKit, poseTable } from './poses';
+import { Joint, mounted, infantryman, makeFigure, attendant, saddleStaff, type Figure } from './figures';
+import { forKit, poseTable, period, footfall, gallopStart, clash, hitStart } from './poses';
 import { grassShader } from './land';
 import { reducedFigure, type Detail } from './levels';
 import { kit } from '../people';
@@ -21,6 +21,23 @@ attribute float fabric;
 ${dyes}
 uniform sampler2D skeleton;
 uniform float clock;
+mat4 sampleBone(int bone,float pose){
+  ivec2 uv=ivec2(bone*4,int(pose));
+  mat4 b=mat4(texelFetch(skeleton,uv,0),texelFetch(skeleton,uv+ivec2(1,0),0),texelFetch(skeleton,uv+ivec2(2,0),0),texelFetch(skeleton,uv+ivec2(3,0),0));
+  #ifdef BLENDED
+  float fraction=fract(pose);
+  if(fraction>.001){
+    uv.y++;
+    #ifdef MOUNTED
+    if (uv.y == ${period + footfall}) uv.y = ${period};
+    if (uv.y == ${gallopStart + footfall}) uv.y = ${gallopStart};
+    #endif
+    mat4 nextPose=mat4(texelFetch(skeleton,uv,0),texelFetch(skeleton,uv+ivec2(1,0),0),texelFetch(skeleton,uv+ivec2(2,0),0),texelFetch(skeleton,uv+ivec2(3,0),0));
+    b=b*(1.-fraction)+nextPose*fraction;
+  }
+  #endif
+  return b;
+}
 #endif
 uniform mat4 sunMatrix;
 varying vec3 paint;
@@ -47,14 +64,19 @@ void main(){
       bool legs=travel.x>0.&&((tag>=${Joint.LeftThigh}.&&tag<=${Joint.RightFoot}.)||
         tag==${Joint.Root}.||(tag>=${Joint.Tail}.&&tag<=${Joint.OffHindShin}.));
       float pose=legs?travel.x:state.x;
-      ivec2 uv=ivec2(int(tag)*4,int(pose));
-      mat4 b=mat4(texelFetch(skeleton,uv,0),texelFetch(skeleton,uv+ivec2(1,0),0),texelFetch(skeleton,uv+ivec2(2,0),0),texelFetch(skeleton,uv+ivec2(3,0),0));
-      #ifdef BLENDED
-      float fraction=fract(pose);
-      if(fraction>.001){
-        uv.y++;
-        mat4 nextPose=mat4(texelFetch(skeleton,uv,0),texelFetch(skeleton,uv+ivec2(1,0),0),texelFetch(skeleton,uv+ivec2(2,0),0),texelFetch(skeleton,uv+ivec2(3,0),0));
-        b=b*(1.-fraction)+nextPose*fraction;
+      mat4 b=sampleBone(int(tag),pose);
+      #ifdef MOUNTED
+      if(!legs && travel.x>0.){
+        // Ride through the wind-up and recovery, following the saddle
+        // even at full arm extension. Root is bone zero.
+        mat4 saddle=sampleBone(0,travel.x);
+        b[3].y+=saddle[3].y+1.6*(saddle[1].y-1.);
+        const float secondCut=${gallopStart+footfall}.;
+        if((pose>=${clash}. && pose<${hitStart}.) || pose>=secondCut){
+          float t=(pose-(pose>=secondCut?secondCut:${clash}.))/${footfall-1}.;
+          float cut=smoothstep(0.,.16,t)*(1.-smoothstep(.71,1.,t));
+          if(cut<1.) b=sampleBone(int(tag),travel.x)*(1.-cut)+b*cut;
+        }
       }
       #endif
       if(tag==${Joint.Cloth}. && state.z>=0. && state.z<.5){
@@ -426,7 +448,9 @@ export class Cast {
     const mat = paint.material(
       f === 'old'
         ? { DRESSED: 1, LEGACY: 1 }
-        : detail === 'near'
+        : mounted(f)
+          ? { DRESSED: 1, MOUNTED: 1, BLENDED: 1 }
+          : detail === 'near'
           ? { DRESSED: 1, BLENDED: 1 }
           : { DRESSED: 1 },
       tex,

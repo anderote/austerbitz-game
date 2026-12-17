@@ -125,6 +125,8 @@ export function joints(
         ? guard
         : smooth(0, 6, i) * (1 - smooth(56, 63, i))
       : 0;
+  const sabre = f === 'hussar' || f === 'cuirassier' || f === 'rider';
+  const running = fast && sabre;
   const rock = horse
     ? march
       ? horseStride(m, gait, fast)
@@ -137,7 +139,8 @@ export function joints(
   const rise = horse ? 0.717 : dead ? -0.083 : march ? -0.023 : -0.009;
   const up =
     rise +
-    rock -
+    rock +
+    (horse && march ? (fast ? 0.05 : 0.024) * (1 - Math.cos(gait * (fast ? 1 : 2) - 0.64)) : 0) -
     lower * 0.47 -
     (service ? 0.128 * lean + 0.061 * flinchCrew : 0) -
     0.079 * blow -
@@ -153,7 +156,7 @@ export function joints(
     (dead
       ? 0.171 * step
       : horse
-        ? -0.167
+        ? -0.12 + (sabre ? 0.32 * sweep - 0.19 * wind : 0)
         : 0.055 + 0.457 * aim - 0.187 * work - 0.319 * gather + 0.028 * sway);
   const tilt =
     flinch * 0.245 +
@@ -166,18 +169,18 @@ export function joints(
       ? (f === 'runner' ? -0.57 : horse ? -0.234 : f === 'brute' ? -0.45 : f === 'armoured' ? -0.17 : -0.35) +
         0.081 * Math.cos(gait)
       : horse
-        ? 0.051
+        ? 0.036 + (march ? 0.055 * Math.sin(gait * (fast ? 1 : 2) - 0.52) : 0)
         : -0.156 * aim - 0.121 * work + 0.163 * kick - 0.071 * settle - (march ? 0.08 : 0));
   m[Joint.Coat] = pivot(
     v(0, 0.938, 0),
     v(
       dead ? 0.056 * step : 0,
       0.938 + up,
-      horse ? 0.03 : kick * 0.039 - 0.18 * blow + 0.09 * wind + 0.13 * lower,
+      horse ? (fast ? -0.055 : 0.03) : kick * 0.039 - 0.18 * blow + 0.09 * wind + 0.13 * lower,
     ),
     tilt,
     yaw,
-    dead ? 0.098 * step + lurch : 0.014 * sway,
+    dead ? 0.098 * step + lurch : sabre ? 0.014 * sway + 0.19 * sweep : 0.014 * sway,
   );
   const body = m[Joint.Coat];
   const neck = at(body, 0, 1.481, -0.013);
@@ -194,7 +197,7 @@ export function joints(
           0.137 * kick +
           0.21 * flinch -
           0.38 * lean,
-    horse ? -0.471 + 0.09 * sway : dead ? 0.287 * sway : 0.068 * sway - 0.15 * work + 0.297 * gather,
+    horse ? -0.12 + 0.09 * sway + (sabre ? 0.32 * guard : 0) : dead ? 0.287 * sway : 0.068 * sway - 0.15 * work + 0.297 * gather,
     dead ? 0.149 : 0.14 * aim,
   );
   if (horse && !march) {
@@ -315,8 +318,8 @@ export function joints(
     const hip = at(body, side * 0.091, 0.935, 0);
     let foot: Vector3, knee: Vector3;
     if (horse) {
-      foot = v(0.457 * side, 0.902 + rock, -0.112);
-      knee = v(0.434 * side, 1.264 + rock, -0.254);
+      foot = at(m[Joint.Root], 0.457 * side, 0.902, fast ? -0.031 : -0.112);
+      knee = at(m[Joint.Root], 0.434 * side, 1.264 + (fast ? 0.055 : 0), -0.254);
     } else {
       foot =
         planted ??
@@ -350,6 +353,25 @@ export function joints(
           ? at(prop, 0, 0, 0)
           : at(body, 0.151, 1.25, -0.399);
     else if (horse && flag) hand = at(prop, 0, right ? 0.362 : 0.107, 0);
+    else if (sabre && right) {
+      // The guard opens for a descending cut or a low, outward return.
+      // Keep the hilt outside the horse's neck throughout the stroke.
+      const follow = smooth(0.32, 0.58, attack) * (1 - smooth(0.58, 0.96, attack));
+      const sideReach = alternate ? 0.26 * follow : 0.21 * wind;
+      hand = shoulder.clone().add(v(
+        -0.23 - sideReach - 0.08 * sweep,
+        (running ? 0.06 : 0.21) + (alternate ? -0.28 : 0.22) * wind -
+          0.18 * blow + (alternate ? 0.06 : -0.36) * follow + 0.035 * sway,
+        (running ? -0.54 : -0.35) + 0.29 * wind - 0.26 * blow + 0.18 * follow,
+      ));
+      if (hand.distanceTo(shoulder) > 0.644)
+        hand.sub(shoulder).setLength(0.644).add(shoulder);
+      m[Joint.LeftHand + j] = pivot(v(), hand,
+        (running ? -1.06 : -0.17) + (alternate ? -0.91 : 0.71) * wind -
+          1.27 * blow - (alternate ? 0.26 : 1.18) * follow,
+        0.27 + (alternate ? 1.04 : 0.48) * follow,
+        0.13 + 0.19 * wind + 0.34 * follow);
+    }
     else if (horse)
       hand = right
         ? officer || dead || f === 'mountedMedic' || f === 'mountedSapper'
@@ -433,6 +455,7 @@ export function joints(
     const elbow = bend(shoulder, hand, pole, 0.323, 0.327);
     m[Joint.LeftSleeve + j] = link(shoulder, elbow);
     m[Joint.LeftCuff + j] = link(elbow, hand);
+    if (sabre && right) continue;
     m[Joint.LeftHand + j] = pivot(
       v(),
       hand,

@@ -848,7 +848,7 @@ function prop(s: Carve, f: Figure) {
   } else if (f === 'crew') {
     s.rod([0, -0.58, 0], [0, 1.04, 0], 0.021, 0.021, leather);
     s.rod([0, 0.962, 0], [0, 1.128, 0], 0.066, 0.063, black);
-  } else if (f === 'hussar' || f === 'cuirassier' || f === 'officer') {
+  } else if (f === 'hussar' || f === 'cuirassier' || f === 'officer' || f === 'rider') {
     s.tag = Joint.LeftHand;
     s.rod([0, -0.118, 0.021], [0, 0.116, -0.043], 0.022, 0.017, brass);
     s.rod([-0.029, 0.098, -0.071], [0.027, 0.157, 0.092], 0.016, 0.017, gilt);

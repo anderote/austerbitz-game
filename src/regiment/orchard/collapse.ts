@@ -1,3 +1,4 @@
+import { horseFall } from './stride';
 import { Matrix4, Vector3 } from 'three';
 import { Joint, mounted, risen, flag, type Figure } from './figures';
 import { v, at, pivot, smooth, link, bend } from './bones';
@@ -27,14 +28,14 @@ export function collapse(f: Figure, base: Matrix4[], style: number, t: number) {
   const sink = step(0.72, 0.823, t) * (1 - step(0.825, 0.948, t));
   const twist = side ? 1.275 : back ? 2.99 : trip ? -0.33 : kneel ? 0.657 : thrown ? -2.78 : -0.12;
   const spin = twist * step(0.08, side ? 0.727 : 0.837, t);
-  const z = -0.834 * travel - (trip ? 0.312 : thrown ? 0.387 : 0) * flight;
-  const x = (horse ? 1.12 * travel * left : 0) + (side ? 0.29 * left : trip ? -0.15 : 0.089) * flight;
+  const z = -(horse && (trip || thrown) ? 1.72 : 0.834) * travel - (trip ? 0.312 : thrown ? 0.387 : 0) * flight;
+  const x = (horse ? 1.22 * step(0.14, 0.81, t) * left : 0) + (side ? 0.29 * left : trip ? -0.15 : 0.089) * flight;
   const endY = back || thrown ? 0.324 : side ? 0.237 : 0.194;
   const startY = at(base[Joint.Coat], 0, 0.938, 0).y;
   const y =
     lerp(startY, endY, settle) -
     (kneel ? 0.371 : 0.121) * tuck +
-    (thrown ? 0.594 : horse ? 0.243 : 0) * flight -
+    (thrown ? 0.594 : horse ? 0.155 : 0) * flight -
     0.051 * sink;
   const drop = step(kneel ? 0.361 : 0.052, 0.788, t);
   const bendForward =
@@ -137,26 +138,7 @@ export function collapse(f: Figure, base: Matrix4[], style: number, t: number) {
       0,
       half * propDrop,
     );
-  if (horse) {
-    const flop = step(0.12, 0.816, t);
-    const roll = pivot(
-      v(0, 1.18, 0),
-      v(-left * 0.172 * flop, 1.18 - 0.805 * flop, -0.426 * travel),
-      -0.33 * flight,
-      0,
-      -left * flop * half,
-    );
-    for (let i = 0; i < 4; i++) {
-      const joint = Joint.NearFore + i;
-      const kick = pivot(
-        v(0, 1.18, i % 2 ? 0.537 : -0.537),
-        v(0, 1.18, i % 2 ? 0.537 : -0.537),
-        (i % 2 ? 1 : -1) * (0.359 * flop + 0.334 * tuck),
-      );
-      for (const j of [joint, Joint.NearForeShin + i]) m[j].premultiply(kick).premultiply(roll);
-    }
-    for (const j of [Joint.Root, Joint.Tail, Joint.Neck]) m[j].premultiply(roll);
-  }
+  if (horse) horseFall(m, t, left, style);
   // Ease from the exact start pose, especially the raised arms of a runner.
   if (bendTime < 1) {
     const weight = step(0, 0.202, t);

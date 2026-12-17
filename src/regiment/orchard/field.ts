@@ -1,3 +1,4 @@
+import { gallopSpeed } from '../riding';
 import { strokeTime } from '../close-order';
 import { fieldRole } from '../colour-party';
 import { fieldLitters } from '../litter';
@@ -43,7 +44,10 @@ import { fallStyle } from '../falls';
 
 export type Stage = Pick<CompanyCast, 'inside' | 'begin' | 'put' | 'flush' | 'detail'>;
 const TAU = Math.PI * 2;
-const stepFrame = (a: number) => Math.min(footfall - 1, ((Math.abs(a) * footfall) / TAU) % footfall);
+const cycleFrame = (a: number) => ((Math.abs(a) * footfall) / TAU) % footfall;
+const stepFrame = (a: number) => Math.min(footfall - 1, cycleFrame(a));
+const runningPose = (f: Figure, charge: boolean, phase: number) =>
+  mounted(f) ? (charge ? gallopStart : period) + cycleFrame(phase) : period + stepFrame(phase);
 function gait(
   p: Man,
   field: Stage,
@@ -70,7 +74,7 @@ function gait(
       }
       turn = clamp(d, -0.74, 0.74);
     }
-    stride = (mounted(f) && (p.gallop ?? 0) > 0.48 ? gallopStart : period) + k;
+    stride = mounted(f) ? runningPose(f, (p.gallop ?? 0) > 0.48, p.walk) : period + k;
   }
   field.put(
     f,
@@ -229,7 +233,7 @@ export function actionFrame(
   if (p.moving) {
     if (p.ranged && infantryman(f) && (p.aim || p.shot || (p.recovery && p.reloadSpan)))
       return drillFrame(p.shot, 0.37, p.recovery, p.reloadSpan, p.aim, sub * 0.25);
-    return (mounted(f) && (p.gallop ?? 0) > 0.48 ? gallopStart : period) + stepFrame(p.walk);
+    return runningPose(f, (p.gallop ?? 0) > 0.48, p.walk);
   }
   if (p.hit > 0 && !p.shot) return stagger(1 - p.hit / 0.32);
   if (
@@ -467,7 +471,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     const y = h(x, z) + (m.lift ?? 0);
     if (!c.inside(x, y, z)) continue;
     const moving = Math.abs(m.vx) + Math.abs(m.vz) > 0.09;
-    const charge = m.vx * m.vx + m.vz * m.vz > 25;
+    const charge = m.vx * m.vx + m.vz * m.vz > gallopSpeed ** 2;
     // A strike follows the simulated exchange, independent of distance walked.
     // Continuous contact with a structure has no individual attack clock.
     const swing = m.swipe
@@ -501,10 +505,10 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
         );
         continue;
       }
-      const stride = (mounted(f) && charge ? gallopStart : period) + stepFrame(m.step);
+      const stride = runningPose(f, charge, m.step);
       const frame =
         swing >= 0
-          ? strike(f, swing, id)
+          ? strike(f, swing, m.cut ?? id)
           : infantryman(f) &&
               !t.unit.retreat &&
               t.unit.drill?.motion === 'close' &&
@@ -535,11 +539,11 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       );
     } else {
       const f = risenModel(b, kind, id, e, m.dress);
-      const stride = (mounted(f) && charge ? gallopStart : period) + stepFrame(m.step);
+      const stride = runningPose(f, charge, m.step);
       const frame = m.hit
         ? stagger(1 - m.hit / 0.2)
         : swing >= 0
-          ? strike(f, swing, id)
+          ? strike(f, swing, m.cut ?? id)
           : moving
             ? stride
             : mounted(f)

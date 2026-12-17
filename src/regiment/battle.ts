@@ -37,6 +37,8 @@ import {
   chargeTarget,
   chargePoint,
   regroupCharge,
+  horseCadence,
+  gallopSpeed,
   type Charge,
 } from './riding';
 import { escapeRoute, march, spreadStep } from './maneuver';
@@ -302,6 +304,7 @@ export type Mob = Point & {
   goalX: number;
   attack: number;
   swipe?: number;
+  cut?: number;
   hit: number;
   stun: number;
   contact: boolean;
@@ -2801,7 +2804,8 @@ export class Battle {
     z.vx = (z.x - x) / dt;
     z.vz = (z.z - oldZ) / dt;
     z.face = Math.atan2(z.vx, -z.vz);
-    z.step += Math.hypot(z.x - x, z.z - oldZ) * (troop.role === 'horse' ? 1.91 : 3.72);
+    const travel = Math.hypot(z.x - x, z.z - oldZ);
+    z.step += travel * (troop.role === 'horse' ? horseCadence(travel > gallopSpeed * dt) : 3.72);
     if (this.surface.peak) z.lift = this.surface.pile(z.x, z.z);
   }
   private regroup(s: Squad) {
@@ -3835,6 +3839,7 @@ export class Battle {
             if (!z.troop || ('health' in target && !target.troop)) this.muteContact(start);
             if (!z.troop) this.horde.signal(target, this.time);
             else this.combatNoise(target);
+            if (z.troop?.role === 'horse') z.cut = 1 - ((z.cut ?? z.id) & 1);
             z.swipe = 0.48;
             z.attack = 0.94 + this.rng() * 0.41;
           }
@@ -4049,7 +4054,7 @@ export class Battle {
       const cavalry = z.troop?.role === 'horse' || z.echo?.role === 'horse';
       if (!aiming && !z.troop?.target) z.face = turnToward(oldFace, z.face, (cavalry ? 5.2 : 9) * dt);
       const travel = Math.hypot(z.x - prevX, z.z - prevZ);
-      z.step += travel * (cavalry ? (travel > 4.4 * dt ? 1.39 : 2.48) : z.troop ? 3.72 : 2.9);
+      z.step += travel * (cavalry ? horseCadence(travel > gallopSpeed * dt) : z.troop ? 3.72 : 2.9);
       if (z.z >= this.convoyZ && (!this.hasCamp || z.fromPile)) {
         // With no convoy here, turn stragglers back towards the nearest
         // standing company. Nobody escapes off an empty southern road.
@@ -4376,6 +4381,7 @@ export class Battle {
     if (!thrust) p.shot = close ? 0.26 : co.arm === 'gatling' ? 0.15 : 0.37;
     p.combat = close;
     if (!thrust) p.stroke = close ? 0.44 : 0;
+    if (close && mounted(co.arm)) p.closeVariant = 1 - ((p.closeVariant ?? p.man.id) & 1);
     const power = attackPower(this.c, s, p, close, this.rng(), z);
     if (close && 'kind' in z) {
       if (this.duty) s.kit.engage();
@@ -5136,7 +5142,7 @@ export class Battle {
         }
         // A footfall follows travelled distance even on slopes or in a queue.
         if (rushing && p.ranged && !fetching) runUp(p, s, sx, sz, dt);
-        p.walk += Math.hypot(sx, sz) * (rider ? 2.48 - 1.09 * (p.gallop ?? 0) : 3.72);
+        p.walk += Math.hypot(sx, sz) * (rider ? horseCadence((p.gallop ?? 0) > 0.48) : 3.72);
         if (rider) {
           const stride = Math.hypot(sx, sz) / dt;
           p.gallop = gallop(

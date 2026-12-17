@@ -2,6 +2,10 @@ import type { Man, Mob } from './battle';
 import type { Navigation } from './navigation';
 import { clamp, dist2, type Point } from './world';
 
+// Radians per metre, shared by the simulation and planted hoof poses.
+export const horseCadence = (fast: boolean) => fast ? 1.39 : 2.48;
+export const gallopSpeed = 4.4;
+
 // Only nearby undead in the same open space can pin a horse. Count the
 // occupied quarters as well as bodies so an open flank still offers an exit.
 export function encirclement(p: Man, near: Iterable<Mob>, nav: Navigation) {
