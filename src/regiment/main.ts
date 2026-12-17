@@ -975,7 +975,7 @@ function main() {
       case 'torch':
         if (!g.fighting || g.panel) return;
         if (!g.aimingTorch && !b.pyres.equipped(g.group))
-          return g.toast('Select infantry with a torch bearer');
+          return g.toast('Select infantry equipped with torches under Gear');
         g.aimingTorch = !g.aimingTorch;
         g.tool = null;
         g.placing = undefined;

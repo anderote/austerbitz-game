@@ -27,7 +27,7 @@ import { arms, colours } from './regiment';
 import { uniforms, allChapters as chapters } from './career';
 import { charters } from './column';
 import { hireTypes, battery, mounted } from './units';
-import { kitList, kitKeys, standards, standardKeys } from './quartermaster';
+import { fits, kitList, kitKeys, standards, standardKeys } from './quartermaster';
 import { fronts, ranks } from './world';
 
 export const tabs = { ground: 'Land', army: 'Army', orders: 'Orders', waves: 'Waves', book: 'Campaign' };
@@ -199,14 +199,14 @@ const army = (a: Album, f: CanvasField, t: Cursor) => {
     p = f.positions[t.unit],
     [lo, hi] = allowedCount(u.arm);
   const controls = kitKeys
-    .filter((k) => !(k === 'muskets' && mounted(u.arm)) && !(k === 'bayonets' && battery(u.arm)))
+    .filter((k) => fits(u, k))
     .map((k) => {
       const weapons = k === 'muskets' && battery(u.arm),
         riders = k === 'bayonets' && mounted(u.arm);
       return menu(
         'kit-' + k,
         weapons ? 'Battery' : riders ? 'Swords' : kitList[k].name,
-        u.kit[k],
+        u.kit[k] ?? 0,
         choices(
           kitList[k].tiers.map((v, i) =>
             weapons

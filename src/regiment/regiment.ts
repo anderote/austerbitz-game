@@ -87,6 +87,7 @@ import { landmarks } from './geography';
 import { arena, water, onLake, existingForts, signalHills } from './world';
 import {
   hospitals,
+  fits,
   issue,
   validFittings,
   kitKeys,
@@ -181,7 +182,7 @@ export const jobsInfo = {
   bearer:
     'Carries this company’s standard. Its bonus reaches companies within 16m. Losing the colours costs 12 morale. Recovery reach starts at 16m and grows with company level. Troops must rally before recovering their colours.',
   torch:
-    'Infantry only. Select this company, press T and click the ground, or right-click a glowing mound. The bearer moves within 12 m, throws a torch and rejoins the ranks.',
+    'Legacy appointment converted to company torches.',
   sapper: 'Adds 6% durability to new works across the regiment. Up to ten sappers.',
   medic: 'Adds 10 percentage points to this company’s casualty survival chance.',
   sergeant: '+4% company power and +0.25 morale per second per sergeant.',
@@ -541,10 +542,24 @@ export function newCampaign(
       );
   return c;
 }
+// Old saves bought a specialist. Keep that purchase and restore the soldier's musket.
+export function migrateTorches(c: Campaign) {
+  for (const co of c.companies) co.gear.torches ??= 0;
+  const convert = (m: Soldier) => {
+    if (m.role !== 'torch') return;
+    const co = c.companies[m.company];
+    if (co && fits(co, 'torches')) co.gear.torches = 1;
+    m.role = 'private';
+  };
+  c.roster.forEach(convert);
+  c.guard?.away.forEach(convert);
+}
+
 // The road army uses a broader front than the three compact classic maps.
 // An older army receives its additional recruits exactly once. Existing
 // veterans, casualties, wounds, costs and individual service records survive.
 export function mobilise(c: Campaign) {
+  migrateTorches(c);
   if (!c.route) for (const w of c.works) if (w.kind === 'redoubt') w.compact = true;
   if (!c.route || c.route.mobilised || c.column) return c;
   c.route.mobilised = true;
@@ -864,20 +879,16 @@ export function treat(c: Campaign, m: Soldier) {
 export function absentCaptain(c: Campaign, company: number) {
   return c.roster.find((m) => m.company === company && !m.fallen && m.role === 'officer' && !fit(c, m));
 }
-export function torchEligible(c: Campaign, i: number) {
-  const arm = c.companies[i].arm;
-  return !mounted(arm) && !battery(arm);
-}
 export function appointment(c: Campaign, m: Soldier, job: Job, roll: readonly Soldier[] = c.roster) {
   if (
     c.status !== 'camp' ||
     m.fallen ||
     m.returnDay > c.night ||
     job === 'private' ||
-    !Object.hasOwn(positions, job)
+    (job !== 'torch' && !Object.hasOwn(positions, job))
   )
     return 'Unavailable';
-  if (job === 'torch' && !torchEligible(c, m.company)) return 'Infantry only';
+  if (job === 'torch') return 'Buy torches under Gear';
   if (m.role === job) return 'Serving';
   if (m.role === 'officer' || (job !== 'officer' && m.role !== 'private')) return 'Occupied';
   const p = positions[job];
@@ -895,7 +906,7 @@ export function nominee(
   job: Exclude<Job, 'private'>,
   roll: readonly Soldier[] = c.roster,
 ) {
-  if (job === 'torch' && !torchEligible(c, company)) return;
+  if (job === 'torch') return;
   const posting = positions[job];
   const score = (m: Soldier) => {
     if (job === 'officer')
@@ -911,7 +922,7 @@ export function nominee(
     .sort((a, b) => score(b) - score(a) || a.id - b.id)[0];
 }
 export function commission(c: Campaign, m: Soldier, job: Job) {
-  if (job === 'private' || appointment(c, m, job)) return false;
+  if (job === 'private' || job === 'torch' || appointment(c, m, job)) return false;
   const previous = job === 'officer' ? absentCaptain(c, m.company) : undefined;
   c.stores -= positions[job].cost;
   m.role = job;
@@ -1442,7 +1453,8 @@ export function validate(c: Campaign): boolean {
             co.banners.every((k) => own(standards, k)))) &&
         kitKeys.every(
           (k) =>
-            (k === 'bayonets' && co.gear[k] === undefined) || whole(co.gear[k], kitList[k].tiers.length - 1),
+            ((k === 'bayonets' || k === 'torches') && co.gear[k] === undefined) ||
+            whole(co.gear[k], kitList[k].tiers.length - 1),
         ),
     )
   )

@@ -176,7 +176,7 @@ export function customArmy(difficulty: Difficulty = 'regular', index = 0): Campa
   c.nextId = 1;
   for (const [i, u] of a.units.entries()) {
     const gear = issue();
-    for (const k of kitKeys) gear[k] = u.kit[k];
+    for (const k of kitKeys) gear[k] = u.kit[k] ?? 0;
     const arm = u.arm;
     c.companies.push({
       name: u.name,

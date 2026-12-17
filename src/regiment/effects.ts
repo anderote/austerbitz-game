@@ -759,8 +759,8 @@ export class Effects {
         6 + age,
       );
     }
-    for (const p of b.pyres.torches) {
-      if (p.hp <= 0 || now < (p.tossUntil ?? 0)) continue;
+    for (const { bearer: p } of b.pyres.sites) {
+      if (!p || p.hp <= 0) continue;
       const y = ground(p.x, p.z, b.map) + (p.lift ?? 0) + 1.86;
       const flicker = 0.82 + 0.14 * Math.sin(clock * 20 + p.x) + 0.08 * Math.sin(clock * 33 + p.z);
       this.glow.put(p.x, y, p.z, 1.16 * flicker, 1.28 * flicker, 0xff7111, 0.49);

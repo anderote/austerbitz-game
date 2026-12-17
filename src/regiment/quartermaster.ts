@@ -46,6 +46,14 @@ export const kitList = {
       { name: 'Scout boots', cost: 19, desc: '+30% movement speed. Faster recovery from panic.' },
     ],
   },
+  torches: {
+    name: 'Torches',
+    icon: 'fire',
+    tiers: [
+      { name: 'No torches', cost: 0, desc: 'Not issued.' },
+      { name: 'Company torches', cost: 8, desc: 'Any available soldier can throw a torch within 12 m.' },
+    ],
+  },
   coats: {
     name: 'Winter kit',
     icon: 'snow',
@@ -67,10 +75,15 @@ export const issue = (): Record<KitKey, number> => ({
   muskets: 0,
   boots: 0,
   coats: 0,
+  torches: 0,
   bayonets: 0,
 });
-export const fits = (co: Company, k: KitKey) =>
-  k === 'bayonets' ? !battery(co.arm) : k === 'muskets' ? !mounted(co.arm) : true;
+export function fits(co: Pick<Company, 'arm'>, k: KitKey) {
+  if (k === 'torches') return !battery(co.arm) && !mounted(co.arm);
+  if (k === 'bayonets') return !battery(co.arm);
+  if (k === 'muskets') return !mounted(co.arm);
+  return true;
+}
 export function equipmentName(co: Company, k: KitKey, tier: number) {
   if (k === 'bayonets' && mounted(co.arm)) return ['Service steel', 'Regimental steel', 'Guard steel'][tier];
   if (k === 'muskets' && battery(co.arm))
@@ -86,7 +99,7 @@ export function equipmentName(co: Company, k: KitKey, tier: number) {
 }
 // Old saves and the model wardrobe store named issue patterns. Fine levels sit
 // between those patterns so a veteran keeps every improvement already bought.
-export const stepsPerIssue = { armour: 6, muskets: 4, bayonets: 5, boots: 5, coats: 4 } satisfies Record<
+export const stepsPerIssue = { armour: 6, muskets: 4, bayonets: 5, boots: 5, coats: 4, torches: 1 } satisfies Record<
   KitKey,
   number
 >;
@@ -124,6 +137,7 @@ function setLevel(co: Company, k: KitKey, level: number) {
 export function issuePrice(c: Campaign, k: KitKey, level: number) {
   const step = stepsPerIssue[k];
   const cost = kitList[k].tiers[Math.ceil(level / step)].cost;
+  if (step === 1) return cost;
   const index = (level - 1) % step;
   // Short campaigns retain their original budgets. Full campaigns spread the
   // investment over many fields and increase costs toward a new pattern.
@@ -315,6 +329,7 @@ export function benefits(k: KitKey, level: number) {
   const v = level / stepsPerIssue[k],
     n = (q: number) => Math.round(100 * q) / 100;
   const lines: string[] = [];
+  if (k === 'torches') return kitList.torches.tiers[level].desc;
   if (!level) return 'Standard issue';
   switch (k) {
     case 'armour':
@@ -353,7 +368,6 @@ export const commandTeam = [
   'bearer',
   'medic',
   'sapper',
-  'torch',
 ] as const;
 export const positions = {
   officer: { icon: 'crown', limit: 1, xp: 12, cost: 0 },
@@ -362,7 +376,6 @@ export const positions = {
   drummer: { icon: 'drum', limit: 2, xp: 0, cost: 8 },
   fifer: { icon: 'horn', limit: 2, xp: 0, cost: 8 },
   medic: { icon: 'medic', limit: 2, xp: 0, cost: 12 },
-  torch: { icon: 'fire', limit: 1, xp: 0, cost: 8 },
   sapper: { icon: 'hammer', limit: 2, xp: 0, cost: 8 },
 };
 export type Post = keyof typeof positions;
@@ -376,7 +389,6 @@ export const staffPrice: Record<Post, number> = {
   bearer: 12,
   medic: 16,
   sapper: 11,
-  torch: 12,
 };
 
 export const crests: Record<Standard, string[]> = {

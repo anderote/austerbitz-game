@@ -49,7 +49,7 @@ describe('The muster book', () => {
     expect(train(c, 0, 'grenadier')).toBe(true);
     expect(supply(c, 0, 'muskets')).toBe(true);
     expect(supply(c, 0, 'armour')).toBe(true);
-    expect(c.companies[0].gear).toEqual({ armour: 1, muskets: 1, boots: 0, coats: 0, bayonets: 0 });
+    expect(c.companies[0].gear).toEqual({ armour: 1, muskets: 1, boots: 0, coats: 0, torches: 0, bayonets: 0 });
     expect(c.companies[1].gear.muskets).toBe(0);
     expect(recruit(c, 0, 50)).toBe(12);
     expect(recruit(c, 0, 5)).toBe(0);

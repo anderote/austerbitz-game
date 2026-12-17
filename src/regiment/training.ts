@@ -60,7 +60,7 @@ function staffStrip(g: Session, ids: number[]) {
     .map((job) => {
       const q = g.b.staffOrder(ids, job),
         n = q.targets.length;
-      const label = job === 'bearer' ? 'Bearer' : job === 'torch' ? 'Torch' : jobs[job];
+      const label = job === 'bearer' ? 'Bearer' : jobs[job];
       const missing = q.held - q.serving;
       const hint =
         jobsInfo[job] +

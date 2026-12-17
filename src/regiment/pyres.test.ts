@@ -6,7 +6,7 @@ import { launch } from './flight';
 import { moundSize, warningTime } from './pyres';
 import { researchBook } from './studies';
 import { conductResearch, restore } from './baggage';
-import { fillPosts } from './staff';
+import { supply } from './quartermaster';
 import { carryStep } from './hospital';
 import { clinicGate } from './camp';
 import { strike } from './rear';
@@ -69,11 +69,11 @@ describe('Restless ground', () => {
   it('throws onto ordinary ground before a mound forms and lets the fire burn down', () => {
     const c = newMarch(11);
     c.stores = 222;
-    const torch = fillPosts(c, 'promote', 'torch', 0)[0],
-      b = new Battle(c);
+    expect(supply(c, 0, 'torches')).toBe(true);
+    const b = new Battle(c);
     b.begin();
     const s = b.squads[0],
-      p = s.men.find((q) => q.man === torch)!;
+      p = s.men.find((q) => q.ranged)!;
     const body: Corpse = {
       x: p.x,
       z: p.z - 5,
@@ -102,12 +102,12 @@ describe('Restless ground', () => {
   it('can burn an archived sleeper during field cleanup without lighting a patient', () => {
     const c = newMarch(11);
     c.stores = 222;
-    const torch = fillPosts(c, 'promote', 'torch', 0)[0],
-      b = new Battle(c);
+    expect(supply(c, 0, 'torches')).toBe(true);
+    const b = new Battle(c);
     b.begin();
     b['secureField']();
     const s = b.squads[0],
-      p = s.men.find((q) => q.man === torch)!;
+      p = s.men.find((q) => q.ranged)!;
     const body: Corpse = {
       x: p.x,
       z: p.z - 5,
@@ -254,10 +254,10 @@ describe('Restless ground', () => {
   it('lets torches stop a mature mound before it turns a nearby soldier', () => {
     const c = newMarch(11);
     c.stores = 222;
-    const torch = fillPosts(c, 'promote', 'torch', 0)[0],
-      b = new Battle(c);
+    expect(supply(c, 0, 'torches')).toBe(true);
+    const b = new Battle(c);
     b.begin();
-    const p = b.squads[0].men.find((p) => p.man === torch)!;
+    const p = b.squads[0].men.find((p) => p.ranged)!;
     p.x = 25;
     const site = mound(b, { x: 0, z: 0 }, 100);
     advance(b, 24);
@@ -311,21 +311,21 @@ describe('Restless ground', () => {
     advance(b, 35);
     expect(b.risen).toBe(final);
   });
-  it('staffs only infantry, interrupts the torch on rout and keeps the wounded', () => {
+  it('equips only infantry, interrupts the torch on rout and keeps the wounded', () => {
     const c = newMarch(11);
     c.stores = 222;
-    const torch = fillPosts(c, 'promote', 'torch', 0)[0];
-    expect(torch.role).toBe('torch');
-    expect(fillPosts(c, 'promote', 'torch', 0)).toHaveLength(0);
+    expect(supply(c, 0, 'torches')).toBe(true);
+    expect(c.stores).toBe(214);
+    expect(supply(c, 0, 'torches')).toBe(false);
     const horse = c.companies.findIndex((co) => co.arm === 'hussar' || co.arm === 'cuirassier');
     expect(horse).toBeGreaterThanOrEqual(0);
-    expect(fillPosts(c, 'promote', 'torch', horse)).toHaveLength(0);
+    expect(supply(c, horse, 'torches')).toBe(false);
     expect(validate(structuredClone(c))).toBe(true);
     const b = new Battle(c);
     b.begin();
     const s = b.squads[0],
-      p = s.men.find((p) => p.man === torch)!;
-    expect(p.ranged).toBe(false);
+      p = s.men.find((p) => p.ranged)!;
+    expect(p.ranged).toBe(true);
     const site = mound(b, p);
     const patient = { ...b.corpses[0], permanent: false, transient: true };
     b.surface.archive(patient);
@@ -367,36 +367,37 @@ describe('Restless ground', () => {
     expect(b.risen).toBe(0);
     expect(b.pyres.ash.length).toBeGreaterThan(0);
   });
-  it('sends one bearer into range, throws across open ground and returns to his original file', () => {
+  it('sends a soldier into range, throws across open ground and returns to his original file', () => {
     const c = newMarch(11);
     c.stores = 222;
-    const torch = fillPosts(c, 'promote', 'torch', 0)[0],
-      b = new Battle(c);
+    expect(supply(c, 0, 'torches')).toBe(true);
+    const b = new Battle(c);
     b.begin();
     const s = b.squads[0],
-      p = s.men.find((q) => q.man === torch)!;
+      p = s.men.find((q) => q.ranged)!;
     const site = mound(b, { x: p.x, z: p.z - 19 });
-    const slot = { ...p.goal };
     expect(b.pyres.order(site, [s])).toBe('');
-    expect(p.torchPost).toBeDefined();
+    const thrower = site.bearer!;
+    const slot = { ...thrower.goal };
+    expect(thrower.torchPost).toBeDefined();
     b.halt(s.id);
-    expect(p.torchPost).toBeUndefined();
+    expect(thrower.torchPost).toBeUndefined();
     expect(b.pyres.order(site, [s])).toBe('');
     for (let i = 0; i < 240 && !site.toss; i++) b.step(1 / 24);
     expect(site.toss).toBeDefined();
     expect(Math.hypot(site.toss!.from.x - site.x, site.toss!.from.z - site.z)).toBeGreaterThan(6);
     b.step(5);
     expect(site.phase).toBe('burning');
-    expect(Math.hypot(slot.x - p.x, slot.z - p.z)).toBeLessThan(0.2);
+    expect(Math.hypot(slot.x - thrower.x, slot.z - thrower.z)).toBeLessThan(0.2);
   });
   it('aims at a glow beyond the original core and extinguishes a destroyed patch', () => {
     const c = newMarch(11);
     c.stores = 222;
-    const torch = fillPosts(c, 'promote', 'torch', 0)[0],
-      b = new Battle(c);
+    expect(supply(c, 0, 'torches')).toBe(true);
+    const b = new Battle(c);
     b.begin();
     const s = b.squads[0],
-      p = s.men.find((q) => q.man === torch)!;
+      p = s.men.find((q) => q.ranged)!;
     const site = mound(b, { x: 16, z: 0 });
     const edge = { ...b.corpses[0], x: 3, id: 81001, moundCells: undefined };
     b.corpses.push(edge);
@@ -421,11 +422,11 @@ describe('Restless ground', () => {
   it('passes fire to neighbours and new bodies but spares an isolated casualty', () => {
     const c = newMarch(11);
     c.stores = 222;
-    const torch = fillPosts(c, 'promote', 'torch', 0)[0],
-      b = new Battle(c);
+    expect(supply(c, 0, 'torches')).toBe(true);
+    const b = new Battle(c);
     b.begin();
     const s = b.squads[0],
-      p = s.men.find((q) => q.man === torch)!;
+      p = s.men.find((q) => q.ranged)!;
     const site = mound(b, { x: 2, z: 0 });
     p.x = -7;
     p.z = 0;
@@ -615,5 +616,48 @@ describe('Zombies from corpse piles', () => {
     expect(b.kills).toBe(0);
     expect(b.routed).toBe(0);
     expect(b.remaining).toBe(0);
+  });
+});
+
+describe('Company torches', () => {
+  it('converts a legacy appointment to permanent gear without charging or losing the soldier', () => {
+    const c = newMarch(15);
+    for (const co of c.companies) Reflect.deleteProperty(co.gear, 'torches');
+    const veteran = c.roster.find((m) => m.company === 0 && m.role === 'private')!;
+    veteran.role = 'torch';
+    veteran.xp = 42;
+    const price = c.stores;
+    expect(validate(c)).toBe(true);
+    const b = new Battle(c);
+    expect(c.stores).toBe(price);
+    expect(veteran).toMatchObject({ role: 'private', xp: 42 });
+    expect(b.squads[0].men.find((p) => p.man === veteran)?.ranged).toBe(true);
+    expect(c.companies[0].gear.torches).toBe(1);
+    expect(c.companies[1].gear.torches).toBe(0);
+    expect(supply(c, 0, 'torches')).toBe(false);
+    expect(validate(c)).toBe(true);
+  });
+
+  it('sends different soldiers on concurrent orders even while the company reloads', () => {
+    const c = newMarch(11);
+    c.stores = 8;
+    expect(supply(c, 0, 'torches')).toBe(true);
+    const b = new Battle(c);
+    b.begin();
+    const s = b.squads[0];
+    const [a, d] = s.men.filter((p) => p.ranged && p.man.role === 'private').slice(0, 2);
+    for (const p of s.men) p.recovery = 7;
+    Object.assign(a, { x: -5, z: 0 });
+    Object.assign(d, { x: 5, z: 0 });
+    expect(b.pyres.orderAt(a, [s])).toBe('');
+    expect(b.pyres.orderAt(d, [s])).toBe('');
+    const sites = b.pyres.sites;
+    expect(sites[0].bearer).toBe(a);
+    expect(sites[1].bearer).toBe(d);
+    advance(b, 3);
+    expect(sites.filter((site) => site.toss)).toHaveLength(2);
+    expect(c.stores).toBe(0);
+    expect(a.man.role).toBe('private');
+    expect(d.man.role).toBe('private');
   });
 });

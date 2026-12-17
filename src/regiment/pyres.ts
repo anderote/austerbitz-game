@@ -1,5 +1,5 @@
 import type { Battle, Corpse, Man, Mob, Squad } from './battle';
-import { fieldRole } from './colour-party';
+import { fits } from './quartermaster';
 import { offLimits } from './deployment';
 import { PyreFire, visitDead, type Ash, type Toss } from './pyre-fire';
 import { dist2, ground, water, type Point } from './world';
@@ -41,9 +41,7 @@ type Site = Point & {
 export class Pyres {
   private readonly heaps = new Map<number, Heap[]>();
   readonly sites: Site[] = [];
-  readonly torches: Man[] = [];
   readonly ash: Ash[] = [];
-  private next = 0;
   private last = 0;
   // Seven Nights starts with six small companies and no campaign research.
   // Let the maximum pressure rise with the siege, reaching full force in endless play.
@@ -99,7 +97,7 @@ export class Pyres {
     const { x, z } = nearest;
     nearest.count = 0;
     this.sites.push(this.site({ x, z }));
-    if (this.sites.length === 1) this.b.message('Restless dead · Select torch infantry and press T', true);
+    if (this.sites.length === 1) this.b.message('Restless dead · Select infantry with torches and press T', true);
   }
   private site({ x, z }: Point, manual = false): Site {
     return {
@@ -281,10 +279,14 @@ export class Pyres {
     }
     if (victim) site.mark = { target: victim, exposure: 0 };
   }
-  // A plain right-click on a glow or its core directs one selected bearer.
+  // A plain right-click on a glow or its core sends the nearest available soldier.
   // Drag orders and ordinary movement outside these small targets are unchanged.
   equipped(squads: readonly Squad[]) {
-    return squads.some((s) => s.men.some((p) => p.hp > 0 && fieldRole(p) === 'torch'));
+    return squads.some((s) => this.hasTorches(s));
+  }
+  private hasTorches(s: Squad) {
+    const co = this.b.c.companies[s.id];
+    return !!co.gear.torches && fits(co, 'torches') && this.b.onField(s.id) && s.men.length > 0;
   }
   target(at: Point) {
     if (this.b.fieldSecured) return;
@@ -326,11 +328,10 @@ export class Pyres {
     return (
       !s.routing &&
       !s.fleeing &&
-      this.b.onField(s.id) &&
       p.hp > 0 &&
       !p.fled &&
-      !p.recovery &&
-      fieldRole(p) === 'torch' &&
+      s.volunteer?.runner !== p &&
+      !this.b.duty?.carryingPrize(p) &&
       s.fallenColours?.runner !== p
     );
   }
@@ -412,15 +413,17 @@ export class Pyres {
     const aim = { x: point.x, z: point.z };
     const candidates: Man[] = [];
     for (const s of squads)
-      if (!s.wheel)
+      if (!s.wheel && this.hasTorches(s))
         for (const p of s.men)
-          if (this.ready(s, p) && !(p.tossUntil && p.tossUntil > b.time)) candidates.push(p);
-    if (!candidates.length) return 'Select infantry with a ready torch bearer';
-    candidates.sort((a, d) => Number(!!a.torchPost) - Number(!!d.torchPost) || dist2(a, aim) - dist2(d, aim));
+          if (!p.torchPost && !p.shot && !p.thrust && (p.tossUntil ?? 0) <= b.time && this.ready(s, p))
+            candidates.push(p);
+    if (!candidates.length) return 'No available soldier with torches';
+    candidates.sort((a, d) => dist2(a, aim) - dist2(d, aim));
     for (const p of candidates) {
       const route = this.approach(p, aim);
       if (!route) continue;
-      this.cancel(p.man.company, false);
+      delete p.tossAt;
+      delete p.tossUntil;
       site.bearer = p;
       site.aim = aim;
       site.tended = 0;
@@ -449,7 +452,7 @@ export class Pyres {
     const p = site.bearer;
     if (!p) return;
     const s = b.squads[p.man.company];
-    if (!this.ready(s, p) || !p.torchPost || !s.men.includes(p) || site.empty || s.wheel) {
+    if (!this.hasTorches(s) || !this.ready(s, p) || !p.torchPost || !s.men.includes(p) || site.empty || s.wheel) {
       this.stop(site, !s.routing && !s.wheel);
       return;
     }
@@ -484,14 +487,6 @@ export class Pyres {
   update() {
     const b = this.b,
       now = b.time;
-    if (now >= this.next) {
-      this.next = now + 0.25;
-      this.torches.length = 0;
-      for (const s of b.squads)
-        if (!s.routing && b.onField(s.id))
-          for (const p of s.men)
-            if (p.hp > 0 && !p.recovery && fieldRole(p) === 'torch') this.torches.push(p);
-    }
     const dt = Math.min(0.25, now - this.last);
     this.last = now;
     if (!this.sites.length) return;

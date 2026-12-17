@@ -1394,10 +1394,10 @@ export class Field {
         : site.bearer
           ? site.tended
             ? 'Preparing throw'
-            : 'Torch bearer en route'
+            : 'Torch en route'
           : (lethal ? 'Deadly rot' : active ? 'Restless mound' : 'Restless dead') +
             ' · ' +
-            (equipped ? 'Right-click to throw torch' : 'Select torch infantry');
+            (equipped ? 'Right-click to throw torch' : 'Select infantry with torches');
       this.caption(
         this.view.screen(site.x, site.z, 2.8 + b.surface.pile(site.x, site.z)),
         label,

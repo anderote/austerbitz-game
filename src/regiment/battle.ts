@@ -2031,7 +2031,6 @@ export class Battle {
         const s = this.squads[i],
           co = this.c.companies[i];
         if (!s || !co) continue;
-        if (job === 'torch' && !infantry(s)) continue;
         const cap = jobsAvailable[job].limit;
         total += cap;
         let count = 0,
@@ -5126,7 +5125,7 @@ export class Battle {
       if (!p.moving || (foot && p.ranged))
         p.recovery = Math.max(0, p.recovery - (dt * (p.moving ? march.reload : 1)) / (s.melee && p.ranged ? 1.2 : 1));
       if (p.energy <= 0) p.energy += dt;
-      if (routing || fetching || p.hp <= 0) {
+      if (routing || fetching || p.torchPost || (p.tossUntil ?? 0) > this.time || p.hp <= 0) {
         p.thrust = undefined;
         this.release(p);
         continue;

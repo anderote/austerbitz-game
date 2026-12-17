@@ -370,7 +370,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       const y = h(x, z) + (p.lift ?? 0);
       if (!c.inside(x, y, z)) continue;
       const f = inSection(
-        troopModel(co.arm, fieldRole(p), !!man.aide),
+        p.torchPost || (p.tossUntil ?? 0) > now ? 'torch' : troopModel(co.arm, fieldRole(p), !!man.aide),
         s.id,
         co.pennant || b.c.standardRank ? 1 : section,
       );

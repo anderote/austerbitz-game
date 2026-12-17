@@ -42,7 +42,19 @@ export function gearIcon(co: Company, key: KitKey, rank: number) {
     }
   };
   const rim = rank === 0 ? oak : rank === 1 ? pale : gold;
-  if (type === 'armour') {
+  if (type === 'torches') {
+    line(10, 26, 23, 11, 5, ink);
+    line(11, 27, 24, 12, 3, warm);
+    line(17, 13, 25, 20, 3, ink);
+    line(20, 10, 28, 17, 3, shade);
+    if (rank) {
+      disk(26, 10, 6, red);
+      line(25, 8, 30, 1, 3, red);
+      disk(26, 11, 4, gold);
+      line(25, 10, 25, 5, 2, gold);
+      disk(25, 12, 2, white);
+    }
+  } else if (type === 'armour') {
     const main = [navy, steel, '#41516d'][rank],
       bright = [blue, pale, '#91afd1'][rank];
     box(14, 3, 12, 6, ink);

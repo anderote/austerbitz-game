@@ -27,6 +27,7 @@ const headings: Record<KitKey, string> = {
   boots: 'Boots',
   bayonets: 'Steel',
   coats: 'Winter kit',
+  torches: 'Torches',
 };
 const ordering = ['Infantry', 'Cavalry', 'Artillery'] as const;
 const only = (g: Session) => !g.gearAll && g.companyScope === 'Company';

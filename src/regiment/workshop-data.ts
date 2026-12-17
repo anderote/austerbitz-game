@@ -163,6 +163,7 @@ export function validUnit(u: CompanyPlan) {
     !!u.kit &&
     Object.keys(issue()).every((k) => {
       const t = k as keyof CompanyPlan['kit'];
+      if (t === 'torches' && u.kit[t] === undefined) return true;
       return range(u.kit[t], 0, kitList[t].tiers.length - 1);
     })
   );

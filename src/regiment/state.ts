@@ -15,7 +15,7 @@ import { canEnter, campaignLength, type Trial } from './road';
 import { fieldIndex, type Difficulty } from './world';
 import { barrier, design } from './engineering';
 import { Battle, Man, Mob } from './battle';
-import { Building, Campaign, newCampaign, newExpedition, oldForts, validate, Work } from './regiment';
+import { Building, Campaign, migrateTorches, newCampaign, newExpedition, oldForts, validate, Work } from './regiment';
 import type { Move } from './formation';
 import type { Point } from './world';
 
@@ -132,6 +132,7 @@ export function load(key = saveName): Campaign | undefined {
         key === backupFor(c)) &&
       !!c.route?.custom === (key === customName || key === customCheckpoint)
     ) {
+      migrateTorches(c);
       for (const co of c.companies) splitRanks(co);
       return c;
     }

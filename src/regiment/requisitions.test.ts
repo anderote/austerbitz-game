@@ -26,7 +26,7 @@ describe('Quartermaster and company points', () => {
     expect(gearLevel(co, 'armour')).toBe(6);
     const all = [1, 1, 6, 8],
       q = requisition(c, all, kitKeys);
-    expect(q.lines.length).toBe(13);
+    expect(q.lines.length).toBe(14);
     c.stores = q.cost - 1;
     expect(issueOrder(c, all, kitKeys)).toBe(false);
     expect(co.fittings).toBeUndefined();
