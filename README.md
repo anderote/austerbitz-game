@@ -72,6 +72,8 @@ In **Camp → Research → Field care**, learn **Field nursing** for 3 RP. Open 
 
 Infantry fire from the exposed edge facing the enemy. Rank training lets them fire from deeper positions. A gap in a file exposes the next musket behind it.
 
+In melee, the front files hold one another at weapon distance. Troops behind them advance as gaps open. Horses need more space and lose speed against a solid line. A galloping rider who drops a zombie can strike one more directly behind it.
+
 Press **F** to fix or remove bayonets. Infantry keep their fire orders and take 20% longer to reload with bayonets fixed. Right-click marks a target without ordering a charge. **Shift + F** orders a charge, **Shift + X** braces and **Shift + G** triggers a surge or cavalry charge.
 
 Facilities and crews have 50 levels. Levels 21–50 expand the army beyond regimental strength. At level 50 the barracks support companies of 264 infantry or 78 cavalry. The wagon train can carry 1,290 supplies before other bonuses. Each captured standard adds a smaller share of victory supplies. Standards held at camp also increase reserve training, with partial XP banked between victories. Fractional rewards carry forward until a whole point, supply or discharge is available. The combat panel shows company averages at rest, with clear aim at half range. Damage varies with the target and each attack. Select an entire arm for ranges across companies, then click cards to include or exclude them.

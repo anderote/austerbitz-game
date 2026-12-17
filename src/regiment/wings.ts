@@ -249,9 +249,6 @@ export class Wing {
       const mobile = this.doctrine === 'Screen' && posted && !this.withdrawing;
       p.moving = dx * dx + dz * dz > 0.006;
       if (p.moving) {
-        this.moving++;
-        if (!mobile || !wasMoving || p.recovery) this.release(p);
-        p.settle = 0.9;
         const stride = Math.min(
           1,
           ((this.withdrawing ? 5.8 : mobile && this.engaged ? 3.7 * march.pace : 3.7) *
@@ -266,11 +263,18 @@ export class Wing {
           : undefined;
         const sx = to ? to.x - p.x : dx * stride,
           sz = to ? to.z - p.z : dz * stride;
-        p.x += sx;
-        p.z += sz;
-        p.walk += Math.hypot(sx, sz) * 3.72;
-        p.bearing = Math.atan2(sx, -sz);
-        if (!p.target) p.face = p.bearing;
+        const open = b.meleeStep(p, sx, sz, false);
+        p.x += sx * open;
+        p.z += sz * open;
+        p.walk += Math.hypot(sx, sz) * open * 3.72;
+        p.moving = open > 1e-6;
+        if (p.moving) {
+          this.moving++;
+          if (!mobile || !wasMoving || p.recovery) this.release(p);
+          p.settle = 0.9;
+          p.bearing = Math.atan2(sx, -sz);
+          if (!p.target) p.face = p.bearing;
+        }
       }
       x += p.x;
       z += p.z;
@@ -300,6 +304,7 @@ export class Wing {
         if (enemy) {
           if (best <= 4.42) {
             this.engaged = 3;
+            b.holdFile(p, 0.45);
             p.face = Math.atan2(enemy.x - p.x, p.z - enemy.z);
             p.combat = true;
             p.shot = 0.26;

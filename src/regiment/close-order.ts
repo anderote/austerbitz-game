@@ -99,7 +99,12 @@ export function touchesFoe(b: Battle, p: Man, t: Thrust) {
 
 // Limited follow-through. Only one adjacent figure in the same lane
 // can be caught, and the extra contact cannot chain into a third one.
-export function secondContact(b: Battle, p: Man, t: Thrust, neighbours: Iterable<Mob>) {
+export function secondContact(
+  b: Battle,
+  p: Man,
+  t: Pick<Thrust, 'angle' | 'foe'>,
+  neighbours: Iterable<Mob>,
+) {
   const x = Math.sin(t.angle),
     z = -Math.cos(t.angle);
   let next: Mob | undefined;
@@ -116,4 +121,29 @@ export function secondContact(b: Battle, p: Man, t: Thrust, neighbours: Iterable
     depth = along;
   }
   return next;
+}
+
+// Contact distances are centre to centre. A mounted figure takes more
+// space, but both sides must still be able to reach each other in melee.
+export function horseBody(p: Man | Mob) {
+  return 'kind' in p ? p.troop?.role === 'horse' || p.echo?.role === 'horse' : p.gallop !== undefined;
+}
+
+// Intersect the proposed step with a standing body. Stop at first contact,
+// allowing tangential motion and withdrawal even if a spawn already overlaps.
+export function contactFraction(p: Point, dx: number, dz: number, other: Point, gap: number) {
+  const x = other.x - p.x,
+    z = other.z - p.z;
+  const approach = x * dx + z * dz;
+  if (approach <= 0) return 1;
+  const clearance = x * x + z * z - gap * gap;
+  if (clearance <= 0) return 0;
+  if (clearance >= 2 * approach) return 1;
+  const discriminant = approach * approach - (dx * dx + dz * dz) * clearance;
+  if (discriminant <= 0) return 1;
+  return Math.min(1, clearance / (approach + Math.sqrt(discriminant)));
+}
+
+export function meleeGap(mounted: boolean, other: Man | Mob) {
+  return 1.02 + (mounted ? 0.28 : 0) + (horseBody(other) ? 0.28 : 0);
 }

@@ -2,6 +2,9 @@ import { award, wardPower } from './baggage';
 import {
   chargeTarget as footTarget,
   contactOrder,
+  contactFraction,
+  horseBody,
+  meleeGap,
   infantry,
   meetsCharge,
   runUp,
@@ -340,6 +343,8 @@ export type Man = Point & {
   bearing?: number;
   stroke?: number;
   rideSpeed?: number;
+  pinned?: boolean;
+  holdingUntil?: number;
   gallop?: number;
   press?: number;
   runout?: Point & { until: number };
@@ -537,6 +542,7 @@ function deployMan(c: Campaign, co: Company, man: Soldier, pt: Place, angle: num
         !['fifer', 'drummer', 'medic', 'bearer', 'officer', 'torch'].includes(man.role)),
     combat: false,
     energy: man.morale,
+    gallop: mounted(co.arm) ? 0 : undefined,
     reach: 0,
     xp,
   };
@@ -3587,12 +3593,13 @@ export class Battle {
   private updateMobs(dt: number) {
     const bounds = arena(this.map);
     const { mobs, men, c, cells } = this;
+    const blockers: (Man | Mob)[] = [];
     for (const [w, gate] of this.gates) updateGate(w, gate, dt, men, mobs, this.allies);
     cells.fill(0);
     const { leaders, defences, following: next } = this;
     if ((this.clock & 3) === 0) this.horde.update(this.time);
     this.livingEnemies.length = 0;
-    if (c.route && mobs.some((m) => m.fromPile)) {
+    if (this.undeadTargets.length) {
       for (const m of mobs) if (m.troop) this.livingEnemies.push(m);
       if (this.livingEnemies.length) this.regulars.update(this.livingEnemies);
     }
@@ -3679,28 +3686,30 @@ export class Battle {
         (z.frenzy ? 1.26 : 1) *
         (z.echo ? this.blight!.cadence(z) : 1) *
         (z.stun > 0 ? 0.29 : 1);
+      blockers.length = 0;
       let target: Man | Mob | Bearer | undefined,
         near = 5.7 * 5.7;
       if (!blocked && z.z > bounds.front - 6) {
         for (const p of c.route ? this.friends.near(z, 5.7) : men) {
           if (p.hp <= 0 || Math.abs(p.x - z.x) > 5.7) continue;
           const d = dist2(z, p);
+          if (d < 5) blockers.push(p);
           if (d < near && this.nav.clear(z, p)) {
             near = d;
             target = p;
           }
         }
         if (this.undeadTargets.length) {
-          const id = key(z.x, z.z);
-          for (const offset of neighbours) {
-            for (let k = cells[id + offset]; k; k = next[k - 1]) {
-              const p = mobs[k - 1];
-              if (p.health <= 0 || !!p.troop === !!z.troop) continue;
-              const d = dist2(z, p);
-              if (d < near && this.nav.clear(z, p)) {
-                near = d;
-                target = p;
-              }
+          // The 2 m crowd cells miss opponents across a cell boundary
+          // at normal engagement range. Query the opposing side directly.
+          const opposing = z.troop ? this.hostiles : this.regulars;
+          for (const p of opposing.near(z, 5.7)) {
+            if (p.health <= 0) continue;
+            const d = dist2(z, p);
+            if (d < 5) blockers.push(p);
+            if (d < near && this.nav.clear(z, p)) {
+              near = d;
+              target = p;
             }
           }
         }
@@ -3727,7 +3736,16 @@ export class Battle {
       const rest = !!(formed?.halted && inRank && (!target || near > 1.6 ** 2));
       let dx = 0,
         dz = 0;
+      // A file being overrun must answer the immediate threat, even
+      // if it was holding aim on a different company across the field.
+      const pressed = !!target && near <= 4.42;
+      if (pressed && z.troop) {
+        z.troop.target = undefined;
+        z.troop.aim = 0;
+        z.troop.shot = Math.max(0, z.troop.shot - dt);
+      }
       const aiming =
+        !pressed &&
         !recover &&
         !blocked &&
         (z.troop
@@ -3747,7 +3765,9 @@ export class Battle {
         z.slow = 0;
       }
       if (!blocked && !aiming && !rest) {
-        if (target && near < sq(1.28 * st.scale)) {
+        const reach = 1.28 * st.scale + (horseBody(z) ? 0.32 : 0) +
+          (target && !('carrier' in target) && horseBody(target) ? 0.32 : 0);
+        if (target && near < sq(reach)) {
           z.contact = true;
           z.face = Math.atan2(target.x - z.x, z.z - target.z);
           if (z.attack <= 0) {
@@ -3873,6 +3893,7 @@ export class Battle {
                 side += load * lateral;
               }
             }
+            if (o.contact && d < 4 && !!z.troop === !!o.troop) blockers.push(o);
             if (d === 0 && !z.troop && !o.troop) {
               sx += z.id < o.id ? -1 : 1;
               continue;
@@ -3961,6 +3982,20 @@ export class Battle {
             : z.z - prevZ < 0.017;
           z.slow = held ? (z.slow ?? 0) + dt : 0;
           if (z.slow > 1.25 && z.passage) z.passage = undefined;
+        }
+      }
+      // Include crowd pressure and terrain corrections in the same step.
+      if (blockers.length && (z.x !== prevX || z.z !== prevZ)) {
+        const start = { x: prevX, z: prevZ };
+        const sx = z.x - prevX, sz = z.z - prevZ;
+        let fraction = 1;
+        for (const body of blockers) {
+          if (('hp' in body ? body.hp : body.health) <= 0) continue;
+          fraction = Math.min(fraction, contactFraction(start, sx, sz, body, meleeGap(horseBody(z), body)));
+        }
+        if (fraction < 1) {
+          z.x = prevX + sx * fraction;
+          z.z = prevZ + sz * fraction;
         }
       }
       z.vx = (z.x - prevX) / dt;
@@ -4314,15 +4349,11 @@ export class Battle {
         const next = secondContact(this, p, thrust, this.localMobs(p));
         if (next) this.damageMob(next, force * 0.42, p);
       }
-      if (rush > 0.62 && !z.troop) {
-        // Carry the attack past one more nearby undead figure. Damage and
-        // experience follow the usual individual casualty path.
-        for (const other of this.localMobs(p)) {
-          if (other === z || other.troop || other.health <= 0 || dist2(other, p) > 3.45) continue;
-          if (!this.nav.clear(p, other)) continue;
-          this.damageMob(other, power * rush * 0.93, p, false, undefined, p.face);
-          break;
-        }
+      if (rush > 0.62 && !z.troop && z.health <= 0) {
+        // A breakthrough carries the blow straight ahead, never sideways
+        // into a bystander or through a still-standing first defender.
+        const next = secondContact(this, p, { angle: p.bearing ?? p.face, foe: z }, this.localMobs(p));
+        if (next && !next.troop) this.damageMob(next, power * rush * 0.93, p, false, undefined, p.face);
         if (p.pursuit && !s.marked) {
           const d = 3.94,
             angle = p.bearing ?? p.face;
@@ -4598,6 +4629,35 @@ export class Battle {
       }
     }
     this.projectiles.length = n;
+  }
+  private meleeUntil = 0;
+  holdFile(p: Man, duration: number) {
+    p.holdingUntil = this.time + duration;
+    this.meleeUntil = Math.max(this.meleeUntil, p.holdingUntil);
+  }
+
+  // Share the contact rule with allied wings. A rider can run through
+  // a gap opened by a kill, but never through a surviving defender.
+  meleeStep(p: Man, dx: number, dz: number, rider: boolean) {
+    if (!this.mobs.length || (!dx && !dz)) return 1;
+    let fraction = 1;
+    for (const m of this.c.route ? this.hostiles.near(p, 2.3) : this.localMobs(p)) {
+      if (m.health <= 0 || Math.abs(m.x - p.x) > 2.3 || Math.abs(m.z - p.z) > 2.3) continue;
+      fraction = Math.min(fraction, contactFraction(p, dx, dz, m, meleeGap(rider, m)));
+      if (!fraction) break;
+    }
+    // Keep the supporting ranks behind a fighting file. A blocked
+    // follower passes pressure backwards only along the same march.
+    if (fraction && this.meleeUntil > this.time) {
+      for (const q of this.c.route ? this.friends.near(p, 2.4) : this.men) {
+        if (q === p || q.hp <= 0) continue;
+        if ((q.holdingUntil ?? 0) <= this.time) {
+          if (!q.pinned || (q.goal.x - q.x) * dx + (q.goal.z - q.z) * dz <= 0) continue;
+        }
+        fraction = Math.min(fraction, contactFraction(p, dx, dz, q, meleeGap(rider, q) + 0.1));
+      }
+    }
+    return fraction;
   }
   // Ease off behind men filing through the same gap. Keep a small minimum
   // pace so two crossing files can never stop one another indefinitely.
@@ -4947,18 +5007,13 @@ export class Battle {
       if (fetching || p.torchPost || p.pursuit) p.awayFromFile = true;
       else if (p.awayFromFile && dist2(p, p.goal) < 0.36) delete p.awayFromFile;
       const wasMoving = p.moving;
+      p.pinned = false;
       if (rider) p.press = encirclement(p, this.localMobs(p), this.nav);
       const dx = next.x - p.x,
         dz = next.z - p.z;
-      if (wheel && fraction === 1) p.path.shift();
+
       p.moving = wheel ? true : dx * dx + dz * dz > 0.006 && (!routing || !!p.path.length);
       if (p.moving) {
-        // A step spoils a settled aim. The same moving file may then
-        // acquire a fresh target at the slower pace without resetting it.
-        if (s.iceTarget?.crew === p) this.cancelIce(s);
-        if (p.target && (!mobile || !wasMoving || p.recovery > 0)) this.release(p);
-        p.settle = haltTime;
-        s.marching++;
         const step = wheel
           ? fraction
           : Math.min(
@@ -5011,11 +5066,27 @@ export class Battle {
             sz = move.z;
           }
         }
+        const fractionOpen = this.meleeStep(p, sx, sz, rider);
+        if (wheel && fraction === 1 && fractionOpen === 1) p.path.shift();
+        p.pinned = fractionOpen < 1;
+        sx *= fractionOpen;
+        sz *= fractionOpen;
+        if (rider && p.pinned) p.rideSpeed = Math.hypot(sx, sz) / dt;
         p.x += sx;
         p.z += sz;
-        p.bearing = rider ? p.face : Math.atan2(sx, -sz);
-        if (!rider && !p.target && !p.shot)
-          p.face = turnToward(p.face, wheel?.turn ? wheel.angle : p.bearing, dt * 8);
+        if (p.pinned && Math.abs(sx) + Math.abs(sz) < 1e-6) {
+          p.moving = false;
+          p.settle = Math.max(0, p.settle - dt);
+          if (p.settle) s.forming++;
+        } else {
+          if (s.iceTarget?.crew === p) this.cancelIce(s);
+          if (p.target && (!mobile || !wasMoving || p.recovery > 0)) this.release(p);
+          p.settle = haltTime;
+          s.marching++;
+          p.bearing = rider ? p.face : Math.atan2(sx, -sz);
+          if (!rider && !p.target && !p.shot)
+            p.face = turnToward(p.face, wheel?.turn ? wheel.angle : p.bearing, dt * 8);
+        }
         // A footfall follows travelled distance even on slopes or in a queue.
         if (rushing && p.ranged && !fetching) runUp(p, s, sx, sz, dt);
         p.walk += Math.hypot(sx, sz) * (rider ? 2.48 - 1.09 * (p.gallop ?? 0) : 3.72);
@@ -5095,13 +5166,12 @@ export class Battle {
         (!!ice || s.fireMode === 'free' || s.volley > 0);
       const scan = ((rider || rushing) && p.energy > 0 && !p.shot) || this.clock % 3 === p.man.id % 3;
       const enemy = scan
-        ? rider && p.pursuit && dist2(p, p.pursuit) <= 5.76
-          ? p.pursuit
-          : this.pickTarget(s, p, !canAim || !!p.target)
+        ? this.pickTarget(s, p, !canAim || !!p.target)
         : undefined;
       if (enemy && dist2(p, enemy) <= (mounted(co.arm) ? 5.76 : 4.42)) {
         this.release(p);
         p.safeFor = 0;
+        this.holdFile(p, 4 * STEP);
         pressure +=
           (p.man.trait === 'resolute' ? 0.35 : 1) * shock(p) * (rider && !enemy.troop ? undeadContact(p) : 1);
         if (rushing) contact = true;
