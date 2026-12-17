@@ -25,23 +25,36 @@ export function escortPost(party: Party | undefined, p: Man) {
   return party?.escorts?.find(e => e.man === p)?.post;
 }
 
+// Keep most of a depleted company in line. Escorts share the runner budget.
+export function freeRunners(s: Squad) {
+  const limit = s.men.length >= 100 ? 5 : s.men.length >= 50 ? 4 : Math.min(3, Math.max(1, Math.floor(s.men.length / 3)));
+  let free = limit;
+  for (const party of s.parties ?? []) free -= 1 + party.escorts.length;
+  return free;
+}
+
+export function assignment(s: Squad, p: Man) {
+  return s.parties?.find(party => party.runner === p || escortPost(party, p));
+}
+
 // Let the party size follow the risk, without consuming combat randomness.
 // The escorts cover opposite shoulders and never occupy the pole itself.
-export function colourEscorts(b: Battle, s: Squad, runner: Man, flag: Point, range: number) {
+export function colourEscorts(b: Battle, s: Squad, runner: Man, flag: Point, range: number, supply = false) {
   const escorts: Escort[] = [];
   const distance = Math.sqrt(dist2(runner, flag));
   const danger = (b.c.route ? b.hostiles.near(flag, 9) : b.mobs).some(m =>
     m.health > 0 && !m.troop?.unit.retreat && dist2(m, flag) <= 81);
-  const count = danger || distance >= 19 ? 2 : distance >= 12 ? 1 : 0;
-  if (!count || s.men.length < 4) return escorts;
+  const desired = danger ? (distance >= 12 ? 4 : 2) : supply ? 0 : distance >= 19 ? 2 : distance >= 12 ? 1 : 0;
+  const count = Math.min(desired, freeRunners(s) - (s.fallenColours ? 1 : 0));
+  if (count <= 0 || s.men.length < 4) return escorts;
   const angle = Math.atan2(flag.x - runner.x, runner.z - flag.z);
-  for (const side of [-1, 1]) {
+  for (const side of [-1, 1, -2, 2]) {
     if (escorts.length >= count) break;
     const post = { x: flag.x + side * 1.18 * Math.cos(angle), z: flag.z + side * 1.18 * Math.sin(angle) };
     if (!b.roads.clear(flag, post)) continue;
     let man: Man | undefined, best = Infinity;
     for (const q of s.men) {
-      if (q === runner || q.hp <= 0 || q.fled || q.shot || q.thrust || q.torchPost || q.pursuit ||
+      if (q === runner || assignment(s, q) || q.hp <= 0 || q.fled || q.shot || q.thrust || q.torchPost || q.pursuit ||
           (q.tossUntil ?? 0) > b.time || fieldRole(q) !== 'private' || b.duty?.carryingPrize(q) ||
           escorts.some(e => e.man === q) || dist2(q, flag) > range ** 2) continue;
       const score = dist2(q, post);
@@ -83,7 +96,7 @@ export type FallenColours = Point & Party & {
 };
 
 export function lowerColours(b: Battle, s: Squad | Wing, p: Man) {
-  if ('routing' in s) delete s.volunteer;
+  if ('routing' in s) delete s.parties;
   s.fallenColours = {
     x: p.x,
     z: p.z,

@@ -3,7 +3,7 @@ import { formColumns } from './columns';
 import { Battle, STEP } from './battle';
 import { newGrand, validate } from './regiment';
 import { dist2 } from './world';
-import { colourRange } from './colour-party';
+import { colourRange, freeRunners } from './colour-party';
 import { promotionSchedule } from './growth';
 
 function field(rain = false) {
@@ -18,12 +18,46 @@ function field(rain = false) {
   return { b, d, c, s: b.squads[1], air: d.air };
 }
 describe('Field service', () => {
+  it('splits five soldiers across a flag and stores and collects the remaining crate once a runner frees up', () => {
+    const { b, d, s } = field();
+    const z = Math.min(...s.men.map(p => p.z)) - 2;
+    const flag = d.standard({ x: s.at.x, z }, 89)!;
+    const before = d.supplies;
+    for (const dx of [-4, -2, 2, 4, 5.5]) d.drop({ x: s.at.x + dx, z }, 'Stores', true);
+    b.step(0.3);
+    const parties = s.parties!;
+    expect(parties).toHaveLength(5);
+    expect(new Set(parties.map(t => t.runner)).size).toBe(5);
+    expect(new Set(parties.map(t => t.drop)).size).toBe(5);
+    expect(parties.some(t => t.drop === flag)).toBe(true);
+    expect(freeRunners(s)).toBe(0);
+    const runners = parties.map(t => t.runner);
+    b.step(15);
+    expect(d.prizes.size).toBe(1);
+    expect(d.recovered).toBe(5);
+    expect(d.supplies - before).toBe(10);
+    expect(d.drops).toHaveLength(0);
+    expect(s.parties).toHaveLength(0);
+    for (const q of runners) expect(dist2(q, q.goal)).toBeLessThan(0.2);
+  });
+  it.each([[30, 3], [60, 4], [120, 5]])('limits a company of %i to %i simultaneous runners', (size, limit) => {
+    const { b, d, s } = field();
+    s.men.length = size;
+    const front = s.men.filter(p => p.man.role === 'private').sort((a, b) => a.z - b.z)[0];
+    b.friends.update(s.men);
+    for (let i = 0; i < 6; i++) d.drop({ x: front.x + i * 0.25, z: front.z - 4 }, 'Stores', true);
+    d['salvage'](0.25);
+    expect(s.parties).toHaveLength(limit);
+    s.routing = 1;
+    d['salvage'](0.25);
+    expect(s.parties).toHaveLength(0);
+  });
   it.each([[6, 0], [14, 1], [19, 2]])('sends a party for a standard %im away', (distance, count) => {
     const { b, d, s } = field();
     const front = Math.min(...s.men.map(p => p.z));
     const flag = d.standard({ x: s.at.x, z: front - distance }, 77)!;
     b.step(0.3);
-    const party = s.volunteer!;
+    const party = s.parties![0];
     expect(party.escorts).toHaveLength(count);
     if (count !== 2) return;
     for (let i = 0; i < 360 && !flag.held; i++) b.step(STEP);
@@ -32,11 +66,11 @@ describe('Field service', () => {
     for (const { man, post } of party.escorts) expect(dist2(man, post)).toBeLessThan(0.2);
     const backup = party.escorts[0].man;
     b['hurtMan'](party.runner, 1e4);
-    expect(s.volunteer?.runner === backup).toBe(true);
+    expect(s.parties?.[0]?.runner === backup).toBe(true);
     b.step(20);
     expect(d.carryingPrize(backup)).toBe(true);
     expect(d.prizes.size).toBe(1);
-    expect(s.volunteer).toBeUndefined();
+    expect(s.parties?.[0]).toBeUndefined();
     expect(dist2(backup, backup.goal)).toBeLessThan(0.2);
   });
   it('keeps ordinary marches sustainable while rewarding rests after running', () => {
@@ -90,13 +124,13 @@ describe('Field service', () => {
     const spot = { x: lead.x + 1, z: lead.z - 4 };
     const flag = item === 'standard' ? d.standard(spot, 15)! : d.drop(spot, 'Supplies', true);
     b.step(0.25);
-    const runner = b.squads.find(q => q.volunteer?.drop === flag)!.volunteer!.runner;
+    const runner = b.squads.find(q => q.parties?.some(t => t.drop === flag))!.parties![0].runner;
     expect(runner.man.company).toBe(s.id);
     expect(s.men.some(p => p !== runner && p.moving)).toBe(true);
     b.step(8);
     if (item === 'standard') expect(d.carryingPrize(runner)).toBe(true);
     else expect(d.recovered).toBe(1);
-    expect(s.volunteer).toBeUndefined();
+    expect(s.parties?.[0]).toBeUndefined();
   });
   it('resets an uncovered pickup and ignores routing troops', () => {
     const { b, d, s } = field(),
@@ -267,10 +301,10 @@ describe('Volunteer colour parties', () => {
     for (const p of b.men) p.recovery = 8;
     const flag = d.standard({ x: s.at.x, z: front.z - 11 }, 77)!;
     b.step(0.3);
-    const volunteers = b.squads.filter((q) => q.volunteer?.drop === flag);
+    const volunteers = b.squads.filter((q) => q.parties?.some(t => t.drop === flag));
     expect(volunteers).toHaveLength(1);
     const party = volunteers[0],
-      runner = party.volunteer!.runner;
+      runner = party.parties![0].runner;
     const home = { ...runner.goal };
     expect(runner.man.role).toBe('private');
     b.step(2.5);
@@ -278,7 +312,7 @@ describe('Volunteer colour parties', () => {
     expect(d.prizes.size).toBe(0);
     b.step(9);
     expect(d.carryingPrize(runner)).toBe(true);
-    expect(party.volunteer).toBeUndefined();
+    expect(party.parties?.[0]).toBeUndefined();
     expect(dist2(runner, home)).toBeLessThan(0.1);
     expect(runner.goal).toMatchObject(home);
   });
@@ -292,11 +326,11 @@ describe('Volunteer colour parties', () => {
     s.merit = 0;
     d['salvage'](0.25);
     expect(colourRange(b, s)).toBe(22);
-    expect(s.volunteer).toBeUndefined();
+    expect(s.parties?.[0]).toBeUndefined();
     s.merit = promotionSchedule(c.companies[s.id])[10];
     expect(colourRange(b, s)).toBe(26);
     d['salvage'](0.25);
-    expect(s.volunteer?.drop).toBe(flag);
+    expect(s.parties?.[0]?.drop).toBe(flag);
     const other = d.standard({ x: flag.x + 0.2, z: flag.z }, 91)!;
     man.x = flag.x;
     man.z = flag.z + 2;
@@ -321,13 +355,13 @@ describe('Volunteer colour parties', () => {
     const front = s.men.reduce((a, p) => (a.z < p.z ? a : p));
     const crate = d.drop({ x: s.at.x, z: front.z - 11 }, 'Provisions', true);
     b.step(0.3);
-    expect(b.squads.some((q) => !!q.volunteer)).toBe(false);
+    expect(b.squads.some((q) => !!q.parties?.length)).toBe(false);
     b['secureField']();
     b.step(0.3);
-    expect(b.squads.filter((q) => q.volunteer?.drop === crate)).toHaveLength(1);
+    expect(b.squads.filter((q) => q.parties?.some(t => t.drop === crate))).toHaveLength(1);
     b.step(6);
     expect(d.recovered).toBe(1);
-    expect(b.squads.some((q) => !!q.volunteer)).toBe(false);
+    expect(b.squads.some((q) => !!q.parties?.length)).toBe(false);
   });
   it('sends a runner to contested colours and holds both claims until one side leaves', () => {
     const { b, d, s } = field();
@@ -340,12 +374,12 @@ describe('Volunteer colour parties', () => {
     b.hostiles.update([enemy]);
     b.friends.update([p]);
     d['salvage'](0.25);
-    expect(s.volunteer?.runner).toBe(p);
-    expect(s.volunteer?.escorts).toHaveLength(2);
+    expect(s.parties?.[0]?.runner).toBe(p);
+    expect(s.parties?.[0]?.escorts).toHaveLength(2);
     p.z = drop.z + 1;
     b.friends.update([p]);
     d['salvage'](5);
-    expect(s.volunteer?.runner).toBe(p);
+    expect(s.parties?.[0]?.runner).toBe(p);
     expect(d.seek(enemy)).toBe(drop);
     expect(drop.contested).toBe(true);
     expect(d.recaptured.size + d.prizes.size).toBe(0);
@@ -355,7 +389,7 @@ describe('Volunteer colour parties', () => {
     b.friends.update([p]);
     d['salvage'](4);
     expect(d.prizes.size).toBe(1);
-    expect(s.volunteer).toBeUndefined();
+    expect(s.parties?.[0]).toBeUndefined();
   });
   it('never sends a routing party, across blocked ground or after supplies mid-fight', () => {
     const { b, d, s } = field();
@@ -364,19 +398,19 @@ describe('Volunteer colour parties', () => {
     const at = { x: p.x, z: p.z - 9 };
     d.drop(at, 'Baggage');
     d['salvage'](0.25);
-    expect(s.volunteer).toBeUndefined();
+    expect(s.parties?.[0]).toBeUndefined();
     const f = d.standard(at, 80)!;
     s.routing = 3;
     d['salvage'](0.25);
-    expect(s.volunteer).toBeUndefined();
+    expect(s.parties?.[0]).toBeUndefined();
     s.routing = 0;
     const wall = vi.spyOn(b.roads, 'clear').mockReturnValue(false);
     d['salvage'](0.25);
-    expect(s.volunteer).toBeUndefined();
+    expect(s.parties?.[0]).toBeUndefined();
     wall.mockRestore();
     d['salvage'](0.25);
-    expect(s.volunteer?.drop).toBe(f);
+    expect(s.parties?.[0]?.drop).toBe(f);
     b.halt(s.id);
-    expect(s.volunteer).toBeUndefined();
+    expect(s.parties?.[0]).toBeUndefined();
   });
 });

@@ -1,4 +1,4 @@
-import { escortPost } from './colour-party';
+import { assignment, escortPost } from './colour-party';
 import { torchTip, throwWindup } from './orchard/sockets';
 import { BuildingFire, nearWall, torchTarget, type Structure } from './building-fire';
 import type { Battle, Corpse, Man, Mob, Squad } from './battle';
@@ -428,8 +428,7 @@ export class Pyres {
       !s.fleeing &&
       p.hp > 0 &&
       !p.fled &&
-      s.volunteer?.runner !== p &&
-      !escortPost(s.volunteer, p) &&
+      !assignment(s, p) &&
       !escortPost(s.fallenColours, p) &&
       !this.b.duty?.carryingPrize(p) &&
       s.fallenColours?.runner !== p

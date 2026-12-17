@@ -18,7 +18,7 @@ import {
 } from './close-order';
 import { towerRange } from './baggage';
 import { Pyres, type Victim } from './pyres';
-import { fieldRole, lowerColours, recoverColours, abandonRun, relieveRunner, escortPost, type Escort, type FallenColours } from './colour-party';
+import { fieldRole, lowerColours, recoverColours, abandonRun, relieveRunner, assignment, escortPost, type Escort, type FallenColours } from './colour-party';
 import { stageWave } from './opening-lines';
 import { rallyPlaces } from './rally';
 import { edgeOf, firingRanks, threatenedEdges } from './firing-ranks';
@@ -370,9 +370,10 @@ export type Man = Point & {
 };
 export const fireModes = { free: 'At will', volley: 'Volley', hold: 'Hold fire' };
 export type FireMode = keyof typeof fireModes;
+export type RecoveryParty = { runner: Man; drop: Recovery; escorts: Escort[] };
 export type Squad = {
   fallenColours?: FallenColours;
-  volunteer?: { runner: Man; drop: Recovery; escorts: Escort[] };
+  parties?: RecoveryParty[];
   wheel?: Wheel;
   kit: FieldKit;
   fireMode: FireMode;
@@ -2702,7 +2703,7 @@ export class Battle {
       const way = paths.get(s);
       this.standDown(s);
       this.pyres.cancel(s.id, false);
-      delete s.volunteer;
+      delete s.parties;
       s.wheel = way?.wheel;
       s.men.forEach((p, k) => {
         p.pursuit = undefined;
@@ -2789,7 +2790,7 @@ export class Battle {
     return { goals, routes };
   }
   private fallBack(s: Squad) {
-    delete s.volunteer;
+    delete s.parties;
     this.pyres.cancel(s.id, false);
     s.melee = false;
     this.standDown(s);
@@ -3104,7 +3105,7 @@ export class Battle {
     if (drops) for (let i = drops.length - 1; i >= 0; i--) {
       const drop = drops[i];
       if (!hot(drop)) continue;
-      for (const s of this.squads) if (s.volunteer?.drop === drop) delete s.volunteer;
+      for (const s of this.squads) if (s.parties) s.parties = s.parties.filter(p => p.drop !== drop);
       drops.splice(i, 1);
       this.message(drop.name + ' destroyed by fire');
     }
@@ -3183,8 +3184,9 @@ export class Battle {
       s.fallenColours.held = 0;
       if (!relieveRunner(this, s.fallenColours, s.fallenColours)) abandonRun(s.fallenColours);
     }
-    if (s.volunteer?.runner === p && !relieveRunner(this, s.volunteer, s.volunteer.drop))
-      delete s.volunteer;
+    const party = assignment(s, p);
+    if (party?.runner === p && !relieveRunner(this, party, party.drop))
+      s.parties!.splice(s.parties!.indexOf(party), 1);
     s.morale -=
       role === 'officer' || role === 'bearer'
         ? (man.role === 'officer' ? 17 : 12) * (1 - bonus(co, 'courage'))
@@ -4404,7 +4406,7 @@ export class Battle {
     if (mounted(this.c.companies[i].arm)) this.setFire(i, 'hold');
     delete s.rallyHome;
     this.pyres.cancel(s.id, false);
-    delete s.volunteer;
+    delete s.parties;
     this.stopLine(s);
     return true;
   }
@@ -5218,14 +5220,15 @@ export class Battle {
           p.max,
           p.hp + dt * (0.16 + (standing(c, 'ward') ? 0.045 * wardPower(c) : 0) + 0.035 * s.medics),
         );
-      const escort = escortPost(s.fallenColours, p) ?? escortPost(s.volunteer, p);
-      const inStep = wheel && !escort && !p.awayFromFile && s.volunteer?.runner !== p && s.fallenColours?.runner !== p;
+      const party = assignment(s, p);
+      const escort = escortPost(s.fallenColours, p) ?? escortPost(party, p);
+      const inStep = wheel && !escort && !p.awayFromFile && !party && s.fallenColours?.runner !== p;
       while (!inStep && p.path.length && dist2(p, p.path[0]) < 0.012) p.path.shift();
       const fetching =
         s.fallenColours?.runner === p
           ? s.fallenColours
-          : !routing && s.volunteer?.runner === p
-            ? s.volunteer.drop
+          : !routing && party?.runner === p
+            ? party.drop
             : !routing ? escort : undefined;
       const next =
         fetching ??
@@ -5360,7 +5363,7 @@ export class Battle {
       if (!p.moving || (foot && p.ranged))
         p.recovery = Math.max(0, p.recovery - (dt * (p.moving ? march.reload : 1)) / (s.melee && p.ranged ? 1.2 : 1));
       if (p.energy <= 0) p.energy += dt;
-      if (routing || (fetching && !escort && !s.volunteer?.drop.colours) || p.torchPost || (p.tossUntil ?? 0) > this.time || p.hp <= 0) {
+      if (routing || (fetching && !escort && !party?.drop.colours) || p.torchPost || (p.tossUntil ?? 0) > this.time || p.hp <= 0) {
         p.thrust = undefined;
         this.release(p);
         continue;

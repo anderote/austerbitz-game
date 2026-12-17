@@ -1473,15 +1473,16 @@ export class Field {
         this.caption(p, label, tint);
       };
       for (const p of b.duty.drops) {
-        const runner = b.squads.find((s) => s.volunteer?.drop === p);
+        const runner = b.squads.find((s) => s.parties?.some(party => party.drop === p));
         const urgent = !!runner || p.held > 0 || p.mark === g.salvageFocus;
         const screen = this.view.screen(p.x, p.z, 2.4);
         const tint = p.contested ? '#ff874b' : p.held ? '#90facd' : p.colours ? '#fff0bb' : '#ecc17d';
         if (urgent || service) this.circle(p, colourTiming.touch, tint, [4, 5]);
         if (runner && !p.held && (g.tactical || service || g.selected.includes(runner.id))) {
-          for (const { man, post } of runner.volunteer!.escorts)
+          const party = runner.parties!.find(q => q.drop === p)!;
+          for (const { man, post } of party.escorts)
             this.stroke([this.view.screen(man.x, man.z, 0.35), this.view.screen(post.x, post.z, 0.35)], tint, 1, [3, 4]);
-          const man = runner.volunteer!.runner;
+          const man = party.runner;
           this.stroke(
             [this.view.screen(man.x, man.z, 0.35), this.view.screen(p.x, p.z, 0.35)],
             tint,

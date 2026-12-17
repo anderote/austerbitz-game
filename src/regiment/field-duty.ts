@@ -1,5 +1,5 @@
 import { gradeOf, suitOf, suitNames, type Silk, type Suit, type Worth, valueOfUnit } from './spoils';
-import { colourTiming, fieldRole, colourRange, colourEscorts, checkEscorts, escortPost } from './colour-party';
+import { colourTiming, fieldRole, colourRange, colourEscorts, checkEscorts, escortPost, freeRunners, assignment } from './colour-party';
 import { trained } from './attaches';
 import { setting, studied } from './studies';
 import { assignDuty, SearchParty } from './staff-duty';
@@ -9,7 +9,7 @@ import { commissioned } from './commissions';
 import { type Temperament, type Colours, blankCitation } from './distinctions';
 import { scene } from './road';
 import { Conditions } from './conditions';
-import type { Battle, Man, Mob, Squad } from './battle';
+import type { Battle, Man, Mob, Squad, RecoveryParty } from './battle';
 import { waterBonus, teamBonus, activeRank, standing } from './baggage';
 import type { Arm } from './regiment';
 import { inTrial } from './road';
@@ -592,7 +592,7 @@ export class FieldDuty {
       this.b.message(ranks[s.id] + ' dropped the captured colours · No. ' + f.number, true);
     }
   }
-  // One party per company, including on the march. Share the movement loop with
+  // One runner per drop, including on the march. Share the movement loop with
   // recovery of our own colours so the original file stays reserved.
   private readonly reaches: number[] = [];
   private volunteer(drop: Recovery, cleanup = false) {
@@ -621,7 +621,7 @@ export class FieldDuty {
       if (
         d >= best ||
         d > (drop.colours ? this.reaches[s.id] : range) ** 2 ||
-        s.volunteer ||
+        freeRunners(s) <= 0 || assignment(s, q) ||
         s.routing ||
         s.fleeing ||
         s.fallenColours ||
@@ -641,21 +641,28 @@ export class FieldDuty {
     }
     if (runner) {
       const squad = b.squads[runner.man.company];
-      const escorts = drop.colours ? colourEscorts(b, squad, runner, drop, this.reaches[squad.id]) : [];
-      squad.volunteer = { runner, drop, escorts };
+      const party: RecoveryParty = { runner, drop, escorts: [] };
+      (squad.parties ??= []).push(party);
+      return party;
     }
   }
   private salvage(dt: number, cleanup = false) {
     const { b } = this;
     this.seekers.clear();
     this.reaches.length = 0;
-    const outbound = new Map<Recovery, Squad>();
+    const outbound = new Map<Recovery, RecoveryParty>();
+    const dispatch: RecoveryParty[] = [];
+    const release = (party: RecoveryParty) => {
+      const parties = b.squads[party.runner.man.company].parties!;
+      parties.splice(parties.indexOf(party), 1);
+    };
     // Give colours priority over nearby stores.
     const stores: Recovery[] = [];
     for (const s of b.squads)
-      if (s.volunteer) {
-        checkEscorts(b, s.volunteer);
-        const { runner: q, drop } = s.volunteer;
+      for (let i = (s.parties?.length ?? 0) - 1; i >= 0; i--) {
+        const party = s.parties![i];
+        checkEscorts(b, party);
+        const { runner: q, drop } = party;
         if (
           q.hp <= 0 ||
           q.fled ||
@@ -673,8 +680,8 @@ export class FieldDuty {
           !b.roads.clear(q, drop) ||
           !b.roads.clear(drop, q.path[0] ?? q.goal)
         )
-          delete s.volunteer;
-        else outbound.set(drop, s);
+          release(party);
+        else outbound.set(drop, party);
       }
     this.settle();
     for (const [f, m] of this.prizes) {
@@ -688,7 +695,7 @@ export class FieldDuty {
       const p = this.drops[i];
       const party = outbound.get(p);
       if (b.ice?.open(p.x, p.z)) {
-        if (party) delete party.volunteer;
+        if (party) release(party);
         this.drops.splice(i, 1);
         continue;
       }
@@ -700,19 +707,18 @@ export class FieldDuty {
           (this.search.seconds > 0 && this.search.busy && q.man.company === this.search.company) ||
           q.hp <= 0 ||
           q.fled ||
-          (party && party.volunteer?.runner !== q) ||
+          (party && party.runner !== q) ||
           this.laden.has(q) ||
           b.squads[q.man.company]?.fallenColours?.runner === q ||
           escortPost(b.squads[q.man.company]?.fallenColours, q) ||
-          escortPost(b.squads[q.man.company]?.volunteer, q) ||
+          (!party && assignment(b.squads[q.man.company], q)) ||
           q.torchPost ||
           q.pursuit ||
           b.squads[q.man.company]?.routing
         )
           continue;
         const d = dist2(q, p);
-        const squad = b.squads[q.man.company];
-        if (!party && (q.awayFromFile || q.moving || squad.volunteer?.runner === q)) continue;
+        if (!party && (q.awayFromFile || q.moving)) continue;
         if (d < best && b.roads.clear(p, q)) {
           best = d;
           man = q;
@@ -723,20 +729,22 @@ export class FieldDuty {
       const foe = f && b.time - p.at >= colourTiming.guardDelay ? this.rivals(p, f) : undefined;
       // A defender can block physical contact with the pole. Keep the runner
       // committed and pause both clocks while they fight at the colours.
-      const runner = party?.volunteer?.runner;
+      const runner = party?.runner;
       const contest = foe && runner && (dist2(runner, p) <= 2.8 ** 2 ||
-        party?.volunteer?.escorts.some(e => dist2(e.man, p) <= 2.8 ** 2));
+        party?.escorts.some(e => dist2(e.man, p) <= 2.8 ** 2));
       p.contested = !!(foe && (man || contest));
       if (!party && !man) {
-        if (f) this.volunteer(p);
-        else stores.push(p);
+        if (f) {
+          const next = this.volunteer(p);
+          if (next) dispatch.push(next);
+        } else stores.push(p);
       }
       if (p.contested) continue;
       if (!man || (!f && p.guard !== s?.id)) p.held = 0;
       p.guard = s?.id ?? -1;
       if (foe) {
         if ((p.enemyHeld += dt) + 1e-8 >= colourTiming.reclaim) {
-          if (party) delete party.volunteer;
+          if (party) release(party);
           this.drops.splice(i, 1);
           this.enemyTakes(foe, f!);
         }
@@ -747,7 +755,7 @@ export class FieldDuty {
       p.held += f ? Math.min(dt, b.time - p.at) : dt;
       if (p.held + 1e-8 < (f ? colourTiming.capture : 0.48)) continue;
       this.drops.splice(i, 1);
-      if (party) delete party.volunteer;
+      if (party) release(party);
       if (f) {
         const trophy = { ...f, day: b.c.night, company: s.id, man: man.man.id };
         this.citations.colours.push(trophy);
@@ -774,7 +782,17 @@ export class FieldDuty {
       }
       b.effects.push({ kind: 'rally', x: p.x, z: p.z, ci: s.id });
     }
-    for (const p of stores) this.volunteer(p, cleanup);
+    for (const p of stores) {
+      const next = this.volunteer(p, cleanup);
+      if (next) dispatch.push(next);
+    }
+    // Assign separate pickups first. Spare hands guard exposed runners.
+    for (const party of dispatch) {
+      const { runner, drop } = party;
+      const s = b.squads[runner.man.company];
+      if (freeRunners(s) > 0)
+        party.escorts = colourEscorts(b, s, runner, drop, drop.colours ? this.reaches[s.id] : cleanup ? 16 : 8, !drop.colours);
+    }
   }
   private dispatch() {
     const { b } = this;
