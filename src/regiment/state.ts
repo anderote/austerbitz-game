@@ -1,3 +1,4 @@
+import { carrying } from './baggage';
 import { splitRanks } from './growth';
 import { isCountry, itinerary } from './itinerary';
 import type { OpeningRoll } from './opening-roll';
@@ -209,6 +210,37 @@ export function settings(): Preferences {
   }
   return prefs;
 }
+// Build the retry from the untouched deployment every time. The report
+// stays intact for Waterloo's alternate ending, and saves cannot stack rewards.
+function regroup(dusk: Campaign, lost: Campaign) {
+  const camp = structuredClone(dusk);
+  const report = lost.history.at(-1)!;
+  // Purchases made during the failed attempt are undone with the battlefield.
+  camp.stores += report.bounty ?? 0;
+  camp.marks = lost.marks;
+  if (camp.baggage) {
+    const room = Math.max(0, carrying(camp) - camp.baggage.supplies);
+    camp.baggage.supplies += Math.min(room, report.duty?.supplies ?? 0);
+  }
+  const roster = new Map(camp.roster.map((m) => [m.id, m]));
+  for (const veteran of lost.roster) {
+    const man = roster.get(veteran.id);
+    if (man) {
+      man.xp = veteran.xp;
+      man.kills = veteran.kills;
+      man.shots = veteran.shots;
+      man.hits = veteran.hits;
+    } else if (veteran.kills) {
+      // Temporary reinforcements still earned service for their company.
+      const co = camp.companies[veteran.company];
+      co.past = (co.past ?? 0) + veteran.kills;
+    }
+  }
+  for (const [i, co] of camp.companies.entries())
+    co.training = structuredClone(lost.companies[i].training);
+  return camp;
+}
+
 export class Session {
   c: Campaign;
   b: Battle;
@@ -572,12 +604,23 @@ export class Session {
     }
     this.save();
   }
+  get rollingSave() {
+    if (this.checkpoint && this.fighting) return this.checkpoint;
+    if (this.checkpoint && !this.practice && this.c.status === 'defeat')
+      return regroup(this.checkpoint, this.c);
+    return this.c;
+  }
+  retry() {
+    if (!this.checkpoint) return false;
+    this.c = this.c.status === 'defeat' && !this.practice
+      ? this.rollingSave
+      : structuredClone(this.checkpoint);
+    this.checkpoint = undefined;
+    return true;
+  }
   save() {
     if (this.fighting || this.practice) return;
-    // One rolling save. The deployment is already current when a battle starts.
-    // On defeat keep it available for retry. Only victory advances the save.
-    if (this.c.status === 'defeat' && this.checkpoint) return;
-    if (!store(saveFor(this.c), this.c))
+    if (!store(saveFor(this.c), this.rollingSave))
       this.toast('Storage unavailable. Export your campaign from the menu.');
   }
   toast(text: string) {

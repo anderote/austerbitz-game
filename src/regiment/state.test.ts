@@ -243,3 +243,67 @@ describe('Long service', () => {
     expect(saved.roster.at(-1)).toEqual(c.roster.at(-1));
   }, 12000);
 });
+
+describe('Defeat and refit', () => {
+  it('banks each attempt once, restores casualties and lets the player refit before a win', () => {
+    const g = new Session();
+    const original = structuredClone(g.c);
+    const id = g.b.squads[1].men[0].man.id;
+    const prior = original.roster.find(m => m.id === id)!;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      g.saveDeployment();
+      const b = g.b;
+      expect(b.begin()).toBe(true);
+      const p = b.squads[1].men.find(q => q.man.id === id)!;
+      for (let i = 0; i < 41; i++) {
+        b['spawn']({ x: 0, z: -13, time: 0, goal: 0, kind: 'lost' });
+        b['damageMob'](b.mobs.at(-1)!, 100, p);
+      }
+      if (attempt === 1) expect(b.trainCompany(1, 'rank')).toBe(true);
+      b.lost.push(id);
+      b['finish'](false);
+      g.save();
+      g.save();
+      const loaded = load()!;
+      expect(loaded.status).toBe('camp');
+      expect(loaded.night).toBe(original.night);
+      expect(loaded.history).toHaveLength(0);
+      expect(loaded.stores).toBe(original.stores + 8 * attempt);
+      expect(loaded.marks).toBe(attempt);
+      expect(loaded.roster.find(m => m.id === id)).toMatchObject({
+        xp: prior.xp + 82 * attempt, kills: prior.kills + 41 * attempt, fallen: 0, served: prior.served,
+      });
+      expect(loaded.companies[1].training?.points.rank).toBe(1);
+      expect(loaded.works).toEqual(original.works);
+      expect(g.retry()).toBe(true);
+      g.refresh();
+      expect(g.b.squads[1].merit).toBe(41 * attempt);
+      expect(g.retry()).toBe(false);
+    }
+    expect(g.b.trainCompany(1, 'tempo')).toBe(true);
+    g.saveDeployment();
+    expect(g.b.begin()).toBe(true);
+    g.b['finish'](true);
+    g.save();
+    const won = load()!;
+    expect(won.history).toHaveLength(1);
+    expect(won.stores).toBe(original.stores + 16 + g.b.report!.stores);
+    expect(won.companies[1].training?.points.tempo).toBe(1);
+  });
+
+  it('banks recovered supplies and bounty marks in a compressed campaign save', () => {
+    const g = new Session(undefined, true, true);
+    g.c.baggage!.supplies = 40;
+    g.saveDeployment();
+    g.b.begin();
+    g.b.duty!.supplies = 9;
+    g.c.marks = 7;
+    g.b['finish'](false);
+    g.save();
+    const loaded = load(grandName)!;
+    expect(loaded.baggage!.supplies).toBe(49);
+    expect(loaded.marks).toBe(7);
+    expect(loaded.status).toBe('camp');
+    expect(loaded.history).toHaveLength(0);
+  });
+});

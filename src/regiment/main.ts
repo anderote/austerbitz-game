@@ -1263,7 +1263,7 @@ function main() {
         const link = document.createElement('a');
         link.download = 'austerbitz-day-' + c.night + '.json';
         const url = URL.createObjectURL(
-          new Blob([JSON.stringify(g.fighting ? g.checkpoint : c)], { type: 'application/json' }),
+          new Blob([JSON.stringify(g.rollingSave)], { type: 'application/json' }),
         );
         link.href = url;
         link.click();
@@ -1404,15 +1404,24 @@ function main() {
           g.toast(c.dispatch);
         }
         return;
+      case 'refit-retry':
       case 'retry':
         if (demo) {
           location.reload();
           return;
         }
-        if (g.checkpoint) {
-          g.c = structuredClone(g.checkpoint);
+        if (g.retry()) {
           reset();
-          Object.assign(view, savedView);
+          if (key === 'refit-retry') {
+            if (g.routeAvailable) open('base');
+            else {
+              g.camp = true;
+              render();
+            }
+          } else {
+            if (g.routeAvailable) showField();
+            Object.assign(view, savedView);
+          }
         }
         return;
       case 'begin':

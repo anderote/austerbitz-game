@@ -539,7 +539,8 @@ function aftermathActions(g: Session) {
           ? button('new', 'reset', 'New campaign', '', 'minor')
           : '') +
       (defeated
-        ? button('retry', 'flag', c.route ? 'Retry battle' : 'Retry night', '', 'primary', !g.checkpoint)
+        ? button('refit-retry', 'tent', 'Refit in camp', 'Spend your rewards before deploying again', '', !g.checkpoint) +
+          button('retry', 'flag', c.route ? 'Retry battle' : 'Retry night', '', 'primary', !g.checkpoint)
         : button(
             ordered(c) ? 'march-orders' : 'next',
             'sun',
@@ -655,6 +656,8 @@ function report(g: Session) {
     ${r.seals && r.won ? '<div class="postscript">' + (r.seals.trial === 'standard' ? medals(r.seals.honours) : '<b>' + trials[r.seals.trial].name + ' complete</b>') + '<p class="caption">' + (g.practice && !g.replay ? 'Practice battle · Campaign unchanged' : r.seals.bonus ? (g.replay ? 'New honours · +' + r.seals.bonus + ' crowns sent to camp' : 'Honours earned · ' + r.seals.bonus + ' crowns included below') : 'No new honours') + '</p></div>' : ''}
     </div>
     ${r.won && !g.practice ? `<p class="bounty">${badge('coin', '+' + count(r.stores) + ' crowns')}${badge('star', '+' + r.glory + ' renown')}</p>` : ''}
+    ${defeated && !g.practice && g.checkpoint ? `<p class="bounty">${badge('coin', '+' + count(r.bounty ?? 0) + ' crowns')}${badge('star', '+' + count(r.companies?.reduce((sum, co) => sum + co.xp, 0) ?? 0) + ' soldier XP')}</p>
+    <p class="caption">Retry with your original force and defences. Keep combat XP, training, bounties and recovered supplies up to capacity. Field purchases reset.</p>` : ''}
     ${fieldReturns(c, r, !!g.practice)}
     ${returnLine(r)}
     ${grand ? button('journal', 'book', book.solo ? 'Campaign journal · ' + safe(campaignTitle(c)) : 'Campaign journal · Valmy to ' + (crown ? 'Paris' : 'the Loire'), 'Review the record and find your earliest veterans', 'plate-button') : ''}
@@ -725,7 +728,7 @@ const manual = (g: Session) => `
   ${row('eye', 'Camera', 'WASD or Shift + middle-drag pans. Hold middle and drag to orbit. Click middle for isometric. Q / E rotate, wheel zooms, Home resets. Click the map to travel. On a trackpad, pinch or scroll and use the keyboard. Touch supports drag, pinch and two-finger rotation.')}
   ${row('book', 'Quick reference', 'K quartermaster · J hospital at camp, Hold Fire in battle · P command bonuses · R muster at camp · R walk/run in battle · Double right-click to run one leg · V expedition · T torch in battle · T traditions before battle · B field works · L line · X square · C centre on selection · H hide interface · M audio · Esc menu. Click + on a company card for quick training. Shift + M opens the music player.')}
   ${row('fort', 'Quick siege', 'At camp, choose Quick siege in the menu to defend Pont des Cendres with a veteran regiment. Your campaign stays separate. Return through the menu or the battle report.')}
-  ${row('save', 'Campaign saves', 'Orders and camp changes save on this device. During the night, reloading takes you back to the deployment at dusk. A defeat lets you retry that night.')}
+  ${row('save', 'Campaign saves', 'Orders and camp changes save on this device. During the night, reloading takes you back to the deployment at dusk. After defeat, keep your combat XP, training, bounties and recovered supplies. Refit in camp or retry the same battle immediately.')}
 `;
 function colourTabs(g: Session) {
   const c = g.c;
