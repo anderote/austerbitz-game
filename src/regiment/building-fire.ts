@@ -6,14 +6,18 @@ import type { Building } from './regiment';
 import { clamp, type Point } from './world';
 
 export type Structure = Feature | Building | CampSite;
+function flammable(f: Feature) {
+  return (f.kind === 'house' || f.kind === 'mill') &&
+    f.design !== 'grave' && f.design !== 'obelisk' && f.design !== 'balloon';
+}
+
 export function torchTarget(b: Battle, p: Point): Structure | undefined {
   const work = b.c.works.find(w => w.life > 0 && w.kind !== 'wire' && touches(w, p, 0.3));
   if (work) return work;
   const camp = siteAt(b.base, p);
   if (camp && !camp.walls) return camp;
   return landmarks(b.map).find(f =>
-    (f.kind === 'house' || f.kind === 'mill') && !b.ruins.has(f) &&
-    f.design !== 'grave' && f.design !== 'obelisk' && f.design !== 'balloon' &&
+    flammable(f) && !b.ruins.has(f) &&
     Math.abs(p.x - f.x) <= f.w + 0.3 && Math.abs(p.z - f.z) <= f.d + 0.3);
 }
 
@@ -37,6 +41,19 @@ export function nearWall(t: Structure, from: Point) {
 
 export class BuildingFire {
   readonly burning = new Map<Structure, number>();
+  ignite(b: Battle, at: Point, radius: number) {
+    // Measure against the nearest wall, including the corners of rotated works.
+    const light = (t: Structure) => {
+      if (this.burning.has(t)) return;
+      const { w, d } = size(t);
+      const q = local(t, at);
+      if (Math.max(0, Math.abs(q.x) - w) ** 2 + Math.max(0, Math.abs(q.z) - d) ** 2 <= radius ** 2)
+        this.burning.set(t, b.time);
+    };
+    for (const w of b.c.works) if (w.life > 0 && w.kind !== 'wire') light(w);
+    for (const c of b.base) if (c.life > 0 && !c.walls) light(c);
+    for (const f of landmarks(b.map)) if (flammable(f) && !b.ruins.has(f)) light(f);
+  }
   touches(p: Point) {
     for (const t of this.burning.keys()) {
       const { w, d } = size(t);

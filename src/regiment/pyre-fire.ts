@@ -51,11 +51,15 @@ export class PyreFire {
   constructor(
     b: Battle,
     readonly origin: Point,
+    blastRadius?: number,
   ) {
     this.gather(b);
     let first: Hearth | undefined;
     for (const h of this.cells.values()) if (!first || dist2(h, origin) < dist2(first, origin)) first = h;
-    if (first && dist2(first, origin) < 2.5 ** 2 && b.roads.clear(origin, first)) this.light(b, first);
+    if (blastRadius !== undefined) {
+      for (const h of this.cells.values())
+        if (dist2(h, origin) <= blastRadius ** 2 && b.roads.clear(origin, h)) this.light(b, h);
+    } else if (first && dist2(first, origin) < 2.5 ** 2 && b.roads.clear(origin, first)) this.light(b, first);
     this.lit = this.burning.length > 0;
     // A torch in bare earth smoulders briefly. Only connected fuel can
     // turn that short flare into a sustained fire.

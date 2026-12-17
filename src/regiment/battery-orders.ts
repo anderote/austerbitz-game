@@ -6,10 +6,16 @@ export const piecePower = 0.38;
 export const ammunition = {
   round: { name: 'Round shot', reach: 1, hint: 'Full range · can skip twice' },
   explosive: { name: 'Explosive', reach: 0.78, hint: '78% range · bursts on first impact' },
-  canister: { name: 'Canister', reach: 0.4, hint: '40% range · wide spread' },
+  canister: { name: 'Canister', reach: 0.56, hint: '56% range · wide spread' },
+  incendiary: {
+    name: 'Incendiary', reach: 0.78,
+    hint: '78% range · smaller burst · right-click bodies or buildings to ignite them',
+  },
 };
 export type Shell = keyof typeof ammunition;
 export const isShell = (v: unknown): v is Shell => typeof v === 'string' && Object.hasOwn(ammunition, v);
+export const bursts = (shell?: Shell) => shell === 'explosive' || shell === 'incendiary';
+export const burstScale = (shell?: Shell) => shell === 'incendiary' ? 1.24 * 0.6 : 1.24;
 export const shells = Object.keys(ammunition) as Shell[];
 
 // Keep formed companies together. The dead have no shared company, so

@@ -1,3 +1,5 @@
+import { fieldProfile } from './exchange';
+import { specialistArms } from './units';
 import { describe, it, expect } from 'vitest';
 import { Battle } from './battle';
 import { gunSections, formColumns, troopName } from './columns';
@@ -107,15 +109,19 @@ describe('Company ammunition orders', () => {
     b['hostiles'].update(b.mobs);
     return { b, s, p, near, group };
   }
-  it('allows two round-shot skips on clear ground while explosive bursts only once', () => {
-    for (const kind of ['round', 'explosive'] as const) {
+  it('extends Gatling range in both the campaign and the smaller night battles', () => {
+    expect(fieldProfile(newGrand(1), 'gatling')?.[0]).toBe(70);
+    expect(specialistArms.gatling.reach).toBeCloseTo(33.6);
+  });
+  it('allows two round-shot skips on clear ground while bursting shells stop at first impact', () => {
+    for (const kind of ['round', 'explosive', 'incendiary'] as const) {
       const { b, s, p } = deploy();
       b.setShell(s.id, kind);
       b['fire'](s, p, { x: 25, z: 18 }, false);
       const shot = b.projectiles[0];
       for (let i = 0; i < 150; i++) b['advanceShots'](0.025);
       expect(shot.ball?.skips).toBe(kind === 'round' ? 2 : 0);
-      expect(b.effects.filter((e) => e.kind === 'burst')).toHaveLength(kind === 'explosive' ? 1 : 0);
+      expect(b.effects.filter((e) => e.kind === 'burst')).toHaveLength(kind === 'round' ? 0 : 1);
       expect(b.projectiles).toHaveLength(0);
     }
   });
@@ -128,6 +134,28 @@ describe('Company ammunition orders', () => {
     expect(new Set(b.projectiles.map((shot) => shot.end.z)).size).toBe(5);
     expect(b.projectiles.every((shot) => shot.shell === 'round')).toBe(true);
   });
+  it('orders a single incendiary round at a fallen soldier and cancels on changing ammunition', () => {
+    const b = new Battle(newMarch(73));
+    b.begin();
+    b.countdown = 300;
+    const s = b.squads.find(s => b.c.companies[s.id].arm === 'twelve')!;
+    const p = s.men.find(p => p.ranged)!;
+    const at = { x: p.x, z: p.z - 14 };
+    b.corpses.push({ ...at, kind: 'man', id: 8200, time: 0, angle: 0, ci: -1, permanent: true });
+    expect(b.fireIncendiary(s.id, at)).toBe(false);
+    const full = s.reach;
+    b.setShell(s.id, 'incendiary');
+    expect(s.reach).toBeCloseTo(full * 0.78);
+    expect(b.fireIncendiary(s.id, at)).toBe(true);
+    b.setShell(s.id, 'round');
+    expect(s.groundTarget).toBeUndefined();
+    b.setShell(s.id, 'incendiary');
+    expect(b.fireIncendiary(s.id, at)).toBe(true);
+    b.step(3);
+    expect(s.shots).toBe(1);
+    expect(s.groundTarget).toBeUndefined();
+    expect(b.corpses[0].burn).toBeDefined();
+  });
   it('shortens range by mode, preserves cooldowns and records one attack per spread', () => {
     const { b, s, p, group } = deploy();
     const full = s.reach;
@@ -139,7 +167,7 @@ describe('Company ammunition orders', () => {
     b['fire'](s, p, group[3], false);
     const explosive = b.projectiles[1];
     expect(b.setShell(s.id, 'canister')).toBe(true);
-    expect(s.reach).toBeCloseTo(full * 0.4);
+    expect(s.reach).toBeCloseTo(full * 0.56);
     expect(explosive.shell).toBe('explosive');
     expect(b['ballContact'](explosive, group[3])).toBe(false);
     expect(b.effects.some((e) => e.kind === 'burst')).toBe(true);

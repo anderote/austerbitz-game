@@ -11,7 +11,7 @@ const campaigns = {
   six: [83, 8.75],
   twelve: [101, 11.2],
   twentyFour: [123, 14.45],
-  gatling: [50, 0.44],
+  gatling: [70, 0.44],
 } as const;
 export function fieldProfile(c: Campaign, k: Arm) {
   return c.route && !mounted(k) ? campaigns[k as keyof typeof campaigns] : undefined;

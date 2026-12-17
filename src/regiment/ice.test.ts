@@ -72,13 +72,13 @@ describe('Ice crossings', () => {
     gun.reach = reach;
     expect(b.breakIce(gun.id, aim)).toBe(true);
     b.step(0.16);
-    expect(gun.iceTarget?.crew.aim).toBeGreaterThan(0);
+    expect(gun.groundTarget?.crew.aim).toBeGreaterThan(0);
     b.setFire(gun.id, 'hold');
-    expect(gun.iceTarget).toBeUndefined();
+    expect(gun.groundTarget).toBeUndefined();
     expect(b.breakIce(gun.id, aim)).toBe(true);
     expect(b.move(gun.id, { ...gun.order, x: gun.order.x + 13 })).toBe(true);
     b.step(0.1);
-    expect(gun.iceTarget).toBeUndefined();
+    expect(gun.groundTarget).toBeUndefined();
     expect(b.breakIce(gun.id, aim)).toBe(false);
     b.step(1.6);
     expect(gun.shots).toBe(0);

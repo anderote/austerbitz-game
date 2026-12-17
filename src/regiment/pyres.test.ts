@@ -166,6 +166,37 @@ describe('Restless ground', () => {
     expect(escaping.hp).toBe(hp);
     expect(b.lost).toContain(trapped.man.id);
   });
+  it('ignites remains instead of clearing a crater, with a smaller blast than explosive', () => {
+    const b = new Battle(newGrand(42));
+    b.begin();
+    const at = { x: 0, z: -9 };
+    mound(b, at, 40);
+    const target = b.revenant({ x: 2.85, z: -9 }, 'lost', 0);
+    const hp = target.health;
+    b.hostiles.update(b.mobs);
+    const shot = launch(b.map, b.squads[0].men[0], at, 5, 1, () => 0.5, 3, 'incendiary');
+    Object.assign(shot, at, { t: 1 });
+    expect(b['ballContact'](shot, undefined)).toBe(false);
+    expect(target.health).toBe(hp);
+    expect(b.effects.find(e => e.kind === 'burst')?.size).toBeCloseTo(3 * 1.24 * 0.6);
+    expect(b.corpses.some(c => c.burn) || b.surface.remains.some(c => c.burn)).toBe(true);
+    advance(b, 10);
+    expect(b.pyres.ash.length).toBeGreaterThan(0);
+  });
+  it('ignites the first wall struck and repeated hits do not delay collapse', () => {
+    const b = new Battle(newGrand(41));
+    b.begin();
+    const mill = landmarks(b.map).find(f => f.kind === 'mill')!;
+    const at = { x: mill.x + mill.w, z: mill.z };
+    for (let i = 0; i < 2; i++) {
+      const shot = launch(b.map, b.squads[0].men[0], at, 5, 1, () => 0.5, 3, 'incendiary');
+      Object.assign(shot, at, { t: 1, deflected: true });
+      b['ballContact'](shot, undefined);
+      expect(b.pyres.buildings.burning.has(mill)).toBe(true);
+      advance(b, 5.2);
+    }
+    expect(b.ruins.has(mill)).toBe(true);
+  });
   it('burns down a guardhouse and records the damage in the camp', () => {
     const c = newGrand(41);
     c.stores = 222;

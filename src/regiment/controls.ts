@@ -167,6 +167,15 @@ export function controls(
     if (!g.group.length) return g.toast('Select a company first');
     if (g.fighting && !end && !queue) {
       const pyres = g.b.pyres;
+      if (g.group.every(s => g.c.companies[s.id].shell === 'incendiary') && pyres.incendiaryTarget(point)) {
+        const guns = g.group.filter(s => g.b.fireIncendiary(s.id, point));
+        if (!guns.length) return g.toast('Need a stationary gun in range');
+        g.ping = { ...point, time: performance.now() };
+        g.toast('Incendiary shot · ' + guns.length + (guns.length === 1 ? ' battery' : ' batteries'));
+        g.camp = false;
+        render();
+        return;
+      }
       const site = pyres.target(point);
       if (site && pyres.equipped(g.group)) {
         const error = pyres.order(site, g.group, point);

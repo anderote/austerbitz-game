@@ -239,7 +239,7 @@ export class FieldReview {
       if (s.routing) continue;
 
       if (!mounted(b.c.companies[s.id].arm) || active) this.sector(a, v, g, s, active);
-      const target = s.marked ?? s.iceTarget;
+      const target = s.marked ?? s.groundTarget;
       if (target) {
         const from = v.screen(s.at.x, s.at.z, 0.4),
           to = v.screen(target.x, target.z, 0.7);

@@ -312,7 +312,7 @@ export class FieldDuty {
       !s.queue.length &&
       !s.routing &&
       !s.order.station &&
-      !s.iceTarget &&
+      !s.groundTarget &&
       !s.marked &&
       !b.wardQueue.has(s.id) &&
       s.marching < s.men.length * 0.12;

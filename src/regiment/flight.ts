@@ -1,4 +1,4 @@
-import { piecePower, type Shell } from './battery-orders';
+import { bursts, piecePower, type Shell } from './battery-orders';
 import type { Bearer } from './bearers';
 import type { Cover } from './cover';
 import type { Man, Mob } from './battle';
@@ -141,7 +141,7 @@ export function rebound(shot: Projectile, map: number) {
   const a = shot.ball;
   if (
     !a ||
-    shot.shell === 'explosive' ||
+    bursts(shot.shell) ||
     shot.deflected ||
     a.skips >= 2 ||
     a.energy < 0.19 ||

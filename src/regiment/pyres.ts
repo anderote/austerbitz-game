@@ -208,6 +208,23 @@ export class Pyres {
         this.sites.splice(i, 1);
       }
   }
+  incendiaryTarget(at: Point) {
+    if (torchTarget(this.b, at)) return true;
+    let found = false;
+    visitDead(this.b, at, 1.5, () => { found = true; }, 'fire');
+    return found;
+  }
+  ignite({ x, z }: Point, radius: number) {
+    const at = { x, z };
+    this.buildings.ignite(this.b, at, radius);
+    const fire = new PyreFire(this.b, at, radius);
+    if (!fire.lit) return;
+    const site = this.site(at, true);
+    site.fire = fire;
+    site.phase = 'burning';
+    site.lit = this.b.time;
+    this.sites.push(site);
+  }
   blast(at: Point, r: number) {
     const b = this.b;
     const lost: Corpse[] = [];

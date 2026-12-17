@@ -1,3 +1,4 @@
+import { burstScale } from './battery-orders';
 import { torchTarget } from './building-fire';
 import { dist2 } from './world';
 import { coverage } from './care';
@@ -1249,14 +1250,14 @@ export class Field {
         s.wheel ||
         s.marching ||
         s.men.some((p) => p.moving || p.path.length || dist2(p, p.goal) > 0.16);
-      const target = s.marked ?? s.iceTarget;
+      const target = s.marked ?? s.groundTarget;
       if (g.reviewing && g.fighting && !s.routing && target) {
         const at = this.view.screen(target.x, target.z, 0.7);
         this.caption(
           { x: at.x, y: at.y - 18 },
           ranks[id] +
             ' · ' +
-            (s.charge || s.steel?.mode === 'charge' ? 'Charge' : s.iceTarget ? 'Ice' : 'Attack'),
+            (s.charge || s.steel?.mode === 'charge' ? 'Charge' : s.groundTarget?.incendiary ? 'Incendiary' : s.groundTarget ? 'Ice' : 'Attack'),
           '#ffb18d',
           '#491d1eef',
         );
@@ -1672,8 +1673,8 @@ export class Field {
     if (g.tool && g.pointer) this.construction(g);
     if (b.ice && !g.tool && !g.watch) {
       for (const s of g.group)
-        if (s.iceTarget)
-          this.circle(s.iceTarget, impactRadius(g.c.companies[s.id].arm) * 0.88, '#ffcc68', [4, 3]);
+        if (s.groundTarget)
+          this.circle(s.groundTarget, impactRadius(g.c.companies[s.id].arm) * (s.groundTarget.incendiary ? burstScale('incendiary') : 0.88), '#ffcc68', [4, 3]);
       const p = g.pointer;
       if (p && !g.hoverEnemy && !g.hoverMan && !g.preview.length && b.ice.intact(p.x, p.z)) {
         const batteries =

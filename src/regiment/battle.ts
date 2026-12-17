@@ -26,7 +26,7 @@ import { Horde, pileSight, type Call } from './horde';
 import { wheelPlan, advanceWheel, turnToward, rideStep, type Wheel } from './drill-motion';
 import { fieldProfile, marchInContact, enemyBand, rangeAccuracy, volleyInterval } from './exchange';
 import { flagXP, gradeOf, reward, trophyDrill } from './spoils';
-import { ammunition, formationTarget, isShell, piecePower, type Shell } from './battery-orders';
+import { ammunition, bursts, burstScale, formationTarget, isShell, piecePower, type Shell } from './battery-orders';
 import { infantryPrecision } from './flight';
 import { fieldParty, reinforcementPlan, type FieldParty } from './field-party';
 import {
@@ -378,7 +378,7 @@ export type Squad = {
   charge?: Charge;
   steel?: CloseOrder;
   chargeReady?: number;
-  iceTarget?: Point & { crew: Man };
+  groundTarget?: Point & { crew: Man; incendiary: boolean };
   marching: number;
   forming: number;
   ready: number;
@@ -2658,7 +2658,7 @@ export class Battle {
       delete s.rallyHome;
       s.order = { ...to };
       this.relief.delete(s);
-      this.cancelIce(s);
+      this.cancelGroundTarget(s);
       if (!queue) {
         this.wardQueue.delete(s.id);
         delete s.refit;
@@ -2724,7 +2724,7 @@ export class Battle {
     this.standDown(s);
     if (s.fallenColours) abandonRun(s.fallenColours);
     this.wardQueue.delete(s.id);
-    this.cancelIce(s);
+    this.cancelGroundTarget(s);
     s.marked = undefined;
     s.charge = undefined;
     s.volley = 0;
@@ -4098,7 +4098,7 @@ export class Battle {
     if (!s || this.state === 'over' || !impactRadius(co.arm) || !isShell(shell)) return false;
     if ((co.shell ?? 'round') === shell) return true;
     co.shell = shell;
-    this.cancelIce(s);
+    this.cancelGroundTarget(s);
     for (const p of s.men) this.release(p);
     squadStats(this.c, s, this.plan.weather, this.squads);
     return true;
@@ -4117,7 +4117,7 @@ export class Battle {
     s.wait = 0;
     s.firing = 0;
     if (mode === 'hold') {
-      this.cancelIce(s);
+      this.cancelGroundTarget(s);
       s.marked = undefined;
       s.charge = undefined;
       if (mounted(this.c.companies[i].arm)) for (const p of s.men) p.pursuit = undefined;
@@ -4138,20 +4138,26 @@ export class Battle {
     }
     return true;
   }
-  private cancelIce(s: Squad) {
-    if (!s.iceTarget) return;
-    s.iceTarget.crew.aim = 0;
-    s.iceTarget = undefined;
+  private cancelGroundTarget(s: Squad) {
+    if (!s.groundTarget) return;
+    s.groundTarget.crew.aim = 0;
+    s.groundTarget = undefined;
   }
-  // Commit a single crew to a patch of intact ice. Other guns keep
+  // Commit one crew to a fixed point. Other guns keep
   // acquiring enemies. The order uses the usual aim, reload and flight.
   breakIce(i: number, to: Point) {
+    return !!this.ice?.intact(to.x, to.z) && this.aimAtPoint(i, to, false);
+  }
+  fireIncendiary(i: number, to: Point) {
+    return this.c.companies[i]?.shell === 'incendiary' && this.pyres.incendiaryTarget(to) &&
+      this.aimAtPoint(i, to, true);
+  }
+  private aimAtPoint(i: number, to: Point, incendiary: boolean) {
     const s = this.squads[i];
     if (
       this.state !== 'fight' ||
       !s?.men.length ||
       s.routing > 0 ||
-      !this.ice?.intact(to.x, to.z) ||
       !impactRadius(this.c.companies[i].arm) ||
       this.c.companies[i].shell === 'canister'
     )
@@ -4163,7 +4169,7 @@ export class Battle {
         continue;
       const reach =
         s.reach + (p.lift ?? 0) * 1.8 + (p.man.trait === 'keen' ? 1.9 : 0) - (scar(p.man, 'eye') ? 1 : 0);
-      if (dist2(p, to) > sq(reach) || !this.cover.clear(p, to, true)) continue;
+      if (dist2(p, to) > sq(reach) || (!incendiary && !this.cover.clear(p, to, true))) continue;
       const wait = Math.max(p.recovery, p.settle, p.shot);
       if (wait < delay) {
         best = p;
@@ -4172,9 +4178,9 @@ export class Battle {
     }
     if (!best) return false;
     if (s.fireMode === 'hold') this.setFire(i, 'free');
-    this.cancelIce(s);
+    this.cancelGroundTarget(s);
     this.release(best);
-    s.iceTarget = { x: to.x, z: to.z, crew: best };
+    s.groundTarget = { x: to.x, z: to.z, crew: best, incendiary };
     return true;
   }
   private interceptOrder(s: Squad, m: Mob) {
@@ -4228,7 +4234,7 @@ export class Battle {
       s.charge = charge;
     }
     if (s.fireMode === 'hold') this.setFire(i, 'free');
-    this.cancelIce(s);
+    this.cancelGroundTarget(s);
     s.marked = m;
     for (const p of s.men) if (p.target !== m) this.release(p);
     s.firing = s.men.filter((p) => p.target).length;
@@ -4287,7 +4293,7 @@ export class Battle {
     s.charge = undefined;
     this.standDown(s);
     s.kit.reserve = false;
-    this.cancelIce(s);
+    this.cancelGroundTarget(s);
     delete s.refit;
     this.wardQueue.delete(s.id);
     s.queue.length = 0;
@@ -4575,19 +4581,20 @@ export class Battle {
       mark();
       ball.touched.add(hit.id);
       this.damageMob(hit, shot.power * ball.energy, p, false, angle);
-      if (shot.shell === 'explosive') shot.t = 1;
+      if (bursts(shot.shell)) shot.t = 1;
       else ball.energy *= hit.kind === 'brute' || hit.kind === 'marshal' ? 0.34 : 0.78;
       // Continue on the original arc. Nobody can be hit by the same ball twice.
       if (ball.energy < 0.15) return false;
     }
     if (shot.t < 1) return true;
-    if (shot.deflected) {
+    const incendiary = shot.shell === 'incendiary';
+    if (shot.deflected && !incendiary) {
       this.effects.push({ kind: 'miss', x: shot.x, z: shot.z, obstacleY: shot.y });
       return false;
     }
-    const burst = shot.shell === 'explosive';
+    const burst = bursts(shot.shell);
     const impact = shot.size! * Math.sqrt(ball.energy) * (ball.skips ? 0.45 : 1);
-    const radius = impact * (burst ? 1.24 : 0.42);
+    const radius = impact * (burst ? burstScale(shot.shell) : 0.42);
     const hole = this.ice?.intact(shot.x, shot.z) ? this.ice.fracture(shot.x, shot.z, impact) : undefined;
     const wet = hole || this.ice?.open(shot.x, shot.z) || water(shot.x, shot.z, this.map);
     if (hole && this.splitIce(hole, p)) mark();
@@ -4600,7 +4607,10 @@ export class Battle {
       size: radius,
     });
     if (wet) return false;
-    if (burst) this.clearBlast(shot, radius);
+    if (incendiary) {
+      this.combatNoise(shot);
+      this.pyres.ignite(shot, radius);
+    } else if (burst) this.clearBlast(shot, radius);
     if (!burst && this.surface.pile(shot.x, shot.z) > 0.32) ball.energy *= 0.47;
     this.bearers.burst(shot, radius, shot.power * ball.energy * 0.43, 0.055 / 0.43);
     for (const other of this.c.route ? this.hostiles.near(shot, radius) : this.mobs) {
@@ -4635,7 +4645,7 @@ export class Battle {
       const incidental = contact && 'carrier' in contact;
       const hit = incidental ? undefined : contact;
       if (incidental) {
-        if (!shot.ball || shot.shell !== 'explosive')
+        if (!shot.ball || !bursts(shot.shell))
           this.bearers.hit(
             contact,
             shot.power * (shot.ball?.energy ?? 1),
@@ -4829,12 +4839,12 @@ export class Battle {
     if (s.charge) this.followCharge(s);
     else if (s.marked && s.marked.health <= 0) s.marked = undefined;
     if (
-      s.iceTarget &&
-      (s.iceTarget.crew.hp <= 0 ||
-        !s.men.includes(s.iceTarget.crew) ||
-        !this.ice?.intact(s.iceTarget.x, s.iceTarget.z))
+      s.groundTarget &&
+      (s.groundTarget.crew.hp <= 0 ||
+        !s.men.includes(s.groundTarget.crew) ||
+        (!s.groundTarget.incendiary && !this.ice?.intact(s.groundTarget.x, s.groundTarget.z)))
     )
-      this.cancelIce(s);
+      this.cancelGroundTarget(s);
     const prior = s.men.length;
     let kept = 0;
     for (const p of s.men) if (p.hp > 0) s.men[kept++] = p;
@@ -5132,7 +5142,7 @@ export class Battle {
           p.settle = Math.max(0, p.settle - dt);
           if (p.settle) s.forming++;
         } else {
-          if (s.iceTarget?.crew === p) this.cancelIce(s);
+          if (s.groundTarget?.crew === p) this.cancelGroundTarget(s);
           if (p.target && (!mobile || !wasMoving || p.recovery > 0)) this.release(p);
           p.settle = haltTime;
           s.marching++;
@@ -5159,7 +5169,7 @@ export class Battle {
         }
         p.settle = Math.max(0, p.settle - dt);
         if (p.settle) s.forming++;
-        if (!p.shot && !p.target && s.iceTarget?.crew !== p)
+        if (!p.shot && !p.target && s.groundTarget?.crew !== p)
           p.face = turnToward(
             p.face,
             routing
@@ -5194,7 +5204,7 @@ export class Battle {
       const stocked = !this.duty || s.kit.ammo > 0;
       if (!stocked) {
         if (p.target) this.release(p);
-        if (s.iceTarget) this.cancelIce(s);
+        if (s.groundTarget) this.cancelGroundTarget(s);
       }
       const eligible = !fetching && !s.steel && p.ranged && !(ranked && p.rearRank);
       if (p.target && (!eligible || (ranked && !((p.fireEdges ?? 1) & edgeOf(s, p.target))))) this.release(p);
@@ -5208,7 +5218,7 @@ export class Battle {
         (p.man.trait === 'keen' ? 1.9 : 0) -
         (scar(p.man, 'eye') ? 1 : 0);
       if (p.target && (p.target.health <= 0 || dist2(p, p.target) > sq(p.reach + 1.4))) this.release(p);
-      const ice = s.iceTarget?.crew === p ? s.iceTarget : undefined;
+      const pointTarget = s.groundTarget?.crew === p ? s.groundTarget : undefined;
       const canAim =
         stocked &&
         eligible &&
@@ -5216,7 +5226,7 @@ export class Battle {
         s.fireMode !== 'hold' &&
         !p.recovery &&
         (!p.shot || (p.combat && !foot)) &&
-        (!!ice || s.fireMode === 'free' || s.volley > 0);
+        (!!pointTarget || s.fireMode === 'free' || s.volley > 0);
       const scan = ((rider || rushing) && p.energy > 0 && !p.shot) || this.clock % 3 === p.man.id % 3;
       const enemy = scan
         ? this.pickTarget(s, p, !canAim || !!p.target)
@@ -5252,12 +5262,12 @@ export class Battle {
         }
         continue;
       }
-      if (canAim && !ice && !p.target && enemy) {
+      if (canAim && !pointTarget && !p.target && enemy) {
         p.target = enemy;
         enemy.claims++;
         p.aim = 0.01;
       }
-      const aim = (p.settle && !onMarch) || p.recovery ? undefined : (p.target ?? (canAim ? ice : undefined));
+      const aim = (p.settle && !onMarch) || p.recovery ? undefined : (p.target ?? (canAim ? pointTarget : undefined));
       if (aim) {
         if (mobile) s.marchUntil = this.time + 1.43;
         const angle = Math.atan2(aim.x - p.x, p.z - aim.z);
@@ -5273,8 +5283,9 @@ export class Battle {
           (1 - 0.06 * p.xp);
         p.aim = Math.min(1, p.aim + (dt * (onMarch ? march.aim : 1)) / settle);
         if (p.aim >= 1 && Math.abs(diff) < 0.19) {
-          if (!this.cover.clear(p, aim, !!impactRadius(co.arm))) {
-            if (ice) this.cancelIce(s);
+          // A building can itself be the obstruction. Let the flight resolve the first wall.
+          if (!pointTarget?.incendiary && !this.cover.clear(p, aim, !!impactRadius(co.arm))) {
+            if (pointTarget) this.cancelGroundTarget(s);
             this.release(p);
             continue;
           }
@@ -5282,13 +5293,13 @@ export class Battle {
           if (veil < 0) {
             s.kit.blocked = 0.82;
             s.kit.screened++;
-            if (ice) this.cancelIce(s);
+            if (pointTarget) this.cancelGroundTarget(s);
             this.release(p);
             p.recovery = 0.35;
             continue;
           }
           this.fire(s, p, aim, false, veil);
-          if (ice) this.cancelIce(s);
+          if (pointTarget) this.cancelGroundTarget(s);
           s.ready--;
           s.cool += p.recovery;
         } else s.firing++;
