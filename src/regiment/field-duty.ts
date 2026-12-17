@@ -1,5 +1,5 @@
 import { gradeOf, suitOf, suitNames, type Silk, type Suit, type Worth, valueOfUnit } from './spoils';
-import { colourTiming, fieldRole, colourRange, colourEscorts, checkEscorts, escortPost, freeRunners, assignment } from './colour-party';
+import { trophyBonus, colourTiming, fieldRole, colourRange, colourEscorts, checkEscorts, escortPost, freeRunners, assignment } from './colour-party';
 import { trained } from './attaches';
 import { setting, studied } from './studies';
 import { assignDuty, SearchParty } from './staff-duty';
@@ -585,6 +585,7 @@ export class FieldDuty {
     const i = this.citations.colours.indexOf(f);
     if (i >= 0) this.citations.colours.splice(i, 1);
     const s = this.b.squads[f.company];
+    s.heldColours--;
     this.lostColours++;
     if (m) this.enemyTakes(m, f);
     else {
@@ -709,6 +710,7 @@ export class FieldDuty {
           q.fled ||
           (party && party.runner !== q) ||
           this.laden.has(q) ||
+          (p.colours && fieldRole(q) === 'bearer') ||
           b.squads[q.man.company]?.fallenColours?.runner === q ||
           escortPost(b.squads[q.man.company]?.fallenColours, q) ||
           (!party && assignment(b.squads[q.man.company], q)) ||
@@ -761,12 +763,13 @@ export class FieldDuty {
         this.citations.colours.push(trophy);
         this.prizes.set(trophy, man);
         this.laden.add(man);
+        s.heldColours++;
         const k = this.key(f);
         if (!this.heartened.has(k)) {
           this.heartened.add(k);
           s.morale = Math.min(100, s.morale + 10 + 2 * gradeOf(f));
         }
-        b.message(ranks[s.id] + ' took ' + p.name + ' · Protect ' + man.man.name, true);
+        b.message(ranks[s.id] + ' took ' + p.name + ' · ' + trophyBonus(s.heldColours) + ' · Protect ' + man.man.name, true);
       } else {
         this.recovered++;
         this.lastCollector = s.id;

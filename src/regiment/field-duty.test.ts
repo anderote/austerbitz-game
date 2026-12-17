@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { formColumns } from './columns';
-import { Battle, STEP } from './battle';
+import { Battle, STEP, companyFigures, steadiness } from './battle';
 import { newGrand, validate } from './regiment';
 import { dist2 } from './world';
 import { colourRange, freeRunners } from './colour-party';
@@ -134,7 +134,7 @@ describe('Field service', () => {
   });
   it('resets an uncovered pickup and ignores routing troops', () => {
     const { b, d, s } = field(),
-      p = s.men[1];
+      p = s.men.find(m => m.man.role === 'private')!;
     const flag = d.standard(p, 21)!;
     p.moving = false;
     b.time += 3;
@@ -294,6 +294,41 @@ it('locks a victory for thirty seconds to collect supplies and colours before se
 });
 
 describe('Volunteer colour parties', () => {
+  it('allows one standard per soldier and stacks only the colours still held by this company', () => {
+    const { b, s, d } = field();
+    const bearer = s.men.find(m => m.man.role === 'bearer')!;
+    const [first, second] = s.men.filter(m => m.man.role === 'private');
+    const at = { x: bearer.x, z: bearer.z };
+    for (const p of [first, second, bearer]) Object.assign(p, at, { moving: false });
+    const collect = (p: typeof first) => {
+      b.friends.update([p]);
+      b.time += 5;
+      d['salvage'](4);
+    };
+    d.standard(at, 50);
+    d.standard(at, 51);
+    collect(bearer);
+    expect(d.prizes.size).toBe(0);
+    const base = companyFigures(b, s), spirit = steadiness(s);
+    collect(first);
+    collect(first);
+    expect(s.heldColours).toBe(1);
+    expect(d.drops).toHaveLength(1);
+    collect(second);
+    expect(s.heldColours).toBe(2);
+    expect(new Set(d.prizes.values()).size).toBe(2);
+    expect(companyFigures(b, s).damage).toBeCloseTo(base.damage * 1.06);
+    expect(companyFigures(b, s).melee).toBeCloseTo(base.melee * 1.06);
+    expect(steadiness(s)).toBeCloseTo(spirit + .5);
+    first.hp = 0;
+    d.settle();
+    expect(s.heldColours).toBe(1);
+    expect(steadiness(s)).toBeCloseTo(spirit + .25);
+    s.routing = 1;
+    d.settle();
+    expect(s.heldColours).toBe(0);
+    expect(steadiness(s)).toBeCloseTo(spirit);
+  });
   it('sends a single private from a stationary line and brings the prize back to his slot', () => {
     const { b, d, s } = field();
     const front = s.men.reduce((a, p) => (a.z < p.z ? a : p));

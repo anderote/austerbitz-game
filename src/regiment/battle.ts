@@ -18,7 +18,7 @@ import {
 } from './close-order';
 import { towerRange } from './baggage';
 import { Pyres, type Victim } from './pyres';
-import { fieldRole, lowerColours, recoverColours, abandonRun, relieveRunner, assignment, escortPost, type Escort, type FallenColours } from './colour-party';
+import { trophyDamage, trophySpirit, fieldRole, lowerColours, recoverColours, abandonRun, relieveRunner, assignment, escortPost, type Escort, type FallenColours } from './colour-party';
 import { stageWave } from './opening-lines';
 import { rallyPlaces } from './rally';
 import { edgeOf, firingRanks, threatenedEdges } from './firing-ranks';
@@ -437,6 +437,7 @@ export type Squad = {
   focus: number;
   fifes: number;
   flags: Standard[];
+  heldColours: number;
   pennant?: Company['pennant'];
   sources: Man[];
   inspiring: number;
@@ -624,6 +625,7 @@ function setup(
     support: 0,
     fifes: 0,
     flags: [],
+    heldColours: 0,
     sources: [],
     inspiring: 0,
     officer: false,
@@ -831,6 +833,7 @@ export const lineSupport = (s: Squad) =>
   s.routing ? 0 : 0.36 * clamp((s.men.length - s.marching - s.forming - 40) / 80, 0, 1);
 const shock = (p: Man) => (p.moving ? 1.42 : p.settle > 0 ? 1.1 : 0.83);
 export const steadiness = (s: Squad) =>
+  s.heldColours * trophySpirit +
   (stationBonus(s.position).spirit +
     (s.kit.unbroken ? 0.25 : 0) +
     (s.kit.command === 'magnetic' ? 0.33 : 0) +
@@ -851,6 +854,7 @@ function attackPower(c: Campaign, s: Squad, p: Man, close: boolean, roll: number
   const drill = 1 + p.xp * 0.069 + s.support * 0.04 + (s.surge > 0 ? 0.22 : 0);
   return (
     (p.man.aide ? 1 : arm.power) *
+    (1 + s.heldColours * trophyDamage / 100) *
     (z &&
     'kind' in z &&
     (z.kind === 'brute' || z.kind === 'hollow' || z.kind === 'captain' || z.kind === 'marshal') &&

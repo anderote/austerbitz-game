@@ -665,7 +665,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     };
     for (const { colours, x, z, mark } of b.duty.drops)
       if (colours) standard(colours, x, b.surface.level(x, z), z, mark * 0.55);
-    // The far shoulder leaves room for a bearer's own colours.
+    // Captured colours follow the soldier who secured them.
     for (const [f, p] of b.duty.prizes)
       standard(f, p.x, h(p.x, p.z) + (p.lift ?? 0) + (p.gallop !== undefined ? 0.87 : 0), p.z, p.face + Math.PI, p.moving ? p.walk : -1);
     for (const [m, f] of b.duty.recaptured) {

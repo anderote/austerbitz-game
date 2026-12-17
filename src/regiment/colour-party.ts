@@ -18,6 +18,12 @@ export const colourTiming = {
   capture: 4,
 } as const;
 
+// These stack within the capturing company, separate from standard auras.
+export const trophyDamage = 3;
+export const trophySpirit = .25;
+export const trophyBonus = (count: number) =>
+  count + ' captured · +' + count * trophyDamage + '% damage · +' + (count * trophySpirit).toFixed(2) + ' morale/s';
+
 export type Escort = { man: Man; post: Point };
 type Party = { runner?: Man; escorts?: Escort[] };
 

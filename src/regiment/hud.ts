@@ -937,6 +937,7 @@ export function tickHUD(g: Session) {
             count(s.fifes, 'fife') +
             ' · ' +
             count(s.flags.length, 'standard') +
+            (s.heldColours ? ' · ' + s.heldColours + ' captured' : '') +
             '   /   U to hide'
           : 'Choose a company fit for duty'
         : g.tactical
