@@ -213,7 +213,7 @@ describe('The night watch', () => {
       }
       const b = new Battle(c);
       expect(b.begin()).toBe(true);
-      while (b.state === 'fight' && b.time < 240) {
+      while (b.state === 'fight' && b.time < 300) {
         if (b.victorySeconds) {
           expect(b.conclude()).toBe(true);
           break;

@@ -1,18 +1,16 @@
 import type { Squad, Man } from './battle';
 import { formationPitch, LINE_GAP, SPACING, type Point } from './world';
 
-// Rank is a position in the current order, not a soldier's roster index.
-// Cache the layout through marching and wheeling. Rebuild on new destinations,
-// casualties and returns, never on every animation or targeting tick.
+// Cache each face's layers until soldiers move or the formation turns.
 const layouts = new WeakMap<
   Squad,
   {
     angle: number;
     gap: number;
-    rows: Man[][];
-    sides: Man[][];
+    positions: { p: Man; x: number; z: number }[];
+    faces: Man[][][];
     mask?: number;
-    count: number;
+
     percent?: number;
     cycle?: number;
     eligible?: number;
@@ -47,41 +45,55 @@ export function threatenedEdges(s: Squad, enemies: Iterable<Point & { health: nu
 }
 
 export function firingRanks(s: Squad, percent: number, cycle: number, mask = 1) {
-  const angle = s.order.angle;
-  const gap = LINE_GAP * formationPitch(s.order);
+  const angle = s.wheel?.angle ?? s.order.angle;
+  const pitch = formationPitch(s.order);
+  const gap = LINE_GAP * pitch;
   let layout = layouts.get(s);
   let count = 0;
   for (const p of s.men) {
-    if (!p.ranged) continue;
-    count++;
-    if (p.rankGoal !== p.goal) layout = undefined;
+    if (!p.ranged || p.hp <= 0) continue;
+    const prior = layout?.positions[count++];
+    if (!prior || prior.p !== p || Math.abs(p.x - prior.x) > 0.1 || Math.abs(p.z - prior.z) > 0.1)
+      layout = undefined;
   }
-  if (!layout || layout.angle !== angle || layout.gap !== gap || layout.count !== count) {
+  if (!layout || layout.angle !== angle || layout.gap !== gap || layout.positions.length !== count) {
     const sin = Math.sin(angle),
       cos = Math.cos(angle);
-    const depth = (p: Man) => p.goal.z * cos - p.goal.x * sin;
-    const file = (p: Man) => p.goal.x * cos + p.goal.z * sin;
-    const rows: Man[][] = [];
-    let front = -Infinity;
-    for (const p of s.men.filter((p) => p.ranged).sort((a, b) => depth(a) - depth(b))) {
-      p.rankGoal = p.goal;
-      if (depth(p) - front > gap * 0.55) {
-        rows.push([]);
-        front = depth(p);
+    const positions = s.men
+      .filter((p) => p.ranged && p.hp > 0)
+      .map((p) => ({
+        p,
+        x: p.x,
+        z: p.z,
+        file: p.x * cos + p.z * sin,
+        depth: p.z * cos - p.x * sin,
+      }));
+    const faces: Man[][][] = [[], [], [], []];
+    // Walk each occupied lane from both ends. A gap only exposes the next
+    // soldier in that lane. Pool equal depths for fractional rank training.
+    function layers(across: 'file' | 'depth', along: 'file' | 'depth', spacing: number, face: number) {
+      const sorted = [...positions].sort((a, b) => a[across] - b[across]);
+      for (let i = 0; i < sorted.length; ) {
+        let end = i + 1;
+        while (end < sorted.length && sorted[end][across] - sorted[i][across] <= spacing * 0.55) end++;
+        const lane = sorted.slice(i, end).sort((a, b) => a[along] - b[along]);
+        lane.forEach(({ p }, k) => {
+          (faces[face][k] ??= []).push(p);
+          (faces[face + 1][lane.length - 1 - k] ??= []).push(p);
+        });
+        i = end;
       }
-      rows[rows.length - 1].push(p);
     }
-    for (const row of rows) row.sort((a, b) => file(a) - file(b));
-    const sides: Man[][] = [];
-    for (const row of rows) row.forEach((p, i) => (sides[i] ??= []).push(p));
-    layout = { angle, gap, rows, sides, count };
+    layers('file', 'depth', SPACING * pitch, 0);
+    layers('depth', 'file', gap, 2);
+    layout = { angle, gap, positions, faces };
     layouts.set(s, layout);
   }
   if (layout.percent === percent && layout.cycle === cycle && layout.mask === mask) return layout.eligible!;
   layout.percent = percent;
   layout.cycle = cycle;
   layout.mask = mask;
-  for (const row of layout.rows) for (const p of row) p.fireEdges = 0;
+  for (const { p } of layout.positions) p.fireEdges = 0;
   let eligible = 0;
   function open(row: Man[], face: number, level: number) {
     const share = Math.min(100, level) * row.length;
@@ -94,18 +106,12 @@ export function firingRanks(s: Squad, percent: number, cycle: number, mask = 1) 
     }
   }
   for (let i = 0; percent > 0; i++, percent -= 100) {
-    const { rows, sides } = layout;
-    if (mask & 1 && rows[i]) open(rows[i], 1, percent);
-    if (mask & 2 && rows[i]) open(rows[rows.length - 1 - i], 2, percent);
-    if (mask & 4 && sides[i]) open(sides[i], 4, percent);
-    if (mask & 8 && sides[i])
-      open(
-        rows.flatMap((row) => (row.length > i ? [row[row.length - 1 - i]] : [])),
-        8,
-        percent,
-      );
+    for (let face = 0; face < 4; face++) {
+      const layer = layout.faces[face][i];
+      if (layer && mask & (1 << face)) open(layer, 1 << face, percent);
+    }
   }
-  for (const row of layout.rows) for (const p of row) p.rearRank = !p.fireEdges;
+  for (const { p } of layout.positions) p.rearRank = !p.fireEdges;
   layout.eligible = eligible;
   return eligible;
 }

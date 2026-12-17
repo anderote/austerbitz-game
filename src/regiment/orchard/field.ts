@@ -356,12 +356,14 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     const co = b.c.companies[s.id],
       team = companies[s.id];
     const size = scalePiece(co.arm);
-    // Show the basic field issue while fixed. Keep purchased kit and braid intact.
-    const fixed =
-      (s.steel || s.melee) && !co.gear.bayonets
-        ? { ...team.uniform, kit: team.uniform.kit | 8 }
-        : team.uniform;
-    const nco = fixed === team.uniform ? team.nco : { ...team.nco, kit: team.nco.kit | 8 };
+    // Bits 3–4 hold the purchased bayonet tier. Only change the field appearance.
+    const blade = s.steel || s.melee ? Math.max(1, co.gear.bayonets) : 0;
+    const dress = (u: Uniform) =>
+      !riding(co.arm) && !battery(co.arm) && blade !== co.gear.bayonets
+        ? { ...u, kit: (u.kit & ~(3 << 3)) | (blade << 3) }
+        : u;
+    const fixed = dress(team.uniform);
+    const nco = dress(team.nco);
     for (const p of s.men) {
       if (p.hp <= 0) continue;
       const { x, z, man } = p;
@@ -407,7 +409,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
             f,
             sub,
             !s.routing,
-            s.fallenColours?.runner === p ? undefined : (s.steel?.mode ?? (s.melee ? 'clash' : undefined)),
+            s.fallenColours?.runner === p ? undefined : s.steel?.mode,
           ),
           x,
           y,

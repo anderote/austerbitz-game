@@ -2358,8 +2358,8 @@ function main() {
           on === undefined
             ? 'Select steady infantry'
             : on
-              ? 'Melee · Right-click an enemy to close'
-              : 'Melee off · Fire orders restored',
+              ? 'Bayonets fixed · Reloads take 20% longer'
+              : 'Bayonets removed',
         );
         break;
       }

@@ -319,7 +319,6 @@ export type Man = Point & {
   torchPost?: Place;
   tossAt?: number;
   tossUntil?: number;
-  rankGoal?: Place;
   rearRank?: boolean;
   fireEdges?: number;
   path: Point[];
@@ -363,7 +362,6 @@ export type Squad = {
   kit: FieldKit;
   fireMode: FireMode;
   melee?: boolean;
-  closeAgain?: number;
   priority: Priority;
   marked?: Mob;
   charge?: Charge;
@@ -3960,18 +3958,7 @@ export class Battle {
       .filter((s) => s?.men.length && infantry(s) && !s.routing && !s.fleeing);
     if (!foot.length) return;
     const enabled = !foot.every((s) => s.melee);
-    for (const s of foot) {
-      if (!!s.melee === enabled) continue;
-      // Melee overlays the last fire order. Explicit fire orders take priority.
-      const target = s.marked;
-      if (!enabled && target) this.halt(s.id);
-      this.standDown(s);
-      s.melee = enabled;
-      s.volley = s.firing = s.wait = s.marchUntil = 0;
-      s.fightingMarch = false;
-      for (const p of s.men) this.release(p);
-      if (enabled && target) this.mark(s.id, target);
-    }
+    for (const s of foot) s.melee = enabled;
     return enabled;
   }
   setShell(i: number, shell: Shell) {
@@ -3991,8 +3978,6 @@ export class Battle {
     if (mounted(this.c.companies[i].arm) && mode === 'volley') mode = 'free';
     if (s.steel?.mode === 'charge') this.halt(i);
     this.standDown(s);
-    if (s.melee && s.marked) this.halt(i);
-    s.melee = false;
     s.fireMode = mode;
     s.signal = 0;
     s.marchUntil = 0;
@@ -4111,10 +4096,7 @@ export class Battle {
       charge.next = this.time + 0.6;
       s.charge = charge;
     }
-    if (s.melee) {
-      if (m.z < lineLimit(this.map, true) || !this.move(i, contactOrder(this, s, m))) return false;
-      s.closeAgain = this.time + 1.5;
-    } else if (s.fireMode === 'hold') this.setFire(i, 'free');
+    if (s.fireMode === 'hold') this.setFire(i, 'free');
     this.cancelIce(s);
     s.marked = m;
     for (const p of s.men) if (p.target !== m) this.release(p);
@@ -4691,25 +4673,6 @@ export class Battle {
     const co = c.companies[s.id];
     if (s.charge) this.followCharge(s);
     else if (s.marked && s.marked.health <= 0) s.marked = undefined;
-    else if (
-      s.melee &&
-      s.marked &&
-      !s.routing &&
-      !s.steel &&
-      !s.queue.length &&
-      !s.refit &&
-      this.time >= (s.closeAgain ?? 0)
-    ) {
-      const m = s.marked;
-      s.closeAgain = this.time + 1.5;
-      // Keep the formation together. Only replan when its line of contact
-      // moves substantially and no file has already reached the target.
-      if (m.z < lineLimit(this.map, true)) s.marked = undefined;
-      else if (!s.men.some((p) => dist2(p, m) < 4.42)) {
-        const dest = contactOrder(this, s, m);
-        if (dist2(dest, s.order) > 16 && this.move(s.id, dest)) s.marked = m;
-      }
-    }
     if (
       s.iceTarget &&
       (s.iceTarget.crew.hp <= 0 ||
@@ -4805,7 +4768,6 @@ export class Battle {
     if (
       !routing &&
       !s.steel &&
-      !s.melee &&
       s.fireMode === 'volley' &&
       !s.volley &&
       (s.signal ?? 0) <= this.time
@@ -4826,7 +4788,7 @@ export class Battle {
     const air = this.duty?.air;
     const rider = mounted(co.arm);
     const foot = !rider && !battery(co.arm) && !routing && !s.refit;
-    const mobile = foot && !s.melee && !s.steel && s.fireMode === 'free' && (!this.duty || s.kit.ammo > 0);
+    const mobile = foot && !s.steel && s.fireMode === 'free' && (!this.duty || s.kit.ammo > 0);
     // An active sighting slows the entire company together, including
     // officers and musicians. No second area search for every soldier.
     s.fightingMarch = mobile && (s.marchUntil ?? 0) > this.time && this.mobs.length > 0;
@@ -5048,7 +5010,7 @@ export class Battle {
       mz += p.z;
       const onMarch = p.moving && mobile;
       if (!p.moving || (foot && p.ranged))
-        p.recovery = Math.max(0, p.recovery - dt * (p.moving ? march.reload : 1));
+        p.recovery = Math.max(0, p.recovery - (dt * (p.moving ? march.reload : 1)) / (s.melee && p.ranged ? 1.2 : 1));
       if (p.energy <= 0) p.energy += dt;
       if (routing || fetching || p.hp <= 0) {
         p.thrust = undefined;
@@ -5065,7 +5027,7 @@ export class Battle {
         if (p.target) this.release(p);
         if (s.iceTarget) this.cancelIce(s);
       }
-      const eligible = !s.melee && !s.steel && p.ranged && !(ranked && p.rearRank);
+      const eligible = !s.steel && p.ranged && !(ranked && p.rearRank);
       if (p.target && (!eligible || (ranked && !((p.fireEdges ?? 1) & edgeOf(s, p.target))))) this.release(p);
       if (eligible && stocked) {
         if (!p.recovery && (!p.settle || onMarch)) s.ready++;

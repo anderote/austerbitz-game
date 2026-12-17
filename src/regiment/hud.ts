@@ -409,15 +409,13 @@ export function hud(g: Session) {
   const mixed = guns.some((co) => (co.shell ?? 'round') !== shell);
   const next = mixed ? 'round' : shells[(shells.indexOf(shell) + 1) % shells.length];
   const marchers = selected.filter((id) => b.canSetPace(id));
-  const fire = selected.some((i) => b.squads[i].melee)
-    ? 'Melee'
-    : selected.every((i) => b.squads[i].fireMode === s.fireMode)
-      ? riders
-        ? s.fireMode === 'hold'
-          ? 'Hold'
-          : 'Pursue'
-        : fireModes[s.fireMode]
-      : 'Mixed';
+  const fire = selected.every((i) => b.squads[i].fireMode === s.fireMode)
+    ? riders
+      ? s.fireMode === 'hold'
+        ? 'Hold'
+        : 'Pursue'
+      : fireModes[s.fireMode]
+    : 'Mixed';
   const heroic = co.training?.hero;
   el('orders').innerHTML = !selected.length
     ? ''
@@ -428,7 +426,7 @@ export function hud(g: Session) {
     ${marchers.length ? button('pace', '', 'Walk', 'Walk or run · R · Running costs more fatigue. Double right-click to run one leg.', 'pace-order') : ''}
     ${button('fire', s.fireMode === 'hold' ? 'hold' : s.fireMode === 'volley' ? 'next' : 'aim', fire, (riders ? 'Pursue nearby enemies or hold position · I' : 'Fire orders · I') + '   /   Priority · ' + (selected.every((i) => b.squads[i].priority === s.priority) ? (guns.length === selected.length && s.priority === 'nearest' ? 'Formation centre' : priorities[s.priority]) : 'Mixed') + '   /   Shift + I to change', 'fire-order')}
     ${guns.length ? button('shell:' + next, 'aim', '<span>' + (mixed ? 'Mixed ammo' : ammunition[shell].name) + '</span>', (mixed ? 'Selected batteries' : ammunition[shell].hint) + ' · Click for ' + ammunition[next].name + ' · ' + ammunition[next].hint, 'ammo-order') : ''}
-    ${fighting && g.group.some(infantry) ? button('melee', 'lance', '<span>Melee</span>', 'Toggle melee · F · Right-click an enemy to close. Repeat F to restore fire orders.', 'steel-order') + button('bayonet', 'lance', '<span>Charge</span>', 'Bayonet charge · Shift + F · Mark an enemy within 40 m or rush the nearest. Costs fatigue.', 'steel-order') + button('brace', 'shield', '<span>Brace</span>', 'Brace · Shift + X · Halt and give up fire to resist contact after 1.5 s. Repeat to release.', 'steel-order') : ''}
+    ${fighting && g.group.some(infantry) ? button('melee', 'lance', '<span>Bayonets</span>', 'Fix or remove bayonets · F · Reloads take 20% longer while fixed.', 'steel-order') + button('bayonet', 'lance', '<span>Charge</span>', 'Bayonet charge · Shift + F · Mark an enemy within 40 m or rush the nearest. Costs fatigue.', 'steel-order') + button('brace', 'shield', '<span>Brace</span>', 'Brace · Shift + X · Halt and give up fire to resist contact after 1.5 s. Repeat to release.', 'steel-order') : ''}
     ${fighting && b.pyres.equipped(g.group) ? button('torch', 'fire', '<span>T</span>', 'Throw torch · T then click the ground · Esc cancels', g.aimingTorch ? 'active' : '') : ''}
     ${fighting ? button('halt', 'halt', '', riders ? 'Halt and hold • Backspace · I resumes pursuit' : 'Halt and clear the route • Backspace') + '<button data-action="focus" id="focus" data-tip="' + (riders ? 'Charge' : 'Surge') + ' • Shift + G' + (heroic ? ' · ' + heroics[heroic].name : '') + '">' + icon('horn') + '<span id="focus-text"></span></button>' : ''}
     ${fighting && b.hasCamp ? button('refit', 'medic', '', 'Return to the medical tent · Shift + J · Heal, take available replacements and return to the same post') : ''}
@@ -951,7 +949,7 @@ export function tickHUD(g: Session) {
               : b.countdown
                 ? 'Next wave in ' + Math.ceil(b.countdown) + 's   ·   ' + fronts[b.plan.fronts[b.wave]]
                 : b.time < 6
-                  ? '1 pause · 2 ½× · 3 1× · 4 2×  ·  F melee · G rally · Shift + G surge'
+                  ? '1 pause · 2 ½× · 3 1× · 4 2×  ·  F bayonets · G rally · Shift + G surge'
                   : b.objective === 'open' && b.wave <= 2 && b.time < 24
                     ? 'Optional · ' + (instructions(b.objectiveSite) || b.objectiveSite.text)
                     : ''

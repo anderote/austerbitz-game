@@ -26,7 +26,7 @@ describe('Infantry firing depth', () => {
     s.men = s.men.filter((p) => p.ranged).slice(0, 70);
     for (const angle of [0, Math.PI / 2, 2.6]) {
       s.order = { x: 0, z: 0, files: 10, angle };
-      s.men.forEach((p, i) => (p.goal = slot(s.order, i, 70)));
+      s.men.forEach((p, i) => Object.assign(p, (p.goal = slot(s.order, i, 70))));
       const front = s.men.slice(0, 10);
       s.men.reverse();
       expect(firingRanks(s, 100, 0)).toBe(10);
@@ -42,7 +42,7 @@ describe('Infantry firing depth', () => {
     const s = new Battle(newGrand(42)).squads[1];
     s.men = s.men.filter((p) => p.ranged).slice(0, 10);
     s.order.files = 5;
-    s.men.forEach((p, i) => (p.goal = slot(s.order, i, 10)));
+    s.men.forEach((p, i) => Object.assign(p, (p.goal = slot(s.order, i, 10))));
     expect(firingRanks(s, 110, 0) + firingRanks(s, 110, 1)).toBe(11);
   });
 });
@@ -72,7 +72,7 @@ it('counts corners once, aims outward and leaves the interior idle when surround
   s.men = s.men.filter((p) => p.ranged).slice(0, 50);
   s.at = { x: 0, z: 0 };
   s.order = { ...s.at, files: 10, angle: Math.PI / 2 };
-  s.men.forEach((p, i) => (p.goal = slot(s.order, i, 50)));
+  s.men.forEach((p, i) => Object.assign(p, (p.goal = slot(s.order, i, 50))));
   const mobs = [
     [10, 0],
     [-10, 0],
@@ -88,4 +88,21 @@ it('counts corners once, aims outward and leaves the interior idle when surround
   expect(s.men[29].fireEdges).toBe(8);
   expect(firingRanks(s, 100, 0, 2)).toBe(10);
   expect(s.men.slice(40).every((p) => p.fireEdges === 2)).toBe(true);
+});
+
+it('opens only exposed files as the front thins, even before new orders', () => {
+  const s = new Battle(newGrand(42)).squads[1];
+  s.men = s.men.filter((p) => p.ranged).slice(0, 15);
+  s.order = { x: 0, z: 0, angle: 0.7, files: 5 };
+  s.men.forEach((p, i) => Object.assign(p, slot(s.order, i, 15)));
+  const [front, middle, back] = [0, 5, 10].map((i) => s.men.slice(i, i + 5));
+  expect(firingRanks(s, 100, 0)).toBe(5);
+  for (const i of [0, 1, 3, 4]) front[i].hp = 0;
+  expect(firingRanks(s, 100, 0)).toBe(5);
+  expect(middle.map((p) => p.fireEdges)).toEqual([1, 1, 0, 1, 1]);
+  expect(firingRanks(s, 200, 0)).toBe(10);
+  expect(back.map((p) => p.fireEdges)).toEqual([1, 1, 0, 1, 1]);
+  Object.assign(front[2], slot(s.order, 0, 15));
+  firingRanks(s, 100, 0);
+  expect(middle.map((p) => p.fireEdges)).toEqual([0, 1, 1, 1, 1]);
 });

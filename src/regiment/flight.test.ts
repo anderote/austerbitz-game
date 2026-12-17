@@ -44,7 +44,12 @@ describe('Individual firing', () => {
     const { b, s } = encounter();
     b.setFire(s.id, mode);
     b.mobs.length = 0;
-    for (const [i, [dx, dz]] of [[0, -9], [0, 7], [-10, 0], [10, 0]].entries()) {
+    for (const [i, [dx, dz]] of [
+      [0, -9],
+      [0, 7],
+      [-10, 0],
+      [10, 0],
+    ].entries()) {
       b.mobs.push(creature(820 + i, s.at.x + dx, s.at.z + dz));
     }
     b.step(1.4);
@@ -54,8 +59,10 @@ describe('Individual firing', () => {
     expect(s.men.some((p) => p.ranged && !p.fireEdges)).toBe(true);
     expect(s.men.every((p) => p.fireEdges || !p.attacks)).toBe(true);
   });
-  it('aims and recovers slowly on the march and returns to full speed when halted', () => {
+  it.each([false, true])('fires and reloads on the march with bayonets fixed = %s', (fixed) => {
     const { b, s } = encounter();
+    if (fixed) b.toggleMelee([s.id]);
+    const duration = fixed ? 1.2 : 1;
     b.step(0.33);
     const p = s.men.find((m) => m.ranged && !!m.target)!;
     p.recovery = 1.25;
@@ -64,11 +71,11 @@ describe('Individual firing', () => {
     b.step(0.75);
     expect(s.marching).toBeGreaterThan(0);
     expect(s.firing + s.shots).toBeGreaterThan(0);
-    expect(p.recovery).toBeCloseTo(1.25 - (b.time - then) * march.reload, 4);
+    expect(p.recovery).toBeCloseTo(1.25 - ((b.time - then) * march.reload) / duration, 4);
     expect(b.halt(s.id)).toBe(true);
     const before = p.recovery;
     b.step(0.4);
-    expect(p.recovery).toBeLessThan(before - 0.35);
+    expect(p.recovery).toBeLessThan(before - 0.35 / duration);
     b.step(2);
     expect(s.shots).toBeGreaterThan(0);
   });
@@ -243,10 +250,16 @@ describe('Individual firing', () => {
     expect(s.shots).toBe(0);
     expect(b.focus(s.id)).toBe(true);
     b.step(0.78);
-    const front = s.men.slice(0, s.order.files).filter((p) => p.ranged);
-    expect(s.shots).toBe(front.length);
-    expect(front.every((p) => p.recovery > 0)).toBe(true);
-    expect(s.men.slice(s.order.files).every((p) => !p.attacks)).toBe(true);
+    // A musician or officer in the first row leaves the next musket exposed.
+    const exposed = Array.from(
+      { length: s.order.files },
+      (_, file) => s.men.find((p, index) => p.ranged && index % s.order.files === file)!,
+    );
+    expect(exposed.some((p) => s.men.indexOf(p) >= s.order.files)).toBe(true);
+    expect(exposed.length).toBe(s.order.files);
+    expect(s.shots).toBe(exposed.length);
+    expect(exposed.every((p) => p.attacks === 1 && p.recovery > 0)).toBe(true);
+    expect(s.men.every((p) => exposed.includes(p) || !p.attacks)).toBe(true);
   });
   it('clears waypoints and priority on halt without persisting a battle order to the camp', () => {
     const { b, s, c } = encounter();

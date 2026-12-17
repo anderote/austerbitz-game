@@ -1255,13 +1255,7 @@ export class Field {
           { x: at.x, y: at.y - 18 },
           ranks[id] +
             ' · ' +
-            (s.charge || s.steel?.mode === 'charge'
-              ? 'Charge'
-              : s.iceTarget
-                ? 'Ice'
-                : s.melee
-                  ? 'Melee'
-                  : 'Attack'),
+            (s.charge || s.steel?.mode === 'charge' ? 'Charge' : s.iceTarget ? 'Ice' : 'Attack'),
           '#ffb18d',
           '#491d1eef',
         );
@@ -1270,14 +1264,16 @@ export class Field {
         const status =
           s.steel?.mode === 'brace'
             ? 'Brace'
-            : s.melee
-              ? 'Melee'
-              : s.fireMode === 'hold'
-                ? 'Hold fire'
-                : s.fireMode === 'volley'
-                  ? 'Volley'
-                  : 'At will';
-        this.caption({ x: pos.x, y: pos.y - 23 }, ranks[id] + ' · ' + status, '#ffe08a');
+            : s.fireMode === 'hold'
+              ? 'Hold fire'
+              : s.fireMode === 'volley'
+                ? 'Volley'
+                : 'At will';
+        this.caption(
+          { x: pos.x, y: pos.y - 23 },
+          ranks[id] + ' · ' + status + (s.melee ? ' · Bayonets' : ''),
+          '#ffe08a',
+        );
       }
       if (g.fighting && (active || g.reviewing) && s.queue.length) {
         for (const p of s.queue) this.ghost(p, s.men.length, '#ffdf8a83');
