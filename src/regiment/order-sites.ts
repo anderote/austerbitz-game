@@ -109,6 +109,17 @@ export function orderSites(field: number, number: number, nav: Navigation, scrip
   const reach = Math.round(right * 0.53);
   const depth = Math.round(front * 0.34);
   switch (script.engagement) {
+    case 'holdout':
+      sites.line = forward(-side * 19, -38);
+      sites.road = forward(side * 14, -16);
+      break;
+    case 'sectors': {
+      const width = Math.min(52, right * .29);
+      sites.west = forward(-width, depth + 8);
+      sites.east = forward(width, depth - 4);
+      sites.upper = forward(side * 9, depth - 49);
+      break;
+    }
     case 'camp': {
       const rear = arena(field).rear;
       const width = number === 84 ? 45 : 29;

@@ -444,8 +444,8 @@ const towns =
   'Lyon Paris Strasbourg Reims Metz Lille Marseille Dijon Rouen Troyes Caen Nantes Toulon Nancy Grenoble Avignon Brest Orléans Rennes Nice Bayonne'.split(
     ' ',
   );
-export function addMan(c: Campaign, company: number, role: Job = 'private', founding = false) {
-  if (!founding && c.column && allowance(c) <= 0) throw new Error('No replacements available');
+export function addMan(c: Campaign, company: number, role: Job = 'private', founding = false, contracted = false) {
+  if (!founding && c.column && (!contracted || closing(c)) && allowance(c) <= 0) throw new Error('No replacements available');
   const id = c.nextId++;
   const rng = randomStream(c.seed + id * 881);
   const pick = <T>(a: T[]) => a[Math.floor(rng() * a.length)];
@@ -471,7 +471,7 @@ export function addMan(c: Campaign, company: number, role: Job = 'private', foun
     fallen: 0,
     deeds: [],
   };
-  if (c.column && !founding && Number.isFinite(allowance(c))) {
+  if (c.column && !founding && !contracted && Number.isFinite(allowance(c))) {
     c.column.replacements--;
     if (c.column.draftees && c.column.replacements < c.column.draftees) {
       c.column.draftees--;
@@ -745,7 +745,8 @@ export const barracksCount = troopBillets;
 export const enlisted = (c: Campaign) => c.roster.reduce((n, m) => n + Number(!m.fallen), 0);
 export const troopCap = (c: Campaign) =>
   (c.route ? 960 : 320) + Math.round(barracksCount(c) * billets(c)) + guardSize(c);
-export const freePlaces = (c: Campaign) => Math.min(allowance(c), Math.max(0, troopCap(c) - enlisted(c)));
+export const openBillets = (c: Campaign) => Math.max(0, troopCap(c) - enlisted(c));
+export const freePlaces = (c: Campaign) => Math.min(allowance(c), openBillets(c));
 const workLimit = (c: Campaign) =>
   (c.route ? 96 : 48) + 2 * commissioned(c, 'pioneers') + 3 * (c.tech.engineers ?? 0);
 export const workCap = (c: Campaign) =>
@@ -767,7 +768,7 @@ export function enlist(c: Campaign, k: Contract) {
     id >= slots(c) ||
     !Object.hasOwn(contracts, k) ||
     c.stores < contracts[k] ||
-    freePlaces(c) < initialSize(k, c)
+    closing(c) || openBillets(c) < initialSize(k, c)
   )
     return -1;
   const name = openingNames[id - 6 - (c.guard?.returnDay ? c.guard.groups.length : 0)];
@@ -800,6 +801,8 @@ export function enlist(c: Campaign, k: Contract) {
               ? 'fifer'
               : 'drummer'
             : 'private',
+      false,
+      true,
     );
   if (c.route) deployLine(c, [id]);
   c.stores -= contracts[k];

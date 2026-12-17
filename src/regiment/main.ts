@@ -2000,7 +2000,7 @@ function main() {
         detach(true);
         if (!g.fighting) g.refresh();
         if (!g.fighting && g.b.party && !g.b.onField(index)) {
-          open('posting');
+          if (!g.campReview) open('posting');
           g.toast(c.companies[index].name + ' joined the reserve');
           return;
         }

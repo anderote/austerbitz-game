@@ -106,8 +106,9 @@ export function reward(flags: Colours[]) {
 
 // Keeping colours gives the boys in camp real training while their
 // comrades are on detachment. Only flags already home on departure count.
-// Solve n = k(k+1)/2. Levels still arrive at 1, 3, 6, 10, 15, 21...
-export const reserveRate = (held: number) => (Math.sqrt(1 + 8 * Math.max(0, held)) - 1) / 2;
+// A fourth-root decline in marginal drill income keeps large collections useful.
+export const reserveRate = (held: number) => Math.max(0, held) ** .75;
+export const nextReserveBonus = (bonus: number) => Math.ceil((bonus + 1) ** (4 / 3) - 1e-9);
 export const reserveBonus = (held: number) => Math.floor(reserveRate(held));
 export function trophyDrill(c: Campaign, collect = false) {
   return credit(c, 'drillCredit', reserveRate(trophies(c).filter((t) => !t.exchanged).length), collect);

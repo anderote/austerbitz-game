@@ -474,3 +474,17 @@ describe('Russian strength returns', () => {
     expect(russianReturn(c, 1)).toContain('Travel details were not recorded');
   });
 });
+
+it('can raise whole companies in spare billets even with an empty replacement pool', () => {
+  const c = west();
+  c.stores = 5000;
+  c.column!.replacements = 0;
+  c.baggage!.rank.billets = 30;
+  const b = new Battle(c);
+  const before = c.companies.length;
+  expect(freePlaces(c)).toBe(0);
+  for (let i = before; i < 20; i++) expect(b.hire(0, 'six')).toBe(i);
+  expect(b.hire(0, 'reinforce')).toBe(-1);
+  expect(c.column!.replacements).toBe(0);
+  expect(validate(structuredClone(c))).toBe(true);
+});

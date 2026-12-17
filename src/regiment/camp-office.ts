@@ -34,7 +34,7 @@ import { needsTrain } from './baggage';
 import { canShowLeg, showLeg } from './arrival';
 import { alternateDuty } from './orders-book';
 import { paintCamp } from './camp-paint';
-import { arms, available, troopCap, workCap, enlisted, type Campaign } from './regiment';
+import { arms, available, slots, openBillets, troopCap, workCap, enlisted, type Campaign } from './regiment';
 import { bivouac } from './camp';
 import {
   missingProject,
@@ -860,7 +860,8 @@ export function reviewGround(g: Session, book: string) {
  <div class="parade-ledger"><div class="parade-name">${button('review-step:-1', 'back', '', 'Previous company · ←', '', single)}
  <div><strong>${ranks[i]} · ${safe(co.name)}${title ? ' · ★ ' + title : ''}</strong><small>Lv ${level} · ${arms[co.arm].name} · ${men.length} fit${g.picking && g.b.party ? (g.lineCompanies!.includes(i) ? ' · Field' : ' · Reserve') : !g.b.onField(i) ? ' · Reserve' : ''}</small></div>
  ${button('review-step:1', 'right', '', 'Next company · →', '', single)}</div>
- <nav class="parade-list" aria-label="Company cards" data-current="${i}">${picker}</nav>
+ <nav class="parade-list" aria-label="Company cards" data-current="${i}">${picker}
+ ${g.campReview && !closing(c) ? button('review-ledger:hire', 'people', '+ Company ' + c.companies.length + '/' + slots(c) + '<br>' + openBillets(c) + ' free beds', 'Open recruitment. New companies bring their own recruits.', 'minor') : ''}</nav>
  ${combatReadout(g, ids)}</div></aside>
  ${headquartersBooks(g)}${campFooter(g)}</div>${book}</div>`;
 }

@@ -1143,6 +1143,21 @@ const book: DispatchOrders[] = [
     effect(second(stand('Hold the palace square', 'line', 18), 4), 'lamp'),
   ),
 ];
+// Use stable atlas IDs across the regional and continental itineraries.
+function holdout(first: string, last: string, seconds: number) {
+  return operation('holdout', patrol(stand(first, 'line', seconds), stand(last, 'road', seconds + 15)));
+}
+function sectors(first: string, last: string) {
+  return operation('sectors', patrol({ ...take(first, 'west', 'east'), seconds: 8 },
+    { ...take(last, 'upper'), seconds: 12 }));
+}
+book[13] = holdout('Defend the Rivoli plateau', 'Cover the road to Verona', 45);
+book[81] = holdout('Hold the centre at Eckmühl', 'Defend the road junction', 60);
+book[126] = holdout('Hold the forward line at the Nive', 'Protect the withdrawal road', 55);
+book[44] = sectors('Take both approaches to Elchingen', 'Secure the upper road');
+book[51] = sectors('Capture the two forward posts at Jena', 'Cut the Prussian reserve road');
+book[113] = sectors('Take the outposts at Lützen', 'Seize the reinforcement route');
+
 export const docket = (c: Campaign) =>
   c.route?.grand && !c.route.custom
     ? itinerary(c).dispatchAt(stageDay(c)).mapId

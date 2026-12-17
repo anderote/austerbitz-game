@@ -183,9 +183,12 @@ export class FieldOrders {
   get complete() {
     return this.index === this.count && !this.failed;
   }
+  get sustained() {
+    return this.script.engagement === 'holdout' || this.script.engagement === 'sectors';
+  }
   get extraction() {
     const kind = this.script.engagement;
-    return kind === 'withdrawal' || kind === 'breakout' || kind === 'colours' || kind === 'ambush';
+    return this.sustained || kind === 'withdrawal' || kind === 'breakout' || kind === 'colours' || kind === 'ambush';
   }
   // A completed extraction offers the player a choice. It never clears the field by itself.
   get canExtract() {
@@ -201,6 +204,9 @@ export class FieldOrders {
     const { wave, plan } = this.b;
     if (!this.enabled || this.failed || !wave || wave >= plan.waveCounts.length) return;
     switch (this.script.engagement) {
+      case 'holdout':
+      case 'sectors':
+        return;
       case 'march':
       case 'breakout':
       case 'defence':
@@ -226,6 +232,11 @@ export class FieldOrders {
     );
   }
   get detail() {
+    if (this.sustained && this.complete) return 'Orders fulfilled. End battle for victory or continue fighting.';
+    if (this.script.engagement === 'sectors')
+      return 'Keep five soldiers in a ring with fewer than five enemies. Captured posts stay secure and stop receiving reinforcements.';
+    if (this.script.engagement === 'holdout')
+      return 'Keep five soldiers in the ring. The clock pauses while contested or empty. Finish both holds to win.';
     if (this.complete && this.script.engagement === 'camp')
       return 'Keep the hospital and wagons standing through the last attack.';
     if (this.complete)
@@ -260,6 +271,7 @@ export class FieldOrders {
   }
   get objective() {
     if (this.failed) return this.failed;
+    if (this.sustained && this.complete) return 'Objectives secured';
     if (this.script.engagement === 'camp' && (this.waiting || this.complete))
       return 'Protect hospital and wagons';
     if (this.waiting) return 'Hold until wave ' + this.wave;
@@ -270,6 +282,14 @@ export class FieldOrders {
     const s = this.step;
     if (this.failed) return 'Hold the field to win';
     if (!s) return this.canExtract ? 'End battle or stay and fight' : 'Orders fulfilled · Repel the enemy';
+    if (this.script.engagement === 'holdout') {
+      const m = this.marks[0];
+      return (m.contested ? 'Contested' : m.guard < 0 ? 'Enter ring' : 'Holding') +
+        ' · ' + Math.ceil(s.seconds - this.time) + ' s left';
+    }
+    if (this.script.engagement === 'sectors')
+      return this.marks.map(m => m.name + ' ' + (m.progress >= 1 ? 'secured' :
+        m.contested ? 'contested' : Math.floor(m.progress * 100) + '%')).join(' · ');
     if (s.action === 'intercept') {
       const m = this.marks[0];
       const gap = Math.round(Math.sqrt(dist2(m, this.marks[1])));
@@ -776,6 +796,7 @@ export class FieldOrders {
         p.progress = Math.min(1, p.progress + (dt * boost) / s.seconds);
         if (p.progress >= 1) {
           this.arrive++;
+          if (this.script.engagement === 'sectors') this.b.message(p.name + ' captured · Reinforcements cut off', true);
           this.contributors.add(p.guard);
           if (s.choice)
             this.sites.seat =
@@ -794,7 +815,7 @@ export class FieldOrders {
     if (!this.decision) {
       if (held) this.time = Math.min(s.seconds, this.time + dt * boost);
       else if (this.rallying) this.time = 0;
-      else if (this.marks.some((m) => m.contested)) this.time = Math.max(0, this.time - dt * 0.5);
+      else if (this.script.engagement !== 'holdout' && this.marks.some((m) => m.contested)) this.time = Math.max(0, this.time - dt * 0.5);
       for (const p of this.marks) p.progress = this.time / s.seconds;
     }
     if (this.time >= s.seconds && !this.decision) this.finishStep();
@@ -828,7 +849,7 @@ export class FieldOrders {
     this.index++;
     if (this.complete)
       this.b.message(
-        this.canExtract
+        this.sustained ? 'Objectives secured · End battle for victory' : this.canExtract
           ? 'Route secure · End battle to leave or stay and fight'
           : 'Orders fulfilled · Repel the remaining enemy',
         true,

@@ -45,10 +45,10 @@ describe('Colours and custody', () => {
   it('permits both valid sets, apart from medals, army renown, and recurring income', () => {
     const c = returnFromValmy(),
       flags = trophies(c);
-    expect(trophyDrill(c)).toBe(3);
+    expect(trophyDrill(c)).toBe(4);
     expect(honoursIncome(c)).toBe(2);
     expect(reserveBonus(1)).toBe(1);
-    expect(reserveBonus(375)).toBe(26);
+    expect(reserveBonus(375)).toBe(85);
     for (const rate of [reserveRate, honourRate]) {
       for (let i = 1; i <= 375; i++) {
         expect(rate(i + 1)).toBeGreaterThan(rate(i));
@@ -79,7 +79,7 @@ describe('Colours and custody', () => {
     expect(c.stores).toBe(crowns + 6);
     expect(exchangeColours(c, selected)).toBe(0);
     expect(c.baggage!.supplies).toBe(73);
-    expect(trophyDrill(c)).toBe(2);
+    expect(trophyDrill(c)).toBe(3);
     expect(honoursIncome(c)).toBe(2);
     expect(trophies(c)).toHaveLength(8);
     expect(validate(c)).toBe(true);
@@ -130,9 +130,9 @@ describe('Colours and custody', () => {
     b['finish'](true);
     expect(m[0].xp).toBe(xp[0]);
     expect(m[1].xp).toBe(95);
-    expect(m[2].xp).toBe(xp[2] + 3);
+    expect(m[2].xp).toBe(xp[2] + 4);
     expect(b.report!.posting!.trainees).toBe(m.length - 2);
-    expect(b.report!.posting!.xp).toBe(3 * (m.length - 2));
+    expect(b.report!.posting!.xp).toBe(4 * (m.length - 2));
   });
   it('ties supplemental bonuses to the bearer and keeps permanent credit for a purchase', () => {
     const c = returnFromValmy();

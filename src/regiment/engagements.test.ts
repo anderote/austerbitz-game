@@ -227,3 +227,55 @@ it('lends basic fortifications on defence and uses purchased towers when availab
   r.guard = 50;
   expect(pitch(b.c, b.map, true).find(s => s.id === 'guard')?.sentries).toBe(48);
 });
+
+it('reinforces each uncaptured post independently and permits victory with armies still fighting', () => {
+  const b = battle('lutzen');
+  b.begin();
+  const o = b.orders!;
+  const [west,east] = o.marks;
+  const count = (post: typeof west) => b.mobs.filter(m => m.troop?.unit.post === post).length;
+  expect(b.wings.length).toBeGreaterThan(0);
+  expect(count(west)).toBeGreaterThan(0);
+  expect(count(east)).toBeGreaterThan(0);
+  b.mobs.length = 0;
+  station(b, 0);
+  o.update(9);
+  expect(west.progress).toBe(1);
+  expect(east.progress).toBe(0);
+  b.time += 25;
+  b['sectorAttack']();
+  expect(count(west)).toBe(0);
+  expect(count(east)).toBeGreaterThan(0);
+  station(b, 1);
+  o.update(9);
+  station(b);
+  o.update(13);
+  expect(b.canConclude).toBe(true);
+  expect(b.mobs.length).toBeGreaterThan(0);
+  expect(b.conclude()).toBe(true);
+  expect(b.report?.won).toBe(true);
+});
+
+it('varies pressure and counts only time in control during a timed defence', () => {
+  const b = battle('rivoli');
+  b.begin();
+  const o = b.orders!;
+  const first = b.mobs.length;
+  expect(first).toBeGreaterThan(0);
+  station(b);
+  o.update(5);
+  expect(o.time).toBe(5);
+  b.time += 17;
+  b['sectorAttack']();
+  expect(b.mobs.length - first).toBeGreaterThan(first);
+  for (const m of b.mobs.slice(0, 8)) Object.assign(m, { x: o.marks[0].x, z: o.marks[0].z });
+  o.update(3);
+  expect(o.time).toBe(5);
+  expect(b.canConclude).toBe(false);
+  b.mobs.length = 0;
+  o.update(41);
+  station(b);
+  o.update(61);
+  expect(o.complete).toBe(true);
+  expect(b.canConclude).toBe(true);
+});

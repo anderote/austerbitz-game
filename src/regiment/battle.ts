@@ -1382,7 +1382,7 @@ export class Battle {
     }
   }
   private wonField() {
-    if (this.orders?.march && !this.orders.complete) return false;
+    if ((this.orders?.march || this.orders?.sustained) && !this.orders.complete) return false;
     if (
       this.state !== 'fight' ||
       !this.wave ||
@@ -1480,7 +1480,7 @@ export class Battle {
   repeatLosses = 0;
   get remaining() {
     return (
-      this.plan.total +
+      this.plan.total + this.sectorTroops +
       (this.rivalCamp?.returned ?? 0) -
       this.repeatLosses +
       this.risen -
@@ -1517,6 +1517,7 @@ export class Battle {
     this.state = 'fight';
     this.sendWave();
     this.orders?.begin();
+    this.sectorAttack();
     this.pyres.seedRetreat();
     if (this.orders?.active) this.duty = new FieldDuty(this);
     return true;
@@ -1710,7 +1711,7 @@ export class Battle {
     return this.draft(i, kind, 0);
   }
   private draft(i: number, kind: Contract | 'reinforce', reserve: number, role?: StaffRole) {
-    if (allowance(this.c) < Math.max(1, reserve) || !this.canReinforce) return -1;
+    if ((kind === 'reinforce' && allowance(this.c) < Math.max(1, reserve)) || !this.canReinforce) return -1;
     if (this.state === 'over' || this.c.status !== 'camp' || !this.squads[i]) return -1;
     const c = this.c,
       purse = c.stores,
@@ -2239,6 +2240,55 @@ export class Battle {
     this.spawns.length = 0;
     this.spawnIndex = 0;
     return this.spawns;
+  }
+  private sectorTroops = 0;
+  private sectorSerial = 0;
+  private nextPush = 0;
+  private push = 0;
+  // Local reserves march independently of the army-wide waves. A captured
+  // post disappears from this schedule even if its neighbours are still held.
+  private sectorAttack() {
+    const o = this.orders;
+    if (!o?.sustained || !o.active || o.complete || o.failed || this.time < this.nextPush) return;
+    const defence = o.script.engagement === 'holdout';
+    const pulse = this.push++;
+    const opening = pulse === 0;
+    const phaseIndex = pulse % 5;
+    this.nextPush = this.time + (defence ? [16, 11, 23, 19, 11][phaseIndex] : 24);
+    const pressure = defence ? [36, 68, 108, 24, 82][phaseIndex] : opening ? 36 : 28;
+    const { front, right } = arena(this.map);
+    const offset = defence ? [0, -22, 9, 28, -10][phaseIndex] : (pulse % 2 ? -14 : 14);
+    const targets: Point[] = o.marks.filter(m => m.progress < 1);
+    // The second line holds its own ground from deployment, before the
+    // player reaches it. Never materialise a garrison on top of the advance.
+    if (!defence && !o.index) targets.push(o.sites.upper);
+    for (const post of targets) {
+      if (this.mobs.length + this.pending + pressure > 5700) continue;
+      const occupied = this.mobs.filter(m => {
+        const t = m.troop;
+        return t && t.unit.post && !t.unit.retreat && dist2(t.unit.post, post) < 1 && m.health > 0;
+      }).length;
+      const count = Math.min(pressure, (defence ? 180 : 68) - occupied);
+      if (count < 8) continue;
+      const x = clamp(post.x + (!defence && opening ? 0 : offset), -right + 13, right - 13);
+      const z = !defence && opening ? post.z : Math.max(front + 12, post.z - (defence ? 58 : 42));
+      const number = 500 + ++this.sectorSerial;
+      const group: Appearance[] = formColumns(this.map, this.wave, phase(this.c), this.currentFront, count)
+        .map(a => {
+          const t = a.troop;
+          t.unit.number = number;
+          t.unit.post = post;
+          t.unit.approach = x;
+          const start = this.nav.space({ x: x + t.flank, z: z - t.row * 1.26 });
+          return { ...a, ...start, goal: post.x + t.flank, kind: 'lost' };
+        });
+      this.command?.army.muster(group);
+      this.sectorTroops += group.length;
+      for (const a of group) this.spawn(a);
+    }
+    if (defence && !opening)
+      this.message((pressure > 80 ? 'Heavy assault' : pressure < 30 ? 'Skirmishers' : 'Fresh attack') +
+        ' · ' + (offset < -12 ? 'Left flank' : offset > 12 ? 'Right flank' : 'Centre'));
   }
   protected sendWave() {
     const { rng, c } = this;
@@ -5611,6 +5661,7 @@ export class Battle {
         continue;
       }
       this.orders?.update(STEP);
+      this.sectorAttack();
       this.duty?.update(STEP);
       this.sortie.update(STEP);
       // A breach or missed order costs the train and its rewards. Decide
@@ -5649,6 +5700,14 @@ export class Battle {
       if (this.orders?.march) {
         if (this.wave === 1 && this.orders.index >= 1) this.startWave();
         if (!this.orders.complete) continue;
+      }
+      if (this.orders?.sustained && !this.orders.complete && !this.orders.failed) {
+        // An interval between attacks is not a victory. The player can
+        // end the battle as soon as both objectives are complete.
+        if (this.readyForReserves(this.waveTime) ||
+            (this.wave < this.plan.waveCounts.length && !this.pending && !this.mobs.length && this.waveTime >= 35))
+          this.sendWave();
+        continue;
       }
       if (this.wonField()) {
         if (!this.cleanupTime && (this.mobs.length || this.collecting))

@@ -1,6 +1,14 @@
 // Field types describe what actually wins a battle. Dispatches choose the places,
 // clock and sequence, so the same terrain can serve either side of a siege.
 export const engagements = {
+  holdout: [
+    'Timed defence',
+    'Hold the marked ground through alternating attacks and lulls. The clock runs while your troops control the ring. Complete both holds to win.',
+  ],
+  sectors: [
+    'Capture the sectors',
+    'Other regiments fight on the wings. Take the two outer posts in either order, then seize the rear road. Each capture cuts off local enemy reinforcements.',
+  ],
   march: [
     'Marching battle',
     'Scout the blue diamond for early intelligence. Secure both posts in order with a company from the first fight.',
@@ -32,6 +40,8 @@ export type Engagement = keyof typeof engagements;
 
 // Stable dispatch names, independent of the date a field appears on an itinerary.
 export const practiceFields = [
+  ['rivoli', 'Rivoli', 'fort'],
+  ['lutzen', 'Lützen', 'flag'],
   ['auerstedt', 'Auerstedt', 'people'],
   ['wattignies', 'Wattignies', 'wagon'],
   ['marengo', 'Marengo', 'drum'],

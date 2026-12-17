@@ -1,6 +1,7 @@
 import { atCamp, carrying } from './baggage';
 import {
   reserveBonus,
+  nextReserveBonus,
   reserveRate,
   honourRate,
   trophies,
@@ -416,7 +417,7 @@ export function trophiesWall(g: Session) {
   const bank = Number(honourRate(captures.length).toFixed(2)),
     bonus = reserveBonus(stock.length),
     after = Number(reserveRate(stock.length - selected.length).toFixed(2)),
-    goal = ((bonus + 1) * (bonus + 2)) / 2;
+    goal = nextReserveBonus(bonus);
   const rate = (n: number) => Number(reserveRate(n).toFixed(2));
   function selectionLabel() {
     if (!camp) return 'Sell in camp';

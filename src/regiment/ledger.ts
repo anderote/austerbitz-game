@@ -1,6 +1,6 @@
 import { colourRange, fieldRole } from './colour-party';
 import { fieldProfile } from './exchange';
-import { slots } from './regiment';
+import { slots, openBillets } from './regiment';
 import { course, scopeSwitch } from './training';
 import { gearBook } from './gear-book';
 import './supply.css';
@@ -218,6 +218,7 @@ function hire(g: Session) {
     ),
   );
   const atLimit = c.companies.length >= slots(c);
+  const beds = openBillets(c);
   const canExpand = barracksCount(c) < (c.route ? 12 : 8),
     free = freePlaces(c);
   const q = g.b.reinforcementOrder(g.memberIds);
@@ -258,17 +259,17 @@ function hire(g: Session) {
       ? '<p class="caption">Raise new companies at camp between battles.</p>'
       : c.route && !g.campReview
         ? '<div class="ribbon">' + button('camp', 'tent', 'Visit camp to hire new companies') + '</div>'
-        : `<h4>New company · ${c.companies.length} / ${slots(c)}</h4>
+        : `<h4>New company · ${c.companies.length} / ${slots(c)} · ${beds} free beds</h4><p class="caption">Company contracts include recruits. Only individual replacements use the draft pool.</p>
   <div class="recruit-cards">${hireTypes
     .filter((k) => g.companyScope === 'Company' || corps(k) === g.companyScope)
     .map((k) => {
       const d = arms[k];
       const band = fieldProfile(c, k);
       const desc = band ? d.desc.replace(/^\d+ m range/, band[0] + ' m range') : d.desc;
-      const full = initialSize(k, c) > free;
+      const full = initialSize(k, c) > beds;
       return `<button class="talent recruit-card" ${c.stores < contracts[k] || atLimit || full ? 'disabled' : ''} data-action="enlist:${k}">
       ${unitImage(k)}<span><em>${initialSize(k, c)} ${unitNoun(k)}</em><b>${d.name}</b>
-      <small>${atLimit ? 'All company slots filled' : full ? 'Need ' + (initialSize(k, c) - free) + ' spaces' : desc}</small></span>
+      <small>${atLimit ? 'All company slots filled' : full ? 'Need ' + (initialSize(k, c) - beds) + ' more beds' : c.stores < contracts[k] ? 'Need ' + (contracts[k] - c.stores) + ' more crowns' : desc}</small></span>
       <strong>${icon('coin')}${contracts[k]}</strong></button>`;
     })
     .join('')}</div>`

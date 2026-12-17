@@ -361,7 +361,9 @@ export function orderRibbon(g: Session) {
         ? '<div class="mission-strip"><b>' +
           engagement[0] +
           '</b><span>' +
-          (o.canExtract
+          (o.sustained && !o.failed
+            ? o.complete ? 'Victory available' : o.script.engagement === 'holdout' ? 'Hold both lines' : 'Cut off reserves'
+            : o.canExtract
             ? 'Exit available'
             : o.failed || o.complete
               ? 'Hold the field'
@@ -428,6 +430,8 @@ export function orderRibbon(g: Session) {
           '<small>' +
           (march
             ? 'Secure both posts and defeat or rout the enemy.'
+            : o.sustained && !o.failed
+              ? 'Complete both objectives and choose End battle for victory. You can leave enemy troops on the field.'
             : o.extraction && !o.failed
               ? 'Complete all orders to unlock a safe exit. Choose End battle to leave with victory or keep fighting.'
               : g.c.difficulty === 'story'
