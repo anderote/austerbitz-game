@@ -90,7 +90,10 @@ export function missionBrief(g: Session) {
   const flags = camp
     ? `<g transform="translate(${camp.site.flag.x} ${camp.site.flag.z})"><title>Enemy baggage · Hold for 8 seconds</title><circle r="12" fill="#9b251f" stroke="#ffeaba" stroke-width="2"/><path d="M-4 7V-7H6L3-4L6 0H-4" stroke="#ffeaba" stroke-width="2" fill="#ffeaba"/></g>`
     : '';
-  const terrain = `<label class="brief-terrain" title="Enlarge or reduce the field map"><input type="checkbox" aria-label="Enlarge field map"><span class="post-map"><canvas aria-hidden="true"></canvas><svg role="img" aria-label="Selected companies in blue, first objectives in gold" viewBox="${left} ${front} ${w} ${h}"><g fill="#8a573b" stroke="#4c2e1e">${works}</g>${units}${goals}${arrow}${flags}</svg></span>
+  const frozen = b.pyres.frozenPosts
+    .map((p) => `<circle cx="${p.x}" cy="${p.z}" r="16" fill="none" stroke="#82edff" stroke-width="3"><title>Frozen dead</title></circle>`)
+    .join('');
+  const terrain = `<label class="brief-terrain" title="Enlarge or reduce the field map"><input type="checkbox" aria-label="Enlarge field map"><span class="post-map"><canvas aria-hidden="true"></canvas><svg role="img" aria-label="Selected companies in blue, first objectives in gold" viewBox="${left} ${front} ${w} ${h}"><g fill="#8a573b" stroke="#4c2e1e">${works}</g>${units}${goals}${frozen}${arrow}${flags}</svg></span>
  </label>`;
   const sites = marks.map((m, i) => String.fromCharCode(65 + i) + ' · ' + safe(m.name)).join(' &nbsp; ');
   const troops = plan.regiments.reduce((a, b) => a + b, 0);
@@ -111,6 +114,7 @@ export function missionBrief(g: Session) {
  <div class="brief-text"><b>${mission}</b><div>${orders}</div>
  ${kind ? '<div class="brief-tactic">' + engagements[kind][1] + '</div>' : ''}
  ${sites ? '<div class="brief-sites">' + sites + (range !== undefined ? ' &nbsp; · &nbsp; Nearest post ' + range + ' m' : '') + '</div>' : ''}
+ ${frozen ? '<div class="brief-tactic">Ice-blue rings mark frozen dead. Burn them from 12 m away. Coming within 9 m wakes them in 4 seconds.</div>' : ''}
  <div class="brief-support">${icon(b.hasCamp ? 'tent' : 'people')} <b>${supportNames[b.support]}</b> · ${supportNotes[b.support]}</div>
  <div class="brief-enemy">${icon(troops ? 'people' : 'skull')} <b>${army}${troops && !g.c.route?.custom ? ' · ' + enemyGrade(b.enemyLevel) : ''} · ${o?.march && !intel ? 'Scout for strength' : fmt(plan.total)}</b> · ${plan.waveCounts.length} waves${guns ? ' · ' + guns + ' guns' : ''}${plan.wings.length ? ' · ' + plan.wings.length + ' allied regiments' : ''}</div>
  ${intel ? dispatch(intel) : '<div class="spy-hint">' + icon('scout') + ' Appoint a spy in Review army → Attachés for a closer count.</div>'}${commander}

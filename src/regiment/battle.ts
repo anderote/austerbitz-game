@@ -275,7 +275,7 @@ export function fallenDress(body: Corpse): FallenDress | undefined {
 export type Mob = Point & {
   dress?: FallenDress;
   treated?: boolean;
-  // Includes individual fallen soldiers who rise before a pile forms.
+  // Local outbreak zombies do not join the advancing waves.
   fromPile?: boolean;
   idle?: boolean;
   recycled?: boolean;
@@ -460,7 +460,6 @@ export type Corpse = Point & {
   aide?: boolean;
   echo?: Echo;
   stirring?: boolean;
-  sleeping?: boolean;
   moundCells?: number[];
   burn?: { start: number; end: number };
   destroyed?: boolean;
@@ -1017,7 +1016,6 @@ export class Battle {
   readonly projectiles: Projectile[] = [];
   readonly incoming: Incoming[] = [];
   readonly restless: { from: Corpse; due: number; pile?: boolean }[] = [];
-  private readonly sleepers: Corpse[] = [];
   private mixedWave = false;
   private readonly undeadTargets: Mob[] = [];
   enemyLevel = 1;
@@ -1492,6 +1490,7 @@ export class Battle {
     this.state = 'fight';
     this.sendWave();
     this.orders?.begin();
+    this.pyres.seedRetreat();
     if (this.orders?.active) this.duty = new FieldDuty(this);
     return true;
   }
@@ -2302,13 +2301,6 @@ export class Battle {
     if (this.wave === 3 && this.objective === 'open' && this.sortie.timed) this.objective = 'closed';
     if ((custom || this.wave === this.plan.waveCounts.length) && marshalNight)
       this.message('The Marshal approaches', true);
-    if (c.route && day === 4 && this.wave === 2) {
-      this.message('The fallen are rising!   •   Both armies are under attack', true);
-      this.alertLife = 6;
-      for (const from of this.sleepers)
-        this.restless.push({ from, due: this.time + 0.65 + (from.id % 23) * 0.14 });
-      this.sleepers.length = 0;
-    }
     // A second pressure point, announced well before the main line is reached.
     const counter =
       !c.route &&
@@ -2998,7 +2990,7 @@ export class Battle {
         };
         this.corpses.push(body);
         if (turning) this.stirFromPile(body);
-        else this.rise(body);
+        else this.bury(body);
       }
       return;
     }
@@ -3077,7 +3069,7 @@ export class Battle {
       man.fallen = c.night;
       if (this.blight) this.corpses.at(-1)!.echo = identity(c, man);
       if (turning) this.stirFromPile(this.corpses.at(-1)!);
-      else this.rise(this.corpses[this.corpses.length - 1]);
+      else this.bury(this.corpses[this.corpses.length - 1]);
     }
     if (alive && cursed) this.blight?.wound(p);
     if (alive) {
@@ -3158,7 +3150,7 @@ export class Battle {
       if (!submerged) {
         const body = this.corpses.at(-1)!;
         if (turning) this.stirFromPile(body);
-        else if (!this.rivalCamp?.admit(z, body)) this.rise(body);
+        else if (!this.rivalCamp?.admit(z, body)) this.bury(body);
       }
     }
     // One bounty, set of colours and entry in the roll per original
@@ -3481,28 +3473,11 @@ export class Battle {
     }
     this.incoming.length = n;
   }
-  private rise(from: Corpse) {
-    const day = phase(this.c);
-    // Only irreversible losses become ground. The wounded and sleepers
-    // can later leave this spot without leaving an invisible mound.
-    if (!this.c.route || day < 4 || (from.ci < 0 && (!from.russian || from.id % 3 !== 1))) {
-      from.permanent = true;
-      this.surface.deposit(from, 1);
-      this.pyres.deposit(from);
-      return;
-    }
-    from.transient = from.sleeping = true;
-    const first = day === 4 && this.wave === 1;
-    if (first) this.sleepers.push(from);
-    else this.restless.push({ from, due: this.time + 3.4 + (from.id % 7) * 0.23 });
-  }
-  // A sleeping casualty may be burned before the scheduled rise begins.
-  cancelRise(body: Corpse) {
-    const i = this.sleepers.indexOf(body);
-    if (i >= 0) this.sleepers.splice(i, 1);
-    const j = this.restless.findIndex((r) => r.from === body);
-    if (j >= 0) this.restless.splice(j, 1);
-    delete body.sleeping;
+  private bury(from: Corpse) {
+    // Ordinary casualties must accumulate before any of them can rise.
+    from.permanent = true;
+    this.surface.deposit(from, 1);
+    this.pyres.deposit(from);
   }
   stirFromPile(from: Corpse) {
     // Claim the actual casualty before any adjacent site can select it.
@@ -4430,8 +4405,6 @@ export class Battle {
     // Cancel that pending rise too, even if there is no mesh in the archive.
     for (let i = this.restless.length - 1; i >= 0; i--)
       if (inside(this.restless[i].from)) this.restless.splice(i, 1);
-    for (let i = this.sleepers.length - 1; i >= 0; i--)
-      if (inside(this.sleepers[i])) this.sleepers.splice(i, 1);
     for (const p of this.surface.pending) if (inside(p)) this.surface.pending.delete(p);
     this.pyres.blast(at, r);
   }
@@ -4446,8 +4419,6 @@ export class Battle {
     this.surface.submerge(hole, hole.radius + iceRim);
     this.pyres.submerge(hole, hole.radius + iceRim);
     for (let i = this.corpses.length - 1; i >= 0; i--) if (inside(this.corpses[i])) this.corpses.splice(i, 1);
-    for (let i = this.sleepers.length - 1; i >= 0; i--)
-      if (inside(this.sleepers[i])) this.sleepers.splice(i, 1);
     for (let i = this.restless.length - 1; i >= 0; i--)
       if (inside(this.restless[i].from)) this.restless.splice(i, 1);
     let gone = 0;

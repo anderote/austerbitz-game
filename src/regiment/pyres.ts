@@ -1,4 +1,6 @@
 import type { Battle, Corpse, Man, Mob, Squad } from './battle';
+import type { Station } from './orders-book';
+import { scene } from './road';
 import { fits } from './quartermaster';
 import { offLimits } from './deployment';
 import { PyreFire, visitDead, type Ash, type Toss } from './pyre-fire';
@@ -7,13 +9,27 @@ import { dist2, ground, water, type Point } from './world';
 export const radius = 5;
 const maxBatch = 8,
   limit = 8;
-export const moundSize = 18,
-  severeRot = moundSize * 3,
+export const moundSize = 36,
+  innerRadius = 2.5,
+  innerMinimum = 12,
+  severeRot = 54,
   warningTime = 50,
   torchReach = 12,
   riseReach = 18,
   restTime = 6;
 export type Victim = Man | Mob | Corpse;
+// The frozen columns follow the actual escort posts, including on replay.
+const retreat: Record<string, Station[]> = {
+  Medyn: ['orchard', 'crest'],
+  Yelnya: ['crest', 'east'],
+  Krasny: ['orchard', 'upper', 'gate'],
+  Orsha: ['far', 'span'],
+  Berezina: ['ford', 'bridge', 'road'],
+};
+export const thawRadius = 9;
+const thawTime = 4;
+// Keep the spread and exposure curves independent of the ignition threshold.
+const fullPressure = 72;
 type Heap = Point & { count: number };
 type Site = Point & {
   phase: 'warning' | 'burning' | 'active' | 'ground';
@@ -21,6 +37,8 @@ type Site = Point & {
   raised: number;
   reach: number;
   core: number;
+  dense: boolean;
+  frozen?: boolean;
   strength: number;
   lights: Corpse[];
   search: number;
@@ -57,6 +75,54 @@ export class Pyres {
     return this.pressureLimit ** 5;
   }
   constructor(private readonly b: Battle) {}
+  get frozenPosts() {
+    const b = this.b;
+    if (!b.orders || b.c.route?.custom) return [];
+    const posts = b.orders.sites;
+    return (retreat[scene(b.map).name] ?? []).map((key) => posts[key]);
+  }
+
+  seedRetreat() {
+    const b = this.b;
+    for (const [i, post] of this.frozenPosts.entries()) {
+      const centre = b.roads.space(
+        post,
+        undefined,
+        (p) => !water(p.x, p.z, b.map) && this.sites.every((s) => dist2(s, p) > (2 * radius) ** 2),
+      );
+      const site = this.site(centre);
+      // A deterministic spiral keeps the pile fixed on retry without consuming combat RNG.
+      for (let j = 0; j < 48; j++) {
+        const angle = j * 2.4 + i;
+        let r = Math.sqrt(j) * 0.55;
+        const p = { ...centre };
+        do {
+          p.x = centre.x + Math.cos(angle) * r;
+          p.z = centre.z + Math.sin(angle) * r;
+          r *= 0.65;
+        } while (r > 0.05 && (b.roads.solid(p) || water(p.x, p.z, b.map)));
+        const body: Corpse = {
+          x: p.x,
+          z: p.z,
+          angle: angle * 1.37,
+          time: -60,
+          id: 9000000 + i * 100 + j,
+          ci: -1,
+          kind: 'man',
+          permanent: true,
+          russian: j % 3 === 0,
+          enemyRole: j % 3 === 0 ? 'line' : undefined,
+        };
+        b.surface.deposit(body, 1);
+        b.surface.archive(body);
+      }
+      this.survey(site, false);
+      site.frozen = true;
+      site.due = Infinity;
+      this.sites.push(site);
+    }
+  }
+
   deposit(body: Corpse) {
     if (body.transient || this.sites.some((s) => !s.manual && dist2(s, body) < (radius * 2) ** 2)) return;
     const col = Math.floor(body.x / radius),
@@ -87,6 +153,11 @@ export class Pyres {
       this.sites.some((s) => !s.manual && dist2(s, nearest!) < (radius * 2) ** 2)
     )
       return;
+    // The heap counter is only a cheap candidate filter. Burned and removed
+    // bodies cannot supply either half of the ignition requirement.
+    const site = this.site(nearest);
+    this.survey(site, false);
+    if (!site.dense) return;
     // Keep the bound on simultaneous sources, never on the number of
     // outbreaks in a long battle. Depleted sites yield to fresh piles.
     if (this.sites.length >= limit && this.sites.filter((s) => !s.manual).length >= limit) {
@@ -94,10 +165,10 @@ export class Pyres {
       if (idle < 0) return;
       this.sites.splice(idle, 1);
     }
-    const { x, z } = nearest;
     nearest.count = 0;
-    this.sites.push(this.site({ x, z }));
-    if (this.sites.length === 1) this.b.message('Restless dead · Select infantry with torches and press T', true);
+    this.sites.push(site);
+    if (this.sites.length === 1)
+      this.b.message('Restless dead · Select infantry with torches and press T', true);
   }
   private site({ x, z }: Point, manual = false): Site {
     return {
@@ -107,7 +178,8 @@ export class Pyres {
       phase: manual ? 'ground' : 'warning',
       raised: 0,
       reach: radius,
-      core: moundSize,
+      core: 0,
+      dense: false,
       strength: 0,
       lights: [],
       search: 0,
@@ -174,6 +246,7 @@ export class Pyres {
     const chosen: Corpse[] = [],
       scores: number[] = [];
     let core = 0,
+      inner = 0,
       available = 0,
       seen = 0;
     const lights = site.lights;
@@ -186,6 +259,7 @@ export class Pyres {
       const i = seen <= 16 ? seen - 1 : (Math.imul(body.id, 2654435761) >>> 0) % seen;
       if (i < 16) lights[i] = body;
       if (d <= radius * radius) core++;
+      if (d <= innerRadius ** 2) inner++;
       if (b.time - body.time < restTime) return;
       available++;
       if (!draw) return;
@@ -201,6 +275,7 @@ export class Pyres {
       }
     });
     site.core = core;
+    site.dense = core >= moundSize && inner >= innerMinimum;
     site.empty = !seen;
     return { chosen, available, seen };
   }
@@ -211,12 +286,12 @@ export class Pyres {
     const { chosen, available, seen } = this.survey(site, true);
     // The local pile sets the ceiling. A fringe of scattered casualties
     // can feed an established mound but cannot cause lethal rot on its own.
-    const pressure = Math.min(1, site.core / (4 * moundSize));
+    const pressure = Math.min(1, site.core / fullPressure);
     site.strength = Math.min(site.strength, pressure);
     const surge = this.surge;
     const batch = Math.min(
       available,
-      site.raised === 0 ? 1 : 1 + Math.floor(surge + site.strength * (3.5 + 2.5 * surge)),
+      site.raised === 0 ? (site.frozen ? 6 : 1) : 1 + Math.floor(surge + site.strength * (3.5 + 2.5 * surge)),
     );
     for (let i = 0; i < batch; i++) {
       const body = chosen[i];
@@ -452,7 +527,14 @@ export class Pyres {
     const p = site.bearer;
     if (!p) return;
     const s = b.squads[p.man.company];
-    if (!this.hasTorches(s) || !this.ready(s, p) || !p.torchPost || !s.men.includes(p) || site.empty || s.wheel) {
+    if (
+      !this.hasTorches(s) ||
+      !this.ready(s, p) ||
+      !p.torchPost ||
+      !s.men.includes(p) ||
+      site.empty ||
+      s.wheel
+    ) {
       this.stop(site, !s.routing && !s.wheel);
       return;
     }
@@ -498,7 +580,7 @@ export class Pyres {
       }
       if (!site.fire || site.fire.update(b, this.ash)) continue;
       this.survey(site, false);
-      if (site.core < moundSize) {
+      if (!site.dense) {
         this.sites.splice(i, 1);
         continue;
       }
@@ -534,7 +616,7 @@ export class Pyres {
       if (site.phase === 'active') {
         if (!site.empty) {
           site.strength = Math.min(
-            site.core / (4 * moundSize),
+            site.core / fullPressure,
             this.pressureLimit,
             site.strength + dt / (36 - 20 * this.surge),
           );
@@ -552,13 +634,28 @@ export class Pyres {
           this.survey(site, false);
           site.search = now + 1;
         }
-        // Dense heaps mature earlier. The warning is entirely visual.
-        site.strength = Math.min(1, Math.max(0, 1 - (site.due - now) / warningTime));
-        if (site.core < moundSize) site.due += dt;
-        else site.due -= dt * this.pressureLimit * Math.min(1.5, (site.core - moundSize) / (2 * moundSize));
+        // Density gates ignition only. Active mounds keep their expanding
+        // reach and can raise even a single casualty on the fringe.
+        if (!site.dense) {
+          site.due = site.frozen ? Infinity : now + warningTime;
+        } else if (site.frozen) {
+          if (
+            site.due === Infinity &&
+            b.men.some((p) => p.hp > 0 && !p.fled && dist2(site, p) <= thawRadius ** 2)
+          ) {
+            site.due = now + thawTime;
+            b.message('Frozen dead stirring · Burn the pile or move clear', true);
+          }
+        } else {
+          site.due -= dt * this.pressureLimit * Math.min(1.5, (site.core - moundSize) / moundSize);
+        }
+        site.strength = Math.max(0, 1 - (site.due - now) / (site.frozen ? thawTime : warningTime));
       }
       this.tend(site, dt);
-      if (site.phase === 'warning' && site.core >= moundSize && now >= site.due) this.awaken(site);
+      if (site.phase === 'warning' && now >= site.due) {
+        this.survey(site, false);
+        if (site.dense) this.awaken(site);
+      }
     }
   }
 }

@@ -3,7 +3,7 @@ import { coverage } from './care';
 import { colourTiming, fieldRole } from './colour-party';
 import { FieldReview } from './field-review';
 import { impactRadius } from './units';
-import { radius as rotRadius, severeRot, torchReach } from './pyres';
+import { radius as rotRadius, severeRot, thawRadius, torchReach } from './pyres';
 import { towerRange, standing, stations } from './baggage';
 import { lineLimit, flankStart, flankRear } from './deployment';
 import { positions, isPost, isPosition, postTitle } from './defences';
@@ -1380,22 +1380,28 @@ export class Field {
     for (const site of b.pyres.sites) {
       if (site.phase === 'burning' || site.empty || b.fieldSecured) continue;
       const hover = !g.aimingTorch && g.pointer && b.pyres.target(g.pointer) === site;
-      if (!g.tactical && !g.reviewing && !hover && !site.bearer && !site.toss) continue;
+      const frozen = site.frozen && site.phase === 'warning';
+      const stirring = frozen && Number.isFinite(site.due);
+      if (!g.tactical && !g.reviewing && !hover && !site.bearer && !site.toss && !stirring) continue;
       const active = site.phase === 'active',
         lethal = active && site.core >= severeRot;
-      const hue = site.bearer || site.toss ? '#ffdc87' : lethal ? '#f6b1ff' : '#a0ffcd';
+      const hue = site.bearer || site.toss ? '#ffdc87' : lethal ? '#f6b1ff' : frozen ? '#a4e6ff' : '#a0ffcd';
       if (site.manual) this.circle(site, 1.8, hue, [4, 3]);
+      else if (frozen) this.circle(site, thawRadius, '#87dbff', [5, 3]);
       else this.circle(site, active ? site.reach : torchReach, '#85ffc1', [6, 4]);
       if (lethal) this.circle(site, rotRadius, '#ea8bff', [4, 3]);
       const equipped = b.pyres.equipped(g.group);
       if (hover && equipped) this.circle(site, rotRadius, '#ffd690', [3, 3]);
+      const hazard = stirring
+        ? 'Dead rising in ' + Math.max(1, Math.ceil(site.due - b.time)) + 's'
+        : frozen ? 'Frozen dead' : lethal ? 'Deadly rot' : active ? 'Restless mound' : 'Restless dead';
       const label = site.toss
         ? 'Torch away'
         : site.bearer
           ? site.tended
             ? 'Preparing throw'
             : 'Torch en route'
-          : (lethal ? 'Deadly rot' : active ? 'Restless mound' : 'Restless dead') +
+          : hazard +
             ' · ' +
             (equipped ? 'Right-click to throw torch' : 'Select infantry with torches');
       this.caption(

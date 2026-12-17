@@ -99,7 +99,7 @@ describe('Restless ground', () => {
     advance(b, 12);
     expect(b.pyres.sites).toHaveLength(0);
   });
-  it('can burn an archived sleeper during field cleanup without lighting a patient', () => {
+  it('can burn an archived casualty during field cleanup without lighting a patient', () => {
     const c = newMarch(11);
     c.stores = 222;
     expect(supply(c, 0, 'torches')).toBe(true);
@@ -114,19 +114,16 @@ describe('Restless ground', () => {
       id: 7000,
       ci: 0,
       kind: 'man',
-      transient: true,
-      sleeping: true,
+      permanent: true,
       time: 0,
       angle: 0,
     };
-    const wounded: Corpse = { ...body, id: 7001, patient: 'friendly', sleeping: undefined };
-    b['sleepers'].push(body);
+    const wounded: Corpse = { ...body, id: 7001, patient: 'friendly', transient: true };
     b.surface.archive(body);
     b.surface.archive(wounded);
     expect(b.pyres.orderAt(body, [s])).toBe('');
     b.step(5);
     expect(body.burn).toBeDefined();
-    expect(b['sleepers']).not.toContain(body);
     b.step(10);
     expect(b.surface.pending.has(body)).toBe(false);
     expect(b.surface.pending.has(wounded)).toBe(true);
@@ -136,7 +133,7 @@ describe('Restless ground', () => {
   it('accelerates after the first rise, waits when empty and accepts fresh casualties', () => {
     const b = new Battle(newGrand(64));
     b.begin();
-    for (let i = 0; i < 18; i++)
+    for (let i = 0; i < moundSize; i++)
       b.pyres.deposit({ x: 0, z: 0, id: i, time: 0, ci: 0, kind: 'man', angle: 0, transient: true });
     expect(b.pyres.sites).toHaveLength(0);
     const site = mound(b, { x: 0, z: 0 });
@@ -515,7 +512,7 @@ describe('Blast and rot', () => {
   it('hits living targets across the splash but only clears remains at the centre', () => {
     const b = new Battle(newGrand(42));
     b.begin();
-    const site = mound(b, { x: 0, z: -9 }, 25);
+    const site = mound(b, { x: 0, z: -9 });
     const at = { x: 1.6, z: -9 };
     const body: Corpse = { ...at, id: 30000, time: 0, kind: 'man', ci: 0, angle: 0, permanent: true };
     b.surface.deposit(body, 1);
@@ -660,4 +657,31 @@ describe('Company torches', () => {
     expect(a.man.role).toBe('private');
     expect(d.man.role).toBe('private');
   });
+});
+
+it('requires both a minimum body count and a dense centre before the first rise', () => {
+  const b = new Battle(newMarch(11));
+  b.begin();
+  let serial = 0;
+  function drop(x: number, z: number) {
+    const body: Corpse = { x, z, time: 0, id: ++serial, ci: 0, kind: 'man', angle: 0 };
+    b.corpses.push(body);
+    b['bury'](body);
+    return body;
+  }
+  for (let i = 0; i < 35; i++) drop(20, 0);
+  for (let i = 0; i < 11; i++) drop(0, 0);
+  for (let i = 0; i < 30; i++) drop(Math.sin(i) * 4, Math.cos(i) * 4);
+  advance(b, 60);
+  expect(b.pyres.sites).toHaveLength(0);
+  expect(b.risen).toBe(0);
+  const last = drop(0, 0);
+  expect(b.pyres.sites).toHaveLength(1);
+  expect(b.pyres.sites[0].core).toBe(42);
+  last.destroyed = true;
+  advance(b, 60);
+  expect(b.risen).toBe(0);
+  drop(0, 0);
+  advance(b, 52);
+  expect(b.risen).toBeGreaterThan(0);
 });

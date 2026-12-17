@@ -17,7 +17,7 @@ export function visitDead(
   const consider = (body: Corpse) => {
     if (
       (mode !== 'blast' &&
-        ((body.transient && !(mode === 'fire' && body.sleeping)) || body.stirring || body.burn)) ||
+        (body.transient || body.stirring || body.burn)) ||
       body.destroyed ||
       body.patient ||
       dist2(at, body) > reach * reach ||
@@ -97,7 +97,7 @@ export class PyreFire {
         body.destroyed ||
         body.burn ||
         body.stirring ||
-        (body.transient && !body.sleeping) ||
+        body.transient ||
         body.patient ||
         b.ice?.open(body.x, body.z, 0.68)
       )
@@ -107,7 +107,6 @@ export class PyreFire {
       h.z = at.z;
       if (h.until <= now) h.since = now;
       const variation = (Math.imul(body.id, 2654435761) >>> 0) / 4294967296;
-      if (body.sleeping) b.cancelRise(body);
       body.burn = { start: now, end: now + 6.4 + variation * 2.2 };
       this.burning.push(body);
       h.until = Math.max(h.until, body.burn.end);

@@ -90,14 +90,14 @@ describe('Ice crossings', () => {
     spawn(0.3, -23.2);
     spawn(-0.1, -23.2);
     const body = { ...aim, angle: 0, time: -1, id: 44, kind: 'man' as const, ci: 0 };
-    b['sleepers'].push(body);
+    b.surface.archive(body);
     b.restless.push({ from: { ...body, id: 45, stirring: true }, due: b.time + 0.4 });
     const hole = ice.fracture(0, -23, 4)!;
     expect(b['splitIce'](hole, gun.men[0])).toBe(3);
-    expect(b['sleepers']).toHaveLength(0);
+    expect(b.surface.remains).not.toContain(body);
     expect(b.restless).toHaveLength(0);
     expect(b.kills).toBe(3);
-    expect(b.surface.peak).toBe(0);
+    expect(b.surface.pile(aim.x, aim.z)).toBe(0);
     expect(b.corpses).toHaveLength(0);
     expect(b.breakIce(gun.id, aim)).toBe(false);
     for (let i = 0; i < 60; i++) spawn((i % 10) * 0.94 - 4, -34 - Math.floor(i / 10) * 1.5);

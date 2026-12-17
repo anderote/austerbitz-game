@@ -805,7 +805,7 @@ export class Effects {
         if (site.empty) continue;
         const active = phase === 'active',
           lethal = active && site.core >= severeRot;
-        const tint = lethal ? 0xab32ff : active ? 0x1cf6b7 : 0x6fff3a;
+        const tint = lethal ? 0xab32ff : active ? 0x1cf6b7 : site.frozen ? 0x60ceff : 0x6fff3a;
         const size = clamp(4 * pixel, 0.26, 0.68);
         const speed = active ? 0.5 : 0.29;
         const count = Math.min(site.lights.length, (active ? 8 : 5) + Math.floor(site.strength * 8));
