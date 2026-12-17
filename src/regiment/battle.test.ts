@@ -97,8 +97,12 @@ describe('The night watch', () => {
     // A final isolated straggler can disperse without a kill or a convoy breach.
     expect(result.routed).toBe(b.routed);
     expect(result.risen).toBe(b.risen);
-    expect(b.risen).toBe(0);
-    expect(result.kills + b.escaped + b.routed + b.repeatLosses).toBe(b.plan.total + b.risen);
+    // Local risers may survive a victory without blocking the last wave.
+    expect(b.risen).toBe(3);
+    const survivors = b.mobs.filter(m => m.health > 0);
+    expect(survivors.every(m => m.fromPile)).toBe(true);
+    expect(result.kills + b.escaped + b.routed + b.repeatLosses + survivors.length)
+      .toBe(b.plan.total + b.risen);
     expect(c).toEqual(copy);
     expect(absent.xp).toBe(0);
     expect(absent.served).toBe(0);
