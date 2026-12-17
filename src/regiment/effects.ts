@@ -1,3 +1,4 @@
+import { FireStream } from './fire-stream';
 import { pointAt } from './engineering';
 import { roofScale, structureHeight, size as buildingSize } from './building-fire';
 import { radius as rotRadius, severeRot } from './pyres';
@@ -76,19 +77,6 @@ class Cloud {
         varying vec4 vTint;
         varying float shape;
         void main(){
-          // A stepped flame with a white-hot core and a curling, tapered tip.
-          if(shape>3.4 && shape<4.){
-            vec2 q=floor(vLocal*14.)/14.;
-            float h=.5+.5*q.y;
-            float bend=sin(h*6.+(shape-3.5)*32.)*h*.34;
-            float edge=abs(q.x-bend)/max(.04,(1.-h)*(.68+.82*h));
-            if(edge>1.)discard;
-            float heat=(1.-edge)*(1.-h);
-            vec3 c=mix(vec3(.95,.16,.026),vec3(1.,.62,.055),step(.14,heat));
-            c=mix(c,vec3(1.,.94,.49),step(.45,heat));
-            gl_FragColor=vec4(c*vTint.rgb,vTint.a*(1.-h*h));
-            return;
-          }
           float alpha=1.;
           if(shape>=4. && shape<6.){
             float l=vLocal.x*.5+.5;
@@ -182,6 +170,7 @@ export class Effects {
   private formingAsh: Scars;
   private stamped = new WeakSet<object>();
   private tracks: Tracks;
+  private stream: FireStream;
   private glow: Cloud;
   private dust: Cloud;
   private water: BrokenIce;
@@ -198,6 +187,7 @@ export class Effects {
     scene: T.Scene,
     private light: Light,
   ) {
+    this.stream = new FireStream(scene);
     this.water = new BrokenIce(scene);
     this.plumes = new Plumes(scene, light);
     this.scars = new Scars(scene, light);
@@ -410,111 +400,13 @@ export class Effects {
         });
     }
   }
-  // Small windblown sparks, short streaks and carbon flakes share the
-  // existing particle buffers. No per-ember simulation or gameplay RNG.
-  private cinders(x: number, y: number, z: number, t: number, wind: number, fade: number, close: boolean) {
-    for (let i = 0; i < (close ? 23 : 7); i++) {
-      const seed = i * 7.781 + x * 1.7 + z * 0.9;
-      const life = frac(t * (0.48 + (i % 5) * 0.127) + seed);
-      const ash = i % 5 === 0;
-      const swirl = seed + 4.8 * life;
-      const reach = 0.38 + life * (0.22 + (i % 4) * 0.103);
-      const u = x + Math.sin(swirl) * reach + wind * life * life * 2.2;
-      const v = z + Math.cos(swirl) * reach;
-      const h = y + 0.19 + life * (1.3 + (i % 6) * 0.58) * (1.4 - 0.43 * life);
-      const size = (close ? 0.053 : 0.127) * (1.1 + 0.37 * Math.sin(seed + 18 * life));
-      const a = (1 - life * life) * fade;
-      if (ash) this.dust.put(u, h, v, size * 1.4, size * 2, 0x392922, 0.77 * a, 2);
-      else {
-        const tint = life < 0.28 ? 0xffed99 : life < 0.67 ? 0xffac28 : 0xff5211;
-        this.dust.put(u, h, v, size, size * 1.45, tint, a, 2);
-        this.glow.put(u, h, v, size * 4, size * 4, tint, 0.56 * a);
-        if (close && i % 3 === 1)
-          this.glow.streak(
-            u,
-            h,
-            v,
-            u - wind * life * 0.126,
-            h - 0.14,
-            v + 0.037,
-            size * 0.64,
-            tint,
-            0.92 * a,
-          );
-      }
-    }
-  }
-  private fire(
-    x: number,
-    y: number,
-    z: number,
-    size: number,
-    t: number,
-    night: number,
-    wind: number,
-    fade = 1,
-  ) {
-    const flame = this.glow;
-    const gust = 0.84 + 0.13 * Math.sin(t * 11 + x) + 0.1 * Math.sin(t * 17 + z);
-    size *= gust * fade;
-    flame.put(x, y, z, size * 1.71, size * 1.41, 0xff6b15, 0.074 + 0.07 * night);
-    flame.put(x, y - 0.19, z, size * 0.72, size * 0.65, 0xff781c, 0.16);
-    for (let i = 0; i < 10; i++) {
-      const p = frac(t * (0.87 + 0.1 * (i % 3)) + i * 0.168 + z);
-      const h = 0.17 + Math.sin(7.41 * i + t * 0.35) * 0.24;
-      const u = x + Math.sin(4 * i + t * 0.9) * 0.47 * (1 - p) + wind * p * p * 0.67;
-      const v = z + Math.cos(i * 5.2) * 0.49 * (1 - p);
-      const w = (0.1 + 0.43 * (1 - p)) * gust * fade;
-      const yy = y - 0.52 + p * (1.48 + h) * gust * fade;
-      if (i < 6) {
-        const wave = Math.sin(t * 9 + i * 4 + x);
-        const length = (0.93 + 0.29 * wave + 0.24 * Math.sin(t * 14 + z + i)) * gust * fade;
-        this.dust.put(
-          x + Math.sin(i * 4.1) * 0.39 + wind * length * 0.09,
-          y - 0.5 + length * 0.5,
-          z + Math.cos(i * 3.4) * 0.34,
-          (0.44 + 0.11 * wave) * fade, length, 0xffffff, 0.91 * fade, 3.7 + wave * 0.18,
-        );
-      }
-      this.plumes.cloud.put(
-        u,
-        yy,
-        v,
-        w * 0.52,
-        w * (0.92 + 0.25 * gust),
-        w * 0.51,
-        i + p * 1.86,
-        p < 0.32 ? 0xffbc32 : p < 0.65 ? 0xff6711 : 0xb72e11,
-        0.68 * (1 - p * p) * fade,
-        1,
-      );
-      flame.put(u, yy, v, w, w * 1.92, i % 2 === 0 ? 0xff9a22 : 0xf77519, 0.21 * (1 - p), 3);
-      if (p < 0.46) flame.put(u, yy + 0.1, v, w * 0.55, w * 1.44, 0xffdc45, 0.31, 1);
-      const ash = frac(i * 0.17 + t * 0.44 + x);
-      flame.put(
-        u + wind * ash * ash * 2.65,
-        y + 0.23 + ash * 3.52,
-        v,
-        0.08,
-        0.13,
-        0xffb427,
-        (1 - ash) * fade,
-        2,
-      );
-    }
-    for (let i = 0; i < 7; i++) {
-      const p = frac(i / 7 + t * 0.24 + 0.23 * x);
-      this.dust.put(
-        x + wind * p * p * 5.3 + Math.sin(i + t * 1.46) * p * 0.4,
-        y + 0.95 + p * 3.6,
-        z + Math.sin(i * 4.72 + t) * 0.39,
-        1.2 + p * 1.9,
-        1.27 + p * 1.92,
-        p < 0.32 ? 0x54423d : p < 0.65 ? 0x7e7773 : 0xb5aca1,
-        0.37 * (1 - p) * Math.sqrt(fade),
-        6 + i + 1.6 * p,
-      );
-    }
+  private fire(x: number, y: number, z: number, size: number, t: number, night: number, fade = 1) {
+    if (Math.hypot(x - this.target.x, z - this.target.z) > 1.4 * this.light.uniforms.viewWidth.value + 10) return;
+    const scale = clamp(Math.sqrt(size / 2.3), .54, 1.65);
+    this.stream.emit(x, y - .5, z, scale, t, fade);
+    const glow = size * (.88 + .08 * Math.sin(t * 11 + x) + .06 * Math.sin(t * 17 + z)) * fade;
+    this.glow.put(x, y, z, glow * 1.71, glow * 1.41, 0xff6b15, (0.074 + 0.07 * night) * fade);
+    this.glow.put(x, y - .19, z, glow * .72, glow * .65, 0xff781c, .16 * fade);
   }
   update(b: Battle, setting: Setting, t: number, night: number, dt: number, gore: boolean, pixel: number) {
     this.gore = gore;
@@ -536,6 +428,7 @@ export class Effects {
     this.plumes.clear();
     const wind = b.duty?.air.wind ?? 0.68;
     const close = pixel < 0.091;
+    this.stream.begin(wind, pixel);
     this.glow.clear();
     this.dust.clear();
     this.water.update(b.ice, now, night);
@@ -774,14 +667,22 @@ export class Effects {
       const height = structureHeight(t) * roofScale(progress);
       const { w, d } = buildingSize(t);
       const strength = Math.min(1, 0.25 + (now - start) / 2);
-      for (let i = 0; i < 12; i++) {
-        const angle = i * Math.PI / 4;
-        const radius = i < 8 ? 1.05 : 0.48;
-        const { x, z } = pointAt(t, Math.sin(angle) * w * radius, Math.cos(angle) * d * radius);
-        const level = i < 8 ? 0.33 + (i % 3) * 0.16 : 0.96;
-        this.fire(x, y + height * level, z, 5, clock + i, night, wind, strength);
+      // Space sources along actual wall lengths, even for long, narrow sheds.
+      const nx = Math.max(1, Math.ceil(w * 2 / 1.42));
+      const nz = Math.max(1, Math.ceil(d * 2 / 1.42));
+      let i = 0;
+      const burn = (dx: number, dz: number, level: number) => {
+        const { x, z } = pointAt(t, dx, dz);
+        this.fire(x, y + height * level, z, 4.1, clock + i++ * .713, night, strength);
+      };
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < nx; j++) burn((2*j/nx-1)*w*side, d*side, .34 + .12*(i%3));
+        for (let j = 0; j < nz; j++) burn(w*side, (1-2*j/nz)*d*side, .34 + .12*(i%3));
       }
-      this.cinders(t.x, y + height, t.z, clock, wind, strength, close);
+      for (let j = 0; j < Math.max(nx,nz); j++) {
+        const f = (2*j+1)/Math.max(nx,nz)-1;
+        burn(w >= d ? w*f : 0, w < d ? d*f : 0, .96);
+      }
     }
     for (const [t, end] of b.pyres.buildings.ashes) {
       const age = now - end;
@@ -800,20 +701,17 @@ export class Effects {
         const { x, z } = pointAt(t, w * Math.sin(i * 21), d * Math.cos(i * 8));
         const y = ground(x, z, b.map) + .13;
         this.glow.put(x, y, z, 1.22, .51, 0xff5720, fade * (.49 + .23 * Math.cos(clock * 6 + i)));
-        if (i < 5 && age < 3) this.fire(x, y, z, 2, clock + i, night, wind, 1 - age / 3);
+        if (i < 5 && age < 3) this.fire(x, y + .45, z, 2, clock + i, night, 1 - age / 3);
         const p = frac(i / 14 + age * .34);
         this.dust.put(x + wind*p*p*4, y+p*3, z, 1.6+p, 1.6+p, 0x494443, fade*(1-p)*.43, 6+i);
       }
     }
-    let burningCount = 0;
     for (const m of b.mobs) {
       if (!m.burning || m.health <= 0 ||
           Math.hypot(m.x - this.target.x, m.z - this.target.z) > this.light.uniforms.viewWidth.value + 5) continue;
       const y = ground(m.x, m.z, b.map) + (m.lift ?? 0) + 1.03;
-      if (burningCount++ < 12) this.fire(m.x, y, m.z, 1.3, clock + m.id, night, wind, .73);
-      else this.glow.put(m.x, y, m.z, 1.16, 2.18, 0xff6410, .88, 3);
+      this.fire(m.x, y, m.z, 1.3, clock + m.id, night, .73);
     }
-    let emberBudget = close ? 13 : 23;
     for (const site of b.pyres.sites) {
       const { x, z, phase } = site;
       if (site.toss) {
@@ -884,8 +782,7 @@ export class Effects {
       }
       if (!site.fire) continue;
       let brightest = site.fire.origin;
-      let flames = 0,
-        fade = 0;
+      let fade = 0;
       for (const h of site.fire.cells.values()) {
         if (h.until <= now) continue;
         const age = now - h.since;
@@ -901,10 +798,8 @@ export class Effects {
         }
         const height = b.surface.level(h.x, h.z);
         if (
-          emberBudget &&
           Math.hypot(h.x - this.target.x, h.z - this.target.z) < 1.3 * this.light.uniforms.viewWidth.value + 6
         ) {
-          this.cinders(h.x, height, h.z, clock, wind, f, close);
           if (h.bed && left < 3.2) {
             // A few light flakes lift off the crumbling surface.
             for (let i = 0; i < 12; i++) {
@@ -915,10 +810,8 @@ export class Effects {
               this.dust.put(u, height + 0.1 + t * 1.32, v, 0.058, 0.037, i % 3 ? 0xc4bbb0 : 0x39302e, a, 2);
             }
           }
-          emberBudget--;
         }
-        if (flames++ < 12) this.fire(h.x, height + 0.63, h.z, 2.3, clock + h.x * 0.7 + h.z, night, wind, f);
-        else this.glow.put(h.x, height + 0.32, h.z, 1.9, 1.35, 0xff660e, f * 0.62);
+        this.fire(h.x, height + 0.63, h.z, 2.3, clock + h.x * 0.7 + h.z, night, f);
       }
       if (fade)
         this.light.flares.add(
@@ -933,7 +826,7 @@ export class Effects {
       rubble.some(f => Math.abs(x - f.x) <= f.w + 0.5 && Math.abs(z - f.z) <= f.d + 0.5);
     for (const g of setting.windows) {
       if (rubble.length && burned(g.x, g.z)) continue;
-      if (g.fire) this.fire(g.x, g.y, g.z, g.size, clock, night, wind);
+      if (g.fire) this.fire(g.x, g.y, g.z, g.size, clock, night);
       else this.glow.put(g.x, g.y, g.z, g.size * 1.52, g.size * 1.4, 0xff8f28, 0.11 + night * 0.26);
     }
     if (b.sortie.marked) {
@@ -949,7 +842,7 @@ export class Effects {
       );
     }
     for (const w of b.c.works)
-      if (w.kind === 'beacon') this.fire(w.x, ground(w.x, w.z, b.map) + 1.92, w.z, 6.6, clock, night, wind);
+      if (w.kind === 'beacon') this.fire(w.x, ground(w.x, w.z, b.map) + 1.92, w.z, 6.6, clock, night);
     for (const [x, y, z] of setting.smoke) {
       if (rubble.length && burned(x, z)) continue;
       for (let j = 0; j < 16; j++) {
@@ -1002,6 +895,7 @@ export class Effects {
       );
     }
     this.plumes.submit();
+    this.stream.flush();
     this.dust.flush();
     this.glow.flush();
     this.remains.update(b, gore);
