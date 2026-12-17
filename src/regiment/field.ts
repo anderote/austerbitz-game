@@ -1442,6 +1442,8 @@ export class Field {
         const tint = f.runner ? '#97efc4' : '#ffcf75';
         if (g.tactical || g.showSupport || g.selected.includes(s.id)) {
           const message = f.runner ? 'Recovering colours' : 'Colours down';
+          for (const { man, post } of f.escorts ?? [])
+            this.stroke([this.view.screen(man.x, man.z, 0.35), this.view.screen(post.x, post.z, 0.35)], tint, 1, [3, 4]);
           this.caption(at, ranks[s.id] + ' · ' + message, tint);
         } else this.symbol(at, 'flag', tint);
       }
@@ -1477,6 +1479,8 @@ export class Field {
         const tint = p.contested ? '#ff874b' : p.held ? '#90facd' : p.colours ? '#fff0bb' : '#ecc17d';
         if (urgent || service) this.circle(p, colourTiming.touch, tint, [4, 5]);
         if (runner && !p.held && (g.tactical || service || g.selected.includes(runner.id))) {
+          for (const { man, post } of runner.volunteer!.escorts)
+            this.stroke([this.view.screen(man.x, man.z, 0.35), this.view.screen(post.x, post.z, 0.35)], tint, 1, [3, 4]);
           const man = runner.volunteer!.runner;
           this.stroke(
             [this.view.screen(man.x, man.z, 0.35), this.view.screen(p.x, p.z, 0.35)],

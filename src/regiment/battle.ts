@@ -18,7 +18,7 @@ import {
 } from './close-order';
 import { towerRange } from './baggage';
 import { Pyres, type Victim } from './pyres';
-import { fieldRole, lowerColours, recoverColours, abandonRun, type FallenColours } from './colour-party';
+import { fieldRole, lowerColours, recoverColours, abandonRun, relieveRunner, escortPost, type Escort, type FallenColours } from './colour-party';
 import { stageWave } from './opening-lines';
 import { rallyPlaces } from './rally';
 import { edgeOf, firingRanks, threatenedEdges } from './firing-ranks';
@@ -372,7 +372,7 @@ export const fireModes = { free: 'At will', volley: 'Volley', hold: 'Hold fire' 
 export type FireMode = keyof typeof fireModes;
 export type Squad = {
   fallenColours?: FallenColours;
-  volunteer?: { runner: Man; drop: Recovery };
+  volunteer?: { runner: Man; drop: Recovery; escorts: Escort[] };
   wheel?: Wheel;
   kit: FieldKit;
   fireMode: FireMode;
@@ -3179,8 +3179,12 @@ export class Battle {
     this.release(p);
     const role = fieldRole(p);
     if (role !== 'private') this.commandChanged = true;
-    if (s.fallenColours?.runner === p) abandonRun(s.fallenColours);
-    if (s.volunteer?.runner === p) delete s.volunteer;
+    if (s.fallenColours?.runner === p) {
+      s.fallenColours.held = 0;
+      if (!relieveRunner(this, s.fallenColours, s.fallenColours)) abandonRun(s.fallenColours);
+    }
+    if (s.volunteer?.runner === p && !relieveRunner(this, s.volunteer, s.volunteer.drop))
+      delete s.volunteer;
     s.morale -=
       role === 'officer' || role === 'bearer'
         ? (man.role === 'officer' ? 17 : 12) * (1 - bonus(co, 'courage'))
@@ -5214,14 +5218,15 @@ export class Battle {
           p.max,
           p.hp + dt * (0.16 + (standing(c, 'ward') ? 0.045 * wardPower(c) : 0) + 0.035 * s.medics),
         );
-      const inStep = wheel && !p.awayFromFile && s.volunteer?.runner !== p && s.fallenColours?.runner !== p;
+      const escort = escortPost(s.fallenColours, p) ?? escortPost(s.volunteer, p);
+      const inStep = wheel && !escort && !p.awayFromFile && s.volunteer?.runner !== p && s.fallenColours?.runner !== p;
       while (!inStep && p.path.length && dist2(p, p.path[0]) < 0.012) p.path.shift();
       const fetching =
         s.fallenColours?.runner === p
           ? s.fallenColours
           : !routing && s.volunteer?.runner === p
             ? s.volunteer.drop
-            : undefined;
+            : !routing ? escort : undefined;
       const next =
         fetching ??
         (rider ? this.ride(p, s, s.reach + (s.surge ? 3 : 0)) : (p.path[0] ?? p.torchPost ?? p.goal));
@@ -5355,7 +5360,7 @@ export class Battle {
       if (!p.moving || (foot && p.ranged))
         p.recovery = Math.max(0, p.recovery - (dt * (p.moving ? march.reload : 1)) / (s.melee && p.ranged ? 1.2 : 1));
       if (p.energy <= 0) p.energy += dt;
-      if (routing || (fetching && !s.volunteer?.drop.colours) || p.torchPost || (p.tossUntil ?? 0) > this.time || p.hp <= 0) {
+      if (routing || (fetching && !escort && !s.volunteer?.drop.colours) || p.torchPost || (p.tossUntil ?? 0) > this.time || p.hp <= 0) {
         p.thrust = undefined;
         this.release(p);
         continue;

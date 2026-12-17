@@ -18,6 +18,27 @@ function field(rain = false) {
   return { b, d, c, s: b.squads[1], air: d.air };
 }
 describe('Field service', () => {
+  it.each([[6, 0], [14, 1], [19, 2]])('sends a party for a standard %im away', (distance, count) => {
+    const { b, d, s } = field();
+    const front = Math.min(...s.men.map(p => p.z));
+    const flag = d.standard({ x: s.at.x, z: front - distance }, 77)!;
+    b.step(0.3);
+    const party = s.volunteer!;
+    expect(party.escorts).toHaveLength(count);
+    if (count !== 2) return;
+    for (let i = 0; i < 360 && !flag.held; i++) b.step(STEP);
+    b.step(0.8);
+    expect(flag.held).toBeGreaterThan(0);
+    for (const { man, post } of party.escorts) expect(dist2(man, post)).toBeLessThan(0.2);
+    const backup = party.escorts[0].man;
+    b['hurtMan'](party.runner, 1e4);
+    expect(s.volunteer?.runner === backup).toBe(true);
+    b.step(20);
+    expect(d.carryingPrize(backup)).toBe(true);
+    expect(d.prizes.size).toBe(1);
+    expect(s.volunteer).toBeUndefined();
+    expect(dist2(backup, backup.goal)).toBeLessThan(0.2);
+  });
   it('keeps ordinary marches sustainable while rewarding rests after running', () => {
     const { b, s, air } = field();
     const tick = (seconds: number) => {
@@ -265,15 +286,15 @@ describe('Volunteer colour parties', () => {
     const { b, d, s, c } = field();
     const man = s.men.find((p) => p.man.role === 'private')!;
     const home = { x: man.x, z: man.z };
-    const flag = d.standard({ x: home.x, z: home.z - 19 }, 90)!;
+    const flag = d.standard({ x: home.x, z: home.z - 25 }, 90)!;
     b.friends.update([man]);
     b.time = 1;
     s.merit = 0;
     d['salvage'](0.25);
-    expect(colourRange(b, s)).toBe(16);
+    expect(colourRange(b, s)).toBe(22);
     expect(s.volunteer).toBeUndefined();
     s.merit = promotionSchedule(c.companies[s.id])[10];
-    expect(colourRange(b, s)).toBe(20);
+    expect(colourRange(b, s)).toBe(26);
     d['salvage'](0.25);
     expect(s.volunteer?.drop).toBe(flag);
     const other = d.standard({ x: flag.x + 0.2, z: flag.z }, 91)!;
@@ -293,7 +314,7 @@ describe('Volunteer colour parties', () => {
     expect(d.drops).toEqual([other]);
     expect(d.carryingPrize(man)).toBe(true);
     s.merit = promotionSchedule(c.companies[s.id])[40];
-    expect(colourRange(b, s)).toBe(26);
+    expect(colourRange(b, s)).toBe(32);
   });
   it('sends a volunteer for loose stores once the field is secure', () => {
     const { b, d, s } = field();
@@ -320,6 +341,7 @@ describe('Volunteer colour parties', () => {
     b.friends.update([p]);
     d['salvage'](0.25);
     expect(s.volunteer?.runner).toBe(p);
+    expect(s.volunteer?.escorts).toHaveLength(2);
     p.z = drop.z + 1;
     b.friends.update([p]);
     d['salvage'](5);

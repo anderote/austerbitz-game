@@ -23,6 +23,21 @@ function hit(b: Battle, p: Man, wound = false) {
   b['hurtMan'](p, 1e4);
 }
 describe('Retrieving the company standard', () => {
+  it('passes recovery to the escort when a runner falls', () => {
+    const { b, s, bearer } = field();
+    bearer.x = s.at.x;
+    bearer.z = Math.min(...s.men.map(p => p.z)) - 15;
+    hit(b, bearer);
+    b.step(0.35);
+    const flag = s.fallenColours!;
+    expect(flag.escorts).toHaveLength(1);
+    const escort = flag.escorts![0].man;
+    hit(b, flag.runner!);
+    expect(flag.runner === escort).toBe(true);
+    b.step(15);
+    expect(fieldRole(escort)).toBe('bearer');
+    expect(dist2(escort, escort.goal)).toBeLessThan(0.2);
+  });
   it.each([false, true])(
     'drops at the casualty, walks one man out, restores the aura and returns him to formation (classic %s)',
     (classic) => {

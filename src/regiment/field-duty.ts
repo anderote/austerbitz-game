@@ -1,5 +1,5 @@
 import { gradeOf, suitOf, suitNames, type Silk, type Suit, type Worth, valueOfUnit } from './spoils';
-import { colourTiming, fieldRole, colourRange } from './colour-party';
+import { colourTiming, fieldRole, colourRange, colourEscorts, checkEscorts, escortPost } from './colour-party';
 import { trained } from './attaches';
 import { setting, studied } from './studies';
 import { assignDuty, SearchParty } from './staff-duty';
@@ -592,7 +592,7 @@ export class FieldDuty {
       this.b.message(ranks[s.id] + ' dropped the captured colours · No. ' + f.number, true);
     }
   }
-  // One volunteer per company, including on the march. Share the movement loop with
+  // One party per company, including on the march. Share the movement loop with
   // recovery of our own colours so the original file stays reserved.
   private readonly reaches: number[] = [];
   private volunteer(drop: Recovery, cleanup = false) {
@@ -639,7 +639,11 @@ export class FieldDuty {
       runner = q;
       best = d;
     }
-    if (runner) b.squads[runner.man.company].volunteer = { runner, drop };
+    if (runner) {
+      const squad = b.squads[runner.man.company];
+      const escorts = drop.colours ? colourEscorts(b, squad, runner, drop, this.reaches[squad.id]) : [];
+      squad.volunteer = { runner, drop, escorts };
+    }
   }
   private salvage(dt: number, cleanup = false) {
     const { b } = this;
@@ -650,6 +654,7 @@ export class FieldDuty {
     const stores: Recovery[] = [];
     for (const s of b.squads)
       if (s.volunteer) {
+        checkEscorts(b, s.volunteer);
         const { runner: q, drop } = s.volunteer;
         if (
           q.hp <= 0 ||
@@ -698,6 +703,8 @@ export class FieldDuty {
           (party && party.volunteer?.runner !== q) ||
           this.laden.has(q) ||
           b.squads[q.man.company]?.fallenColours?.runner === q ||
+          escortPost(b.squads[q.man.company]?.fallenColours, q) ||
+          escortPost(b.squads[q.man.company]?.volunteer, q) ||
           q.torchPost ||
           q.pursuit ||
           b.squads[q.man.company]?.routing
@@ -717,7 +724,8 @@ export class FieldDuty {
       // A defender can block physical contact with the pole. Keep the runner
       // committed and pause both clocks while they fight at the colours.
       const runner = party?.volunteer?.runner;
-      const contest = foe && runner && dist2(runner, p) <= 2.8 ** 2;
+      const contest = foe && runner && (dist2(runner, p) <= 2.8 ** 2 ||
+        party?.volunteer?.escorts.some(e => dist2(e.man, p) <= 2.8 ** 2));
       p.contested = !!(foe && (man || contest));
       if (!party && !man) {
         if (f) this.volunteer(p);

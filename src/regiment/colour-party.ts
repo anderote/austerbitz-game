@@ -18,15 +18,72 @@ export const colourTiming = {
   capture: 4,
 } as const;
 
-export type FallenColours = Point & {
+export type Escort = { man: Man; post: Point };
+type Party = { runner?: Man; escorts?: Escort[] };
+
+export function escortPost(party: Party | undefined, p: Man) {
+  return party?.escorts?.find(e => e.man === p)?.post;
+}
+
+// Let the party size follow the risk, without consuming combat randomness.
+// The escorts cover opposite shoulders and never occupy the pole itself.
+export function colourEscorts(b: Battle, s: Squad, runner: Man, flag: Point, range: number) {
+  const escorts: Escort[] = [];
+  const distance = Math.sqrt(dist2(runner, flag));
+  const danger = (b.c.route ? b.hostiles.near(flag, 9) : b.mobs).some(m =>
+    m.health > 0 && !m.troop?.unit.retreat && dist2(m, flag) <= 81);
+  const count = danger || distance >= 19 ? 2 : distance >= 12 ? 1 : 0;
+  if (!count || s.men.length < 4) return escorts;
+  const angle = Math.atan2(flag.x - runner.x, runner.z - flag.z);
+  for (const side of [-1, 1]) {
+    if (escorts.length >= count) break;
+    const post = { x: flag.x + side * 1.18 * Math.cos(angle), z: flag.z + side * 1.18 * Math.sin(angle) };
+    if (!b.roads.clear(flag, post)) continue;
+    let man: Man | undefined, best = Infinity;
+    for (const q of s.men) {
+      if (q === runner || q.hp <= 0 || q.fled || q.shot || q.thrust || q.torchPost || q.pursuit ||
+          (q.tossUntil ?? 0) > b.time || fieldRole(q) !== 'private' || b.duty?.carryingPrize(q) ||
+          escorts.some(e => e.man === q) || dist2(q, flag) > range ** 2) continue;
+      const score = dist2(q, post);
+      if (score >= best || !b.roads.clear(q, post) || !b.roads.clear(post, q.path[0] ?? q.goal)) continue;
+      man = q;
+      best = score;
+    }
+    if (man) escorts.push({ man, post });
+  }
+  return escorts;
+}
+
+export function relieveRunner(b: Battle, party: Party, target: Point) {
+  const escorts = party.escorts;
+  if (!escorts) return false;
+  const index = escorts.findIndex(({ man }) => man.hp > 0 && !man.fled &&
+    b.roads.clear(man, target) && b.roads.clear(target, man.path[0] ?? man.goal));
+  if (index < 0) return false;
+  party.runner = escorts.splice(index, 1)[0].man;
+  return true;
+}
+
+export function checkEscorts(b: Battle, party: Party) {
+  const escorts = party.escorts;
+  if (!escorts) return;
+  for (let i = escorts.length - 1; i >= 0; i--) {
+    const { man, post } = escorts[i];
+    if (man.hp <= 0 || man.fled || man.pursuit || man.torchPost || b.duty?.carryingPrize(man) ||
+        !b.roads.clear(man, post) || !b.roads.clear(post, man.path[0] ?? man.goal))
+      escorts.splice(i, 1);
+  }
+}
+
+export type FallenColours = Point & Party & {
   lift: number;
   face: number;
   searchAt: number;
-  runner?: Man;
   held: number;
 };
 
 export function lowerColours(b: Battle, s: Squad | Wing, p: Man) {
+  if ('routing' in s) delete s.volunteer;
   s.fallenColours = {
     x: p.x,
     z: p.z,
@@ -41,14 +98,15 @@ export function lowerColours(b: Battle, s: Squad | Wing, p: Man) {
 
 export function abandonRun(flag: FallenColours) {
   flag.runner = undefined;
+  flag.escorts = undefined;
   flag.held = 0;
 }
 
-// Early promotions count most. A long-serving company approaches 36 m.
+// Early promotions count most. A long-serving company approaches 42 m.
 export function colourRange(b: Battle, s: Squad | Wing) {
   if (!('routing' in s)) return 16;
   const earned = rank(s.merit, b.c.companies[s.id]);
-  return 16 + (20 * earned) / (earned + 40);
+  return 22 + (20 * earned) / (earned + 40);
 }
 const reach = colourTiming.touch;
 function reachable(b: Battle, s: Squad | Wing, p: Man, flag: FallenColours, range: number) {
@@ -64,17 +122,17 @@ function reachable(b: Battle, s: Squad | Wing, p: Man, flag: FallenColours, rang
   return b.roads.clear(p, flag) && b.roads.clear(flag, p.path[0] ?? p.goal);
 }
 
-// One volunteer at a time, from this company only. Keep all formation goals
-// and queued orders intact. The normal movement loop walks the volunteer.
+// Keep one acting bearer and preserve every volunteer’s formation slot.
 export function recoverColours(b: Battle, s: Squad | Wing, dt: number) {
   const flag = s.fallenColours;
   if (!flag) return false;
-  const unavailable = 'routing' in s ? s.routing || s.fleeing || s.wheel : s.routingOut;
+  const unavailable = 'routing' in s ? s.routing || s.fleeing : s.routingOut;
   if (unavailable || b.ice?.open(flag.x, flag.z)) {
     abandonRun(flag);
     return false;
   }
   const range = colourRange(b, s);
+  checkEscorts(b, flag);
   if (flag.runner && !reachable(b, s, flag.runner, flag, range)) abandonRun(flag);
   if (!flag.runner) {
     if (b.time < flag.searchAt) return false;
@@ -86,6 +144,8 @@ export function recoverColours(b: Battle, s: Squad | Wing, dt: number) {
       best = score;
       flag.runner = p;
     }
+    if (flag.runner && 'routing' in s && !battery(b.c.companies[s.id].arm))
+      flag.escorts = colourEscorts(b, s, flag.runner, flag, range);
     return false;
   }
   const p = flag.runner;
