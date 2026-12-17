@@ -4,12 +4,14 @@ import { roadBook } from './road';
 import { continental, legacy } from './itinerary';
 import { letter, post } from './regimental-post';
 
-it('files an extended original letter at each historical stop and both endings, across calendars', () => {
+it('files a historical overview at each historical stop and both endings, across calendars', () => {
   expect(Object.keys(post)).toHaveLength(allFields.length);
   const letters = new Set<string>();
   for (const field of allFields) {
     const row = post[field.id];
-    expect(row.length, field.name).toBeGreaterThanOrEqual(5);
+    expect(row.length, field.name).toBeGreaterThanOrEqual(3);
+    expect(row.join(' ')).not.toMatch(/\b(we|our|ours|us|my|me)\b/i);
+    expect(letter(field.id)).toContain('Historical context');
     expect(row.every((p) => !!p.trim())).toBe(true);
     for (const folded of [true, false]) {
       expect(letter(field.id, folded).match(/<p>/g)).toHaveLength(row.length - 1);
@@ -23,6 +25,6 @@ it('files an extended original letter at each historical stop and both endings, 
     expect(letter(milan.mapId)).toContain('Milan');
   }
   roadBook.forEach((f, i) => expect(allFields[russianStart + i].name).toBe(f.name));
-  expect(letter(paris.id)).toContain('In this telling');
+  expect(letter(paris.id)).toContain('Alternate ending');
   expect(letter(143)).not.toBe(letter(paris.id));
 });

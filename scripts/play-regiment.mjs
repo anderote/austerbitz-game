@@ -1211,11 +1211,14 @@ try {
   const route = p.locator('.leg-window');
   await route.waitFor();
   assert.match(await route.innerText(), /Jemappes/i);
-  assert.ok(await route.locator('.leg-letter p').count() >= 4);
+  assert.ok(await route.locator('.leg-letter p').count() >= 2);
+  assert.match(await route.locator('.post-mark').innerText(), /historical context/i);
   const reader = route.locator('.post-copy');
-  await route.locator('.post-turn').click();
+  const overflows = await reader.evaluate(e => e.scrollHeight > e.clientHeight + 1);
+  assert.equal(await route.locator('.post-turn').isVisible(), overflows);
+  if (overflows) await route.locator('.post-turn').click();
   const place = await reader.evaluate(e => e.scrollTop);
-  assert.ok(place > 0);
+  assert.equal(place > 0, overflows);
   assert.equal(await route.locator('.march-standard').evaluate((n) =>
     matchMedia('(prefers-reduced-motion: reduce)').matches || getComputedStyle(n).animationDuration === '12s'
   ), true);
