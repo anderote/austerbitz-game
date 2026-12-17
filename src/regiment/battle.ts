@@ -5599,7 +5599,7 @@ export class Battle {
       !this.pending &&
       !this.countdown &&
       this.waveSize > 0 &&
-      this.mobs.length < 5800 - this.plan.waveCounts[this.wave] &&
+      this.mobs.length < Math.max(0, 7500 - this.plan.waveCounts[this.wave]) &&
       (this.orders?.script.engagement === 'breakout'
         ? (this.orders.rallying && this.orders.elapsed >= 12) || age >= 85
         : commitReserves(

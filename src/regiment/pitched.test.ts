@@ -45,7 +45,7 @@ describe('Pitched actions', () => {
     const ids = b.reinforcements.map((p) => p.id);
     const first = c.roster.find((m) => m.company === ids[0])!;
     expect(b.squads[ids[0]].men.length).toBe(0);
-    expect(plan.waveCounts).toHaveLength(12);
+    expect(plan.waveCounts).toHaveLength(18);
     expect(plan.total).toBe(plan.waveCounts.reduce((n, i) => n + i, 0));
     expect(Math.max(...plan.waveCounts)).toBeLessThanOrEqual(7400);
     expect(b.begin()).toBe(true);

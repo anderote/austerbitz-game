@@ -763,7 +763,9 @@ export function battlePlan(c: Campaign) {
       : (field === 'detached' ? 1 : 2) +
         Number(forces.pressure >= 0.95) +
         Number(c.difficulty === 'imperial');
-  const extraWaves = endless ? 0 : Math.min(12 - original.length, depth + forces.extraWaves);
+  const grand = c.route?.grand && field === 'both' && !itinerary(c).solo;
+  const extraWaves = endless ? 0 : Math.min((grand ? 18 : 12) - original.length,
+    depth + forces.extraWaves + (grand ? 6 : 0));
   if (extraWaves > 0) {
     const middle = original[Math.floor((original.length - 1) / 2)];
     for (let i = 0; i < extraWaves; i++) {
