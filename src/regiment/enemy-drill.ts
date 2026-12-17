@@ -1,7 +1,7 @@
 import { coordinate, type Position } from './pitched';
 import { marchInContact, enemySignal, enemyBand } from './exchange';
 import type { Appearance, Battle, Mob } from './battle';
-import type { Detachment, Trooper } from './columns';
+import { enemySkill, type Detachment, type Trooper } from './columns';
 import type { FieldCommand } from './field-command';
 import type { OrderMark } from './field-orders';
 import type { Party } from './procession';
@@ -619,7 +619,7 @@ export class EnemyArmy {
         f.toward.x = guide.x;
         f.toward.z = guide.z + 16;
       }
-      if (b.time - f.nextVolley > 1.28) f.nextVolley += enemySignal * (1 - ((u.level ?? 1) - 1) * 0.007);
+      if (b.time - f.nextVolley > 1.28) f.nextVolley += enemySignal * (1 - enemySkill(u.level) * 19 * 0.007);
       return;
     }
     const rate =

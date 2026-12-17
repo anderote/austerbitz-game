@@ -59,10 +59,11 @@ const russianNames = {
   officer: 'Russian officer',
   standard: 'Russian standard',
 };
-// Individual regiments vary around an army's campaign and training level.
-export function enemyLevel(experience: number, wave: number, unit?: Detachment) {
-  const distinction = !unit ? 0 : unit.guard ? 3 : ((unit.number * 7) % 3) - 1;
-  return clamp(1 + Math.round(15 * experience) + Math.min(5, Math.max(0, wave - 1)) + distinction, 1, 20);
+// Match the displayed company level even in long campaigns. Combat bonuses
+// approach their original twenty-grade limits without a hard level cutoff.
+export function enemySkill(level = 1) {
+  const promotions = Math.max(0, level - 1);
+  return promotions / (promotions + 40);
 }
 export const enemyGrade = (level: number) =>
   (level >= 17
@@ -275,7 +276,7 @@ export function loseTrooper(t: Trooper) {
   u.lost++;
   // The same headcount can represent very different losses of nerve.
   // Weight the casualty once, so a fresh order never rewrites old losses.
-  u.shock += (t.stood >= 0.5 ? 0.87 : 1.11) * (1 - ((u.level ?? 1) - 1) * 0.009);
+  u.shock += (t.stood >= 0.5 ? 0.87 : 1.11) * (1 - enemySkill(u.level) * 19 * 0.009);
   if (t.role === 'standard' || t.guidon) u.colours = false;
   if (u.shock >= Math.ceil(u.size * (u.guard ? 0.8 : u.colours ? 0.69 : 0.52))) u.retreat = true;
 }

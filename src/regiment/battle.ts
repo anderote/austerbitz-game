@@ -105,7 +105,7 @@ import { colours, occupiedBy, underCanvas, strength, freePlaces, markPrice, mobi
 import {
   columnPath,
   flankColumn,
-  enemyLevel,
+  enemySkill,
   formColumns,
   gunSections,
   hollowColumns,
@@ -1014,7 +1014,16 @@ export class Battle {
   private readonly sleepers: Corpse[] = [];
   private mixedWave = false;
   private readonly undeadTargets: Mob[] = [];
+  enemyLevel = 1;
   enemyDrill = 0;
+
+  private matchArmy() {
+    if (!this.c.route || this.c.route.custom) return;
+    const companies = this.squads.filter((s) => s.men.length && this.onField(s.id));
+    const promotions = companies.reduce((n, s) => n + rank(s.merit, this.c.companies[s.id]), 0);
+    this.enemyLevel = 1 + Math.round(promotions / Math.max(1, companies.length));
+    this.enemyDrill = enemySkill(this.enemyLevel);
+  }
   private pressure = 0;
   readonly wings: Wing[];
   readonly allies: Man[];
@@ -1179,7 +1188,7 @@ export class Battle {
       : [];
     if (c.route) {
       const forces = opposition(c);
-      this.enemyDrill = forces.experience;
+      if (c.route.custom) this.enemyDrill = forces.experience;
       this.pressure = forces.pressure;
     }
     this.map = fieldIndex(c);
@@ -1207,6 +1216,7 @@ export class Battle {
     this.cover = new Cover(this.map, c.works, this.gates, this.c.route ? this.surface : undefined);
     const occupied = new Reservations();
     this.squads = c.companies.map((_, i) => setup(c, i, this.nav, occupied, !this.onField(i)));
+    this.matchArmy();
     this.men = this.squads.flatMap((s) => s.men);
     this.wings = this.plan.wings.map(
       (x, id) => new Wing(id, x, this, this.nav, (m, at) => deployMan(c, c.companies[0], m, at, 0)),
@@ -1739,11 +1749,13 @@ export class Battle {
       this.issue = issuePlan(c, this.party?.cost);
       Object.assign(this.plan, battlePlan(c));
       const forces = opposition(c);
-      this.enemyDrill = forces.experience;
+      if (c.route.custom) this.enemyDrill = forces.experience;
       this.pressure = forces.pressure;
     }
-    if (this.state === 'deploy') this.deploy();
-    else if (s.order.station) this.fillPosts(s, arrivals);
+    if (this.state === 'deploy') {
+      this.matchArmy();
+      this.deploy();
+    } else if (s.order.station) this.fillPosts(s, arrivals);
     s.ready = s.men.filter((p) => p.ranged && !p.recovery).length;
     for (const squad of this.squads) squadStats(c, squad, this.plan.weather, this.squads);
     return i;
@@ -2380,8 +2392,8 @@ export class Battle {
     if (a.troop?.role === 'crew') hp = 6.75;
     if (a.troop) {
       const unit = a.troop.unit;
-      if (c.route && !c.route.custom) unit.level ??= enemyLevel(this.enemyDrill, this.wave, unit);
-      hp *= 1 + this.enemyDrill * 0.6 + ((unit.level ?? 1) - 1) * 0.015;
+      if (c.route && !c.route.custom) unit.level ??= this.enemyLevel;
+      hp *= 1 + this.enemyDrill * 0.6 + enemySkill(unit.level) * 19 * 0.015;
     }
     const speed = a.troop
       ? (a.troop.unit.cavalry ? enemyHorsePace : 2.92) * (c.blessing ? 0.86 : 1)
@@ -3296,7 +3308,7 @@ export class Battle {
       t.target = undefined;
       return t.shot > 0;
     }
-    const service = ((t.unit.level ?? 1) - 1) / 19;
+    const service = enemySkill(t.unit.level);
     const limit = crew ? 3 : (t.unit.salvos ?? 2);
     if (t.salvos >= limit) {
       // The section withdraws together after its last volley.

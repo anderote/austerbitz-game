@@ -1,6 +1,6 @@
 import type { Appearance, Battle, Squad } from './battle';
 import { EnemyArmy } from './enemy-drill';
-import type { Detachment } from './columns';
+import { enemySkill, type Detachment } from './columns';
 import type { Wing } from './wings';
 import type { Rival } from './career';
 import { scene, stageDay } from './road';
@@ -359,7 +359,7 @@ export class FieldCommand {
       }
       if (
         u.lost <
-        Math.ceil(u.size * (this.plan.withdraw + (u.guard ? 0.09 : 0) + ((u.level ?? 1) - 1) * 0.006))
+        Math.ceil(u.size * (this.plan.withdraw + (u.guard ? 0.09 : 0) + enemySkill(u.level) * 19 * 0.006))
       )
         continue;
       const lead = this.b.mobs.find((m) => m.health > 0 && m.troop?.unit === u);

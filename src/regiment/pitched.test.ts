@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Battle, STEP } from './battle';
-import { enemyLevel, formColumns, loseTrooper, troopName } from './columns';
+import { enemySkill, formColumns, loseTrooper, troopName } from './columns';
 import { coordinate } from './pitched';
 import { EnemyLine, type Contact } from './enemy-drill';
 import { newMarch, enlist, slots, validate, oldForts } from './regiment';
@@ -134,26 +134,35 @@ describe('Pitched actions', () => {
     expect(reserve.position).toBeUndefined();
   });
 
-  it('increases field strength, training and staying power as the campaign and waves advance', () => {
+  it('matches deployed company levels across waves independently of campaign age and difficulty', () => {
     const b = field();
     const mild = battlePlan({ ...b.c, difficulty: 'story' });
     expect(b.plan.waveCounts.length).toBeGreaterThan(mild.waveCounts.length);
     expect(b.plan.waveCounts[0]).toBeGreaterThan(mild.waveCounts[0]);
-    expect(enemyLevel(b.enemyDrill, 1)).toBeGreaterThan(enemyLevel(field(2).enemyDrill, 1));
+    expect(b.enemyLevel).toBe(1);
+    expect(field(2).enemyLevel).toBe(1);
+    const c = structuredClone(b.c);
+    for (const [i, co] of c.companies.entries()) co.past = b.onField(i) ? 54 : 100000;
+    const trained = new Battle(c);
+    expect(trained.enemyLevel).toBe(3);
+    trained.begin();
     b.begin();
-    const soldiers = [1, 5].map((wave) => {
+    const soldiers = [b, b, trained].map((b, i) => {
       const a = formColumns(b.map, 1, 3, 1, 110)[0];
-      b.wave = wave;
+      b.wave = i ? 5 : 1;
       b['spawn']({ ...a, kind: 'lost' });
       const m = b.mobs.at(-1)!;
       loseTrooper(m.troop!);
       return m;
     });
-    const [raw, veteran] = soldiers;
+    const [raw, late, veteran] = soldiers;
+    expect(late.troop!.unit.level).toBe(1);
+    expect(late.max).toBe(raw.max);
+    expect(veteran.troop!.unit.level).toBe(3);
     expect(veteran.max).toBeGreaterThan(raw.max);
     expect(veteran.troop!.unit.shock).toBeLessThan(raw.troop!.unit.shock);
     expect(troopName(veteran.troop!)).toContain('Lv ' + veteran.troop!.unit.level);
-    expect(enemyLevel(1, 12)).toBe(20);
+    expect(enemySkill(900)).toBeLessThan(1);
   });
   it('puts real companies on their posts before the next wave', () => {
     const b = field(2);
