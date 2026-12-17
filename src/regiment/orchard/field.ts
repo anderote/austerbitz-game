@@ -2,6 +2,7 @@ import { gallopSpeed } from '../riding';
 import { strokeTime } from '../close-order';
 import { fieldRole } from '../colour-party';
 import { fieldLitters } from '../litter';
+import { rotaryFrame } from './crew-motion';
 import { servicePose } from './battery';
 import type { CompanyCast } from './cast';
 import { type Figure, mounted, gun, infantryman, musician } from './figures';
@@ -268,7 +269,8 @@ export function companyPiece(
   const a = Math.cos(face),
     d = Math.sin(face);
   for (let i = 0; i < 2; i++) {
-    const q = servicePose(phase, !!i, moving);
+    const rotary = f === 'rotary';
+    const q = servicePose(phase, !!i, moving, rotary);
     const side = q.side * scale;
     const front = q.along * scale;
     const px = x + a * side - d * front,
@@ -276,14 +278,14 @@ export function companyPiece(
     const facing = face + q.turn;
     const h = y + clamp(ground(px, pz, b.map) - ground(x, z, b.map), -0.27, 0.27);
     c.put(
-      i ? 'porter' : lead,
+      rotary ? (i ? (lead === 'crew' ? 'feeder' : lead) : 'cranker') : i ? 'porter' : lead,
       px,
       h,
       pz,
       facing,
       moving
         ? period + stepFrame(walk + i)
-        : !i && musician(lead)
+        : (rotary ? i : !i) && musician(lead)
           ? ((b.time * period * 112) / 600) % period
           : q.frame,
       0.954,
@@ -380,11 +382,11 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       const uniform = fieldRole(p) === 'sergeant' ? nco : fixed;
       if (gun(f)) {
         const rapid = f === 'rotary';
-        const frame = batteryFrame(
+        const frame = rapid ? rotaryFrame(p.rotary, now) : batteryFrame(
           p.reloadSpan ? p.recovery - sub : 0,
           p.reloadSpan ?? 0,
           p.combat ? 0 : p.shot,
-          rapid ? 0.15 : 0.37,
+          0.37,
         );
         companyPiece(
           c,

@@ -347,6 +347,7 @@ export type Man = Point & {
   reloadSpan?: number;
   aim: number;
   target?: Mob;
+  rotary?: { start: number; interval: number; index: number };
   sweep?: { centre: number; width: number; range: number; step: number; direction: number; until: number };
   pursuit?: Mob;
   bearing?: number;
@@ -4522,7 +4523,7 @@ export class Battle {
       centre: bearing + (left + right) / 2,
       width: clamp((right - left) / 2 + 0.015, 0.055, 0.24),
       range: Math.min(p.reach, range + 1),
-      step: -3 * direction, direction, until: this.time + 5,
+      step: (p.sweep ? -2 : -3) * direction, direction, until: this.time + 5,
     };
   }
   private sweepPoint(p: Man) {
@@ -4629,6 +4630,12 @@ export class Battle {
         : 0.81 + 0.16 * this.rng()) *
       (p.man.trait === 'tireless' ? 0.92 : 1) *
       (scar(p.man, 'arm') ? 1.06 : 1);
+    if (co.arm === 'gatling') {
+      // The crank indexes one chamber per round. Keep its phase when
+      // changing targets or pausing fire instead of restarting a reload.
+      p.recovery = Math.max(.16, p.recovery);
+      p.rotary = { start: this.time, interval: p.recovery, index: ((p.rotary?.index ?? -1) + 1) % 7 };
+    }
     p.reloadSpan = p.recovery;
     this.combatNoise(p);
     this.effects.push({
@@ -5349,9 +5356,11 @@ export class Battle {
         }
         p.settle = Math.max(0, p.settle - dt);
         if (p.settle) s.forming++;
-        if (p.sweep && Math.abs(p.sweep.step) <= 3 && !p.shot) {
+        if (p.sweep && Math.abs(p.sweep.step) <= 3) {
           const next = this.sweepPoint(p);
-          p.face = turnToward(p.face, Math.atan2(next.x - p.x, p.z - next.z), dt * 1.4);
+          const interval = p.rotary?.interval ?? s.cycle;
+          const traverse = clamp(p.sweep.width / (3 * interval), .12, 1.4);
+          p.face = turnToward(p.face, Math.atan2(next.x - p.x, p.z - next.z), dt * traverse);
         } else if (!p.sweep && !p.shot && !p.target && s.groundTarget?.crew !== p)
           p.face = turnToward(
             p.face,
@@ -5492,7 +5501,12 @@ export class Battle {
             continue;
           }
           this.fire(s, p, aim, false, veil);
-          if (sweep) this.advanceSweep(p);
+          if (sweep) {
+            this.advanceSweep(p);
+            // Keep the sights laid through the pass. Cover and friendly
+            // lanes are still checked separately for every round.
+            if (Math.abs(p.sweep!.step) <= 3) p.aim = 1;
+          }
           if (pointTarget) this.cancelGroundTarget(s);
           s.ready--;
           s.cool += p.recovery;

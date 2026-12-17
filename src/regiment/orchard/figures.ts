@@ -27,6 +27,8 @@ export type Figure =
   | 'old'
   | 'piece'
   | 'rotary'
+  | 'cranker'
+  | 'feeder'
   | 'porter'
   | 'fifer'
   | 'medic'
@@ -56,7 +58,7 @@ export const gun = (f: Figure) => f === 'piece' || f === 'rotary';
 export const civilian = (f: Figure) => f === 'laundress' || f === 'carter' || f === 'cook';
 export const attendant = (f: Figure) =>
   civilian(f) ||
-  f === 'crew' || f === 'porter' || f === 'fifer' || f === 'sapper' || f === 'torch' || f === 'medic';
+  f === 'cranker' || f === 'feeder' || f === 'crew' || f === 'porter' || f === 'fifer' || f === 'sapper' || f === 'torch' || f === 'medic';
 export const saddleStaff = (f: Figure) =>
   f === 'kettledrum' || f === 'mountedFifer' || f === 'mountedMedic' || f === 'mountedSapper';
 export const musician = (f: Figure) =>
@@ -846,6 +848,13 @@ function prop(s: Carve, f: Figure) {
     s.box(0, 0.59, -0.16, 0.026, 0.168, 0.04, 0xadb3ba);
     s.tag = Joint.Coat;
     s.box(0, 0.879, -0.161, 0.359, 0.49, 0.057, 0xba9057);
+  } else if (f === 'cranker') {
+    s.rod([0, 0, -.49], [0, 0, 0], .031, .031, 0x454451);
+    s.rod([0, 0, 0], [0, .15, 0], .026, .025, brass);
+    s.rod([0, .15, 0], [0, .15, .17], .032, .032, leather);
+  } else if (f === 'feeder') {
+    s.box(0, 0, 0, .29, .32, .16, 0x654a29);
+    for (const x of [-.11, 0, .11]) s.box(x, 0, 0, .033, .33, .172, brass);
   } else if (f === 'porter') {
     s.box(0, 0, 0, 0.369, 0.237, 0.31, 0x614027);
     for (const j of sides) s.box(0.11 * j, 0, 0, 0.036, 0.245, 0.32, 0xbb8b50);

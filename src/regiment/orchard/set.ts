@@ -66,10 +66,10 @@ export class Orchard {
     const phase = Math.min(63, reportPhase(tick));
     this.actors(rapid ? 'rotary' : 'piece').add(x, y(x, z), z, angle, phase);
     for (const porter of [false, true]) {
-      const q = servicePose(phase, porter);
+      const q = servicePose(phase, porter, false, rapid);
       const u = x + Math.cos(angle) * q.side - Math.sin(angle) * q.along;
       const v = z + Math.sin(angle) * q.side + Math.cos(angle) * q.along;
-      this.actors(porter ? 'porter' : 'crew').add(u, y(u, v), v, angle + q.turn, q.frame, 0.954);
+      this.actors(rapid ? (porter ? 'feeder' : 'cranker') : porter ? 'porter' : 'crew').add(u, y(u, v), v, angle + q.turn, q.frame, 0.954);
     }
     if (!still) this.air.cycle(x, y(x, z), z, angle, tick, id, true, 0, rapid);
   }

@@ -55,7 +55,9 @@ export function joints(
   const m = Array.from({ length: Joint.Count }, () => new Matrix4());
   if (f === 'old') return m;
   if (gun(f)) {
-    const back = march ? 0 : smooth(0, 4, i) * (1 - smooth(7, 31, i)) * (f === 'rotary' ? 0.083 : 0.381);
+    const back = march ? 0 : f === 'rotary'
+      ? .024 * Math.sin(Math.PI * (i % 9) / 9) ** 2
+      : smooth(0, 4, i) * (1 - smooth(7, 31, i)) * .381;
     m[Joint.Root] = pivot(v(), v(0, 0, back));
     for (let k = 0; k < 2; k++)
       m[Joint.NearWheel + k] = pivot(
@@ -68,7 +70,7 @@ export function joints(
       v(0, 1.094, back),
       0.125 * back,
       0,
-      f === 'rotary' ? (i * pi) / 13 : 0,
+      f === 'rotary' && !march ? i * 2 * pi / (period - 1) : 0,
     );
     return m;
   }
@@ -100,7 +102,8 @@ export function joints(
   const guard = smooth(0, 0.14, attack) * (1 - smooth(0.66, 1, attack));
   const armed = !(horse || officer || dead || music || flag || crew);
   const gait = dead || march ? (i * Math.PI * 2) / footfall : 0;
-  const cycle = (i * Math.PI * 2) / period;
+  const rotary = f === 'cranker' || f === 'feeder';
+  const cycle = (i * Math.PI * 2) / (rotary ? period - 1 : period);
   const limp = f === 'miller' || f === 'brute';
   const step = Math.sin(limp ? gait + 0.34 * Math.sin(gait) : gait);
   const lurch = limp ? 0.078 * Math.sin(gait) : f === 'widow' ? -0.054 * Math.cos(gait) : 0;
@@ -225,6 +228,11 @@ export function joints(
       0,
       0.06,
     );
+  } else if (f === 'cranker') {
+    prop = pivot(v(), v(-.12, .987, -.52), 0, 0, march ? 0 : cycle);
+  } else if (f === 'feeder') {
+    const feed = march ? 0 : .5 - .5 * Math.cos(cycle);
+    prop = pivot(v(), v(0, 1.12 + .49 * feed, -.33 - .27 * feed), -.19 * feed);
   } else if (f === 'crew')
     prop = pivot(
       v(),
@@ -400,6 +408,8 @@ export function joints(
         : at(body, 0.26, 0.87 + 0.37 * sweep, -0.075 + step * 0.13 - 0.26 * wind);
     else if (civilian(f))
       hand = at(body, side * .252, .805 + .042 * Math.abs(stride), -.075 + .235 * stride + .028 * sway);
+    else if (f === 'cranker') hand = right ? at(prop, 0, .15, .11) : v(.21, 1.18, -.53);
+    else if (f === 'feeder') hand = at(prop, side * .15, -.045, 0);
     else if (f === 'crew') hand = at(prop, 0, right ? -0.041 : 0.279, 0.019);
     else if (f === 'porter') hand = at(prop, side * 0.176, -0.077, 0);
     else if (f === 'fifer')

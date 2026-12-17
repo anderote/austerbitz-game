@@ -13,7 +13,19 @@ function path(t: number, porter: boolean) {
     turn: porter ? -0.687 - 0.22 * u : 1.09 + 0.945 * u,
   };
 }
-export function servicePose(phase: number, porter: boolean, walking = false) {
+// Seven barrels share the 63 intervals of the looping pose strip.
+export function rotaryFrame(turn: { start: number; interval: number; index: number } | undefined, now: number) {
+  if (!turn) return 0;
+  return 9 * (turn.index + Math.max(0, Math.min(1, (now - turn.start) / turn.interval)));
+}
+
+export function servicePose(phase: number, porter: boolean, walking = false, rotary = false) {
+  if (rotary) return {
+    side: porter ? 1.04 : -1.04,
+    along: porter ? .15 : .31,
+    turn: walking ? 0 : porter ? -Math.PI / 2 : Math.PI / 2,
+    frame: walking ? 0 : phase,
+  };
   const frame = walking ? 0 : Math.max(0, Math.min(63, phase - (porter ? 2 : 0)));
   const pos = path(frame, porter);
   return { ...pos, turn: walking ? 0 : pos.turn, frame };

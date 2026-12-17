@@ -1,12 +1,28 @@
 import { v } from './bones';
 import { describe, expect, it } from 'vitest';
-import { servicePose, boot } from './crew-motion';
+import { servicePose, boot, rotaryFrame } from './crew-motion';
 import { joints } from './poses';
 import { Joint, stature } from './figures';
 import { strains } from '../battle';
 import { paceOf } from '../units';
 
 describe('Field animation', () => {
+  it('indexes one barrel per round with both Gatling crew planted through the sweep', () => {
+    for (let index = 0; index < 7; index++) {
+      const turn = { start: 5, interval: .4, index };
+      expect(rotaryFrame(turn, 5.2)).toBeCloseTo(9 * index + 4.5);
+      expect(rotaryFrame(turn, 6)).toBe(9 * (index + 1));
+    }
+    for (const porter of [false, true]) {
+      const { side, along, turn } = servicePose(0, porter, false, true);
+      for (let frame = 0; frame <= 63; frame++)
+        expect(servicePose(frame, porter, false, true)).toEqual({ side, along, turn, frame });
+    }
+    for (const f of ['cranker', 'feeder', 'rotary'] as const) {
+      const end = joints(f, 63);
+      joints(f, 0).forEach((m, j) => m.elements.forEach((n, k) => expect(end[j].elements[k]).toBeCloseTo(n, 2)));
+    }
+  });
   for (const porter of [false, true]) {
     it(
       'plants a foot through each ' + (porter ? 'porter' : 'attendant') + ' step and returns to rest',

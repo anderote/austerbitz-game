@@ -150,6 +150,7 @@ function soldierActivity(p: Man, s: Squad, riders: boolean) {
   if (s.routing) return s.fleeing ? 'Fleeing' : 'Routing';
   if (p.target)
     return 'Aiming · ' + (p.target.troop ? troopName(p.target.troop) : strains[p.target.kind].name);
+  if (p.sweep) return 'Sweeping fire';
   if (p.shot > 0) return p.combat ? 'In contact' : 'Firing';
   if (riders && (p.moving || p.pursuit || p.press)) return rideStatus(p);
   if (p.moving && p.ranged && p.recovery > 0 && !riders) return 'Reloading on foot';
