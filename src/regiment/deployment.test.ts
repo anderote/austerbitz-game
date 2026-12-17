@@ -7,6 +7,24 @@ import { Battle } from './battle';
 import { orders } from './formation';
 import { fieldIndex, slot, dist2 } from './world';
 describe('Deployment on the march', () => {
+  it('counts reserve recruits on the camp roll without deploying them or counting them as wounded', () => {
+    const c = newMarch(1796, 'regular', true, 'italy');
+    c.detail = { day: c.night, ids: [4, 1, 3, 2] };
+    c.stores = 14;
+    const b = new Battle(c);
+    expect(b.recruitmentRoll(0)).toEqual({ serving: 120, recovering: 0, reserve: true });
+    expect(b.squads[0].men).toHaveLength(0);
+    expect(b.hire(0, 'reinforce')).toBe(0);
+    expect(c.stores).toBe(2);
+    expect(b.recruitmentRoll(0).serving).toBe(132);
+    c.roster.find(m => m.company === 0)!.returnDay = c.night + 1;
+    expect(b.recruitmentRoll(0)).toEqual({ serving: 131, recovering: 1, reserve: true });
+    expect(b.fit).toBe(480);
+    expect(b.squads[0].men).toHaveLength(0);
+    expect(b.begin()).toBe(true);
+    expect(b.hire(0, 'reinforce')).toBe(-1);
+    expect(c.stores).toBe(2);
+  });
   it('previews and commits only the selected detachment, preserving posts for companies in camp', () => {
     const c = newMarch(1796, 'regular', true, 'italy');
     const ids = [4, 1, 3, 2],

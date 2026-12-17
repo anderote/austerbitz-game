@@ -222,8 +222,7 @@ function hire(g: Session) {
   const canExpand = c.baggage ? lost > 0 || !!projectCost(c, 'billets') : barracksCount(c) < (c.route ? 12 : 8),
     free = freePlaces(c);
   const q = g.b.reinforcementOrder(g.memberIds);
-  const serving = g.b.squads[i].men.filter((p) => !p.man.aide && p.hp > 0).length,
-    recovering = Math.max(0, strength(c, i) - serving);
+  const { serving, recovering, reserve } = g.b.recruitmentRoll(i);
   if (closing(c))
     return (
       '<div class="choice draft">' +
@@ -245,11 +244,12 @@ function hire(g: Session) {
     );
   const reinforce =
     g.companyScope === 'Company'
-      ? `<div class="choice draft">${unitImage(arm)}<div><h3>Reinforce ${ranks[i]} · ${serving} ${battery(arm) ? 'guns' : 'fit'}${recovering ? ' · ' + recovering + ' wounded' : ''} / ${capacity(arm, c)}</h3><p>${g.fighting ? 'Shift + J to recover at the tent. Fresh recruits march up the rear road.' : 'All recruits begin with 0 XP.'} ${priceEach(arm, c)} ${priceEach(arm, c) === 1 ? 'crown' : 'crowns'} per ${mounted(arm) ? 'rider' : battery(arm) ? 'gun and crew' : 'soldier'}.</p></div>
+      ? `<div class="choice draft">${unitImage(arm)}<div><h3>Reinforce ${ranks[i]}${reserve ? ' · Reserve' : ''} · ${serving} ${battery(arm) ? 'guns' : 'fit'}${recovering ? ' · ' + recovering + ' wounded' : ''} / ${capacity(arm, c)}</h3><p>${g.fighting ? 'Shift + J to recover at the tent. Fresh recruits march up the rear road.' : 'All recruits begin with 0 XP.'} ${priceEach(arm, c)} ${priceEach(arm, c) === 1 ? 'crown' : 'crowns'} per ${mounted(arm) ? 'rider' : battery(arm) ? 'gun and crew' : 'soldier'}.</p></div>
   ${button('enlist:reinforce', 'coin', n ? (battery(arm) ? 'Buy gun' : 'Add ' + n) + ' · ' + n * priceEach(arm, c) : strength(c, i) === capacity(arm, c) ? (recovering ? 'In care' : 'Full') : !free ? (spaces ? 'Draft empty' : 'Barracks full') : 'No funds', '', 'minor', !n || !!g.squad.routing)}</div>`
       : `<div class="choice draft">${unitImage(c.companies[g.memberIds[0]].arm)}<div><h3>Reinforce ${g.companyScope.toLowerCase()}</h3><p>${q.count ? q.count + ' recruits across ' + q.targets.length + (q.targets.length === 1 ? ' company' : ' companies') : 'At full strength or routing'}${q.count > spaces ? ' · Need ' + (q.count - spaces) + ' troop spaces' : q.count > free ? ' · Need ' + (q.count - free) + ' more recruits in draft' : ''}</p></div>
   ${button('reinforce-group', 'coin', q.count ? 'Add ' + q.count + ' · ' + q.cost : 'Full', '', 'minor', !q.ready)}</div>`;
   return `<div class="capacity-line">
+    <strong>${icon('coin')}${c.stores} crowns</strong>
     <strong>${icon('people')}${enlisted(c)} / ${troopCap(c)} troops${Number.isFinite(allowance(c)) ? ' · ' + allowance(c) + ' in draft' : ''}</strong>
     ${canExpand && c.route && !g.practice && !g.fighting ? button('commission-tent', 'tent', lost ? 'Repair barracks in camp' : 'Expand barracks in camp', '', 'minor') : canExpand && !c.route ? button('commission-tent', '', buildingImage('barracks') + 'Build barracks · +' + billets(c) + ' ' + icon('coin') + expenses(c, 'barracks'), 'Surviving barracks move with your army. Wounded soldiers keep their spaces.', 'minor', g.fighting && inTrial(c, 'isolated')) : ''}
     </div>
@@ -259,7 +259,7 @@ function hire(g: Session) {
       ? '<p class="caption">Raise new companies at camp between battles.</p>'
       : c.route && !g.campReview
         ? '<div class="ribbon">' + button('camp', 'tent', 'Visit camp to hire new companies') + '</div>'
-        : `<h4>New company · ${c.companies.length} / ${slots(c)} · ${spaces} free troop spaces</h4><p class="caption">${lost ? 'Barracks destroyed · Repair to restore ' + lost + ' spaces. ' : ''}${wounded(c).length} wounded retain their spaces. New companies bring their own recruits.</p>
+        : `<h4>New company · ${c.companies.length} / ${slots(c)} · ${spaces} free troop spaces</h4><p class="caption">${lost ? 'Barracks destroyed · Repair to restore ' + lost + ' spaces. ' : ''}${wounded(c).length} wounded retain their spaces. New companies cost crowns and bring their own recruits. The draft is for replacements.</p>
   <div class="recruit-cards">${hireTypes
     .filter((k) => g.companyScope === 'Company' || corps(k) === g.companyScope)
     .map((k) => {

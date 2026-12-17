@@ -2001,8 +2001,8 @@ function main() {
         if (!g.fighting) g.refresh();
         if (!g.fighting && g.b.party && !g.b.onField(index)) {
           if (!g.campReview) open('posting');
-          g.toast(c.companies[index].name + ' joined the reserve');
-          return;
+          g.toast(c.companies[index].name + (value === 'reinforce' ? ' reinforced in reserve' : ' joined the reserve'));
+          break;
         }
         g.toast(c.roster.length - before + ' joined ' + c.companies[index].name);
         break;

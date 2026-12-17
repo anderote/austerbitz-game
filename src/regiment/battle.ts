@@ -1708,7 +1708,17 @@ export class Battle {
   };
   // New soldiers join from the rear road in battle. They earn no XP
   // before serving and use the same paths, company orders and casualty roll.
+  recruitmentRoll(i: number) {
+    const reserve = this.state === 'deploy' && !this.onField(i);
+    const serving = this.state === 'deploy'
+      ? available(this.c, i).filter(m => !m.aide).length
+      : this.squads[i].men.filter(p => !p.man.aide && p.hp > 0).length;
+    return { serving, recovering: Math.max(0, strength(this.c, i) - serving), reserve };
+  }
   hire(i: number, kind: Contract | 'reinforce') {
+    // Replacements join the reserve roll without spawning on the battlefield.
+    if (kind === 'reinforce' && this.state === 'deploy' && this.squads[i] && !this.onField(i))
+      return recruit(this.c, i, draftSize(this.c.companies[i].arm, this.c)) ? i : -1;
     return this.draft(i, kind, 0);
   }
   private draft(i: number, kind: Contract | 'reinforce', reserve: number, role?: StaffRole) {
@@ -2116,7 +2126,7 @@ export class Battle {
     for (const i of new Set(ids)) {
       const co = this.c.companies[i],
         s = this.squads[i];
-      if (!co || !s || s.routing || !this.onField(i)) continue;
+      if (!co || !s || s.routing || (this.state !== 'deploy' && !this.onField(i))) continue;
       const n = Math.min(draftSize(co.arm, this.c), capacity(co.arm, this.c) - strength(this.c, i));
       if (n <= 0) continue;
       cost += n * priceEach(co.arm, this.c);
