@@ -274,7 +274,7 @@ export const roadBook: MarchStage[] = [
       21,
       -13,
       'The lamplighter',
-      'Guide a party to the extinguished lantern and relight the road behind us.',
+      'Relight the extinguished lantern to mark the route for the following column.',
     ],
   },
   {
@@ -377,7 +377,7 @@ export const roadBook: MarchStage[] = [
     chapter: 'Retreat',
     region: 'The far bank',
     xy: [102, 270],
-    text: 'One bridge behind us still carries wagons. The Marshal is bringing everything he has. Hold until the last lamp reaches the far bank.',
+    text: 'A single bridge remains open to wagon traffic. The crossing must remain secure until the last lamp reaches the far bank.',
     columns: [
       [276, 1, 0],
       [324, 0, 0],

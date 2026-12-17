@@ -722,18 +722,24 @@ export class FieldDuty {
       const s = man && b.squads[man.man.company];
       const f = p.colours;
       const foe = f && b.time - p.at >= colourTiming.guardDelay ? this.rivals(p, f) : undefined;
-      p.contested = !!(foe && man);
-      if (party && (foe || (man && man !== party.volunteer?.runner))) delete party.volunteer;
-      if (!party && !foe && !man) {
+      // A defender can block physical contact with the pole. Keep the runner
+      // committed and pause both clocks while they fight at the colours.
+      const runner = party?.volunteer?.runner;
+      const contest = foe && runner && dist2(runner, p) <= 2.8 ** 2;
+      p.contested = !!(foe && (man || contest));
+      if (party && !f && man && man !== runner) delete party.volunteer;
+      if (!party && !man) {
         if (f) this.volunteer(p);
         else if (cleanup) stores.push(p);
       }
       // The ring belongs to the troops passing through it. Successive ranks
       // or companies can take over as long as friendly coverage never breaks.
+      if (p.contested) continue;
       if (!man || (!f && p.guard !== s?.id)) p.held = 0;
       p.guard = s?.id ?? -1;
       if (foe) {
-        if (!man && (p.enemyHeld += dt) + 1e-8 >= colourTiming.reclaim) {
+        if ((p.enemyHeld += dt) + 1e-8 >= colourTiming.reclaim) {
+          if (party) delete party.volunteer;
           this.drops.splice(i, 1);
           this.enemyTakes(foe, f!);
         }

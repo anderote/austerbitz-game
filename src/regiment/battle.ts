@@ -99,7 +99,7 @@ import {
   type Post,
 } from './defences';
 import { convoyLine, medicalTent, clinicGate } from './camp';
-import { country, obstruction } from './geography';
+import { country, obstruction, type Feature } from './geography';
 import { Ice, type IceHole } from './ice';
 import { colours, occupiedBy, underCanvas, strength, freePlaces, markPrice, mobilise } from './regiment';
 import {
@@ -1217,7 +1217,7 @@ export class Battle {
     }
     this.nav = new Navigation(c.works, this.map);
     for (const w of c.works) if (w.kind === 'gate' && w.life > 0) this.gates.set(w, { lift: 0, linger: 0 });
-    this.cover = new Cover(this.map, c.works, this.gates, this.c.route ? this.surface : undefined);
+    this.cover = new Cover(this.map, c.works, this.gates, this.c.route ? this.surface : undefined, this.ruins);
     const occupied = new Reservations();
     this.squads = c.companies.map((_, i) => setup(c, i, this.nav, occupied, !this.onField(i)));
     this.matchArmy();
@@ -1238,6 +1238,18 @@ export class Battle {
   readonly command?: FieldCommand;
   readonly blight?: Blight;
   duty?: FieldDuty;
+  readonly ruins = new Set<Feature>();
+  collapseBuilding(target: Feature | Building) {
+    if ('height' in target) {
+      this.ruins.add(target);
+      this.approach = undefined;
+    } else {
+      target.life = 0;
+      if (isPost(target)) this.vacate(target);
+    }
+    this.effects.push({ kind: 'break', x: target.x, z: target.z });
+    this.updateWorks();
+  }
   private rubble = new Set<Building>();
   private detachment?: Wing;
   joined = 0;
@@ -1324,7 +1336,7 @@ export class Battle {
     }
     this.message(
       this.joined
-        ? this.joined + ' former opponents will fight beside us.'
+        ? this.joined + ' former opponents have joined the regiment.'
         : 'The living have agreed to stand down.',
       true,
     );
@@ -1994,8 +2006,8 @@ export class Battle {
     for (const w of this.gates.keys()) if (w.life <= 0 || !works.includes(w)) this.gates.delete(w);
     for (const w of works)
       if (w.kind === 'gate' && w.life > 0 && !this.gates.has(w)) this.gates.set(w, { lift: 0, linger: 0 });
-    this.cover = new Cover(this.map, works, this.gates, this.c.route ? this.surface : undefined);
-    this.nav = new Navigation(works, this.map, this.ice?.holes);
+    this.cover = new Cover(this.map, works, this.gates, this.c.route ? this.surface : undefined, this.ruins);
+    this.nav = new Navigation(works, this.map, this.ice?.holes, this.ruins);
     if (sites) this.makeRoom(sites, previous);
     for (const w of this.wings) w.reroute(this.nav, !!sites);
     for (const s of this.squads) {
@@ -2547,7 +2559,7 @@ export class Battle {
       const s = this.tenant(w);
       if (s && assigned(s.order, w)) this.fillPosts(s);
     }
-    this.cover = new Cover(this.map, this.c.works, this.gates, this.c.route ? this.surface : undefined);
+    this.cover = new Cover(this.map, this.c.works, this.gates, this.c.route ? this.surface : undefined, this.ruins);
     if (this.state === 'fight') this.spent += funds - this.c.stores;
     for (const s of this.squads) squadStats(this.c, s, this.plan.weather, this.squads);
     return true;
@@ -2951,6 +2963,9 @@ export class Battle {
       return;
     }
     if (!p.patient || p.stirring || (!this.corpses.includes(p) && !this.surface.pending.has(p))) return;
+    this.killPatient(p, false);
+  }
+  private killPatient(p: Corpse, fire: boolean) {
     if (p.patient === 'friendly') {
       const index = this.hurt.indexOf(p.id);
       const soldier = this.men.find((m) => m.man.id === p.id);
@@ -2961,15 +2976,54 @@ export class Battle {
       soldier.man.fallen = this.c.night;
       this.blight?.forget(soldier);
       if (this.blight) p.echo = identity(this.c, soldier.man);
-      this.message(soldier.man.name + ' succumbed to the rot', true);
+      this.message(soldier.man.name + (fire ? ' died in the fire' : ' succumbed to the rot'), true);
     } else this.rivalCamp?.withdraw(p);
     delete p.patient;
-    this.stirFromPile(p);
+    if (fire) {
+      p.destroyed = true;
+      this.surface.pending.delete(p);
+      const index = this.corpses.indexOf(p);
+      if (index >= 0) this.corpses.splice(index, 1);
+    } else this.stirFromPile(p);
   }
-  private hurtMan(p: Man, amount: number, angle = p.face + Math.PI, cursed = false, turning = false) {
+  // Resolve each exposure once per pulse, even where multiple fires overlap.
+  scorch(hot: (p: Point) => boolean) {
+    const burn = (p: Man) => {
+      if (p.hp > 0 && !p.fled && hot(p)) this.hurtMan(p, p.max / 12, undefined, false, false, true);
+    };
+    this.men.forEach(burn);
+    this.allies.forEach(burn);
+    for (const m of this.mobs) {
+      if (m.health <= 0 || !hot(m)) continue;
+      const stun = m.stun;
+      this.damageMob(m, m.max / 12);
+      m.stun = stun;
+    }
+    for (let i = this.corpses.length - 1; i >= 0; i--) {
+      const body = this.corpses[i];
+      if (body.patient && hot(body)) this.killPatient(body, true);
+    }
+    for (const body of this.surface.pending)
+      if (body.patient && hot(body)) this.killPatient(body, true);
+    this.duty?.settle();
+    for (const s of [...this.squads, ...this.wings]) {
+      if (!s.fallenColours || !hot(s.fallenColours)) continue;
+      s.fallenColours = undefined;
+      this.message('Fallen colours destroyed by fire', true);
+    }
+    const drops = this.duty?.drops;
+    if (drops) for (let i = drops.length - 1; i >= 0; i--) {
+      const drop = drops[i];
+      if (!hot(drop)) continue;
+      for (const s of this.squads) if (s.volunteer?.drop === drop) delete s.volunteer;
+      drops.splice(i, 1);
+      this.message(drop.name + ' destroyed by fire');
+    }
+  }
+  private hurtMan(p: Man, amount: number, angle = p.face + Math.PI, cursed = false, turning = false, fire = false) {
     if (p.hp <= 0) return;
     if (p.wing) {
-      p.hp -= amount * this.damage;
+      p.hp -= fire ? amount : amount * this.damage;
       p.hit = 0.32;
       this.effects.push({ kind: p.hp > 0 ? 'hit' : 'fall', x: p.x, z: p.z, angle, lift: p.lift });
       if (p.hp <= 0) {
@@ -3001,6 +3055,7 @@ export class Battle {
     p.safeFor = 0;
     s.engagedUntil = Math.max(s.engagedUntil ?? 0, this.time + 4);
     const co = c.companies[s.id];
+    const directDamage = amount;
     const shelter = hasPerk(co, 'shelter') ? 1 - (benefit.shelter * intensity(co, 'shelter')) / 100 : 1;
     if (c.works.some((w) => w.life > 0 && w.kind === 'redoubt' && touches(w, p, -0.7)))
       amount *= 0.72 * shelter;
@@ -3008,7 +3063,7 @@ export class Battle {
       amount *= 0.75 * shelter;
     else if (s.position && touches(s.position, p)) amount *= shelter;
     if (!p.moving && hasPerk(co, 'bastion')) amount *= 1 - (benefit.bastion * intensity(co, 'bastion')) / 100;
-    p.hp -=
+    p.hp -= fire ? directDamage :
       amount *
       this.damage *
       protection(c, s) *
@@ -3062,7 +3117,7 @@ export class Battle {
       ci: s.id,
     });
     const alive =
-      !turning &&
+      !turning && !fire &&
       this.rng() < Math.min(0.97, recovery(c, s, this.hasCamp) + (man.trait === 'lucky' ? 0.24 : 0));
     if (!alive) {
       // Vacancies open now. The live campaign is a copy of the dusk checkpoint.
@@ -3282,7 +3337,7 @@ export class Battle {
       w.life = 0;
       if (isPost(w)) this.vacate(w);
       this.gates.delete(w);
-      this.nav = new Navigation(this.c.works, this.map, this.ice?.holes);
+      this.nav = new Navigation(this.c.works, this.map, this.ice?.holes, this.ruins);
       if (!z.troop && w.kind !== 'wire') this.horde.signal(w, this.time, true);
       this.effects.push({ kind: 'break', x: w.x, z: w.z });
       if (w.kind !== 'wire')
@@ -3540,12 +3595,12 @@ export class Battle {
       z.passage = undefined;
     }
     if (
-      !obstruction(z.x, z.z + 1, this.map, 1.05) &&
+      !obstruction(z.x, z.z + 1, this.map, 1.05, this.ruins) &&
       !this.ice?.open(z.x, z.z + 1, 0.97) &&
       (z.slow ?? 0) < 0.85
     )
       return;
-    this.approach ??= new Navigation([], this.map, this.ice?.holes);
+    this.approach ??= new Navigation([], this.map, this.ice?.holes, this.ruins);
     const track = this.approach.flee(z, !!slot && slot.z < z.z - 0.6);
     z.slow = 0;
     if (!track?.length) {
@@ -3895,7 +3950,7 @@ export class Battle {
         if (
           rim &&
           !this.ice!.open(x, nextZ, iceRim) &&
-          !obstruction(x, nextZ, this.map, 0.17) &&
+          !obstruction(x, nextZ, this.map, 0.17, this.ruins) &&
           !water(x, nextZ, this.map, 0.2)
         ) {
           z.x = x;
@@ -3907,11 +3962,11 @@ export class Battle {
           continue;
         } else {
           // Resolve crowd pressure against the bank as well as forward motion.
-          if (!water(x, z.z, this.map, 0.2) && !rim && !obstruction(x, z.z, this.map, 0.17)) z.x = x;
+          if (!water(x, z.z, this.map, 0.2) && !rim && !obstruction(x, z.z, this.map, 0.17, this.ruins)) z.x = x;
           if (
             !water(z.x, nextZ, this.map, 0.2) &&
             !this.ice?.open(z.x, nextZ, iceRim) &&
-            !obstruction(z.x, nextZ, this.map, 0.17)
+            !obstruction(z.x, nextZ, this.map, 0.17, this.ruins)
           )
             z.z = nextZ;
         }
@@ -3936,7 +3991,7 @@ export class Battle {
                   if (
                     this.ice.open(tx, tz, iceRim) ||
                     water(tx, tz, this.map, 0.2) ||
-                    obstruction(tx, tz, this.map, 0.17)
+                    obstruction(tx, tz, this.map, 0.17, this.ruins)
                   )
                     continue;
                   z.x = tx;
@@ -5096,7 +5151,7 @@ export class Battle {
       if (!p.moving || (foot && p.ranged))
         p.recovery = Math.max(0, p.recovery - (dt * (p.moving ? march.reload : 1)) / (s.melee && p.ranged ? 1.2 : 1));
       if (p.energy <= 0) p.energy += dt;
-      if (routing || fetching || p.torchPost || (p.tossUntil ?? 0) > this.time || p.hp <= 0) {
+      if (routing || (fetching && !s.volunteer?.drop.colours) || p.torchPost || (p.tossUntil ?? 0) > this.time || p.hp <= 0) {
         p.thrust = undefined;
         this.release(p);
         continue;
@@ -5111,7 +5166,7 @@ export class Battle {
         if (p.target) this.release(p);
         if (s.iceTarget) this.cancelIce(s);
       }
-      const eligible = !s.steel && p.ranged && !(ranked && p.rearRank);
+      const eligible = !fetching && !s.steel && p.ranged && !(ranked && p.rearRank);
       if (p.target && (!eligible || (ranked && !((p.fireEdges ?? 1) & edgeOf(s, p.target))))) this.release(p);
       if (eligible && stocked) {
         if (!p.recovery && (!p.settle || onMarch)) s.ready++;

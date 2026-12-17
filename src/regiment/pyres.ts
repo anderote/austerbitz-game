@@ -1,3 +1,4 @@
+import { BuildingFire, nearWall, torchTarget, type Structure } from './building-fire';
 import type { Battle, Corpse, Man, Mob, Squad } from './battle';
 import type { Station } from './orders-book';
 import { scene } from './road';
@@ -34,6 +35,7 @@ type Heap = Point & { count: number };
 type Site = Point & {
   phase: 'warning' | 'burning' | 'active' | 'ground';
   manual?: boolean;
+  building?: Structure;
   raised: number;
   reach: number;
   core: number;
@@ -59,8 +61,10 @@ type Site = Point & {
 export class Pyres {
   private readonly heaps = new Map<number, Heap[]>();
   readonly sites: Site[] = [];
+  readonly buildings = new BuildingFire();
   readonly ash: Ash[] = [];
   private last = 0;
+  private nextHeat = 0;
   // Seven Nights starts with six small companies and no campaign research.
   // Let the maximum pressure rise with the siege, reaching full force in endless play.
   private get pressureLimit() {
@@ -439,7 +443,17 @@ export class Pyres {
   // They share the throwing animation and fire simulation, never the rot budget.
   orderAt(point: Point, squads: readonly Squad[]) {
     const b = this.b;
-    if (water(point.x, point.z, b.map) || b.ice?.open(point.x, point.z)) return 'Choose dry ground';
+    const building = torchTarget(b, point);
+    if (!building && (water(point.x, point.z, b.map) || b.ice?.open(point.x, point.z))) return 'Choose dry ground';
+    if (building) {
+      if (this.buildings.burning.has(building) || this.sites.some(s => s.building === building))
+        return 'Building already targeted';
+      const spot = this.site(building, true);
+      spot.building = building;
+      const error = this.dispatch(spot, squads, point);
+      if (!error) this.sites.push(spot);
+      return error;
+    }
     const site = this.target(point);
     if (site) {
       let near = false;
@@ -495,6 +509,7 @@ export class Pyres {
     if (!candidates.length) return 'No available soldier with torches';
     candidates.sort((a, d) => dist2(a, aim) - dist2(d, aim));
     for (const p of candidates) {
+      if (site.building) Object.assign(aim, nearWall(site.building, p));
       const route = this.approach(p, aim);
       if (!route) continue;
       delete p.tossAt;
@@ -514,6 +529,7 @@ export class Pyres {
       now = b.time;
     if (site.toss) {
       if (now < site.toss.end) return;
+      if (site.building) this.buildings.burning.set(site.building, now);
       const fire = new PyreFire(b, site.toss.to);
       delete site.toss;
       if (!fire.lit && !site.manual) return;
@@ -571,7 +587,8 @@ export class Pyres {
       now = b.time;
     const dt = Math.min(0.25, now - this.last);
     this.last = now;
-    if (!this.sites.length) return;
+    this.buildings.update(b, dt);
+    if (!this.sites.length && !this.buildings.burning.size) return;
     for (let i = this.sites.length - 1; i >= 0; i--) {
       const site = this.sites[i];
       if (site.manual) {
@@ -592,6 +609,14 @@ export class Pyres {
       site.reach = radius;
       site.search = now;
       site.due = now + warningTime;
+    }
+    if (now >= this.nextHeat && (this.buildings.burning.size || this.sites.some(s => s.fire))) {
+      this.nextHeat = now + 0.25 - 1e-8;
+      const fires = this.sites.flatMap(s => s.fire ? [s.fire] : []);
+      b.scorch(p => {
+        for (const fire of fires) if (fire.touches(p, now)) return true;
+        return this.buildings.touches(p);
+      });
     }
     // Never prolong the last wave with a self-sustaining loop.
     const clearing =

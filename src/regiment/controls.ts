@@ -1,3 +1,4 @@
+import { structureHeight, torchTarget } from './building-fire';
 import { armKeys, mounted, impactRadius } from './units';
 import { fitMoves, offLimits } from './deployment';
 import { isPost, positions, admits } from './defences';
@@ -105,6 +106,17 @@ export function controls(
     if (g.watch) action('detach');
     view.pan(dx, dy);
   };
+  function pointerAt(x: number, y: number) {
+    if (g.aimingTorch) {
+      // Pick roofs and walls too, particularly when the camera is near level.
+      for (let height = 12; height > 0; height -= 0.5) {
+        const at = view.pick(x, y, height);
+        const target = torchTarget(g.b, at);
+        if (target && height <= structureHeight(target)) return { x: target.x, z: target.z };
+      }
+    }
+    return view.pick(x, y);
+  }
   function gateAt(x: number, y: number) {
     if (!g.fighting || g.watch || !g.b.gates.size || g.tool) return;
     // Hit the vertical face as well as the threshold.
@@ -700,7 +712,7 @@ export function controls(
                     ? 'soldier'
                     : 'touch'
                   : 'box';
-    g.pointer = view.pick(x, y);
+    g.pointer = pointerAt(x, y);
     drag = {
       x,
       y,
@@ -733,7 +745,7 @@ export function controls(
       down.set(e.pointerId, { x, y });
       return;
     }
-    g.pointer = view.pick(x, y);
+    g.pointer = pointerAt(x, y);
     if (!drag) {
       if (e.pointerType !== 'touch') cursor = { x, y };
       updateHover(x, y);
@@ -784,7 +796,7 @@ export function controls(
       y = e.clientY;
     drag = undefined;
     const simple = Math.hypot(x - d.x, y - d.y) < 6;
-    const aim = (g.pointer = view.pick(x, y));
+    const aim = (g.pointer = pointerAt(x, y));
     if (d.mode === 'torch') {
       if (!g.aimingTorch) return;
       if (e.button === 2) return action('escape');
@@ -888,7 +900,7 @@ export function controls(
       if (side || top) pan(side * d, top * d);
     }
     if (cursor && !drag) {
-      g.pointer = view.pick(cursor.x, cursor.y);
+      g.pointer = pointerAt(cursor.x, cursor.y);
       updateHover(cursor.x, cursor.y);
     }
     const rot = g.tool ? 0 : key('e') - key('q'),

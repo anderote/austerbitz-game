@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { formColumns } from './columns';
 import { Battle, STEP } from './battle';
 import { newGrand, validate } from './regiment';
 import { dist2 } from './world';
@@ -321,6 +322,33 @@ describe('Volunteer colour parties', () => {
     b.step(6);
     expect(d.recovered).toBe(1);
     expect(b.squads.some((q) => !!q.volunteer)).toBe(false);
+  });
+  it('sends a runner to contested colours and holds both claims until one side leaves', () => {
+    const { b, d, s } = field();
+    const p = s.men.find(p => p.man.role === 'private')!;
+    const slot = formColumns(b.map, 1, 4, 1, 120).find(d => d.troop.role === 'line')!;
+    b['spawn']({ ...slot, kind: 'lost', x: p.x, z: p.z - 8 });
+    const enemy = b.mobs.at(-1)!;
+    const drop = d.standard(enemy, 76, false, 'foot', 1, enemy.troop!.unit.rival)!;
+    b.time = drop.at + 2;
+    b.hostiles.update([enemy]);
+    b.friends.update([p]);
+    d['salvage'](0.25);
+    expect(s.volunteer?.runner).toBe(p);
+    p.z = drop.z + 1;
+    b.friends.update([p]);
+    d['salvage'](5);
+    expect(s.volunteer?.runner).toBe(p);
+    expect(d.seek(enemy)).toBe(drop);
+    expect(drop.contested).toBe(true);
+    expect(d.recaptured.size + d.prizes.size).toBe(0);
+    b.hostiles.update([]);
+    b.time += 5;
+    p.z = drop.z;
+    b.friends.update([p]);
+    d['salvage'](4);
+    expect(d.prizes.size).toBe(1);
+    expect(s.volunteer).toBeUndefined();
   });
   it('never sends a routing party, across blocked ground or after supplies mid-fight', () => {
     const { b, d, s } = field();

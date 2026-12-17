@@ -1,6 +1,6 @@
 import type { IceHole } from './ice';
 import { isPosition } from './defences';
-import { landmarks } from './geography';
+import { landmarks, type Feature } from './geography';
 import { arena, bankWidth, bridgeWidth, brook, decks, clamp, dist2, Point, water } from './world';
 import { corners, fortSize, postWall, local, touches, gateHalfWidth } from './engineering';
 import type { Building } from './regiment';
@@ -60,7 +60,7 @@ export class Navigation {
   private heap: number[] = [];
   private rank: number[] = [];
   readonly bounds: ReturnType<typeof arena>;
-  constructor(works: Building[], map?: number, holes?: IceHole[]) {
+  constructor(works: Building[], map?: number, holes?: IceHole[], ruins?: ReadonlySet<Feature>) {
     const bounds = (this.bounds = arena(map ?? 0));
     const { cols, size, cell } = (this.grid = gridFor(bounds));
     this.blocked = new Uint8Array(size);
@@ -69,6 +69,7 @@ export class Navigation {
     this.prev = new Int32Array(size);
     this.seen = new Uint8Array(size);
     for (const f of landmarks(map ?? 0)) {
+      if (ruins?.has(f)) continue;
       for (let x = Math.ceil((f.x - f.w - 0.59) * 2) / 2; x <= f.x + f.w + 0.59; x += 0.5) {
         for (let z = Math.ceil((f.z - f.d - 0.59) * 2) / 2; z <= f.z + f.d + 0.59; z += 0.5)
           this.blocked[cell(x, z)] = 1;

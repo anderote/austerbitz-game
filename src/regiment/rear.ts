@@ -109,6 +109,10 @@ export function strike(b: Battle, z: Mob, damage: number) {
   if (!site) return false;
   z.face = Math.atan2(Math.max(-1, Math.min(1, site.x - z.x)), z.z - site.z);
   z.contact = true;
+  damageCamp(b, site, damage);
+  return true;
+}
+export function damageCamp(b: Battle, site: CampSite, damage: number) {
   const danger = site.last < 0 || b.time - site.last > 6;
   site.last = b.time;
   if (site.id === 'west' || site.id === 'east') damage *= 1 - 0.08 * activeRank(b.c, 'gabions');
@@ -123,7 +127,6 @@ export function strike(b: Battle, z: Mob, damage: number) {
       true,
     );
   } else if (danger) b.message(stations[site.id] + ' under attack!', true);
-  return true;
 }
 export function repairCamp(b: Battle, dt: number) {
   const rate = rebuildPercent(activeRank(b.c, 'wrights')) / 100;

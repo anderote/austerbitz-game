@@ -1,0 +1,65 @@
+import type { Battle } from './battle';
+import { dimensions, local, pointAt, touches } from './engineering';
+import { landmarks, type Feature } from './geography';
+import { damageCamp, siteAt, type CampSite } from './rear';
+import type { Building } from './regiment';
+import { clamp, type Point } from './world';
+
+export type Structure = Feature | Building | CampSite;
+export function torchTarget(b: Battle, p: Point): Structure | undefined {
+  const work = b.c.works.find(w => w.life > 0 && w.kind !== 'wire' && touches(w, p, 0.3));
+  if (work) return work;
+  const camp = siteAt(b.base, p);
+  if (camp && !camp.walls) return camp;
+  return landmarks(b.map).find(f =>
+    (f.kind === 'house' || f.kind === 'mill') && !b.ruins.has(f) &&
+    f.design !== 'grave' && f.design !== 'obelisk' && f.design !== 'balloon' &&
+    Math.abs(p.x - f.x) <= f.w + 0.3 && Math.abs(p.z - f.z) <= f.d + 0.3);
+}
+
+export function structureHeight(t: Structure) {
+  return 'height' in t ? t.height : 'floors' in t ? 2.65 * (t.floors ?? 1) + 1 : 3;
+}
+export function size(t: Structure) {
+  if ('depth' in t) return { w: t.w, d: t.depth };
+  return 'height' in t ? t : dimensions(t.kind, t);
+}
+
+// The collision grid blocks the interior. Aim at the accessible face.
+export function nearWall(t: Structure, from: Point) {
+  const { w, d } = size(t);
+  const p = local(t, from);
+  const x = w + 1.15, z = d + 1.15;
+  return Math.abs(p.x) / x > Math.abs(p.z) / z
+    ? pointAt(t, p.x < 0 ? -x : x, clamp(p.z, -d, d))
+    : pointAt(t, clamp(p.x, -w, w), p.z < 0 ? -z : z);
+}
+
+export class BuildingFire {
+  readonly burning = new Map<Structure, number>();
+  touches(p: Point) {
+    for (const t of this.burning.keys()) {
+      const { w, d } = size(t);
+      const q = local(t, p);
+      if (Math.abs(q.x) <= w + 0.75 && Math.abs(q.z) <= d + 0.75) return true;
+    }
+    return false;
+  }
+  update(b: Battle, dt: number) {
+    for (const [target, start] of this.burning) {
+      if ('height' in target) {
+        if (b.time - start < 10) continue;
+        b.collapseBuilding(target);
+      } else if (target.life > 0) {
+        const damage = dt * target.max / 10;
+        if ('depth' in target) damageCamp(b, target, damage);
+        else {
+          target.life = Math.max(0, target.life - damage);
+          if (!target.life) b.collapseBuilding(target);
+        }
+        if (target.life > 0) continue;
+      }
+      this.burning.delete(target);
+    }
+  }
+}

@@ -68,7 +68,7 @@ export function requiem(c: Campaign, r?: Requiem) {
   return (
     '<details class="citation"><summary>Among the risen · ' +
     men.length +
-    ' of our own · ' +
+    ' from the regiment · ' +
     r.sealed +
     ' sites sealed</summary>' +
     '<p>' +

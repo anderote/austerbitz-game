@@ -427,7 +427,7 @@ export function hud(g: Session) {
     ${button('fire', s.fireMode === 'hold' ? 'hold' : s.fireMode === 'volley' ? 'next' : 'aim', fire, (riders ? 'Pursue nearby enemies or hold position · I' : 'Fire orders · I') + '   /   Priority · ' + (selected.every((i) => b.squads[i].priority === s.priority) ? (guns.length === selected.length && s.priority === 'nearest' ? 'Formation centre' : priorities[s.priority]) : 'Mixed') + '   /   Shift + I to change', 'fire-order')}
     ${guns.length ? button('shell:' + next, 'aim', '<span>' + (mixed ? 'Mixed ammo' : ammunition[shell].name) + '</span>', (mixed ? 'Selected batteries' : ammunition[shell].hint) + ' · Click for ' + ammunition[next].name + ' · ' + ammunition[next].hint, 'ammo-order') : ''}
     ${fighting && g.group.some(infantry) ? button('melee', 'lance', '<span>Bayonets</span>', 'Fix or remove bayonets · F · Reloads take 20% longer while fixed.', 'steel-order') + button('bayonet', 'lance', '<span>Charge</span>', 'Bayonet charge · Shift + F · Mark an enemy within 40 m or rush the nearest. Costs fatigue.', 'steel-order') + button('brace', 'shield', '<span>Brace</span>', 'Brace · Shift + X · Halt and give up fire to resist contact after 1.5 s. Repeat to release.', 'steel-order') : ''}
-    ${fighting && b.pyres.equipped(g.group) ? button('torch', 'fire', '<span>T</span>', 'Throw torch · T then click the ground · Esc cancels', g.aimingTorch ? 'active' : '') : ''}
+    ${fighting && b.pyres.equipped(g.group) ? button('torch', 'fire', '<span>T</span>', 'Throw torch · T then click ground or a building · Esc cancels', g.aimingTorch ? 'active' : '') : ''}
     ${fighting ? button('halt', 'halt', '', riders ? 'Halt and hold • Backspace · I resumes pursuit' : 'Halt and clear the route • Backspace') + '<button data-action="focus" id="focus" data-tip="' + (riders ? 'Charge' : 'Surge') + ' • Shift + G' + (heroic ? ' · ' + heroics[heroic].name : '') + '">' + icon('horn') + '<span id="focus-text"></span></button>' : ''}
     ${fighting && b.hasCamp ? button('refit', 'medic', '', 'Return to the medical tent · Shift + J · Heal, take available replacements and return to the same post') : ''}
     ${b.hospital && studied(c, 'nursing') && selected.length === 1 ? button('aid-post', 'returned', 'Rescue', 'Place the stretcher post here · ' + coverage + ' m · Click again to clear · Hold Space for area', (fighting ? b.hospital.post?.company : c.baggage?.care?.company) === id ? 'active' : '', !standing(c, 'ward') || !b.hospital.eligible(b, id)) : ''}
@@ -916,7 +916,7 @@ export function tickHUD(g: Session) {
   el('event').classList.toggle('paused', paused);
   const count = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
   const guide = g.aimingTorch
-    ? 'Throw torch · Left-click the ground · Right-click or Esc to cancel'
+    ? 'Throw torch · Left-click ground or a building · Right-click or Esc to cancel'
     : g.tool
       ? barrier(g.tool)
         ? 'Right-click ' + (g.placing ? 'next post' : 'first post') + ' · Left-click to finish'

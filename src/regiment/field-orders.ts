@@ -903,7 +903,7 @@ export class FieldOrders {
       this.b.message('Field clear · Finish the orders before the column leaves');
     }
     this.grace = Math.max(0, this.grace - dt);
-    if (!this.grace) this.failed = 'The column marched without us';
+    if (!this.grace) this.failed = 'The regiment missed the departing column';
     return !!this.failed;
   }
   result(): OrdersReport | undefined {

@@ -3,7 +3,7 @@ import { lakeDepth } from './ice';
 import type { Building } from './regiment';
 import { touches } from './engineering';
 import { bivouac, fires, millSite } from './camp';
-import { country } from './geography';
+import { country, type Feature } from './geography';
 import { drawSite } from './field-sites';
 import { citadel, curtainWall, desertHouse, palm, pyramid, townhouse, outcrop } from './landmark-art';
 import { scene, mapOffset } from './road';
@@ -992,23 +992,28 @@ export function village(map: number, hasCamp = true) {
       }
     }
   }
-  const trees: { x: number; z: number; start: number; end: number }[] = [];
+  const trees: { building?: Feature; x: number; z: number; start: number; end: number }[] = [];
   const site = millSite(map);
-  if (site) mill(site.x, site.z);
+  if (site && !place?.features.some(f => f.kind === 'mill' && f.x === site.x && f.z === site.z))
+    mill(site.x, site.z);
   if (place) {
     for (const f of place.features) {
       const { x, z, w, d } = f,
         y = floor(x, z);
+      const start = art.indexCount;
+      const record = () => trees.push({ building: f, x, z, start, end: art.indexCount });
       if (f.design) {
         land.ao(x, z, w * 1.85, d * 1.86, 0.69);
         art.local(x, y, z, 0, () => drawSite(art, f, winter));
         if (f.design === 'ward' || f.design === 'manor' || f.design === 'house') {
           for (const k of [-1, 1]) glow(x + w * 0.65 * k, y + 1.76, z + d + 0.04, 1.12);
         }
+        record();
         continue;
       }
       if (f.kind === 'mill') {
-        if (!mills.some((m) => m.x === x && m.z === z)) mill(x, z, w / 4);
+        if (!mills.some((m) => m.x === x && m.z === z)) mill(x, z, site?.x === x && site.z === z ? 1 : w / 4);
+        record();
         continue;
       }
       if (
@@ -1025,10 +1030,12 @@ export function village(map: number, hasCamp = true) {
           else if (sand) desertHouse(art, w, d, f.height, Math.floor(variants() * 60));
           else townhouse(art, f, place.season, Math.floor(variants() * 84));
         });
+        record();
         continue;
       }
       if (f.kind === 'house') {
         house(x, z, 0, false, [0xcaa880, 0xa0644b, 0xdac59c, 0xc79763][Math.floor(rng() * 4)]);
+        record();
         continue;
       }
       if (f.kind === 'grove') {
@@ -1239,12 +1246,12 @@ export function village(map: number, hasCamp = true) {
   const geometry = art.geometry(),
     index = geometry.index!,
     original = trees.length ? index.array.slice() : null;
-  function clearSites(works: Building[]) {
+  function clearSites(works: Building[], ruins?: ReadonlySet<Feature>) {
     if (!original) return;
     let source = 0,
       dest = 0;
     for (const t of trees) {
-      if (!works.some((w) => touches(w, t, 1.55))) continue;
+      if (t.building ? !ruins?.has(t.building) : !works.some((w) => touches(w, t, 1.55))) continue;
       index.array.set(original.subarray(source, t.start), dest);
       dest += t.start - source;
       source = t.end;

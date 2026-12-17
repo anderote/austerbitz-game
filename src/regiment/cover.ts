@@ -1,6 +1,6 @@
 import type { Surface } from './surface';
 import { isPost } from './defences';
-import { landmarks } from './geography';
+import { landmarks, type Feature } from './geography';
 import { gateHalfWidth, gateTravel, redoubtTower, pointAt, type GateState } from './engineering';
 import type { Building } from './regiment';
 import { ground, type Point } from './world';
@@ -29,9 +29,10 @@ export class Cover {
     works: Building[],
     gates: Map<Building, GateState>,
     readonly surface?: Surface,
+    ruins?: ReadonlySet<Feature>,
   ) {
     for (const f of landmarks(map))
-      this.blocks.push({
+      if (!ruins?.has(f)) this.blocks.push({
         x: f.x,
         z: f.z,
         cos: 1,

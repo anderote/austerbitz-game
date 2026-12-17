@@ -565,7 +565,7 @@ export const nights: {
     waveCounts: [84, 108, 135],
     fronts: [2, 2, 0],
     weather: 'Freezing fog',
-    report: 'Runners have been seen among the birches. They are still wearing our colours.',
+    report: 'Patrols reported runners in French uniforms among the birches.',
   },
   {
     title: 'Bread for the living',

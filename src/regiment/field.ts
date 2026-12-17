@@ -1,3 +1,4 @@
+import { torchTarget } from './building-fire';
 import { dist2 } from './world';
 import { coverage } from './care';
 import { colourTiming, fieldRole } from './colour-party';
@@ -1372,7 +1373,7 @@ export class Field {
       this.circle(point, 1.8, '#ffd05f', [4, 3]);
       this.caption(
         this.view.screen(point.x, point.z, 2.1 + b.surface.pile(point.x, point.z)),
-        'Throw torch',
+        torchTarget(b, point) ? 'Burn building' : 'Throw torch',
         '#ffe6a2',
         '#402614ef',
       );

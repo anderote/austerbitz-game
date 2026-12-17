@@ -1,3 +1,4 @@
+import { structureHeight, size as buildingSize } from './building-fire';
 import { radius as rotRadius, severeRot } from './pyres';
 import { Scars } from './field-marks';
 import { Plumes } from './plumes';
@@ -766,6 +767,21 @@ export class Effects {
       this.glow.put(p.x, y, p.z, 1.16 * flicker, 1.28 * flicker, 0xff7111, 0.49);
       this.glow.put(p.x, y + 0.07, p.z, 0.25, 0.46 * flicker, 0xffd84c, 0.84, 3);
     }
+    for (const [t, start] of b.pyres.buildings.burning) {
+      const y = ground(t.x, t.z, b.map);
+      const height = structureHeight(t);
+      const { w, d } = buildingSize(t);
+      const strength = Math.min(1, 0.25 + (now - start) / 2);
+      for (let i = 0; i < 12; i++) {
+        const angle = i * Math.PI / 4;
+        const radius = i < 8 ? 1.05 : 0.48;
+        const x = t.x + Math.sin(angle) * w * radius;
+        const z = t.z + Math.cos(angle) * d * radius;
+        const level = i < 8 ? 0.33 + (i % 3) * 0.16 : 0.96;
+        this.fire(x, y + height * level, z, 5, clock + i, night, wind, strength);
+      }
+      this.cinders(t.x, y + height, t.z, clock, wind, strength, close);
+    }
     let emberBudget = close ? 13 : 23;
     for (const site of b.pyres.sites) {
       const { x, z, phase } = site;
@@ -861,7 +877,11 @@ export class Effects {
           fade * (1.29 + 0.27 * Math.sin(clock * 13)),
         );
     }
+    const rubble = [...b.ruins];
+    const burned = (x: number, z: number) =>
+      rubble.some(f => Math.abs(x - f.x) <= f.w + 0.5 && Math.abs(z - f.z) <= f.d + 0.5);
     for (const g of setting.windows) {
+      if (rubble.length && burned(g.x, g.z)) continue;
       if (g.fire) this.fire(g.x, g.y, g.z, g.size, clock, night, wind);
       else this.glow.put(g.x, g.y, g.z, g.size * 1.52, g.size * 1.4, 0xff8f28, 0.11 + night * 0.26);
     }
@@ -880,6 +900,7 @@ export class Effects {
     for (const w of b.c.works)
       if (w.kind === 'beacon') this.fire(w.x, ground(w.x, w.z, b.map) + 1.92, w.z, 6.6, clock, night, wind);
     for (const [x, y, z] of setting.smoke) {
+      if (rubble.length && burned(x, z)) continue;
       for (let j = 0; j < 16; j++) {
         const p = frac(clock * 0.125 + j * 0.0625 + x);
         this.dust.put(

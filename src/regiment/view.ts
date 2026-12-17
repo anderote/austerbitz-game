@@ -336,14 +336,14 @@ export class Table {
         )
         .join(';') +
       '/' +
-      campKey(b) +
+      campKey(b) + '/' + b.ruins.size +
       '/' +
       b.c.hospital +
       '/' +
       b.c.night +
       '/' +
       (signal ? (b.sortie.second ? 'next' : 'post') : 'none');
-    if (key === this.worksKey && (!this.gates.size || b === this.gateBattle)) return;
+    if (key === this.worksKey && ((!this.gates.size && !b.ruins.size) || b === this.gateBattle)) return;
     for (const mesh of this.gates.values()) {
       mesh.removeFromParent();
       mesh.geometry.dispose();
@@ -359,12 +359,22 @@ export class Table {
         this.scene.add(mesh);
       }
     this.worksKey = key;
-    this.set.clearSites(b.c.works);
+    this.set.clearSites(b.c.works, b.ruins);
+    this.mills.forEach((wheel, i) => {
+      const pos = this.set.mills[i];
+      wheel.visible = ![...b.ruins].some(f => f.x === pos.x && f.z === pos.z);
+    });
     if (this.works) {
       this.scene.remove(this.works);
       this.works.geometry.dispose();
     }
     const a = new Sculpt();
+    for (const f of b.ruins) {
+      const y = ground(f.x, f.z, b.map);
+      for (let i = 0; i < 24; i++)
+        a.box(f.x + Math.sin(i * 5) * f.w, y + 0.08, f.z + Math.cos(i * 3) * f.d,
+          1.2, 0.29, 0.48, i % 2 ? 0x40312a : 0x282122, i);
+    }
     for (const w of b.c.works) drawWorks(a, w, b.map);
     if (signal)
       drawOutpost(

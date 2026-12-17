@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Battle, type Mob, type Corpse } from './battle';
 import { newMarch, newGrand, validate } from './regiment';
 import { risenModel } from './orchard/field';
+import { landmarks } from './geography';
 import { launch } from './flight';
 import { moundSize, warningTime } from './pyres';
 import { researchBook } from './studies';
@@ -99,7 +100,7 @@ describe('Restless ground', () => {
     advance(b, 12);
     expect(b.pyres.sites).toHaveLength(0);
   });
-  it('can burn an archived casualty during field cleanup without lighting a patient', () => {
+  it('can burn an archived casualty during field cleanup while sparing a distant patient', () => {
     const c = newMarch(11);
     c.stores = 222;
     expect(supply(c, 0, 'torches')).toBe(true);
@@ -118,7 +119,7 @@ describe('Restless ground', () => {
       time: 0,
       angle: 0,
     };
-    const wounded: Corpse = { ...body, id: 7001, patient: 'friendly', transient: true };
+    const wounded: Corpse = { ...body, x: body.x + 10, id: 7001, patient: 'friendly', transient: true };
     b.surface.archive(body);
     b.surface.archive(wounded);
     expect(b.pyres.orderAt(body, [s])).toBe('');
@@ -129,6 +130,81 @@ describe('Restless ground', () => {
     expect(b.surface.pending.has(wounded)).toBe(true);
     expect(wounded.burn).toBeUndefined();
     expect(b.risen).toBe(0);
+  });
+  it('burns exposed stores, colours and patients, and gives standing troops time to escape', () => {
+    const c = newGrand(41);
+    c.stores = 222;
+    supply(c, 0, 'torches');
+    const b = new Battle(c);
+    b.begin();
+    const s = b.squads[0];
+    const [thrower, patient, trapped, escaping] = s.men.filter(p => p.ranged);
+    const at = {x: thrower.x, z: thrower.z - 8};
+    const d = b.duty!;
+    const supplies = d.drop(at, 'Supplies');
+    const flag = d.standard(at, 39)!;
+    const safe = d.standard(thrower, 40)!;
+    const body: Corpse = { ...at, time: 0, id: 8000, ci: -1, kind: 'man', angle: 0 };
+    b.corpses.push(body);
+    expect(b.pyres.orderAt(at, [s])).toBe('');
+    advance(b, 3.6);
+    for (const man of [patient, trapped, escaping]) Object.assign(man, at);
+    vi.spyOn(b, 'rng').mockReturnValueOnce(0);
+    b['hurtMan'](patient, 1e4);
+    expect(b.hurt).toContain(patient.man.id);
+    advance(b, 1.2);
+    expect(b.hurt).not.toContain(patient.man.id);
+    expect(b.lost).toContain(patient.man.id);
+    expect(d.drops).not.toContain(supplies);
+    expect(d.drops).not.toContain(flag);
+    expect(d.drops).toContain(safe);
+    expect(escaping.hp).toBeGreaterThan(0);
+    expect(escaping.hp).toBeLessThan(escaping.max);
+    const hp = escaping.hp;
+    escaping.x += 8;
+    advance(b, 5);
+    expect(escaping.hp).toBe(hp);
+    expect(b.lost).toContain(trapped.man.id);
+  });
+  it('burns down a guardhouse and records the damage in the camp', () => {
+    const c = newGrand(41);
+    c.stores = 222;
+    c.baggage!.rank.guard = 1;
+    supply(c, 0, 'torches');
+    const b = new Battle(c);
+    b.begin();
+    const tower = b.towers[0];
+    const s = b.squads[0];
+    const p = s.men.find(q => q.ranged)!;
+    p.x = tower.x;
+    p.z = tower.z - 8;
+    expect(b.pyres.orderAt(tower, [s])).toBe('');
+    advance(b, 7);
+    expect(tower.life).toBeLessThan(tower.max);
+    expect(tower.life).toBeGreaterThan(0);
+    advance(b, 9);
+    expect(tower.life).toBe(0);
+    expect(c.baggage!.condition.guard).toBe(0);
+  });
+  it('torches the Valmy mill from outside and opens its footprint for this battle only', () => {
+    const c = newGrand(41);
+    c.stores = 222;
+    supply(c, 0, 'torches');
+    const b = new Battle(c);
+    b.begin();
+    const mill = landmarks(b.map).find(f => f.kind === 'mill')!;
+    const s = b.squads[0];
+    const p = s.men.find(q => q.ranged)!;
+    p.x = mill.x;
+    p.z = mill.z + 9;
+    expect(b.roads.solid(mill)).toBeTruthy();
+    expect(b.pyres.orderAt(mill, [s])).toBe('');
+    advance(b, 5);
+    expect(b.pyres.buildings.burning.has(mill)).toBe(true);
+    advance(b, 11);
+    expect(b.ruins.has(mill)).toBe(true);
+    expect(b.roads.solid(mill)).toBeFalsy();
+    expect(new Battle(newGrand(41)).roads.solid(mill)).toBeTruthy();
   });
   it('accelerates after the first rise, waits when empty and accepts fresh casualties', () => {
     const b = new Battle(newGrand(64));
@@ -323,12 +399,12 @@ describe('Restless ground', () => {
     const s = b.squads[0],
       p = s.men.find((p) => p.ranged)!;
     expect(p.ranged).toBe(true);
-    const site = mound(b, p);
+    const site = mound(b, { x: p.x, z: p.z - 5 });
     const patient = { ...b.corpses[0], permanent: false, transient: true };
     b.surface.archive(patient);
     advance(b, 6);
     expect(site.tended).toBe(0);
-    expect(b.pyres.target(p)).toBe(site);
+    expect(b.pyres.target(site)).toBe(site);
     expect(b.pyres.order(site, [b.squads[1]])).not.toBe('');
     expect(b.pyres.order(site, [s])).toBe('');
     advance(b, 2);
@@ -343,10 +419,10 @@ describe('Restless ground', () => {
     advance(b, 3);
     expect(site.toss).toBeDefined();
     expect(site.phase).toBe('warning');
-    const before = b.surface.pile(p.x, p.z);
+    const before = b.surface.pile(site.x, site.z);
     advance(b, 1);
     expect(site.phase).toBe('burning');
-    expect(b.surface.pile(p.x, p.z)).toBe(before);
+    expect(b.surface.pile(site.x, site.z)).toBe(before);
     expect(b.corpses.length + b.surface.remains.length).toBe(moundSize);
     advance(b, 5.7);
     expect(b.corpses.length + b.surface.remains.length).toBe(moundSize);

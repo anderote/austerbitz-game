@@ -1126,7 +1126,7 @@ export const trips = [
     name: 'Stragglers',
     icon: 'people',
     benefit: 'Up to 10 recruits',
-    detail: 'Men from a lost battalion are following the sound of our drum. Give them a place in the ranks.',
+    detail: 'Stragglers from a dispersed battalion are available to reinforce the regiment.',
   },
   {
     name: 'The field chapel',
@@ -1145,7 +1145,7 @@ export const trips = [
     name: 'The bell tower',
     icon: 'eye',
     benefit: 'Slower horde tonight',
-    detail: 'Post a lookout above the road. His warning gives us more time to meet the dead.',
+    detail: 'A lookout above the road gives the regiment more time to prepare for an attack.',
   },
 ];
 export function expeditions(c: Campaign) {

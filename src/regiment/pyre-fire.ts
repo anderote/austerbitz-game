@@ -70,6 +70,16 @@ export class PyreFire {
         until: b.time + 2.5,
       });
   }
+  touches(p: Point, now: number) {
+    if (Math.abs(this.origin.x - p.x) > 11 || Math.abs(this.origin.z - p.z) > 11) return false;
+    const k = cell(p);
+    for (let dz = -4096; dz <= 4096; dz += 4096)
+      for (let dx = -1; dx <= 1; dx++) {
+        const h = this.cells.get(k + dx + dz);
+        if (h && h.until > now && dist2(h, p) <= 1.5 ** 2) return true;
+      }
+    return false;
+  }
   private gather(b: Battle) {
     this.survey = b.time + 0.65;
     for (const h of this.cells.values()) h.fuel.length = 0;

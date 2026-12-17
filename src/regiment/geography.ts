@@ -493,8 +493,8 @@ export function wooded(x: number, z: number, map: number) {
     if (Math.abs(x - f.x) < f.w && Math.abs(z - f.z) < f.d) return true;
   return false;
 }
-export function obstruction(x: number, z: number, map: number, margin = 0.25) {
+export function obstruction(x: number, z: number, map: number, margin = 0.25, ruins?: ReadonlySet<Feature>) {
   if (map < mapOffset || (z > 0 && (map < customOffset || z > 20))) return;
   for (const f of stoneByBand[map - mapOffset][Math.max(0, Math.floor(-z / 12))] ?? empty)
-    if (Math.abs(x - f.x) < f.w + margin && Math.abs(z - f.z) < f.d + margin) return f;
+    if (Math.abs(x - f.x) < f.w + margin && Math.abs(z - f.z) < f.d + margin && !ruins?.has(f)) return f;
 }
