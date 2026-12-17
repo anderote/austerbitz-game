@@ -18,6 +18,9 @@ export type Figure =
   | 'mountedFifer'
   | 'mountedMedic'
   | 'mountedSapper'
+  | 'laundress'
+  | 'carter'
+  | 'cook'
   | 'villager'
   | 'miller'
   | 'widow'
@@ -50,7 +53,9 @@ export type Figure =
   | 'armoured'
   | 'revenant';
 export const gun = (f: Figure) => f === 'piece' || f === 'rotary';
+export const civilian = (f: Figure) => f === 'laundress' || f === 'carter' || f === 'cook';
 export const attendant = (f: Figure) =>
+  civilian(f) ||
   f === 'crew' || f === 'porter' || f === 'fifer' || f === 'sapper' || f === 'torch' || f === 'medic';
 export const saddleStaff = (f: Figure) =>
   f === 'kettledrum' || f === 'mountedFifer' || f === 'mountedMedic' || f === 'mountedSapper';
@@ -1050,7 +1055,39 @@ export function carriage(s: Carve, rotary = false, simple = false) {
   s.rod([0, 1.131, -1.49], [0, 1.131, -1.511], 0.077, 0.077, iron, 12);
   s.oval(0, 1.064, 0.592, 0.094, 0.089, 0.117, brass);
 }
+function follower(f: Figure) {
+  const s = new Carve();
+  const dress = f === 'laundress', hat = f === 'carter';
+  const cloth = dress ? 0x437c79 : hat ? 0x84462a : 0x9c6145;
+  const linen = 0xe8d7ad;
+  limbs(s, f, linen);
+  s.tag = Joint.Coat;
+  s.profile(cloth, [[.81,.2,.156],[1.01,.167,.126],[1.34,.23,.155],[1.42,.21,.125],[1.46,.1,.09]]);
+  s.profile(skin, [[1.41,.08,.09],[1.55,.076,.079]]);
+  if (dress) s.profile(0x33595e, [[.26,.31,.34],[.76,.239,.21],[1.03,.17,.137]], 12);
+  if (!hat) {
+    s.box(0,1.19,-.154,.24,.38,.044,linen);
+    s.box(0,.84,-.212,.32,.46,.046,linen,0,.24);
+    s.box(0,1.04,0,.372,.066,.298,linen);
+  } else {
+    for (let i=0;i<4;i++) s.box(.035,1.12+i*.074,-.151,.026,.026,.024,brass);
+    s.box(0,.978,0,.372,.09,.298,leather);
+    s.box(-.18,.905,-.102,.146,.182,.104,0x553519);
+  }
+  s.box(0,1.423,-.015,.27,.085,.237,hat ? 0xa42e21 : cloth);
+  face(s, f, true);
+  if (hat) {
+    s.profile(0x593922, [[.198,.24,.229],[.217,.24,.229],[.22,.144,.142],[.353,.115,.119]], 12);
+    s.profile(0xc48a47, [[.22,.15,.15],[.259,.142,.142]],12);
+  } else {
+    s.oval(0,.233,.027,.146,.107,.148,linen,10);
+    s.oval(0,.178,.127,.128,.102,.084,linen,8);
+    s.box(0,.207,-.016,.276,.043,.278, dress ? linen : cloth);
+  }
+  return s.geometry();
+}
 export function makeFigure(f: Figure) {
+  if (civilian(f)) return follower(f);
   const s = f === 'looseColour' || gun(f) || f === 'bay' || f === 'grey' ? new Carve() : infantry(f);
   if (f === 'looseColour') prop(s, 'colour');
   if (gun(f)) carriage(s, f === 'rotary');

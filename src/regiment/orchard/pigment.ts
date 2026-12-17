@@ -22,6 +22,7 @@ attribute float fabric;
 ${dyes}
 uniform sampler2D skeleton;
 uniform float clock;
+uniform float fieldWind;
 mat4 sampleBone(int bone,float pose){
   ivec2 uv=ivec2(bone*4,int(pose));
   mat4 b=mat4(texelFetch(skeleton,uv,0),texelFetch(skeleton,uv+ivec2(1,0),0),texelFetch(skeleton,uv+ivec2(2,0),0),texelFetch(skeleton,uv+ivec2(3,0),0));
@@ -81,10 +82,22 @@ void main(){
       }
       #endif
       if(tag==${Joint.Cloth}. && state.z>=0. && state.z<.5){
-        float wave=clock*4.4-5.1*p.x+p.y*.67;
-        p.z+=p.x*(.103*sin(wave)+.064*sin(1.77*wave));
-        p.y+=p.x*(.065*sin(wave*.83)-.026*p.x);
-        n.x+=.31*p.x*cos(wave);
+        // Pin the hoist. Project crosswind into the bearer's frame and
+        // delay folds toward the fly, including the embroidered layers.
+        float span=abs(p.x);
+        float t=clock-.32*span;
+        float gust=fieldWind*(.78+.22*sin(t*1.6+dot(place.xz,vec2(.09,.13))));
+        bool marching=travel.x>0. || (pose>=${period}. && pose<${clash}.);
+        float flow=-gust*sin(place.w)+(marching?.91:0.);
+        float tension=min(1.,.52*abs(gust)+.44*abs(flow));
+        float wave=t*(5.+2.*tension)-3.2*span+.75*p.y;
+        float fold=.11*sin(wave)+.044*sin(1.81*wave);
+        float yaw=.62*flow*sign(p.x)+fold;
+        mat2 bend=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
+        p.xz=bend*p.xz;
+        p.y+=span*(.06*sin(.73*wave)-(.16-.13*tension)*span);
+        n.x+=sign(p.x)*span*.44*cos(wave)*n.z;
+        n.xz=bend*n.xz;
       }
       p=(b*vec4(p,1.)).xyz;
       n=mat3(b)*vec3(n.x,n.y/max(.01,dot(b[1].xyz,b[1].xyz)),n.z);
@@ -312,6 +325,7 @@ export class Paint {
     focus: { value: new T.Vector3() },
     span: { value: 36 },
     clock: { value: 0 },
+    fieldWind: { value: 0.68 },
     sky: { value: 0 },
     inStudio: { value: 0 },
   };
@@ -493,7 +507,7 @@ export class Cast {
         ? { DRESSED: 1, LEGACY: 1 }
         : mounted(f)
           ? { DRESSED: 1, MOUNTED: 1, BLENDED: 1 }
-          : detail === 'near'
+          : detail === 'near' || f === 'torch'
           ? { DRESSED: 1, BLENDED: 1 }
           : { DRESSED: 1 },
       tex,

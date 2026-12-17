@@ -1,9 +1,10 @@
-import { structureHeight, size as buildingSize } from './building-fire';
+import { pointAt } from './engineering';
+import { roofScale, structureHeight, size as buildingSize } from './building-fire';
 import { radius as rotRadius, severeRot } from './pyres';
 import { Scars } from './field-marks';
 import { Plumes } from './plumes';
-import { flashPoint } from './orchard/sockets';
-import { lakeLevel } from './ice';
+import { flashPoint, torchTip } from './orchard/sockets';
+import { BrokenIce } from './broken-ice';
 import { cellSize } from './conditions';
 import { Weather } from './weather';
 import { Tracks } from './tracks';
@@ -52,10 +53,7 @@ class Cloud {
           vTint=vec4(tint,style.z);
           shape=style.w;
           vec4 p=viewMatrix*vec4(centerPos,1.);
-          if(shape<0.){
-            vec3 q=centerPos+vec3(position.x*style.x,0.,-position.y*style.y);
-            p=viewMatrix*vec4(q,1.);
-          }else if(shape>=4. && shape<6.){
+          if(shape>=4. && shape<6.){
             // Widen each world-space segment across its projection. Travel
             // towards the camera naturally foreshortens this strip.
             vec3 dir=mat3(viewMatrix)*(centerPos-tailPos);
@@ -78,21 +76,6 @@ class Cloud {
         varying vec4 vTint;
         varying float shape;
         void main(){
-          if(shape<0.){
-            // A faceted dark opening with a ring of broken plates. Ground
-            // aligned so the rim stays flat at a low viewing angle.
-            float angle=atan(vLocal.y,vLocal.x+.0001)+shape;
-            float edge=length(vLocal)*1.55+.045*sin(7.*angle)+.033*sin(13.*angle+.4);
-            float vein=abs(sin(8.*angle+.4*sin(22.*edge)));
-            float ridge=sin(10.*angle)+.47*sin(24.*angle);
-            if(edge>1.09 && (vein>.056 || edge>1.28+.17*ridge))discard;
-            vec3 col=mix(vec3(.078,.184,.287),vec3(.13,.335,.43),floor(edge*6.)/6.);
-            if(edge>.8)col=mix(vec3(.24,.56,.66),vec3(.87,.972,1.),step(.957+.073*ridge,edge));
-            if(edge>1.09)col=vec3(.243,.468,.6);
-            if(edge>.83 && edge<1.08 && vein<.099)col*=.61;
-            gl_FragColor=vec4(col*vTint.rgb,1.);
-            return;
-          }
           // A stepped flame with a white-hot core and a curling, tapered tip.
           if(shape>3.4 && shape<4.){
             vec2 q=floor(vLocal*14.)/14.;
@@ -201,6 +184,7 @@ export class Effects {
   private tracks: Tracks;
   private glow: Cloud;
   private dust: Cloud;
+  private water: BrokenIce;
   private rng = randomStream(2828);
   private weather: Weather;
   private particles: Puff[] = [];
@@ -214,6 +198,7 @@ export class Effects {
     scene: T.Scene,
     private light: Light,
   ) {
+    this.water = new BrokenIce(scene);
     this.plumes = new Plumes(scene, light);
     this.scars = new Scars(scene, light);
     this.ash = new Scars(scene, light, true);
@@ -537,6 +522,7 @@ export class Effects {
       this.particles = [];
       this.scars.reset();
       this.ash.reset();
+      this.stamped = new WeakSet();
       this.battle = b;
       this.previousTime = b.time;
     }
@@ -552,21 +538,7 @@ export class Effects {
     const close = pixel < 0.091;
     this.glow.clear();
     this.dust.clear();
-    if (b.ice) {
-      for (const h of b.ice.holes) {
-        const d = h.radius * 3.1;
-        this.dust.put(
-          h.x,
-          lakeLevel + 0.054,
-          h.z,
-          d,
-          d,
-          night > 0.5 ? 0x8397bd : 0xffffff,
-          1,
-          -1 - frac(h.x + h.z) * 6.28,
-        );
-      }
-    }
+    this.water.update(b.ice, now, night);
     for (const e of b.effects) this.emit(b, e);
     // Bound live particles even for several simultaneous volleys. New
     // flashes take priority over lingering smoke in an overloaded frame.
@@ -790,25 +762,56 @@ export class Effects {
     }
     for (const { bearer: p } of b.pyres.sites) {
       if (!p || p.hp <= 0) continue;
-      const y = ground(p.x, p.z, b.map) + (p.lift ?? 0) + 1.86;
+      const tip = torchTip(p, now);
+      const y = ground(p.x, p.z, b.map) + (p.lift ?? 0) + tip.height;
       const flicker = 0.82 + 0.14 * Math.sin(clock * 20 + p.x) + 0.08 * Math.sin(clock * 33 + p.z);
-      this.glow.put(p.x, y, p.z, 1.16 * flicker, 1.28 * flicker, 0xff7111, 0.49);
-      this.glow.put(p.x, y + 0.07, p.z, 0.25, 0.46 * flicker, 0xffd84c, 0.84, 3);
+      this.glow.put(tip.x, y, tip.z, 1.16 * flicker, 1.28 * flicker, 0xff7111, 0.49);
+      this.glow.put(tip.x, y + 0.07, tip.z, 0.25, 0.46 * flicker, 0xffd84c, 0.84, 3);
     }
     for (const [t, start] of b.pyres.buildings.burning) {
       const y = ground(t.x, t.z, b.map);
-      const height = structureHeight(t);
+      const progress = b.pyres.buildings.progress(t, now);
+      const height = structureHeight(t) * roofScale(progress);
       const { w, d } = buildingSize(t);
       const strength = Math.min(1, 0.25 + (now - start) / 2);
       for (let i = 0; i < 12; i++) {
         const angle = i * Math.PI / 4;
         const radius = i < 8 ? 1.05 : 0.48;
-        const x = t.x + Math.sin(angle) * w * radius;
-        const z = t.z + Math.cos(angle) * d * radius;
+        const { x, z } = pointAt(t, Math.sin(angle) * w * radius, Math.cos(angle) * d * radius);
         const level = i < 8 ? 0.33 + (i % 3) * 0.16 : 0.96;
         this.fire(x, y + height * level, z, 5, clock + i, night, wind, strength);
       }
       this.cinders(t.x, y + height, t.z, clock, wind, strength, close);
+    }
+    for (const [t, end] of b.pyres.buildings.ashes) {
+      const age = now - end;
+      const { w, d } = buildingSize(t);
+      if (!this.stamped.has(t)) {
+        for (let i = -Math.floor(w); i <= w; i += 1.45)
+          for (let j = -Math.floor(d); j <= d; j += 1.45) {
+            const { x, z } = pointAt(t, i, j);
+            this.ash.add(b, x, z, i * 3 + j, 2, false, end);
+          }
+        this.stamped.add(t);
+      }
+      if (age >= 12) continue;
+      const fade = 1 - age / 12;
+      for (let i = 0; i < 14; i++) {
+        const { x, z } = pointAt(t, w * Math.sin(i * 21), d * Math.cos(i * 8));
+        const y = ground(x, z, b.map) + .13;
+        this.glow.put(x, y, z, 1.22, .51, 0xff5720, fade * (.49 + .23 * Math.cos(clock * 6 + i)));
+        if (i < 5 && age < 3) this.fire(x, y, z, 2, clock + i, night, wind, 1 - age / 3);
+        const p = frac(i / 14 + age * .34);
+        this.dust.put(x + wind*p*p*4, y+p*3, z, 1.6+p, 1.6+p, 0x494443, fade*(1-p)*.43, 6+i);
+      }
+    }
+    let burningCount = 0;
+    for (const m of b.mobs) {
+      if (!m.burning || m.health <= 0 ||
+          Math.hypot(m.x - this.target.x, m.z - this.target.z) > this.light.uniforms.viewWidth.value + 5) continue;
+      const y = ground(m.x, m.z, b.map) + (m.lift ?? 0) + 1.03;
+      if (burningCount++ < 12) this.fire(m.x, y, m.z, 1.3, clock + m.id, night, wind, .73);
+      else this.glow.put(m.x, y, m.z, 1.16, 2.18, 0xff6410, .88, 3);
     }
     let emberBudget = close ? 13 : 23;
     for (const site of b.pyres.sites) {

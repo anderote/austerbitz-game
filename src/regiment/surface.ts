@@ -65,6 +65,7 @@ export class Surface {
           if ((i - x) ** 2 + (j - z) ** 2 > r * r) continue;
           const k = (j - this.front) * this.width + i - this.left;
           this.compressed.delete(k);
+          this.horseMass.delete(k);
           this.heaps[k] = 0;
           this.height[k] = 0;
         }
@@ -141,6 +142,22 @@ export class Surface {
     if (i < 0 || j < 0 || i >= w - 1 || j >= this.depth - 1) return 0;
     return unit * this.interpolate(this.heaps, j * w + i, u - i, v - j);
   }
+  private horseMass = new Map<number, number>();
+  // A nearby horse pile screens small-arms fire from its side of the target.
+  // The normal height test still stops shots fully buried in the mound.
+  horseCover(from: Point, target: Point) {
+    if (!this.horseMass.size) return 0;
+    const dx = from.x - target.x, dz = from.z - target.z;
+    const length = Math.hypot(dx, dz);
+    let mass = 0;
+    for (let d = 0.55; d < Math.min(3.1, length); d += 0.5) {
+      const x = Math.round(target.x + d * dx / length - this.left);
+      const z = Math.round(target.z + d * dz / length - this.front);
+      if (x < 0 || x >= this.width || z < 0 || z >= this.depth) continue;
+      mass = Math.max(mass, this.horseMass.get(z * this.width + x) ?? 0);
+    }
+    return Math.min(0.4, mass * unit * 0.25);
+  }
   private loadCell(k: number, change: number) {
     const heaps = this.heaps!,
       heights = this.height!;
@@ -215,13 +232,22 @@ export class Surface {
         if (weight <= 0) continue;
         // Record the uncompressed contribution for removal in any order.
         (body.moundCells ??= []).push(k * 256 + weight);
+        if (body.mounted) this.horseMass.set(k, (this.horseMass.get(k) ?? 0) + weight);
         this.loadCell(k, weight);
       }
     this.count++;
   }
   unearth(body: Corpse) {
     if (this.heaps && this.height && body.moundCells) {
-      for (const cell of body.moundCells) this.loadCell(Math.floor(cell / 256), -(cell % 256));
+      for (const cell of body.moundCells) {
+        const k = Math.floor(cell / 256), weight = cell % 256;
+        this.loadCell(k, -weight);
+        if (body.mounted) {
+          const left = (this.horseMass.get(k) ?? 0) - weight;
+          if (left > 0) this.horseMass.set(k, left);
+          else this.horseMass.delete(k);
+        }
+      }
       delete body.moundCells;
       this.count = Math.max(0, this.count - 1);
     }

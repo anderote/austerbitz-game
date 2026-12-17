@@ -9,6 +9,7 @@ import {
   mounted,
   gun,
   attendant,
+  civilian,
   staff,
   flag as hasColour,
   type Figure,
@@ -397,6 +398,8 @@ export function joints(
       hand = right
         ? at(prop, 0, 0, 0)
         : at(body, 0.26, 0.87 + 0.37 * sweep, -0.075 + step * 0.13 - 0.26 * wind);
+    else if (civilian(f))
+      hand = at(body, side * .252, .805 + .042 * Math.abs(stride), -.075 + .235 * stride + .028 * sway);
     else if (f === 'crew') hand = at(prop, 0, right ? -0.041 : 0.279, 0.019);
     else if (f === 'porter') hand = at(prop, side * 0.176, -0.077, 0);
     else if (f === 'fifer')

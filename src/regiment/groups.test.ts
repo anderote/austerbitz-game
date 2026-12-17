@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Battle } from './battle';
+import { Battle, companyFigures } from './battle';
 import { newMarch, validate, freePlaces } from './regiment';
 import { issueBanners, bannerOrder } from './quartermaster';
 import { progress, points, branches, statLimit, spend, milestones, validTraining } from './growth';
@@ -67,4 +67,16 @@ describe('Company groups', () => {
     expect(freePlaces(c)).toBe(before - q.count);
     expect(validate(c)).toBe(true);
   });
+});
+
+it('gives level 11 companies stronger base stats before spending any points', () => {
+  const c = newMarch(11);
+  const first = new Battle(c);
+  const base = companyFigures(first, first.squads[0]);
+  c.companies[0].past = milestones[10];
+  const b = new Battle(c);
+  const veteran = companyFigures(b, b.squads[0]);
+  expect(progress(c.companies[0], b.squads[0].merit)).toMatchObject({ level: 11, stats: 10 });
+  for (const key of ['health', 'damage', 'melee'] as const)
+    expect(veteran[key]).toBeCloseTo(base[key] * 1.05);
 });

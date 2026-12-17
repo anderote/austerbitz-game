@@ -6,7 +6,7 @@ import { gearBook } from './gear-book';
 import './supply.css';
 import { buildingImage, unitImage } from './miniatures';
 import { inTrial } from './road';
-import { progress, companyTitle } from './growth';
+import { levelBonus, progress, companyTitle } from './growth';
 import { arms, billets, strength, troopCap, enlisted, freePlaces, barracksCount, expenses } from './regiment';
 import {
   contracts,
@@ -96,6 +96,7 @@ function header(g: Session) {
   const ready = levels.filter((t) => t.stats > 0 || t.perks > 0).length;
   const kills = levels.reduce((n, t) => n + t.kills, 0);
   const rank = group ? 'Level ' + spread(range) : 'Level ' + p.level + ' / ' + p.cap;
+  const passive = (100 * levelBonus(p.earned)).toFixed(1);
   const bar = levels.reduce((n, t) => n + t.fraction, 0) / Math.max(1, levels.length);
   return (
     (g.bannerReview ? button('return-silk', 'back', 'Back to Colours', '', 'minor') : '') +
@@ -104,7 +105,7 @@ function header(g: Session) {
       : `<div class="ledger-units${group ? ' batch' : ''}" style="--files:${g.c.companies.length > 12 ? Math.ceil(g.c.companies.length / 2) : g.c.companies.length}" aria-label="Companies in the regiment">${flags}</div>`) +
     `<div class="ledger-title"><img src="${companyPortrait(g.c, picked)}" alt="">
     <div><h3>${title}</h3><p>${detail}</p></div>
-    <div class="merit"><b>${rank}</b><span>${group ? (g.panel === 'growth' ? ready + ' of ' + ids.length + ' with points' : kills + ' company XP') : p.next ? p.kills + ' / ' + p.next + ' company XP' : p.kills + ' XP · Master'}</span>
+    <div class="merit"><b data-tip="Each level increases base health and damage before training. Gains taper towards 30%.">${rank}${group ? '' : ' · +' + passive + '% HP &amp; damage'}</b><span>${group ? (g.panel === 'growth' ? ready + ' of ' + ids.length + ' with points' : kills + ' company XP') : p.next ? p.kills + ' / ' + p.next + ' company XP' : p.kills + ' XP · Master'}</span>
     <div><i style="width:${bar * 100}%"></i></div></div></div>
     ` +
     (g.campReview ? '' : `<nav class="ledger-tabs">${tabs}</nav>`)

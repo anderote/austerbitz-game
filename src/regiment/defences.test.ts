@@ -1,5 +1,5 @@
 import { march } from './maneuver';
-import { platforms } from './gallery';
+import { platforms, boards } from './gallery';
 import { deployLine } from './deployment';
 import { fieldIndex, dist2 } from './world';
 import { describe, expect, it } from 'vitest';
@@ -54,7 +54,7 @@ describe('Regimental positions', () => {
       }
     }
   });
-  it('raises real defenders facing three directions, and drops their height on leaving', () => {
+  it('raises real defenders facing four directions, and drops their height on leaving', () => {
     const { b, c, w } = stage('redoubt'),
       s = b.squads[1],
       previous = s.order;
@@ -64,8 +64,8 @@ describe('Regimental positions', () => {
       expect(s.men.filter((p) => p.lift).length).toBe(platforms(w));
       expect(s.men.filter((p) => p.lift).every((p) => p.ranged)).toBe(true);
     }
-    expect(new Set(s.men.map((p) => p.face)).size).toBe(3);
-    expect(s.men.filter((p) => p.lift)).toHaveLength(68);
+    expect(new Set(s.men.map((p) => p.face)).size).toBe(4);
+    expect(s.men.filter((p) => p.lift)).toHaveLength(100);
     const saved = new Battle(structuredClone(c));
     expect(saved.squads[1].men.map((p) => [p.x, p.z, p.lift])).toEqual(s.men.map((p) => [p.x, p.z, p.lift]));
     b.move(1, previous);
@@ -326,9 +326,10 @@ describe('Hold the wall under fire', () => {
     for (let i = 1; i < 8; i++) expect(b.improvePost(w, i === 3 ? 'gold' : undefined)).toBe(true);
     b.step(1);
     const front = s.men.filter((p) => p.lift);
-    expect(front.length).toBe(68);
-    const survivors = front.filter((_, i) => i % 6 !== 0);
-    const vacant = front.filter((_, i) => i % 6 === 0);
+    expect(front.length).toBe(100);
+    // Twelve vacancies still take just over four seconds to refill.
+    const survivors = front.filter((_, i) => i % 9 !== 0);
+    const vacant = front.filter((_, i) => i % 9 === 0);
     const relief = () => s.men.filter((p) => !front.includes(p) && !!p.goal.deck);
     for (const p of survivors) p.recovery = 7.2;
     for (const p of vacant) {
@@ -385,7 +386,11 @@ it('buys three independent firing steps and leaves further masonry separate from
     expect(cash - c.stores).toBe(6);
     expect(w.max).toBe(hp);
     const raised = b.squads[1].men.filter((m) => m.lift);
-    expect(raised).toHaveLength(n * 18);
+    const deck = boards(w).filter(p => p.deck);
+    expect(deck).toHaveLength([54, 100, 138][n - 1]);
+    expect(new Set(deck.map(p => p.look)).size).toBe(4);
+    expect(deck.some(p => p.v > 0 && Math.abs(p.u) < 4.64)).toBe(false);
+    expect(raised).toHaveLength(Math.min(deck.length, b.squads[1].men.filter(p => p.ranged).length));
     expect(new Set(raised.map((m) => m.lift)).size).toBe(n);
   }
   expect(b.improvePost(w, 'steps')).toBe(false);
@@ -409,4 +414,23 @@ it('marches an expanded company into a redoubt with extra ranks behind the work'
   expect(goals).toHaveLength(264);
   expect(new Set(goals.map((p) => p.x + ',' + p.z)).size).toBe(264);
   expect(goals.filter((p) => p.deck)).toHaveLength(8);
+});
+
+it('prioritises threats outside each firing step, including at the rear gate', () => {
+  const { b, w } = stage('redoubt');
+  b.improvePost(w, 'steps');
+  b.occupy(1, w);
+  b.begin();
+  const s = b.squads[1];
+  for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const p = s.men.find(q => q.goal.deck && q.goal.look === angle)!;
+    p.reach = 25;
+    const spawn = (r: number) => b.revenant({
+      x: p.x + Math.sin(angle) * r, z: p.z - Math.cos(angle) * r,
+    }, 'lost', 0);
+    const rear = spawn(-5), outside = spawn(10);
+    b.hostiles.update(b.mobs);
+    expect(b['pickTarget'](s, p, false)?.id).toBe(outside.id);
+    rear.health = outside.health = 0;
+  }
 });

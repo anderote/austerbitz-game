@@ -55,7 +55,7 @@ export const specialistArms = {
   gatling: {
     name: 'Gatling gun',
     badge: 'wheel',
-    desc: 'An experimental battery from another era. Rapid bursts against one target at a time.',
+    desc: 'An experimental battery from another era. Sweeps fire back and forth across the enemy line.',
     reach: 33.6,
     rate: 0.37,
     power: 1.07,

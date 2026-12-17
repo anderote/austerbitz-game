@@ -8,7 +8,7 @@ import { Sculpt, shade } from './mesh';
 import { cart, crates, forge, platform } from './rear-art';
 import { infirmary, barracks } from './forts';
 import { colours, enlisted, type Campaign } from './regiment';
-import { randomStream, clamp } from './world';
+import { arena, ground, randomStream, clamp } from './world';
 import { visualRank, standing, type Project, type Station, improvements } from './baggage';
 
 const wood = 0x8e5135,
@@ -463,6 +463,246 @@ export const expansionSites = (c: Campaign) => {
   );
   return { tents, buildings };
 };
+function campProject(a: Sculpt, b: Battle, k: Project, i: number, stripe: number, snow: boolean) {
+  switch (k) {
+    case 'water':
+      for (const x of [-1, 0, 1]) {
+        barrel(a, x, 0);
+        a.cone(x, 0.99, 0, 0.35, 0.35, 0.04, 10, 0x6da7ba);
+      }
+      a.box(0, 1.58, -0.8, 3.5, 0.12, 0.1, oak);
+      for (const x of [-1.6, 1.6]) a.box(x, 0.8, -0.8, 0.13, 1.6, 0.13, wood);
+      break;
+    case 'teamsters':
+      cart(a, 0);
+      barrel(a, 1.3, 0, true);
+      lamp(a, -1.5, 0, 0.5);
+      break;
+    case 'musicians':
+      tent(a, 0xab2923, false, snow);
+      for (const x of [-0.8, 0, 0.8]) {
+        a.cone(x, 0.02, 1.62, 0.34, 0.34, 0.53, 10, 0x294993);
+        for (const h of [0.03, 0.5]) a.cone(x, h, 1.62, 0.36, 0.36, 0.07, 10, brass);
+        a.cone(x, 0.57, 1.62, 0.32, 0.32, 0.02, 10, linen);
+      }
+      break;
+    case 'wrights':
+      rack(a, -1, -0.8, i + 1);
+      for (let j = 0; j < 5; j++)
+        a.box(0, 0.09 + j * 0.18, 0.7, 3.6 - j * 0.22, 0.16, 0.79, j % 2 ? oak : wood);
+      break;
+    case 'gabions':
+      for (const x of [-1.2, 0, 1.2]) {
+        for (let j = 0; j < 9; j++)
+          a.cone(x, j * 0.15, 0, 0.56, 0.54, 0.15, 9, j % 2 ? 0xb78d53 : wood);
+        a.cone(x, 1.32, 0, 0.48, 0.3, 0.13, 9, oak);
+      }
+      break;
+    case 'bell':
+      for (const x of [-0.75, 0.75]) a.box(x, 1.66, 0, 0.24, 3.32, 0.26, oak);
+      a.box(0, 3.2, 0, 2.24, 0.28, 0.38, wood);
+      a.cone(0, 3.31, 0, 1.56, 0.12, 0.82, 4, 0x3f465a, 0.785);
+      a.box(0, 2.63, 0, 0.13, 1.18, 0.13, oak);
+      a.cone(0, 1.08, 0, 0.61, 0.31, 1.18, 10, brass);
+      a.cone(0, 1, 0, 0.68, 0.62, 0.13, 10, 0xffce69);
+      a.cone(0, 0.77, 0, 0.14, 0.14, 0.27, 8, dark);
+      break;
+    case 'shelter':
+      for (const x of [-1.53, 1.53]) for (const z of [-1, 1]) a.box(x, 1, z, 0.17, 2, 0.17, wood);
+      a.box(0, 2.06, 0, 3.82, 0.21, 2.85, snow ? linen : 0x623f30, 0, 0.13);
+      crates(a, 3);
+      barrel(a, -1, 0.76);
+      break;
+    case 'palisade':
+      for (let j = 0; j < 8; j++)
+        a.box(-1.55 + j * 0.44, 1, 0, 0.39, 2 + (j % 2) * 0.22, 0.36, j % 2 ? wood : oak);
+      for (const h of [0.45, 1.5]) a.box(0, h, 0.26, 3.8, 0.19, 0.15, 0xb07b43);
+      break;
+    case 'remounts':
+      for (const x of [-1.75, 1.75])
+        for (const z of [-1.3, 1.3]) a.box(x, 0.67, z, 0.16, 1.34, 0.16, oak);
+      for (const h of [0.45, 1]) {
+        a.box(0, h, -1.3, 3.6, 0.15, 0.14, wood);
+        for (const x of [-1.75, 1.75]) a.box(x, h, 0, 0.14, 0.15, 2.64, wood);
+      }
+      for (const x of [-0.8, 0.6]) barrel(a, x, 0, true);
+      break;
+    case 'mess':
+      firepit(a, 0, -0.64, true);
+      for (const z of [0.88, 1.62]) a.box(0, 0.36, z, 3.36, 0.22, 0.37, wood);
+      barrel(a, 1.62, -0.48);
+      break;
+    case 'wheels':
+      cart(a, 1);
+      rack(a, 1.38, 0.68, 3);
+      a.box(0, 2.48, 0, 3.93, 0.18, 3.21, 0x624036, 0, -0.09);
+      for (const x of [-1.6, 1.6])
+        for (const z of [-1.32, 1.32]) a.box(x, 1.23, z, 0.14, 2.46, 0.14, oak);
+      break;
+    case 'laundry':
+      for (const x of [-1.8, 1.8]) a.box(x, 1.19, 0, 0.12, 2.38, 0.12, wood);
+      a.box(0, 2.2, 0, 3.7, 0.05, 0.05, oak);
+      for (const x of [-1.2, 0, 1.2])
+        a.box(x, 1.56, 0, 0.99, 1.31, 0.08, x === 0 ? 0xb6cede : linen, 0, 0.1);
+      barrel(a, 1, 1);
+      break;
+    case 'dispensary':
+      tent(a, 0x486957, false, snow);
+      a.box(0, 0.54, 1.65, 2.68, 1.08, 0.48, oak);
+      for (let j = 0; j < 7; j++)
+        a.cone(-1 + j * 0.33, 1.09, 1.65, 0.12, 0.07, 0.34, 6, [0x466c42, linen, 0x98392c][j % 3]);
+      break;
+    case 'academy':
+      tent(a, 0x264d88, true, snow);
+      a.box(0, 0.46, 2.29, 2.1, 0.92, 0.78, oak);
+      a.box(0, 0.94, 2.29, 1.7, 0.04, 0.7, linen);
+      for (let j = 0; j < 6; j++)
+        a.box(-0.69 + j * 0.24, 0.97, 2.16 + 0.18 * Math.sin(j), 0.25, 0.02, 0.07, 0x8b331d);
+      lamp(a, -1.67, 0, 2.36);
+      break;
+    case 'market':
+      for (const s of [-1, 1])
+        for (const d of [-1, 1]) a.box(s * 1.51, 1.11, d * 0.87, 0.13, 2.22, 0.13, oak);
+      for (let j = -3; j <= 3; j++) {
+        const fabric = j % 2 ? linen : 0xa53924;
+        a.box(j * 0.54, 2.32, 0, 0.55, 0.12, 2.52, fabric, 0, -0.12);
+        a.box(j * 0.54, 2.02, 1.21, 0.55, 0.38, 0.09, fabric);
+      }
+      a.box(0, 0.53, 0.65, 3.48, 1.06, 0.73, wood);
+      for (let j = -2; j <= 2; j++)
+        a.box(j * 0.56, 1.18, 0.7, 0.51, 0.3, 0.49, j % 2 ? brass : 0x62833b);
+      barrel(a, -1.99, 1.21);
+      break;
+    case 'recovery':
+      for (const s of [-1, 1]) {
+        a.box(s * 1.46, 0.21, 0, 0.92, 0.42, 3.22, wood);
+        a.box(s * 1.46, 0.49, 0, 0.82, 0.21, 3.1, snow ? 0xdbe0dd : 0x597341);
+        for (let j = -3; j <= 3; j++)
+          a.box(
+            s * 1.46 + 0.21 * Math.sin(j),
+            0.67,
+            j * 0.43,
+            0.18,
+            0.19,
+            0.21,
+            j % 2 ? brass : linen,
+          );
+      }
+      a.box(0, 0.29, -0.81, 1.91, 0.58, 0.59, oak);
+      a.box(0, 0.87, -1.04, 1.91, 0.62, 0.13, wood);
+      a.box(0, 1.51, -1.58, 0.09, 3.02, 0.1, oak);
+      a.box(0, 2.54, -1.54, 0.95, 0.95, 0.12, linen);
+      for (const span of [0.22, 0.73]) a.box(0, 2.54, -1.46, span, 0.95 - span, 0.075, 0xbf3029);
+      break;
+    case 'billets':
+      if (i % 3 === 0) barracks(a, 0);
+      else tent(a, stripe, false, snow);
+      break;
+    case 'reserve':
+      tent(a, 0x835433, false, snow);
+      crates(a, 2);
+      break;
+    case 'school':
+      a.box(0, 0.23, 0, 4.48, 0.46, 2.15, oak);
+      for (let j = -2; j <= 2; j++) a.box(j, 0.49, 0, 0.98, 0.06, 2.16, wood);
+      for (const s of [-1, 1]) {
+        a.box(s * 2, 2, -0.84, 0.1, 3.84, 0.1, brass);
+        for (let j = 0; j < 3; j++)
+          a.box(s * (1.77 - j * 0.37), 3.37, -0.84, 0.39, 0.83, 0.09, [stripe, linen, 0xb5311d][j]);
+      }
+      a.box(0, 0.28, 1.32, 2, 0.25, 0.63, wood);
+      break;
+    case 'wagons':
+      cart(a, i + 1);
+      barrel(a, 1.45, 0.83, true);
+      break;
+    case 'kitchen':
+      firepit(a, 0, 0, true);
+      barrel(a, -1.7, 0.48);
+      barrel(a, 1.52, -1.36, true);
+      break;
+    case 'forge':
+      a.box(0, 0.43, 0, 2.63, 0.18, 1.8, wood);
+      for (const u of [-1, 1])
+        for (const v of [-1, 1]) a.box(1.1 * u, 0.79, 0.71 * v, 0.15, 1.61, 0.15, oak);
+      a.box(0, 1.78, 0, 3.85, 0.23, 2.56, 0x534a45, 0, -0.12);
+      rack(a, 0, -0.2, i + 1);
+      break;
+    case 'ward':
+    case 'beds':
+      infirmary(a, k === 'ward' ? 1 : 0, b.map);
+      break;
+    case 'guides':
+      tent(a, 0x306842, false, snow);
+      a.box(-1.9, 1.65, 0, 0.1, 3.3, 0.1, oak);
+      a.box(-1.37, 2.94, 0, 1.08, 0.65, 0.07, 0x36805b);
+      break;
+    case 'pioneers':
+      cart(a, i + 1);
+      crates(a, 2);
+      rack(a, 1.9, -0.7, i + 1);
+      break;
+    case 'ambulances':
+    case 'bearers':
+      cart(a, 0);
+      a.box(0, 2.33, 0, 1.12, 0.13, 0.34, 0xbb2922);
+      a.box(0, 2.33, 0, 0.34, 0.13, 1.15, 0xbb2922);
+      break;
+    case 'surgeons':
+      tent(a, 0xa93225, false, snow);
+      a.box(0, 0.62, 2.3, 2.75, 1.2, 0.64, wood);
+      a.box(0, 1.27, 2.3, 2.84, 0.08, 0.72, linen);
+      break;
+    case 'guard':
+      tent(a, 0xa93130, false, snow);
+      break;
+    case 'walls':
+      for (let j = 0; j < 8; j++) {
+        a.box(-1.8 + j * 0.52, 1.04, 0, 0.43, 2.1, 0.39, wood);
+        a.cone(-1.8 + j * 0.52, 2.08, 0, 0.294, 0.04, 0.41, 4, 0xeac181, 0.78);
+      }
+      a.box(0, 1.13, -0.25, 4.12, 0.15, 0.13, oak);
+      break;
+  }
+}
+
+// Four streets behind the permanent works. Keep the middle road and
+// transverse lanes open for followers and the departing baggage train.
+export function fieldYard(a: Sculpt, b: Battle) {
+  if (!b.base.length) return;
+  const rear = arena(b.map).rear;
+  const snow = country(b.map)?.season === 'winter';
+  const stripe = 0x284877;
+  const r = campRanks(b.c, true);
+  const slots: Project[] = (Object.keys(improvements) as Project[]).filter(
+    k => r[k] && !['guard', 'walls', 'ward', 'forge', 'billets', 'wagons'].includes(k),
+  );
+  const tents = b.base.some(s => s.id === 'billets' && s.life) ? campScale(b.c).tentCount : 0;
+  const carts = b.base.some(s => s.id === 'wagons' && s.life) ? 2 + r.wagons : 0;
+  const n = Math.min(40, slots.length + tents + carts);
+  for (let i = 0; i < n; i++) {
+    const side = i % 2 ? 1 : -1;
+    const row = Math.floor(i / 10);
+    const x = side * (7.8 + Math.floor(i % 10 / 2) * 5.1);
+    const z = rear + 11.1 + row * 6;
+    const k = slots[i];
+    a.local(x, ground(x, z, b.map), z, Math.PI, () => {
+      if (k) {
+        campProject(a, b, k, Math.min(3, r[k] - 1), stripe, snow);
+        if (r[k] > 1) barrel(a, 2.4, -1.4);
+        if (r[k] > 2) lamp(a, -2.4, 0, 1.5);
+      } else if (i >= n - carts) {
+        cart(a, Math.min(r.wagons, 5));
+        barrel(a, 2.6, 0, true);
+      } else tent(a, i % 3 ? stripe : wood, i === slots.length, snow);
+    }, k ? 0.77 : 0.9);
+  }
+  for (const side of [-1, 1])
+    for (let i = 0; i < Math.ceil(n / 10); i++) {
+      const z = rear + 11.1 + i * 6;
+      lamp(a, side * 4.7, ground(side * 4.7, z, b.map), z);
+    }
+}
 function outside(a: Sculpt, b: Battle, stripe: number) {
   const c = b.c,
     snow = country(b.map)?.season === 'winter';
@@ -495,206 +735,7 @@ function outside(a: Sculpt, b: Battle, stripe: number) {
         z,
         0,
         () => {
-          switch (k) {
-            case 'water':
-              for (const x of [-1, 0, 1]) {
-                barrel(a, x, 0);
-                a.cone(x, 0.99, 0, 0.35, 0.35, 0.04, 10, 0x6da7ba);
-              }
-              a.box(0, 1.58, -0.8, 3.5, 0.12, 0.1, oak);
-              for (const x of [-1.6, 1.6]) a.box(x, 0.8, -0.8, 0.13, 1.6, 0.13, wood);
-              break;
-            case 'teamsters':
-              cart(a, 0);
-              barrel(a, 1.3, 0, true);
-              lamp(a, -1.5, 0, 0.5);
-              break;
-            case 'musicians':
-              tent(a, 0xab2923, false, snow);
-              for (const x of [-0.8, 0, 0.8]) {
-                a.cone(x, 0.02, 1.62, 0.34, 0.34, 0.53, 10, 0x294993);
-                for (const h of [0.03, 0.5]) a.cone(x, h, 1.62, 0.36, 0.36, 0.07, 10, brass);
-                a.cone(x, 0.57, 1.62, 0.32, 0.32, 0.02, 10, linen);
-              }
-              break;
-            case 'wrights':
-              rack(a, -1, -0.8, i + 1);
-              for (let j = 0; j < 5; j++)
-                a.box(0, 0.09 + j * 0.18, 0.7, 3.6 - j * 0.22, 0.16, 0.79, j % 2 ? oak : wood);
-              break;
-            case 'gabions':
-              for (const x of [-1.2, 0, 1.2]) {
-                for (let j = 0; j < 9; j++)
-                  a.cone(x, j * 0.15, 0, 0.56, 0.54, 0.15, 9, j % 2 ? 0xb78d53 : wood);
-                a.cone(x, 1.32, 0, 0.48, 0.3, 0.13, 9, oak);
-              }
-              break;
-            case 'bell':
-              for (const x of [-0.75, 0.75]) a.box(x, 1.66, 0, 0.24, 3.32, 0.26, oak);
-              a.box(0, 3.2, 0, 2.24, 0.28, 0.38, wood);
-              a.cone(0, 3.31, 0, 1.56, 0.12, 0.82, 4, 0x3f465a, 0.785);
-              a.box(0, 2.63, 0, 0.13, 1.18, 0.13, oak);
-              a.cone(0, 1.08, 0, 0.61, 0.31, 1.18, 10, brass);
-              a.cone(0, 1, 0, 0.68, 0.62, 0.13, 10, 0xffce69);
-              a.cone(0, 0.77, 0, 0.14, 0.14, 0.27, 8, dark);
-              break;
-            case 'shelter':
-              for (const x of [-1.53, 1.53]) for (const z of [-1, 1]) a.box(x, 1, z, 0.17, 2, 0.17, wood);
-              a.box(0, 2.06, 0, 3.82, 0.21, 2.85, snow ? linen : 0x623f30, 0, 0.13);
-              crates(a, 3);
-              barrel(a, -1, 0.76);
-              break;
-            case 'palisade':
-              for (let j = 0; j < 8; j++)
-                a.box(-1.55 + j * 0.44, 1, 0, 0.39, 2 + (j % 2) * 0.22, 0.36, j % 2 ? wood : oak);
-              for (const h of [0.45, 1.5]) a.box(0, h, 0.26, 3.8, 0.19, 0.15, 0xb07b43);
-              break;
-            case 'remounts':
-              for (const x of [-1.75, 1.75])
-                for (const z of [-1.3, 1.3]) a.box(x, 0.67, z, 0.16, 1.34, 0.16, oak);
-              for (const h of [0.45, 1]) {
-                a.box(0, h, -1.3, 3.6, 0.15, 0.14, wood);
-                for (const x of [-1.75, 1.75]) a.box(x, h, 0, 0.14, 0.15, 2.64, wood);
-              }
-              for (const x of [-0.8, 0.6]) barrel(a, x, 0, true);
-              break;
-            case 'mess':
-              firepit(a, 0, -0.64, true);
-              for (const z of [0.88, 1.62]) a.box(0, 0.36, z, 3.36, 0.22, 0.37, wood);
-              barrel(a, 1.62, -0.48);
-              break;
-            case 'wheels':
-              cart(a, 1);
-              rack(a, 1.38, 0.68, 3);
-              a.box(0, 2.48, 0, 3.93, 0.18, 3.21, 0x624036, 0, -0.09);
-              for (const x of [-1.6, 1.6])
-                for (const z of [-1.32, 1.32]) a.box(x, 1.23, z, 0.14, 2.46, 0.14, oak);
-              break;
-            case 'laundry':
-              for (const x of [-1.8, 1.8]) a.box(x, 1.19, 0, 0.12, 2.38, 0.12, wood);
-              a.box(0, 2.2, 0, 3.7, 0.05, 0.05, oak);
-              for (const x of [-1.2, 0, 1.2])
-                a.box(x, 1.56, 0, 0.99, 1.31, 0.08, x === 0 ? 0xb6cede : linen, 0, 0.1);
-              barrel(a, 1, 1);
-              break;
-            case 'dispensary':
-              tent(a, 0x486957, false, snow);
-              a.box(0, 0.54, 1.65, 2.68, 1.08, 0.48, oak);
-              for (let j = 0; j < 7; j++)
-                a.cone(-1 + j * 0.33, 1.09, 1.65, 0.12, 0.07, 0.34, 6, [0x466c42, linen, 0x98392c][j % 3]);
-              break;
-            case 'academy':
-              tent(a, 0x264d88, true, snow);
-              a.box(0, 0.46, 2.29, 2.1, 0.92, 0.78, oak);
-              a.box(0, 0.94, 2.29, 1.7, 0.04, 0.7, linen);
-              for (let j = 0; j < 6; j++)
-                a.box(-0.69 + j * 0.24, 0.97, 2.16 + 0.18 * Math.sin(j), 0.25, 0.02, 0.07, 0x8b331d);
-              lamp(a, -1.67, 0, 2.36);
-              break;
-            case 'market':
-              for (const s of [-1, 1])
-                for (const d of [-1, 1]) a.box(s * 1.51, 1.11, d * 0.87, 0.13, 2.22, 0.13, oak);
-              for (let j = -3; j <= 3; j++) {
-                const fabric = j % 2 ? linen : 0xa53924;
-                a.box(j * 0.54, 2.32, 0, 0.55, 0.12, 2.52, fabric, 0, -0.12);
-                a.box(j * 0.54, 2.02, 1.21, 0.55, 0.38, 0.09, fabric);
-              }
-              a.box(0, 0.53, 0.65, 3.48, 1.06, 0.73, wood);
-              for (let j = -2; j <= 2; j++)
-                a.box(j * 0.56, 1.18, 0.7, 0.51, 0.3, 0.49, j % 2 ? brass : 0x62833b);
-              barrel(a, -1.99, 1.21);
-              break;
-            case 'recovery':
-              for (const s of [-1, 1]) {
-                a.box(s * 1.46, 0.21, 0, 0.92, 0.42, 3.22, wood);
-                a.box(s * 1.46, 0.49, 0, 0.82, 0.21, 3.1, snow ? 0xdbe0dd : 0x597341);
-                for (let j = -3; j <= 3; j++)
-                  a.box(
-                    s * 1.46 + 0.21 * Math.sin(j),
-                    0.67,
-                    j * 0.43,
-                    0.18,
-                    0.19,
-                    0.21,
-                    j % 2 ? brass : linen,
-                  );
-              }
-              a.box(0, 0.29, -0.81, 1.91, 0.58, 0.59, oak);
-              a.box(0, 0.87, -1.04, 1.91, 0.62, 0.13, wood);
-              a.box(0, 1.51, -1.58, 0.09, 3.02, 0.1, oak);
-              a.box(0, 2.54, -1.54, 0.95, 0.95, 0.12, linen);
-              for (const span of [0.22, 0.73]) a.box(0, 2.54, -1.46, span, 0.95 - span, 0.075, 0xbf3029);
-              break;
-            case 'billets':
-              if (i % 3 === 0) barracks(a, 0);
-              else tent(a, stripe, false, snow);
-              break;
-            case 'reserve':
-              tent(a, 0x835433, false, snow);
-              crates(a, 2);
-              break;
-            case 'school':
-              a.box(0, 0.23, 0, 4.48, 0.46, 2.15, oak);
-              for (let j = -2; j <= 2; j++) a.box(j, 0.49, 0, 0.98, 0.06, 2.16, wood);
-              for (const s of [-1, 1]) {
-                a.box(s * 2, 2, -0.84, 0.1, 3.84, 0.1, brass);
-                for (let j = 0; j < 3; j++)
-                  a.box(s * (1.77 - j * 0.37), 3.37, -0.84, 0.39, 0.83, 0.09, [stripe, linen, 0xb5311d][j]);
-              }
-              a.box(0, 0.28, 1.32, 2, 0.25, 0.63, wood);
-              break;
-            case 'wagons':
-              cart(a, i + 1);
-              barrel(a, 1.45, 0.83, true);
-              break;
-            case 'kitchen':
-              firepit(a, 0, 0, true);
-              barrel(a, -1.7, 0.48);
-              barrel(a, 1.52, -1.36, true);
-              break;
-            case 'forge':
-              a.box(0, 0.43, 0, 2.63, 0.18, 1.8, wood);
-              for (const u of [-1, 1])
-                for (const v of [-1, 1]) a.box(1.1 * u, 0.79, 0.71 * v, 0.15, 1.61, 0.15, oak);
-              a.box(0, 1.78, 0, 3.85, 0.23, 2.56, 0x534a45, 0, -0.12);
-              rack(a, 0, -0.2, i + 1);
-              break;
-            case 'ward':
-            case 'beds':
-              infirmary(a, k === 'ward' ? 1 : 0, b.map);
-              break;
-            case 'guides':
-              tent(a, 0x306842, false, snow);
-              a.box(-1.9, 1.65, 0, 0.1, 3.3, 0.1, oak);
-              a.box(-1.37, 2.94, 0, 1.08, 0.65, 0.07, 0x36805b);
-              break;
-            case 'pioneers':
-              cart(a, i + 1);
-              crates(a, 2);
-              rack(a, 1.9, -0.7, i + 1);
-              break;
-            case 'ambulances':
-            case 'bearers':
-              cart(a, 0);
-              a.box(0, 2.33, 0, 1.12, 0.13, 0.34, 0xbb2922);
-              a.box(0, 2.33, 0, 0.34, 0.13, 1.15, 0xbb2922);
-              break;
-            case 'surgeons':
-              tent(a, 0xa93225, false, snow);
-              a.box(0, 0.62, 2.3, 2.75, 1.2, 0.64, wood);
-              a.box(0, 1.27, 2.3, 2.84, 0.08, 0.72, linen);
-              break;
-            case 'guard':
-              tent(a, 0xa93130, false, snow);
-              break;
-            case 'walls':
-              for (let j = 0; j < 8; j++) {
-                a.box(-1.8 + j * 0.52, 1.04, 0, 0.43, 2.1, 0.39, wood);
-                a.cone(-1.8 + j * 0.52, 2.08, 0, 0.294, 0.04, 0.41, 4, 0xeac181, 0.78);
-              }
-              a.box(0, 1.13, -0.25, 4.12, 0.15, 0.13, oak);
-              break;
-          }
+          campProject(a, b, k, i, stripe, snow);
         },
         k === 'forge' ? 0.85 : k === 'billets' ? 0.85 : 1,
       );

@@ -23,7 +23,7 @@ export const engagements = {
   assault: ['Fortress assault', 'The garrison starts in position. Clear the approaches to the stronghold.'],
   camp: [
     'Camp defence',
-    'Protect the hospital and wagons until the last wave. Expect attacks from both flanks. Losing a facility costs the mission bonus.',
+    'Protect the hospital and wagons through the last wave for the mission bonus. The depot provides basic walls and a guardhouse where your own are missing.',
   ],
   defence: ['Fortress defence', 'Defend the outer works. Expect a second attack from the flank.'],
   withdrawal: ['Fighting withdrawal', 'Open the evacuation route and cover the column.'],

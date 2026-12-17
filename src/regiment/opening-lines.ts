@@ -81,7 +81,7 @@ export function stageWave(o: FieldOrders, entries: Appearance[]) {
         const p = posts[dead % posts.length];
         a.x = p.x + ((Math.floor(dead / posts.length) % 12) - 5.5) * 1.38;
         a.z = p.z - Math.floor(dead / (12 * posts.length)) * 1.5;
-        a.goal = p.x * 0.4;
+        a.goal = kind === 'camp' ? Math.sign(p.x || side) * 8 : p.x * 0.4;
         a.time += p.delay ?? 0;
         dead++;
       }
@@ -97,7 +97,8 @@ export function stageWave(o: FieldOrders, entries: Appearance[]) {
     const z = column ? post.z + t.flank : post.z - t.row * 1.43;
     a.x = clamp(x, -right + 2, right - 2);
     a.z = clamp(z, front + 2, -20);
-    a.goal = post.x + t.flank;
+    // Attack the two entrances instead of walking past the outer wall.
+    a.goal = kind === 'camp' ? Math.sign(post.x || side) * 8 + t.flank * 0.45 : post.x + t.flank;
     a.time = post.delay ?? 0;
   }
 }

@@ -234,6 +234,8 @@ describe('Restless ground', () => {
     expect(b.pyres.buildings.burning.has(mill)).toBe(true);
     advance(b, 11);
     expect(b.ruins.has(mill)).toBe(true);
+    expect(b.pyres.buildings.ashes.has(mill)).toBe(true);
+    expect(b.pyres.buildings.touches(mill)).toBe(false);
     expect(b.roads.solid(mill)).toBeFalsy();
     expect(new Battle(newGrand(41)).roads.solid(mill)).toBeTruthy();
   });
@@ -438,8 +440,8 @@ describe('Restless ground', () => {
     expect(b.pyres.target(site)).toBe(site);
     expect(b.pyres.order(site, [b.squads[1]])).not.toBe('');
     expect(b.pyres.order(site, [s])).toBe('');
-    advance(b, 2);
-    expect(site.tended).toBeGreaterThan(1);
+    advance(b, 0.3);
+    expect(site.tended).toBeGreaterThan(0);
     s.routing = 5;
     advance(b, 1);
     expect(site.tended).toBe(0);
@@ -447,7 +449,7 @@ describe('Restless ground', () => {
     advance(b, 5);
     expect(site.phase).toBe('warning');
     expect(b.pyres.order(site, [s])).toBe('');
-    advance(b, 3);
+    advance(b, 0.8);
     expect(site.toss).toBeDefined();
     expect(site.phase).toBe('warning');
     const before = b.surface.pile(site.x, site.z);
@@ -511,7 +513,7 @@ describe('Restless ground', () => {
     p.z = 0;
     expect(b.pyres.target(edge)).toBe(site);
     expect(b.pyres.order(site, [s], edge)).toBe('');
-    advance(b, 3);
+    advance(b, 0.8);
     expect(site.toss?.to.x).toBe(3);
     advance(b, 1);
     expect(edge.burn).toBeDefined();
@@ -574,8 +576,9 @@ describe('Restless ground', () => {
     const next = add(3.6, 1234),
       far = add(9, 1235);
     expect(b.pyres.order(site, [s])).toBe('');
-    advance(b, 4);
+    advance(b, 1.6);
     expect(next.burn).toBeUndefined();
+    advance(b, 1);
     const fresh = add(5, 1236);
     advance(b, 4);
     expect(next.burn).toBeDefined();
@@ -793,7 +796,7 @@ describe('Company torches', () => {
     const sites = b.pyres.sites;
     expect(sites[0].bearer).toBe(a);
     expect(sites[1].bearer).toBe(d);
-    advance(b, 3);
+    advance(b, 0.8);
     expect(sites.filter((site) => site.toss)).toHaveLength(2);
     expect(c.stores).toBe(0);
     expect(a.man.role).toBe('private');
@@ -826,4 +829,33 @@ it('requires both a minimum body count and a dense centre before the first rise'
   drop(0, 0);
   advance(b, 52);
   expect(b.risen).toBeGreaterThan(0);
+});
+
+it('keeps an ignited zombie burning even after it leaves the fire', () => {
+  const b = new Battle(newMarch(11));
+  b.begin();
+  const z = b.revenant({ x: 0, z: -16 }, 'lost', 0);
+  b.scorch(p => p === z);
+  expect(z.burning).toBeDefined();
+  b.step(0.5);
+  expect(z.health).toBeLessThan(z.max);
+  expect(z.health).toBeGreaterThan(0);
+  b.step(3);
+  expect(z.health).toBeLessThanOrEqual(0);
+});
+
+it('only gives horse cover across the pile and removes it with the bodies', () => {
+  const { surface } = new Battle(newMarch(11));
+  const from = { x: 0, z: -10 }, target = { x: 0, z: 2 };
+  const horses: Corpse[] = Array.from({length: 5}, (_, id) => ({
+    id, x: 0, z: 0.84, angle: 0, restAngle: 0, mounted: true, permanent: true, time: 0, ci: 0, kind: 'man',
+  }));
+  surface.deposit(horses[0], 1);
+  const single = surface.horseCover(from, target);
+  for (const horse of horses.slice(1)) surface.deposit(horse, 1);
+  expect(surface.horseCover(from, target)).toBeGreaterThan(single);
+  expect(surface.horseCover(from, target)).toBeLessThanOrEqual(0.4);
+  expect(surface.horseCover({ x: 0, z: 10 }, target)).toBe(0);
+  for (const horse of horses) surface.unearth(horse);
+  expect(surface.horseCover(from, target)).toBe(0);
 });

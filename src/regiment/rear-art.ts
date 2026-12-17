@@ -1,3 +1,4 @@
+import type { Structure } from './building-fire';
 import { uniforms } from './career';
 import { tentCount, campRanks } from './baggage';
 import type { Battle } from './battle';
@@ -188,39 +189,20 @@ export function campKey(b: Battle) {
         b.rivalCamp?.overrun
     : '';
 }
-export function drawBase(a: Sculpt, b: Battle) {
+export function drawBase(a: Sculpt, b: Battle, spans?: Map<Structure, [number, number]>) {
   const t = b.c.baggage;
   if (!t) return;
   const map = b.map,
     r = campRanks(b.c, true);
   if (b.rivalCamp) drawRivalCamp(a, b);
-  // Quartermaster's yard grows behind the live supply point.
-  const yard = b.base.find((s) => s.id === 'wagons');
-  if (yard?.life) {
-    const sign = Math.sign(yard.x);
-    for (let j = 0; j < Math.ceil(t.rank.wagons / 5); j++) {
-      const x = sign * (7 + (j % 5) * 6.3),
-        z = yard.z + 20 + Math.floor(j / 5) * 5.8;
-      a.local(
-        x,
-        ground(x, z, map),
-        z,
-        0,
-        () => {
-          cart(a, Math.min(5, r.wagons));
-          a.local(2.7, 0, 0, 0, () => crates(a, 3));
-        },
-        0.82,
-      );
-    }
-  }
   for (const s of b.base) {
     const y = ground(s.x, s.z, map),
       d = damageStage(s);
     if (!s.life) {
-      rubble(a, s, map);
+      if (!b.pyres.buildings.ashes.has(s)) rubble(a, s, map);
       continue;
     }
+    const first = a.vertexCount;
     switch (s.id) {
       case 'east':
       case 'west':
@@ -273,6 +255,7 @@ export function drawBase(a: Sculpt, b: Battle) {
           0.37 + i * 0.75,
         );
       }
+    spans?.set(s, [first, a.vertexCount]);
   }
 }
 

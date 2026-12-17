@@ -115,7 +115,8 @@ export class Navigation {
   revision = 0;
   // Only touch cells around the new opening. Invalidate shared exit
   // fields immediately but calculate a replacement only when needed.
-  cut({ x, z, radius }: IceHole) {
+  cut({ x, z, radius, joins }: IceHole) {
+    if (joins) for (const link of joins) this.cut(link);
     const r = radius + 0.65;
     for (let u = Math.ceil((x - r) * 2) / 2; u <= x + r; u += 0.5)
       for (let v = Math.ceil((z - r) * 2) / 2; v <= z + r; v += 0.5)

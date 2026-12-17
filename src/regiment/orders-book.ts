@@ -223,11 +223,11 @@ const book: DispatchOrders[] = [
     ),
   ),
   operation(
-    'defence',
+    'camp',
     patrol(
-      link('Guard both hospital exits', 'west', 'east'),
+      link('Guard both camp approaches', 'west', 'east'),
       carry('Evacuate the wards', ['west', 'east'], [...rescue, ...rescue]),
-      second(relieve('Receive the relief column', 'line')),
+      second(stand('Hold the hospital road', 'seat', 24)),
     ),
   ),
   // Rhine

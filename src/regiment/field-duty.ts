@@ -592,14 +592,14 @@ export class FieldDuty {
       this.b.message(ranks[s.id] + ' dropped the captured colours · No. ' + f.number, true);
     }
   }
-  // One volunteer per settled company. Share the movement loop with
+  // One volunteer per company, including on the march. Share the movement loop with
   // recovery of our own colours so the original file stays reserved.
   private readonly reaches: number[] = [];
-  private volunteer(drop: Recovery) {
+  private volunteer(drop: Recovery, cleanup = false) {
     const b = this.b;
     if (drop.colours && !this.reaches.length)
       for (const s of b.squads) this.reaches[s.id] = colourRange(b, s);
-    const range = drop.colours ? Math.max(16, ...this.reaches) : 16;
+    const range = drop.colours ? Math.max(16, ...this.reaches) : cleanup ? 16 : 8;
     let best = Infinity,
       runner: Man | undefined;
     for (const q of b.friends.near(drop, range)) {
@@ -607,10 +607,10 @@ export class FieldDuty {
         q.wing ||
         q.hp <= 0 ||
         q.fled ||
-        q.moving ||
+        q.torchPost ||
+        (q.tossUntil ?? 0) > b.time ||
         q.shot ||
         q.pursuit ||
-        q.path.length ||
         q.thrust ||
         fieldRole(q) !== 'private' ||
         this.laden.has(q)
@@ -624,19 +624,16 @@ export class FieldDuty {
         s.volunteer ||
         s.routing ||
         s.fleeing ||
-        s.wheel ||
         s.fallenColours ||
-        s.queue.length ||
         s.refit ||
         s.order.station ||
         s.steel ||
         s.charge ||
         !b.onField(s.id) ||
         battery(b.c.companies[s.id].arm) ||
-        dist2(q, q.goal) > 0.2 ||
         (this.search.busy && this.search.company === s.id) ||
         !b.roads.clear(q, drop) ||
-        !b.roads.clear(drop, q.goal)
+        !b.roads.clear(drop, q.path[0] ?? q.goal)
       )
         continue;
       runner = q;
@@ -649,7 +646,7 @@ export class FieldDuty {
     this.seekers.clear();
     this.reaches.length = 0;
     const outbound = new Map<Recovery, Squad>();
-    // Search for ordinary stores only after victory and assign colours first.
+    // Give colours priority over nearby stores.
     const stores: Recovery[] = [];
     for (const s of b.squads)
       if (s.volunteer) {
@@ -659,7 +656,6 @@ export class FieldDuty {
           q.fled ||
           s.routing ||
           s.fleeing ||
-          s.wheel ||
           s.fallenColours ||
           s.steel ||
           s.charge ||
@@ -670,7 +666,7 @@ export class FieldDuty {
           !b.onField(s.id) ||
           !this.drops.includes(drop) ||
           !b.roads.clear(q, drop) ||
-          !b.roads.clear(drop, q.goal)
+          !b.roads.clear(drop, q.path[0] ?? q.goal)
         )
           delete s.volunteer;
         else outbound.set(drop, s);
@@ -692,28 +688,24 @@ export class FieldDuty {
         continue;
       }
       let man: Man | undefined,
-        best = 5.5 ** 2;
-      for (const q of b.friends.near(p, 5.5)) {
+        best = colourTiming.touch ** 2 + 1e-8;
+      for (const q of b.friends.near(p, colourTiming.touch)) {
         if (
           q.wing ||
           (this.search.seconds > 0 && this.search.busy && q.man.company === this.search.company) ||
           q.hp <= 0 ||
           q.fled ||
-          (p.colours &&
-            (this.laden.has(q) ||
-              b.squads[q.man.company]?.fallenColours?.runner === q ||
-              q.torchPost ||
-              q.pursuit)) ||
+          (party && party.volunteer?.runner !== q) ||
+          this.laden.has(q) ||
+          b.squads[q.man.company]?.fallenColours?.runner === q ||
+          q.torchPost ||
+          q.pursuit ||
           b.squads[q.man.company]?.routing
         )
           continue;
         const d = dist2(q, p);
-        if (p.colours) {
-          const squad = b.squads[q.man.company];
-          if (squad.volunteer?.runner === q) {
-            if (squad.volunteer.drop !== p || d > colourTiming.touch ** 2) continue;
-          } else if (q.awayFromFile || (squad.men.length === 1 && d > colourTiming.touch ** 2)) continue;
-        }
+        const squad = b.squads[q.man.company];
+        if (!party && (q.awayFromFile || q.moving || squad.volunteer?.runner === q)) continue;
         if (d < best && b.roads.clear(p, q)) {
           best = d;
           man = q;
@@ -727,13 +719,10 @@ export class FieldDuty {
       const runner = party?.volunteer?.runner;
       const contest = foe && runner && dist2(runner, p) <= 2.8 ** 2;
       p.contested = !!(foe && (man || contest));
-      if (party && !f && man && man !== runner) delete party.volunteer;
       if (!party && !man) {
         if (f) this.volunteer(p);
-        else if (cleanup) stores.push(p);
+        else stores.push(p);
       }
-      // The ring belongs to the troops passing through it. Successive ranks
-      // or companies can take over as long as friendly coverage never breaks.
       if (p.contested) continue;
       if (!man || (!f && p.guard !== s?.id)) p.held = 0;
       p.guard = s?.id ?? -1;
@@ -777,7 +766,7 @@ export class FieldDuty {
       }
       b.effects.push({ kind: 'rally', x: p.x, z: p.z, ci: s.id });
     }
-    for (const p of stores) this.volunteer(p);
+    for (const p of stores) this.volunteer(p, cleanup);
   }
   private dispatch() {
     const { b } = this;

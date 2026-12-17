@@ -9,6 +9,7 @@ import type { Battle, Mob } from './battle';
 
 export type CampSite = Point & {
   id: Station;
+  temporary?: boolean;
   // Sections on a flank share its condition, repairs and breach state.
   walls?: (Point & { w: number; depth: number })[];
   floors?: number;
@@ -24,7 +25,7 @@ export type CampSite = Point & {
   shot: number;
   last: number;
 };
-export function pitch(c: Campaign, map: number) {
+export function pitch(c: Campaign, map: number, defence = false) {
   const t = c.baggage;
   const sites: CampSite[] = [];
   if (!t) return sites;
@@ -40,11 +41,15 @@ export function pitch(c: Campaign, map: number) {
     shelter = 60 * (r.shelter ?? 0);
   // The player may build right up to the rear line. The permanent works
   // stand beyond it, with a clear central road and access to the hospital.
-  if (r.walls)
+  if (defence || r.walls)
     for (const flank of [-1, 1]) {
-      add(flank < 0 ? 'west' : 'east', flank * 15, 0.64, 12, 0.39, r.walls, 200 + r.walls * 130);
+      add(flank < 0 ? 'west' : 'east', flank * 15, 0.64, 12, 0.39, r.walls || 1, 200 + r.walls * 130);
       const end = t.rank.walls >= 7 ? 50 : 27;
       const wing = sites.at(-1)!;
+      if (!r.walls) {
+        wing.temporary = true;
+        wing.life = wing.max;
+      }
       // Open the same doors for traffic in the model and the hit test.
       wing.walls = [
         { x: flank * 4.75, z: wing.z, w: 1.75, depth: 0.39 },
@@ -56,15 +61,19 @@ export function pitch(c: Campaign, map: number) {
       }
       if (t.rank.walls >= 15) wing.walls.push({ x: flank * 26.5, z: rear + campDepth, w: 23.5, depth: 0.39 });
     }
-  const n = towerCount(t.rank.guard);
+  const guard = t.rank.guard || (defence ? 1 : 0);
+  const n = towerCount(guard);
   for (let i = 0; i < n; i++) {
     const side = i % 2 ? -1 : 1;
     const x = i === 0 ? 0 : side * (i < 3 ? 46 : Math.min(75, arena(map).right - 5));
-    add('guard', x, 1.92, 2.3, 1.54, r.guard, timber + 220 + r.guard * 70);
+    add('guard', x, 1.92, 2.3, 1.54, r.guard || 1, timber + 220 + r.guard * 70);
     const post = sites.at(-1)!;
-    post.floors = guardFloors(t.rank.guard);
-    post.sentries = post.floors * guardFiles(t.rank.guard);
-    if (t.towers && t.condition.guard > 0) post.life = Math.ceil((post.max * (t.towers[i] ?? 100)) / 100);
+    post.floors = guardFloors(guard);
+    post.sentries = post.floors * guardFiles(guard);
+    if (!r.guard) {
+      post.temporary = true;
+      post.life = post.max;
+    } else if (t.towers && t.condition.guard > 0) post.life = Math.ceil((post.max * (t.towers[i] ?? 100)) / 100);
   }
   add('ward', 8 * side, 3.75, 2.48, 2.13, r.ward, shelter + 195 + r.ward * 65 + r.beds * 12);
   add('wagons', -8 * side, 3.83, 3.2, 1.73, r.wagons, shelter + 220 + 65 * r.wagons);
@@ -94,6 +103,7 @@ export function raid(sites: CampSite[], p: Point) {
   return best;
 }
 function damageRecord(b: Battle, site: CampSite) {
+  if (site.temporary) return;
   const train = b.c.baggage!;
   if (site.id !== 'guard') {
     train.condition[site.id] = Math.ceil((100 * site.life) / site.max);
@@ -152,7 +162,7 @@ export function sentryPosition(site: CampSite, index: number) {
   };
 }
 export function defend(b: Battle, site: CampSite, near: Mob[], cover: Cover) {
-  if (!site.life || b.time < site.fire) return;
+  if (!site.life || b.time < site.fire || b.pyres.buildings.progress(site, b.time) >= .68) return;
   const level = site.rank,
     men = site.sentries ?? 1;
   const muzzle = { ...sentryPosition(site, site.shot % men), face: 0 };

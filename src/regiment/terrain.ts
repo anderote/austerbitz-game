@@ -770,13 +770,6 @@ export function village(map: number, hasCamp = true) {
   }
   if (yard) {
     const rear = bounds.rear;
-    // The first rank is the destructible field train in rear-art.
-    if (hasCamp)
-      for (const [u, v, count, step, angle] of yard.rows) {
-        if (v < 8) continue;
-        for (let j = 0; j < count; j++)
-          tent(u + step * j, rear + v + Math.sin(j * 1.6) * 0.18, Math.PI + angle);
-      }
     if (yard.village) {
       const [u, d] = yard.village,
         sign = Math.sign(u);
@@ -806,29 +799,6 @@ export function village(map: number, hasCamp = true) {
     }
     if (hasCamp) {
       for (const x of yard.towers ?? []) watchtower(x, rear + 5.6);
-      const [tx, d] = yard.train,
-        sign = Math.sign(tx);
-      // Tarp-covered caissons, piled supplies, guidons and a picket line.
-      for (let j = 0; j < 5; j++) {
-        const x = tx + sign * (j * 5.6 + 2),
-          z = rear + d + (j % 2) * 0.9;
-        cart(x, z, sign * 0.16);
-        if (j % 2 === 0)
-          for (let k = 0; k < 5; k++) {
-            const X = x + sign * 2.3,
-              Z = z - 1.9 + k * 1.1,
-              y = floor(X, Z);
-            if (k % 2) {
-              art.cone(X, y - 0.12, Z, 0.42, 0.43, 1.36, 8, planks);
-              for (const h of [0.13, 1.03]) art.cone(X, y + h, Z, 0.46, 0.46, 0.085, 8, iron);
-            } else {
-              art.box(X, y + 0.35, Z, 1.14, 0.91, 0.88, planks);
-              art.box(X, y + 0.84, Z, 1.15, 0.095, 0.89, winter ? snow : 0xbd8e55);
-              for (const dx of [-0.39, 0.39]) art.box(X + dx, y + 0.43, Z, 0.068, 0.93, 0.9, iron);
-            }
-            land.ao(X, Z, 1.23, 1.14);
-          }
-      }
       for (const side of [-1, 1]) {
         const x = side * 5,
           z = rear + 6,
@@ -992,6 +962,7 @@ export function village(map: number, hasCamp = true) {
       }
     }
   }
+  const structures = new Map<Feature, [number, number]>();
   const trees: { building?: Feature; x: number; z: number; start: number; end: number }[] = [];
   const site = millSite(map);
   if (site && !place?.features.some(f => f.kind === 'mill' && f.x === site.x && f.z === site.z))
@@ -1001,7 +972,11 @@ export function village(map: number, hasCamp = true) {
       const { x, z, w, d } = f,
         y = floor(x, z);
       const start = art.indexCount;
-      const record = () => trees.push({ building: f, x, z, start, end: art.indexCount });
+      const first = art.vertexCount;
+      const record = () => {
+        structures.set(f, [first, art.vertexCount]);
+        trees.push({ building: f, x, z, start, end: art.indexCount });
+      };
       if (f.design) {
         land.ao(x, z, w * 1.85, d * 1.86, 0.69);
         art.local(x, y, z, 0, () => drawSite(art, f, winter));
@@ -1260,5 +1235,5 @@ export function village(map: number, hasCamp = true) {
     geometry.setDrawRange(0, dest + original.length - source);
     index.needsUpdate = true;
   }
-  return { land, geometry, windows, smoke, clearSites, mills };
+  return { land, geometry, windows, smoke, clearSites, mills, structures };
 }

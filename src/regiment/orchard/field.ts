@@ -37,7 +37,7 @@ import type { Trooper } from '../columns';
 import { sentryPosition } from '../rear';
 import type { Silk } from '../spoils';
 import type { Echo } from '../blight';
-import { ground, clamp } from '../world';
+import { arena, ground, clamp } from '../world';
 import { colours, type Arm, type Company, type Job } from '../regiment';
 import { mounted as riding, battery } from '../units';
 import { fallStyle } from '../falls';
@@ -93,7 +93,7 @@ function gait(
   );
 }
 const idle = (time: number, id: number) => Math.floor(time * 15 + Math.abs(id) * 7) % period;
-import { sizeOf, scalePiece } from './sockets';
+import { sizeOf, scalePiece, torchFrame } from './sockets';
 const runningFrame = (k: number) => k >= gallopStart && k < gallopStart + footfall;
 const strike = (f: Figure, progress: number, variant: number) =>
   (variant % 2 ? alternateStart(f) : clash) + (footfall - 1) * clamp(progress, 0, 1);
@@ -208,15 +208,7 @@ export function actionFrame(
   playing = true,
   steel?: 'brace' | 'charge' | 'clash',
 ) {
-  if (
-    f === 'torch' &&
-    p.tossAt !== undefined &&
-    time >= p.tossAt - 0.72 &&
-    time < (p.tossUntil ?? p.tossAt + 0.1)
-  ) {
-    const t = clamp((time - p.tossAt + 0.72) / 1.2, 0, 0.96);
-    return alternateStart(f) + (footfall - 1) * t;
-  }
+  if (f === 'torch') return torchFrame(p, time);
   if (p.combat && (p.stroke || p.shot > 0))
     return strike(
       f,
@@ -362,6 +354,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
             : undefined;
   const h = (x: number, z: number) => ground(x, z, b.map);
   c.begin();
+  if (b.base.length) followers(c, b, now);
   for (const s of b.squads) {
     const co = b.c.companies[s.id],
       team = companies[s.id];
@@ -447,7 +440,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       );
     }
   for (const tower of b.towers)
-    if (tower.life) {
+    if (tower.life && b.pyres.buildings.progress(tower, b.time) < .68) {
       const { x, z, sentries: rank = 1, shot } = tower;
       for (let j = 0; j < rank; j++) {
         const post = sentryPosition(tower, j);
@@ -662,21 +655,55 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     c.put('medic', x - dx, back, z - dz, face, frame, 1, 0, 1, service);
   }
   if (b.duty) {
-    const standard = (f: Silk, x: number, y: number, z: number, face: number) => {
+    const standard = (f: Silk, x: number, y: number, z: number, face: number, walk = -1) => {
       if (!c.inside(x, y, z)) return;
       const uniform = foreign(f.enemy);
-      c.put('looseColour', x, y, z, face, idle(now, f.number), 1, 0, 1,
+      c.put('looseColour', x, y, z, face, walk >= 0 ? period + stepFrame(walk) : idle(now, f.number), 1, 0, 1,
         f.corrupt ? { ...uniform, ...blackStandard } : uniform);
     };
     for (const { colours, x, z, mark } of b.duty.drops)
       if (colours) standard(colours, x, b.surface.level(x, z), z, mark * 0.55);
     // The far shoulder leaves room for a bearer's own colours.
     for (const [f, p] of b.duty.prizes)
-      standard(f, p.x, h(p.x, p.z) + (p.lift ?? 0) + (p.gallop !== undefined ? 0.87 : 0), p.z, p.face + Math.PI);
+      standard(f, p.x, h(p.x, p.z) + (p.lift ?? 0) + (p.gallop !== undefined ? 0.87 : 0), p.z, p.face + Math.PI, p.moving ? p.walk : -1);
     for (const [m, f] of b.duty.recaptured) {
       const rider = m.troop?.role === 'horse' || m.echo?.role === 'horse';
-      standard(f, m.x, h(m.x, m.z) + (m.lift ?? 0) + (rider ? 0.87 : 0), m.z, m.face + Math.PI);
+      standard(f, m.x, h(m.x, m.z) + (m.lift ?? 0) + (rider ? 0.87 : 0), m.z, m.face + Math.PI, Math.abs(m.vx) + Math.abs(m.vz) > 0.09 ? m.step : -1);
     }
   }
   c.flush();
+}
+
+// Civilians use their own lanes and clock. They never enter the combat
+// spatial indices, casualty rolls, zombie pool or flag capture logic.
+function followers(c: Stage, b: Battle, now: number) {
+  const rear = arena(b.map).rear;
+  const r = b.c.baggage!.rank;
+  const count = Math.min(28, 7 + Math.floor(b.c.companies.length / 4) +
+    Math.ceil((r.wagons + r.kitchen + r.laundry + r.market + r.billets) / 3));
+  for (let i = 0; i < count; i++) {
+    const side = i % 2 ? 1 : -1;
+    const row = Math.floor(i / 2) % 4;
+    const alarm = (b.evacuationAt ?? Infinity) + (i % 5) * .21;
+    const t = Math.min(now, alarm);
+    const speed = 1.12 + .07 * (i % 4);
+    const cycle = (t * speed + i * 13.87 + 5) % 44;
+    const returning = cycle >= 22;
+    const phase = cycle % 22;
+    const walk = Math.min(18, phase);
+    const home = 6 + (returning ? 18 - walk : walk);
+    const lane = 8.1 + row * 6 + (returning ? .38 : -.38) * Math.min(1, phase, 22 - phase);
+    const flight = Math.max(0, now - alarm) * 3.65;
+    const exit = .6 + (i % 3) * .57;
+    const x = side * Math.max(exit, home - flight);
+    const z = rear + lane + Math.max(0, flight - home + exit);
+    if (z > rear + 54) continue;
+    const y = ground(x, z, b.map);
+    if (!c.inside(x, y, z)) continue;
+    const face = flight > home - exit ? Math.PI : flight ? -side * Math.PI / 2 :
+      phase < 18 ? side * (returning ? -1 : 1) * Math.PI / 2 : Math.PI;
+    const frame = flight || phase < 18 ? period + stepFrame((walk + flight) * 3.72) : idle(now, i);
+    const role = (['carter', 'laundress', 'cook'] as const)[i % 3];
+    c.put(role, x, y, z, face, frame, .96 + .022 * (i % 5));
+  }
 }

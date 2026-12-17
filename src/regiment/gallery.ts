@@ -1,5 +1,5 @@
 import { assigned, isPost, tier, type Post } from './defences';
-import { pointAt } from './engineering';
+import { fortSize, pointAt } from './engineering';
 import { battery, mounted } from './units';
 import type { Arm, Campaign, Soldier } from './regiment';
 import type { Formation, Point } from './world';
@@ -7,17 +7,49 @@ import { ground } from './world';
 import type { Sculpt } from './mesh';
 
 export type Place = Point & { look?: number; deck?: number };
-type Board = Place & { u: number; v: number; rank: number; width: number; depth: number };
+type Board = Place & { ring?: number; u: number; v: number; rank: number; width: number; depth: number };
 const cached = new WeakMap<Post, { level: number; boards: Board[] }>();
 const infantry = (post: Post) => post.kind !== 'remount' && post.kind !== 'bastion';
 const forward = (n: number) => (n === 0 ? 0 : n % 2 === 0 ? n * 0.5 : -0.5 * (n + 1));
+// One grid for both the timber and the men. Taking the nearest wall
+// assigns each corner once, even where three ranks meet at a right angle.
+const tread = .9, run = .95, rise = .71;
+function redoubtGrid(w: Post, level: number) {
+  const boards: Board[] = [];
+  const { gap } = fortSize(w);
+  for (let row = 0; row < 12; row++) {
+    for (let col = 0; col < 22; col++) {
+      const u = (col - 10.5) * tread, v = (row - 5.5) * run;
+      const flank = Math.min(col, 21 - col);
+      const ring = Math.min(row, 11 - row, flank);
+      const front = row === ring, rear = 11 - row === ring;
+      // Keep the entire mouth of the rear gate and a central aisle clear.
+      if ((rear && Math.abs(u) < gap) || (row >= 5 && Math.abs(u) < 1)) continue;
+      const side = !front && !rear;
+      const unlock = ring * 4 + (front ? Math.abs(u) < 3.6 ? 1 : 2 : side ? 3 : 4);
+      const rank = ring >= 3 ? 99 : ring < (w.steps ?? 0) ? 1 : unlock;
+      const look = (w.angle ?? 0) + (front ? 0 : rear ? Math.PI : Math.sign(u) * Math.PI / 2);
+      const deck = rank <= level ? 1.38 + ring * rise : 0;
+      boards.push({ ...pointAt(w, u, v), u, v, rank, deck, look: deck ? look : w.angle ?? 0,
+        width: tread, depth: run, ring });
+    }
+  }
+  // Spread a partial rank over all four faces before filling the gaps.
+  const order = (b: Board) => {
+    const i = b.ring!;
+    if (i >= 3) return b.v;
+    if (Math.abs(b.v) === (5.5-i)*run)
+      return b.v < 0 ? Math.abs(b.u)/((11-i)*tread) : (Math.abs(b.u)-5*tread)/((6-i)*tread);
+    return Math.abs(b.v)/((5-i)*run);
+  };
+  return boards.sort((a,b) => a.rank-b.rank || a.ring!-b.ring! ||
+    order(a)-order(b) || a.v-b.v || a.u-b.u);
+}
 function grid(w: Post, level: number): Board[] {
   if (w.compact || w.kind === 'remount') return [];
-  const fort = w.kind === 'redoubt';
-  const cols = fort ? 18 : 16,
-    rows = fort ? 8 : 9;
-  const width = fort ? 1.088 : 1.045,
-    depth = fort ? 1.39 : 1.09;
+  if (w.kind === 'redoubt') return redoubtGrid(w, level);
+  const cols = 16, rows = 9;
+  const width = 1.045, depth = 1.09;
   const out: Board[] = [];
   const base =
     w.kind === 'riflePit' ? 0.82 : w.kind === 'stockade' ? 1.13 : w.kind === 'bastion' ? 0.94 : 1.38;
@@ -102,14 +134,14 @@ export function dutyPlaces(w: Post | undefined, arm: Arm, strength = 144) {
     }));
     const line: Place[] = Array.from({ length: 8 }, (_, j) => {
       const stairs = w.steps ?? 0;
-      const r = stairs >= 3 && j >= 6 ? 2 : j < 6 ? 0 : 1;
+      const r = j < 6 ? 0 : large || stairs >= 3 ? 2 : 1;
       const u = (forward(j % 6) + 0.5) * (large ? 3.15 : 2.87);
-      const v = r ? (large ? -2.085 : -2.18) : large ? -4.865 : -4.36;
+      const v = large ? (r - 5.5) * run : r ? -2.18 : -4.36;
       const raised = j < platformsForGuns(w);
       return {
         ...pointAt(w, u, v),
         look: w.angle,
-        deck: raised ? (large ? 1.38 : 0.94) + (stairs ? Math.min(r, stairs - 1) * 0.71 : r * 1.42) : 0,
+        deck: raised ? (large ? 1.38 + r * rise : .94 + (stairs ? Math.min(r, stairs - 1) * .71 : r * 1.42)) : 0,
       };
     });
     return { line, support };
@@ -160,6 +192,19 @@ export function drawGalleries(a: Sculpt, w: Post, map: number, stage: number) {
   for (const tile of boards(w)) {
     const { x, z, width, depth, deck, u, v } = tile;
     if (!deck) continue;
+    if (tile.ring !== undefined) {
+      const yaw = tile.look ?? 0;
+      const flank = Math.abs(Math.sin(yaw + angle)) > .5;
+      const wide = flank ? depth : width, deep = flank ? width : depth;
+      a.local(x, ground(x, z, map), z, -yaw, () => {
+        a.box(0, deck / 2 - .16, 0, wide, deck + .14, deep, 0x63412d);
+        for (const dir of [-1, 1])
+          a.box(0, deck - .065, dir * deep * .25, wide, .13, deep * .485,
+            dir > 0 ? 0xa07650 : 0x936641);
+        a.box(0, deck - .14, -deep * .49, wide, .16, .07, 0x503320);
+      });
+      continue;
+    }
     const edge = tile.rank <= 4,
       tint = Math.round(u * 5 + v * 3) & 1 ? 0x9b693e : 0xa87b51;
     a.local(x, ground(x, z, map), z, angle, () => {

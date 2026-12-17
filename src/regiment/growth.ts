@@ -282,6 +282,9 @@ export const rank = (kills: number, co?: Company) => {
   }
   return lo;
 };
+// Each company promotion improves the baseline before purchased training.
+// Diminishing gains keep long campaigns bounded even at the highest ranks.
+export const levelBonus = (earned: number) => 0.3 * earned / (50 + earned);
 export function service(c: Campaign, i: number) {
   const past = c.companies[i]?.past ?? 0;
   const inherited = c.guard?.groups.find((g) => g.to === i)?.credit ?? 0;

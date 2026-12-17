@@ -1,3 +1,4 @@
+import { torchTip, throwWindup } from './orchard/sockets';
 import { BuildingFire, nearWall, torchTarget, type Structure } from './building-fire';
 import type { Battle, Corpse, Man, Mob, Squad } from './battle';
 import type { Station } from './orders-book';
@@ -583,15 +584,17 @@ export class Pyres {
       b.message('Torch order interrupted · No clear throw');
       return;
     }
+    // Start winding up on arrival. No stationary preparation timer.
+    p.tossAt ??= now + throwWindup;
     site.tended += dt;
-    p.tossAt = now + 2.75 - site.tended;
-    if (site.tended < 2.75) return;
+    if (now < p.tossAt) return;
     p.tossAt = now;
     const d = Math.sqrt(dist2(p, aim));
     const end = now + 0.68 + 0.045 * d;
     const { x, z } = aim;
+    const tip = torchTip(p, now, true);
     site.toss = {
-      from: { x: p.x, z: p.z, y: ground(p.x, p.z, b.map) + (p.lift ?? 0) + 1.87 },
+      from: { x: tip.x, z: tip.z, y: ground(p.x, p.z, b.map) + (p.lift ?? 0) + tip.height },
       to: { x, z, y: b.surface.level(x, z) + 0.23 },
       start: now,
       end,

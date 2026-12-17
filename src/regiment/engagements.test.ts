@@ -6,6 +6,7 @@ import { historicalOrders } from './orders-book';
 import { continental } from './itinerary';
 import { arena, dist2, water } from './world';
 import { obstruction } from './geography';
+import { pitch } from './rear';
 import { battery } from './units';
 
 const battle = (name: string) => new Battle(practiceField('#battle-' + name)!);
@@ -213,4 +214,16 @@ describe('Objective-paced counterattacks', () => {
       expect(defence.orders!.counterOrder).toBeUndefined();
     }
   });
+});
+
+it('lends basic fortifications on defence and uses purchased towers when available', () => {
+  const b = battle('lobau');
+  const r = b.c.baggage!.rank;
+  r.guard = r.walls = 0;
+  const sites = pitch(b.c, b.map, true);
+  expect(sites.find(s => s.id === 'guard')).toMatchObject({ temporary: true, sentries: 4 });
+  expect(sites.filter(s => s.temporary && s.walls)).toHaveLength(2);
+  expect(pitch(b.c, b.map).some(s => s.temporary || s.id === 'guard')).toBe(false);
+  r.guard = 50;
+  expect(pitch(b.c, b.map, true).find(s => s.id === 'guard')?.sentries).toBe(48);
 });

@@ -193,7 +193,7 @@ export class Field {
     }
     if (b.ice) {
       ctx.fillStyle = '#0e2c44';
-      for (const p of b.ice.holes) {
+      for (const p of b.ice.cuts) {
         ctx.beginPath();
         ctx.arc(p.x, p.z, p.radius, 0, Math.PI * 2);
         ctx.fill();
@@ -1401,7 +1401,7 @@ export class Field {
         ? 'Torch away'
         : site.bearer
           ? site.tended
-            ? 'Preparing throw'
+            ? 'Throwing'
             : 'Torch en route'
           : hazard +
             ' · ' +
@@ -1471,11 +1471,11 @@ export class Field {
         this.caption(p, label, tint);
       };
       for (const p of b.duty.drops) {
-        const runner = (p.colours || b.victorySeconds) && b.squads.find((s) => s.volunteer?.drop === p);
+        const runner = b.squads.find((s) => s.volunteer?.drop === p);
         const urgent = !!runner || p.held > 0 || p.mark === g.salvageFocus;
         const screen = this.view.screen(p.x, p.z, 2.4);
         const tint = p.contested ? '#ff874b' : p.held ? '#90facd' : p.colours ? '#fff0bb' : '#ecc17d';
-        if (urgent || service) this.circle(p, runner && p.colours ? colourTiming.touch : 5.5, tint, [4, 5]);
+        if (urgent || service) this.circle(p, colourTiming.touch, tint, [4, 5]);
         if (runner && !p.held && (g.tactical || service || g.selected.includes(runner.id))) {
           const man = runner.volunteer!.runner;
           this.stroke(

@@ -185,3 +185,31 @@ describe('Company ammunition orders', () => {
     expect(b.setShell(0, 'canister')).toBe(false);
   });
 });
+
+it('rakes a sector in both directions without claiming individual enemies', () => {
+  const c = newMarch(72);
+  c.companies[0].arm = 'gatling';
+  const b = new Battle(c);
+  b.begin();
+  b.countdown = 100;
+  for (const s of b.squads) b.setFire(s.id, s.id ? 'hold' : 'free');
+  const gun = b.squads[0].men.find(m => m.ranged)!;
+  const target = b.revenant({ x: gun.x, z: gun.z - 18 }, 'lost', 0);
+  target.health = target.max = 500;
+  target.stun = 100;
+  const angles: number[] = [];
+  for (let i = 0; i < 240 && angles.length < 12; i++) {
+    const before = gun.attacks;
+    b.step(1 / 24);
+    if (gun.attacks > before) {
+      expect(gun.target).toBeUndefined();
+      expect(target.claims).toBe(0);
+      angles.push(gun.face);
+    }
+  }
+  expect(angles).toHaveLength(12);
+  const sign = Math.sign(angles[1] - angles[0]);
+  expect(sign).not.toBe(0);
+  expect(Math.sign(angles[6] - angles[1])).toBe(sign);
+  expect(Math.sign(angles[11] - angles[8])).toBe(-sign);
+});

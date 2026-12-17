@@ -1083,7 +1083,7 @@ function showPosition(g: Session) {
       steps = w.steps ?? 0;
     const structural = `<div class="post-paths">
       ${button('post-upgrade:walls', '', `<b>Walls ${wallLevel(w)}/${maxWalls}</b><small>+${wallGain(w.kind)} HP</small><span>${price ? icon('coin') + price : 'Max'}</span>`, 'Increase durability without losing existing repairs. Walls III unlocks company paths.', 'path-gold', locked || !price || g.c.stores < price)}
-      ${canStep(w) ? button('post-upgrade:steps', '', `<b>Firing steps ${steps}/3</b><small>Raised ranks</small><span>${steps === 3 ? 'Max' : icon('coin') + stepCost}</span>`, 'Raise a row of firing positions. Each new row stands above the previous one.', 'path-blue', locked || steps >= 3 || g.c.stores < stepCost) : ''}
+      ${canStep(w) ? button('post-upgrade:steps', '', `<b>Firing steps ${steps}/3</b><small>${w.kind === 'redoubt' ? 'Perimeter ranks' : 'Raised ranks'}</small><span>${steps === 3 ? 'Max' : icon('coin') + stepCost}</span>`, w.kind === 'redoubt' ? 'Raise a full rank around all four walls, leaving the rear gate clear. Three ranks seat 138 riflemen.' : 'Raise a row of firing positions. Each new row stands above the previous one.', 'path-blue', locked || steps >= 3 || g.c.stores < stepCost) : ''}
     </div>`;
     const note = choose
       ? `<div class="post-choose">Choose ${n === firstBranch ? 'a path' : 'a second specialty'} · permanent for this site</div>

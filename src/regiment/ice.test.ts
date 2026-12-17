@@ -147,10 +147,10 @@ describe('Ice crossings', () => {
     const centre = { x: -1, z: -25 };
     b['spawn']({ kind: 'lost', time: 0, ...centre, goal: 0 });
     for (const [dx, dz] of [
-      [0, 4.4],
-      [4.4, 0],
-      [0, -4.4],
-      [-4.4, 0],
+      [0, 5.1],
+      [5.1, 0],
+      [0, -5.1],
+      [-5.1, 0],
     ]) {
       const hole = ice.fracture(centre.x + dx, centre.z + dz, 4)!;
       expect(hole.radius).toBeCloseTo(3.52);
@@ -203,4 +203,47 @@ describe('Ice crossings', () => {
     for (const l of ice.holes) expect(ice.open(l.x, l.z)).toBe(true);
     expect(new Ice(ice.sheets).open(0, 0)).toBe(false);
   });
+});
+
+it('accepts a fresh march away when the middle of the regiment falls through', () => {
+  const { b, ice } = krasny();
+  const s = b.squads[1];
+  expect(b.move(s.id, { ...s.order, ...aim, files: 15 })).toBe(true);
+  b.step(25);
+  const count = s.men.length;
+  b.crackAt(aim, 4);
+  b.step(0.5);
+  expect(s.men.length).toBeLessThan(count);
+  expect(s.men.length).toBeGreaterThan(20);
+  expect(b.move(s.id, { ...s.order, x: 18, z: -7 })).toBe(true);
+  for (let i = 0; i < 480; i++) {
+    b.step(STEP);
+    if (s.men.some(p => ice.open(p.x, p.z))) throw Error('Walked over open water');
+  }
+  expect(s.men.every(p => p.x > 7)).toBe(true);
+});
+
+it('collapses thin ice between nearby impacts for movement as well as rendering', () => {
+  const { b, ice } = krasny();
+  b.crackAt({ x: -4.2, z: -25 }, 4);
+  expect(ice.intact(0, -25)).toBe(true);
+  b.crackAt({ x: 4.2, z: -25 }, 4);
+  expect(ice.open(0, -25)).toBe(true);
+  expect(ice.holes).toHaveLength(2);
+  expect(ice.cuts.length).toBeGreaterThan(2);
+  expect(b.roads.solid({ x: 0, z: -25 })).toBe(true);
+  expect(new Navigation([], b.map, ice.holes).solid({ x: 0, z: -25 })).toBe(true);
+});
+
+it('does not let one soldier on an isolated floe stop the rest from marching', () => {
+  const { b } = krasny();
+  const s = b.squads[1];
+  const isolated = s.men[0];
+  Object.assign(isolated, aim, {goal: aim});
+  for (const [x, z] of [[0, 5.1], [5.1, 0], [0, -5.1], [-5.1, 0]])
+    b.crackAt({ x, z: aim.z + z }, 4);
+  expect(b.move(s.id, { ...s.order, x: 22, z: -7 })).toBe(true);
+  expect(isolated.goal).toMatchObject(aim);
+  b.step(24);
+  expect(s.men.filter(p => p !== isolated).every(p => p.x > 7)).toBe(true);
 });

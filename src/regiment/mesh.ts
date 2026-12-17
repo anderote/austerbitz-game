@@ -146,6 +146,9 @@ export class Sculpt {
       this.face([lo[i], lo[j], this.world(x, y, z)], color);
     }
   }
+  get vertexCount() {
+    return this.vertices.length / 3;
+  }
   get indexCount() {
     return this.indices.length;
   }

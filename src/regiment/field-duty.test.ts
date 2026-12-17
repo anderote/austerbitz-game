@@ -59,44 +59,29 @@ describe('Field service', () => {
     expect(s.ready).toBeGreaterThan(0);
     expect(s.ready).toBe(s.men.filter((p) => p.ranged && !p.rearRank).length);
   });
-  it('lets marching ranks share a four-second flag pickup during battle and cleanup', () => {
-    for (const cleanup of [false, true]) {
-      const { b, d, s } = field();
-      if (cleanup) b['secureField']();
-      const lead = s.men[1],
-        rear = b.squads[2].men[2];
-      const flag = d.standard(lead, 15)!;
-      const tick = (n: number) => {
-        for (let i = 0; i < n; i++) {
-          b.time += STEP;
-          lead.x = flag.x - 4 + 4 * b.time;
-          rear.x = lead.x - 8;
-          rear.z = lead.z = flag.z;
-          lead.moving = rear.moving = true;
-          b.friends.update([lead, rear]);
-          if (cleanup) d.collect(STEP);
-          else d.update(STEP);
-        }
-      };
-      tick(95);
-      expect(d.prizes.size).toBe(0);
-      expect(flag.held).toBeCloseTo(3.75);
-      tick(1);
-      expect(d.prizes.size).toBe(1);
-      expect(d.citations.colours[0]).toMatchObject({
-        number: 15,
-        company: rear.man.company,
-        man: rear.man.id,
-      });
-      expect(d.carryingPrize(rear)).toBe(true);
-      expect(d.drops).toHaveLength(0);
-    }
+  it.each(['standard', 'supplies'])('sends one soldier for %s while the rest march on', item => {
+    const { b, d } = field();
+    const s = b.squads[1];
+    b.move(s.id, { ...s.order, z: s.order.z - 24 });
+    b.step(0.5);
+    const lead = s.men.filter(p => p.man.role === 'private' && p.moving)
+      .sort((a, q) => dist2(a, s.at) - dist2(q, s.at))[0];
+    const spot = { x: lead.x + 1, z: lead.z - 4 };
+    const flag = item === 'standard' ? d.standard(spot, 15)! : d.drop(spot, 'Supplies', true);
+    b.step(0.25);
+    const runner = b.squads.find(q => q.volunteer?.drop === flag)!.volunteer!.runner;
+    expect(runner.man.company).toBe(s.id);
+    expect(s.men.some(p => p !== runner && p.moving)).toBe(true);
+    b.step(8);
+    if (item === 'standard') expect(d.carryingPrize(runner)).toBe(true);
+    else expect(d.recovered).toBe(1);
+    expect(s.volunteer).toBeUndefined();
   });
   it('resets an uncovered pickup and ignores routing troops', () => {
     const { b, d, s } = field(),
       p = s.men[1];
     const flag = d.standard(p, 21)!;
-    p.moving = true;
+    p.moving = false;
     b.time += 3;
     b.friends.update([p]);
     d['salvage'](3);

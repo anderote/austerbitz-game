@@ -24,6 +24,10 @@ export function torchTarget(b: Battle, p: Point): Structure | undefined {
 export function structureHeight(t: Structure) {
   return 'height' in t ? t.height : 'floors' in t ? 2.65 * (t.floors ?? 1) + 1 : 3;
 }
+// Fraction of the roof height still supported by the burning walls.
+export function roofScale(progress: number) {
+  return 1 - .96 * clamp((progress - .66) / .2, 0, 1) ** 2;
+}
 export function size(t: Structure) {
   if ('depth' in t) return { w: t.w, d: t.depth };
   return 'height' in t ? t : dimensions(t.kind, t);
@@ -40,6 +44,12 @@ export function nearWall(t: Structure, from: Point) {
 }
 
 export class BuildingFire {
+  readonly ashes = new Map<Structure, number>();
+  progress(t: Structure, now: number) {
+    const start = this.burning.get(t);
+    if (start === undefined) return this.ashes.has(t) ? 1 : 0;
+    return clamp('height' in t ? (now - start) / 10 : 1 - t.life / t.max, 0, 1);
+  }
   readonly burning = new Map<Structure, number>();
   ignite(b: Battle, at: Point, radius: number) {
     // Measure against the nearest wall, including the corners of rotated works.
@@ -76,6 +86,7 @@ export class BuildingFire {
         }
         if (target.life > 0) continue;
       }
+      this.ashes.set(target, b.time);
       this.burning.delete(target);
     }
   }

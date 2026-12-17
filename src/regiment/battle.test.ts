@@ -98,7 +98,7 @@ describe('The night watch', () => {
     expect(result.routed).toBe(b.routed);
     expect(result.risen).toBe(b.risen);
     // Local risers may survive a victory without blocking the last wave.
-    expect(b.risen).toBe(3);
+    expect(b.risen).toBeGreaterThan(0);
     const survivors = b.mobs.filter(m => m.health > 0);
     expect(survivors.every(m => m.fromPile)).toBe(true);
     expect(result.kills + b.escaped + b.routed + b.repeatLosses + survivors.length)

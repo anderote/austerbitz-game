@@ -80,6 +80,7 @@ import {
   trainedSurgeons,
   issuePlan,
 } from './baggage';
+import { orderBook } from './orders-book';
 import { repairCamp, pitch, raid, strike, defend, type CampSite } from './rear';
 import { Surface } from './surface';
 import { opposition, commitReserves } from './opposition';
@@ -140,6 +141,7 @@ import {
   bonus,
   hasPerk,
   rank,
+  levelBonus,
   service,
   spend,
   canSpend,
@@ -304,6 +306,7 @@ export type Mob = Point & {
   goalX: number;
   attack: number;
   swipe?: number;
+  burning?: { until: number; next: number; owner?: Man };
   cut?: number;
   hit: number;
   stun: number;
@@ -344,6 +347,7 @@ export type Man = Point & {
   reloadSpan?: number;
   aim: number;
   target?: Mob;
+  sweep?: { centre: number; width: number; range: number; step: number; direction: number; until: number };
   pursuit?: Mob;
   bearing?: number;
   stroke?: number;
@@ -499,23 +503,24 @@ const CELL = 2;
 const key = (x: number, z: number) => Math.floor(x / CELL) + 256 + (Math.floor(z / CELL) + 256) * 512;
 const neighbours = [-513, -512, -511, -1, 0, 1, 511, 512, 513];
 
-function health(co: Company, man: Soldier, grade: number) {
+function health(co: Company, man: Soldier, grade: number, merit: number) {
   return (
     arms[co.arm].grit *
+    (1 + levelBonus(rank(merit, co))) *
     (2.45 + 0.25 * grade + (man.role === 'officer' ? 0.6 : 0)) *
     (1 + bonus(co, 'grit')) *
     (scar(man, 'limp') ? 1.04 : 1) *
     (scar(man, 'arm') ? 1.03 : 1)
   );
 }
-function improveHealth(co: Company, p: Man) {
-  const max = health(co, p.man, p.xp);
+function improveHealth(co: Company, p: Man, merit: number) {
+  const max = health(co, p.man, p.xp, merit);
   if (p.hp > 0) p.hp *= max / p.max;
   p.max = max;
 }
-function deployMan(c: Campaign, co: Company, man: Soldier, pt: Place, angle: number): Man {
+function deployMan(c: Campaign, co: Company, man: Soldier, pt: Place, angle: number, merit = 0): Man {
   const xp = experience(man);
-  const max = health(co, man, xp);
+  const max = health(co, man, xp, merit);
   return {
     x: pt.x,
     z: pt.z,
@@ -569,12 +574,13 @@ function setup(
   const co = c.companies[id],
     arm = arms[co.arm],
     order = { ...(entry ?? co.order) };
+  const merit = service(c, id);
   const start = inCamp ? [] : available(c, id);
   const gallery = places(postAt(c, order), co.arm, start);
   const men = start.map((man, i) => {
     const pt = nav.space(gallery?.[i] ?? slot(order, i, start.length), occupied);
     occupied.push(pt);
-    return deployMan(c, co, man, pt, order.angle);
+    return deployMan(c, co, man, pt, order.angle, merit);
   });
   const morale = men.length
     ? clamp(
@@ -609,7 +615,7 @@ function setup(
     routing: 0,
     surge: 0,
     kills: 0,
-    merit: service(c, id),
+    merit,
     standUsed: false,
     discipline: { holding: 0, marching: 0, forming: 0, routed: 0, breaks: 0 },
     reach: arm.reach,
@@ -855,6 +861,7 @@ function attackPower(c: Campaign, s: Squad, p: Man, close: boolean, roll: number
     (co.training?.hero === 'fury' && s.surge > 0 ? 1 + benefit.fury / 100 : 1) *
     (s.flags.includes('sun') ? 1.1 : 1) *
     (s.pennant === 'arm' && mounted(co.arm) && close ? 1.08 : 1) *
+    (1 + levelBonus(rank(s.merit, co))) *
     (1 + bonus(co, 'power')) *
     (1 + stationBonus(s.position).power) *
     (distinction(co, 'veterans') ? 1.04 : 1) *
@@ -1011,6 +1018,7 @@ export class Battle {
   readonly hospital?: Hospital;
   readonly bearers = new Bearers(this);
   readonly towers: CampSite[];
+  evacuationAt?: number;
   readonly convoyZ: number;
   issue: ReturnType<typeof issuePlan>;
   private column?: ReturnType<typeof openReturn>;
@@ -1205,7 +1213,7 @@ export class Battle {
     this.map = fieldIndex(c);
     equipTrain(c);
     this.support = this.plan.support;
-    this.base = this.hasCamp ? pitch(c, this.map) : [];
+    this.base = this.hasCamp ? pitch(c, this.map, orderBook(c)?.engagement === 'camp') : [];
     this.convoyZ = convoyLine(this.map, this.hasCamp ? c.baggage?.rank.walls : 0);
     if (c.route && this.hasCamp) this.hospital = new Hospital(c);
     this.towers = this.base.filter((w) => w.id === 'guard');
@@ -1731,7 +1739,7 @@ export class Battle {
       for (const soldier of c.roster.slice(oldSize)) {
         const pt = this.nav.space(slot(s.order, s.men.length, total), occupied);
         occupied.push(pt);
-        s.men.push(deployMan(c, c.companies[i], soldier, pt, s.order.angle));
+        s.men.push(deployMan(c, c.companies[i], soldier, pt, s.order.angle, s.merit));
       }
       if (s.morale < 38) s.morale = 60;
     }
@@ -2160,7 +2168,7 @@ export class Battle {
     const prior = s.cycle;
     squadStats(this.c, s, this.plan.weather, this.squads);
     for (const p of s.men) {
-      if (key === 'grit') improveHealth(co, p);
+      if (key === 'grit') improveHealth(co, p, s.merit);
       if (key === 'tempo') {
         p.recovery *= s.cycle / prior;
         if (p.reloadSpan) p.reloadSpan *= s.cycle / prior;
@@ -2688,6 +2696,7 @@ export class Battle {
       ) ?? assign(s.men, to);
     const goals: Point[] = [],
       routes: Point[][] = [];
+    let stranded = 0;
     for (let k = 0; k < s.men.length; k++) {
       const goal = this.nav.space(assigned[k], reserved);
       let via: Point[] | undefined;
@@ -2710,11 +2719,23 @@ export class Battle {
         }
       }
       via ??= files(s.men[k], goal);
-      if (!via) return;
+      if (!via) {
+        // A detached floe may genuinely have no exit. Do not let its
+        // occupants veto the order for everyone on the connected sheet.
+        const p = s.men[k];
+        if (destination || !this.ice?.open(p.x, p.z, 2)) return;
+        const hold = { x: p.x, z: p.z };
+        goals.push(hold);
+        reserved.push(hold);
+        routes.push([]);
+        stranded++;
+        continue;
+      }
       goals.push(goal);
       reserved.push(goal);
       routes.push(via);
     }
+    if (stranded === s.men.length) return;
     return { goals, routes };
   }
   private fallBack(s: Squad) {
@@ -2994,6 +3015,12 @@ export class Battle {
       if (index >= 0) this.corpses.splice(index, 1);
     } else this.stirFromPile(p);
   }
+  private igniteZombie(m: Mob, owner?: Man) {
+    if (m.troop || m.health <= 0 || water(m.x, m.z, this.map) || this.ice?.open(m.x, m.z)) return;
+    m.burning ??= { until: 0, next: this.time };
+    m.burning.until = this.time + 4;
+    if (owner) m.burning.owner = owner;
+  }
   // Resolve each exposure once per pulse, even where multiple fires overlap.
   scorch(hot: (p: Point) => boolean) {
     const burn = (p: Man) => {
@@ -3003,6 +3030,10 @@ export class Battle {
     this.allies.forEach(burn);
     for (const m of this.mobs) {
       if (m.health <= 0 || !hot(m)) continue;
+      if (!m.troop) {
+        this.igniteZombie(m);
+        continue;
+      }
       const stun = m.stun;
       this.damageMob(m, m.max / 12);
       m.stun = stun;
@@ -3197,7 +3228,8 @@ export class Battle {
       if (!z.troop) {
         const body = this.corpses.at(-1)!;
         this.surface.deposit(body, strains[z.kind].scale);
-        if (!z.fromPile) this.pyres.deposit(body);
+        if (z.burning) this.pyres.ignite(body, 1.25);
+        if (!z.fromPile && !body.burn) this.pyres.deposit(body);
       }
     }
     if (z.troop) {
@@ -3245,14 +3277,16 @@ export class Battle {
       const s = this.squads[p.man.company];
       s.kills++;
       const before = rank(s.merit, this.c.companies[s.id]);
-      if (rank(++s.merit, this.c.companies[s.id]) > before)
+      if (rank(++s.merit, this.c.companies[s.id]) > before) {
         this.promotion = { id: s.id, level: before + 2, until: this.time + 3 };
+        for (const member of s.men) improveHealth(this.c.companies[s.id], member, s.merit);
+      }
       p.man.xp += 2;
       p.man.kills++;
       const grade = experience(p.man);
       if (grade !== p.xp) {
         p.xp = grade;
-        improveHealth(this.c.companies[s.id], p);
+        improveHealth(this.c.companies[s.id], p, s.merit);
       }
       this.byMan.set(p.man.id, p.kills);
       s.morale = Math.min(
@@ -3538,6 +3572,7 @@ export class Battle {
         });
       else {
         const angle = Math.atan2(shot.end.x - shot.from.x, shot.from.z - shot.end.z);
+        shot.power *= 1 - this.surface.horseCover(shot.from, hit);
         if ('carrier' in hit) this.bearers.hit(hit, shot.power, angle);
         else if ('hp' in hit)
           this.hurtMan(hit, shot.power * (hit.moving ? marchExposure : 1), angle, !!shot.cursed);
@@ -3666,6 +3701,18 @@ export class Battle {
       if (z.kind === 'captain' || z.kind === 'marshal') leaders.add(z, 15);
     }
     for (const z of mobs) {
+      if (z.burning && z.health > 0) {
+        const fire = z.burning;
+        if (this.time >= fire.until || water(z.x, z.z, this.map) || this.ice?.open(z.x, z.z))
+          delete z.burning;
+        else if (this.time >= fire.next) {
+          fire.next += 0.25;
+          const heat = z.max / 12;
+          // Do not stun, stagger or spray blood on every burn tick.
+          if (z.health <= heat + 1e-8) this.damageMob(z, z.health, fire.owner);
+          else z.health -= heat;
+        }
+      }
       z.hit = Math.max(0, z.hit - dt);
       const oldFace = z.face;
       z.attack -= dt;
@@ -4078,6 +4125,7 @@ export class Battle {
     }
   }
   private release(p: Man) {
+    p.sweep = undefined;
     if (p.target) p.target.claims = Math.max(0, p.target.claims - 1);
     p.target = undefined;
     p.aim = 0;
@@ -4327,6 +4375,9 @@ export class Battle {
     const limit = nearOnly ? close : p.reach * p.reach;
     const chosen = s.marked;
     const preferFile = !nearOnly && !mounted(arm) && !battery(arm);
+    const wall = preferFile && s.order.station && p.goal.deck ? p.goal.look : undefined;
+    const outwardX = wall === undefined ? 0 : Math.sin(wall);
+    const outwardZ = wall === undefined ? 0 : -Math.cos(wall);
     const attention = (Math.imul(p.man.id, 0x85ebca6b) ^ Math.imul(p.attacks + 1, 0x9e3779b9)) >>> 0;
     let best: Mob | undefined,
       score = Infinity;
@@ -4360,7 +4411,12 @@ export class Battle {
       // Each man attends to a different part of the near rank. Keep a
       // repeatable preference until he fires without consuming the combat RNG.
       const mixed = Math.imul(attention ^ m.id, 0x27d4eb2d);
-      const distance = preferFile ? d * (0.79 + (0.42 * ((mixed ^ (mixed >>> 15)) >>> 0)) / 4294967296) : d;
+      // Cover this face of the fort first. Explicit marks and hand-to-hand
+      // threats still take priority if the enemy breaks into the courtyard.
+      const behindWall = (m.x - p.x) * outwardX + (m.z - p.z) * outwardZ < 0;
+      const distance = preferFile
+        ? d * (0.79 + (0.42 * ((mixed ^ (mixed >>> 15)) >>> 0)) / 4294967296) + (behindWall ? limit : 0)
+        : d;
       const value =
         d < close
           ? d - 1e5
@@ -4379,6 +4435,39 @@ export class Battle {
       }
     }
     return best;
+  }
+  // Fix a sector for one traverse. The next pass starts at the opposite
+  // edge and can follow a line that has advanced since the last burst.
+  private openSweep(p: Man, anchor: Mob) {
+    const bearing = Math.atan2(anchor.x - p.x, p.z - anchor.z);
+    const range = Math.sqrt(dist2(p, anchor));
+    let left = 0, right = 0;
+    for (const m of this.c.route ? this.hostiles.near(p, p.reach) : this.mobs) {
+      if (m.health <= 0 || dist2(m, p) > p.reach ** 2 || dist2(anchor, m) > 12 ** 2) continue;
+      const a = Math.atan2(m.x - p.x, p.z - m.z) - bearing;
+      const offset = Math.atan2(Math.sin(a), Math.cos(a));
+      if (Math.abs(offset) > 0.48) continue;
+      left = Math.min(left, offset);
+      right = Math.max(right, offset);
+    }
+    const direction = p.sweep?.direction ?? (p.man.id % 2 ? 1 : -1);
+    p.sweep = {
+      centre: bearing + (left + right) / 2,
+      width: clamp((right - left) / 2 + 0.015, 0.055, 0.24),
+      range: Math.min(p.reach, range + 1),
+      step: -3 * direction, direction, until: this.time + 5,
+    };
+  }
+  private sweepPoint(p: Man) {
+    const sweep = p.sweep!;
+    const angle = sweep.centre + sweep.width * sweep.step / 3;
+    return { x: p.x + Math.sin(angle) * sweep.range, z: p.z - Math.cos(angle) * sweep.range };
+  }
+  private advanceSweep(p: Man) {
+    const sweep = p.sweep!;
+    sweep.step += sweep.direction;
+    if (Math.abs(sweep.step) > 3) sweep.direction *= -1;
+    p.aim = 0;
   }
   private fire(s: Squad, p: Man, z: Mob | Point, close: boolean, veil = 0, thrust?: Thrust) {
     const co = this.c.companies[s.id];
@@ -4426,7 +4515,8 @@ export class Battle {
       }
       return;
     }
-    const facing = (z.x - p.x) * Math.sin(s.order.angle) - (z.z - p.z) * Math.cos(s.order.angle);
+    const front = s.order.station ? p.goal.look ?? s.order.angle : s.order.angle;
+    const facing = (z.x - p.x) * Math.sin(front) - (z.z - p.z) * Math.cos(front);
     const massed = s.fireMode === 'volley';
     const size = impactRadius(co.arm);
     const shell = size ? (co.shell ?? 'round') : undefined;
@@ -4506,9 +4596,12 @@ export class Battle {
     this.withdrawing = new WeakMap();
     // The same footprint that cannot step over a crack loses its
     // footing when a new break opens directly under it.
-    const inside = (p: Point) => dist2(p, hole) < sq(hole.radius + iceRim);
-    this.surface.submerge(hole, hole.radius + iceRim);
-    this.pyres.submerge(hole, hole.radius + iceRim);
+    const cuts = [hole, ...(hole.joins ?? [])];
+    const inside = (p: Point) => cuts.some(cut => dist2(p, cut) < sq(cut.radius + iceRim));
+    for (const cut of cuts) {
+      this.surface.submerge(cut, cut.radius + iceRim);
+      this.pyres.submerge(cut, cut.radius + iceRim);
+    }
     for (let i = this.corpses.length - 1; i >= 0; i--) if (inside(this.corpses[i])) this.corpses.splice(i, 1);
     for (let i = this.restless.length - 1; i >= 0; i--)
       if (inside(this.restless[i].from)) this.restless.splice(i, 1);
@@ -4534,6 +4627,19 @@ export class Battle {
           p.z = shore.z;
           this.hurtMan(p, 1e6);
           continue;
+        }
+        // The navigation grid allows a wider safety margin than the
+        // casualty radius. Step survivors on that rim back onto solid ice
+        // before asking the pathfinder to leave a newly blocked cell.
+        if (this.nav.solid(p) && this.ice?.open(p.x, p.z, 1.1)) {
+          const edge = this.nav.space(p, undefined, q => {
+            const n = Math.ceil(Math.sqrt(dist2(p, q)) * 10);
+            for (let i = 1; i <= n; i++)
+              if (this.ice!.open(p.x + (q.x - p.x) * i / n, p.z + (q.z - p.z) * i / n, iceRim)) return false;
+            return true;
+          });
+          p.x = edge.x;
+          p.z = edge.z;
         }
         if (s.routing) {
           p.path = escapeRoute(this.nav, p, false, p.man.id, p.x - s.at.x) ?? [];
@@ -4580,6 +4686,7 @@ export class Battle {
     if (hit) {
       mark();
       ball.touched.add(hit.id);
+      if (shot.shell === 'incendiary') this.igniteZombie(hit, p);
       this.damageMob(hit, shot.power * ball.energy, p, false, angle);
       if (bursts(shot.shell)) shot.t = 1;
       else ball.energy *= hit.kind === 'brute' || hit.kind === 'marshal' ? 0.34 : 0.78;
@@ -4619,6 +4726,7 @@ export class Battle {
       if (d >= sq(radius) || !this.cover.clear(shot, other)) continue;
       mark();
       ball.touched.add(other.id);
+      if (incendiary) this.igniteZombie(other, p);
       const force = shot.power * ball.energy * (0.055 + 0.43 * (1 - Math.sqrt(d) / radius));
       this.damageMob(
         other,
@@ -4677,6 +4785,7 @@ export class Battle {
         if (shot.group) shot.group.counted = true;
       }
       const angle = Math.atan2(shot.end.x - shot.from.x, shot.from.z - shot.end.z);
+      shot.power *= 1 - this.surface.horseCover(shot.from, hit);
       this.damageMob(hit, shot.power * smallArmsExposure(hit), p, false, undefined, angle);
       const arm = arms[this.c.companies[s.id].arm];
       if (arm.power > 1.4 && !shot.group) {
@@ -5003,7 +5112,7 @@ export class Battle {
         wheel.count !== s.men.length ||
         wheel.nav !== this.nav ||
         wheel.revision !== this.nav.revision ||
-        s.men.some((p) => p.path.length !== segments - 1))
+        s.men.some((p) => !p.awayFromFile && p.path.length !== segments - 1))
     ) {
       wheel = s.wheel = undefined;
     }
@@ -5055,11 +5164,12 @@ export class Battle {
           p.max,
           p.hp + dt * (0.16 + (standing(c, 'ward') ? 0.045 * wardPower(c) : 0) + 0.035 * s.medics),
         );
-      while (!wheel && p.path.length && dist2(p, p.path[0]) < 0.012) p.path.shift();
+      const inStep = wheel && !p.awayFromFile && s.volunteer?.runner !== p && s.fallenColours?.runner !== p;
+      while (!inStep && p.path.length && dist2(p, p.path[0]) < 0.012) p.path.shift();
       const fetching =
         s.fallenColours?.runner === p
           ? s.fallenColours
-          : !routing && !wheel && s.volunteer?.runner === p
+          : !routing && s.volunteer?.runner === p
             ? s.volunteer.drop
             : undefined;
       const next =
@@ -5075,9 +5185,9 @@ export class Battle {
       const dx = next.x - p.x,
         dz = next.z - p.z;
 
-      p.moving = wheel ? true : dx * dx + dz * dz > 0.006 && (!routing || !!p.path.length);
+      p.moving = inStep ? true : dx * dx + dz * dz > 0.006 && (!routing || !!p.path.length);
       if (p.moving) {
-        const step = wheel
+        const step = inStep
           ? fraction
           : Math.min(
               1,
@@ -5130,7 +5240,7 @@ export class Battle {
           }
         }
         const fractionOpen = this.meleeStep(p, sx, sz, rider);
-        if (wheel && fraction === 1 && fractionOpen === 1) p.path.shift();
+        if (inStep && fraction === 1 && fractionOpen === 1) p.path.shift();
         p.pinned = fractionOpen < 1;
         sx *= fractionOpen;
         sz *= fractionOpen;
@@ -5143,6 +5253,7 @@ export class Battle {
           if (p.settle) s.forming++;
         } else {
           if (s.groundTarget?.crew === p) this.cancelGroundTarget(s);
+          if (p.sweep) this.release(p);
           if (p.target && (!mobile || !wasMoving || p.recovery > 0)) this.release(p);
           p.settle = haltTime;
           s.marching++;
@@ -5169,7 +5280,10 @@ export class Battle {
         }
         p.settle = Math.max(0, p.settle - dt);
         if (p.settle) s.forming++;
-        if (!p.shot && !p.target && s.groundTarget?.crew !== p)
+        if (p.sweep && Math.abs(p.sweep.step) <= 3 && !p.shot) {
+          const next = this.sweepPoint(p);
+          p.face = turnToward(p.face, Math.atan2(next.x - p.x, p.z - next.z), dt * 1.4);
+        } else if (!p.sweep && !p.shot && !p.target && s.groundTarget?.crew !== p)
           p.face = turnToward(
             p.face,
             routing
@@ -5227,9 +5341,12 @@ export class Battle {
         !p.recovery &&
         (!p.shot || (p.combat && !foot)) &&
         (!!pointTarget || s.fireMode === 'free' || s.volley > 0);
+      if (p.sweep && (!eligible || !stocked || pointTarget || s.fireMode === 'hold' || this.time > p.sweep.until))
+        this.release(p);
+      const traversing = p.sweep && Math.abs(p.sweep.step) <= 3;
       const scan = ((rider || rushing) && p.energy > 0 && !p.shot) || this.clock % 3 === p.man.id % 3;
       const enemy = scan
-        ? this.pickTarget(s, p, !canAim || !!p.target)
+        ? this.pickTarget(s, p, !canAim || !!p.target || !!traversing)
         : undefined;
       if (enemy && dist2(p, enemy) <= (mounted(co.arm) ? 5.76 : 4.42)) {
         this.release(p);
@@ -5262,17 +5379,22 @@ export class Battle {
         }
         continue;
       }
-      if (canAim && !pointTarget && !p.target && enemy) {
+      if (co.arm === 'gatling' && canAim && !pointTarget && !traversing && scan) {
+        if (enemy) this.openSweep(p, enemy);
+        else this.release(p);
+      } else if (co.arm !== 'gatling' && canAim && !pointTarget && !p.target && enemy) {
         p.target = enemy;
         enemy.claims++;
         p.aim = 0.01;
       }
-      const aim = (p.settle && !onMarch) || p.recovery ? undefined : (p.target ?? (canAim ? pointTarget : undefined));
+      const sweep = canAim && p.sweep && Math.abs(p.sweep.step) <= 3 ? this.sweepPoint(p) : undefined;
+      const aim = (p.settle && !onMarch) || p.recovery ? undefined : (p.target ?? sweep ?? (canAim ? pointTarget : undefined));
       if (aim) {
         if (mobile) s.marchUntil = this.time + 1.43;
         const angle = Math.atan2(aim.x - p.x, p.z - aim.z);
         const diff = Math.atan2(Math.sin(angle - p.face), Math.cos(angle - p.face));
-        p.face += clamp(diff, -dt * 8, dt * 8);
+        const turn = dt * (sweep ? 1.4 : 8);
+        p.face += clamp(diff, -turn, turn);
         const settle =
           (co.arm === 'gatling'
             ? 0.11
@@ -5282,11 +5404,12 @@ export class Battle {
           (hasPerk(co, 'drill') ? 1 - (benefit.drill * intensity(co, 'drill')) / 100 : 1) *
           (1 - 0.06 * p.xp);
         p.aim = Math.min(1, p.aim + (dt * (onMarch ? march.aim : 1)) / settle);
-        if (p.aim >= 1 && Math.abs(diff) < 0.19) {
+        if (p.aim >= 1 && Math.abs(diff) < (sweep ? turn : 0.19)) {
           // A building can itself be the obstruction. Let the flight resolve the first wall.
           if (!pointTarget?.incendiary && !this.cover.clear(p, aim, !!impactRadius(co.arm))) {
             if (pointTarget) this.cancelGroundTarget(s);
-            this.release(p);
+            if (sweep) this.advanceSweep(p);
+            else this.release(p);
             continue;
           }
           const veil = air?.lane(p, aim, s.id + 1, !!impactRadius(co.arm)) ?? 0;
@@ -5294,11 +5417,13 @@ export class Battle {
             s.kit.blocked = 0.82;
             s.kit.screened++;
             if (pointTarget) this.cancelGroundTarget(s);
-            this.release(p);
+            if (sweep) this.advanceSweep(p);
+            else this.release(p);
             p.recovery = 0.35;
             continue;
           }
           this.fire(s, p, aim, false, veil);
+          if (sweep) this.advanceSweep(p);
           if (pointTarget) this.cancelGroundTarget(s);
           s.ready--;
           s.cool += p.recovery;
@@ -5446,6 +5571,12 @@ export class Battle {
       this.chasers.clear();
       if (this.c.route) this.hostiles.update(this.mobs);
       this.autoRepair(STEP);
+      if (this.base.length && this.evacuationAt === undefined && this.clock % 6 === 0) {
+        const line = arena(this.map).rear;
+        if (this.base.some(site => site.last >= 0 || this.pyres.buildings.burning.has(site)) ||
+            this.mobs.some(m => m.health > 0 && !m.troop?.unit.retreat && m.z > line - 18 && Math.abs(m.x) < 38))
+          this.evacuationAt = this.time;
+      }
       for (const tower of this.towers)
         if (tower.life && this.time >= tower.fire)
           defend(this, tower, this.hostiles.near(tower, towerRange(tower.rank) + 3), this.cover);

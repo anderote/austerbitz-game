@@ -1,9 +1,12 @@
+import { Charring } from './charring';
+import { roofScale, type Structure } from './building-fire';
 import { fieldLitters } from './litter';
 import { Paint } from './orchard/pigment';
 import { CompanyCast } from './orchard/cast';
 import { displayField } from './orchard/field';
 import { cellSize, type Conditions } from './conditions';
 import { scene } from './road';
+import { fieldYard } from './camp-model';
 import { drawBase, campKey } from './rear-art';
 import { medicalTent } from './camp';
 import { sails } from './windmill';
@@ -62,6 +65,8 @@ export class Table {
   private gates = new Map<Building, T.Mesh>();
   private works!: T.Mesh;
   private worksKey = '';
+  private spans = new Map<Structure, [number, number]>();
+  private charring = new Charring();
   private postFlag?: T.Mesh;
   private mills: T.Mesh[] = [];
   private clock = 0;
@@ -328,6 +333,10 @@ export class Table {
         this.scene.add(base);
       }
     }
+    if (this.gateBattle !== b) {
+      this.charring.reset();
+      this.worksKey = '';
+    }
     const signal = b.sortie.marked;
     const key =
       b.c.works
@@ -336,7 +345,7 @@ export class Table {
         )
         .join(';') +
       '/' +
-      campKey(b) + '/' + b.ruins.size +
+      b.pyres.buildings.ashes.size + '/' + campKey(b) + '/' + b.ruins.size +
       '/' +
       b.c.hospital +
       '/' +
@@ -369,13 +378,20 @@ export class Table {
       this.works.geometry.dispose();
     }
     const a = new Sculpt();
+    this.spans.clear();
     for (const f of b.ruins) {
+      if (b.pyres.buildings.ashes.has(f)) continue;
       const y = ground(f.x, f.z, b.map);
       for (let i = 0; i < 24; i++)
         a.box(f.x + Math.sin(i * 5) * f.w, y + 0.08, f.z + Math.cos(i * 3) * f.d,
           1.2, 0.29, 0.48, i % 2 ? 0x40312a : 0x282122, i);
     }
-    for (const w of b.c.works) drawWorks(a, w, b.map);
+    for (const w of b.c.works) {
+      if (b.pyres.buildings.ashes.has(w)) continue;
+      const first = a.vertexCount;
+      drawWorks(a, w, b.map);
+      this.spans.set(w, [first, a.vertexCount]);
+    }
     if (signal)
       drawOutpost(
         a,
@@ -390,8 +406,10 @@ export class Table {
         b.map,
       );
     // The medical detachment grows with the field hospital.
-    if (b.c.baggage) drawBase(a, b);
-    else
+    if (b.c.baggage) {
+      drawBase(a, b, this.spans);
+      fieldYard(a, b);
+    } else
       for (let i = 0; i <= b.c.hospital; i++) {
         const { x, z, angle } = medicalTent(this.map, i),
           y = ground(x, z, this.map);
@@ -414,6 +432,12 @@ export class Table {
   }
   draw(b: Battle, dt: number, selection?: Highlight) {
     this.change(b);
+    for (const t of b.pyres.buildings.burning.keys()) {
+      const site = 'height' in t;
+      const span = site ? this.set.structures.get(t) : this.spans.get(t);
+      if (span) this.charring.update(t, site ? this.set.geometry : this.works.geometry,
+        span, b.pyres.buildings.progress(t, b.time), ground(t.x, t.z, b.map));
+    }
     // Keep the movable pennant out of the static scenery and its shadow bake.
     const post = b.hospital?.marker(b);
     if (post) {
@@ -433,7 +457,15 @@ export class Table {
     this.fieldWear(b.duty?.air);
     this.updateCamera();
     this.clock += dt;
-    this.mills.forEach((m, i) => (m.rotation.z = this.clock * (0.32 + 0.046 * i) + 0.57 + i * 1.26));
+    this.mills.forEach((m, i) => {
+      const site = this.set.mills[i];
+      const mill = [...b.pyres.buildings.burning.keys()].find(t => t.x === site.x && t.z === site.z);
+      const scale = mill ? roofScale(b.pyres.buildings.progress(mill, b.time)) : 1;
+      m.rotation.z = this.clock * (0.32 + 0.046 * i) + 0.57 + i * 1.26;
+      m.parent!.position.y = site.y + 8 * scale;
+      m.parent!.rotation.x = (1 - scale) * Math.PI / 2;
+      m.scale.setScalar(Math.min(1, 2 * scale));
+    });
     this.darkness += ((b.state === 'fight' ? 1 - b.daylight : 0) - this.darkness) * Math.min(1, dt * 1.07);
     const u = this.light.uniforms;
     u.clock.value = this.clock;
@@ -473,6 +505,7 @@ export class Table {
       this.gore,
       this.width / this.render.domElement.width,
     );
+    this.paint.u.fieldWind.value = b.duty?.air.wind ?? 0.68;
     this.paint.draw(this.clock);
   }
 }
