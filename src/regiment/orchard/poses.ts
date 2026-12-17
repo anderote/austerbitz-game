@@ -213,7 +213,7 @@ export function joints(
   }
   let prop: Matrix4;
   if (flag) {
-    prop = pivot(v(), v(-0.253, 1.003 + up, -0.255), -0.044 + 0.024 * sway, 0.21, 0.034);
+    prop = pivot(v(), v(-0.253, 1.003 + .55 * up, -0.255), -0.044 + 0.009 * sway, 0.21, 0.034);
     m[Joint.Cloth] = prop;
   } else if (f === 'torch') {
     const draw = alternate ? smooth(0, 0.38, attack) * (1 - smooth(0.38, 0.6, attack)) : 0;

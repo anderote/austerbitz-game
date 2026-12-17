@@ -143,11 +143,11 @@ void main(){
     if(tag==7.)albedo=accent.rgb;
     if(tag==8.)glow=1.;
     if(tag==9.||tag==10.){
-      float wind=6.*clock-3.4*p.x+pose.x*.63;
-      float wave=sin(wind)+.41*sin(1.74*wind+p.y*2.);
-      p.z+=wave*.17*p.x;
-      p.y+=(sin(4.*clock-3.*p.x)*.069-.016*p.x)*p.x;
-      n.x+=.18*cos(wind)*p.x;
+      float wind=1.42*clock-2.65*p.x+.48*p.y;
+      float wave=sin(wind)+.22*sin(1.53*wind+.4);
+      p.z+=wave*.072*p.x;
+      p.y+=(sin(.73*wind)*.028-.016*p.x)*p.x;
+      n.x+=.12*cos(wind)*p.x;
     }
     if(tag==10.)albedo=tint;
     #ifdef UNDEAD

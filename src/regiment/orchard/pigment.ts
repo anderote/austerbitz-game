@@ -85,18 +85,19 @@ void main(){
         // Pin the hoist. Project crosswind into the bearer's frame and
         // delay folds toward the fly, including the embroidered layers.
         float span=abs(p.x);
-        float t=clock-.32*span;
-        float gust=fieldWind*(.78+.22*sin(t*1.6+dot(place.xz,vec2(.09,.13))));
-        bool marching=travel.x>0. || (pose>=${period}. && pose<${clash}.);
-        float flow=-gust*sin(place.w)+(marching?.91:0.);
-        float tension=min(1.,.52*abs(gust)+.44*abs(flow));
-        float wave=t*(5.+2.*tension)-3.2*span+.75*p.y;
-        float fold=.11*sin(wave)+.044*sin(1.81*wave);
-        float yaw=.62*flow*sign(p.x)+fold;
+        // Keep phase continuous even late in a battle. Changing wind can
+        // change the drape, never the multiplier on elapsed time.
+        float breeze=.52*clock+dot(place.xz,vec2(.038,.055));
+        float gust=fieldWind*(.80+.10*sin(breeze-.46*span));
+        float flow=-gust*sin(place.w);
+        float tension=min(1.,.48*abs(gust)+.32*abs(flow));
+        float wave=1.42*clock-2.65*span+.48*p.y+.27*sin(breeze);
+        float fold=.063*sin(wave)+.014*sin(1.53*wave+.4);
+        float yaw=.28*flow*sign(p.x)+fold;
         mat2 bend=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
         p.xz=bend*p.xz;
-        p.y+=span*(.06*sin(.73*wave)-(.16-.13*tension)*span);
-        n.x+=sign(p.x)*span*.44*cos(wave)*n.z;
+        p.y+=span*(.028*sin(.73*wave)-(.13-.075*tension)*span);
+        n.x+=sign(p.x)*span*.18*cos(wave)*n.z;
         n.xz=bend*n.xz;
       }
       p=(b*vec4(p,1.)).xyz;
