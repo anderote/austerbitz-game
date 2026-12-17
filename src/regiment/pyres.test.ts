@@ -571,3 +571,49 @@ describe('Blast and rot', () => {
     expect(b.restless.length + b.pyres.sites.length + b.corpses.length + b.surface.remains.length).toBe(0);
   });
 });
+
+describe('Zombies from corpse piles', () => {
+  it('stands idle until a living soldier comes within 24 m and stops when he leaves', () => {
+    const b = new Battle(newGrand(31));
+    b.plan.regiments[0] = b.plan.waveCounts[0] = 0;
+    b.begin();
+    b.countdown = 200;
+    for (const x of [0, 2])
+      b.stirFromPile({ x, z: -60, id: 30000 + x, time: 0, kind: 'man', ci: 0, angle: 0 });
+    advance(b, 2);
+    const z = b.mobs.find((m) => m.fromPile)!;
+    const p = b.squads[0].men[5];
+    const approach = (distance: number) => {
+      const goal = { x: z.x, z: z.z + distance };
+      Object.assign(p, goal, { goal });
+      b.step(0.2);
+    };
+    approach(25);
+    expect(z).toMatchObject({ idle: true, vx: 0, vz: 0 });
+    approach(23);
+    expect(z.idle).toBe(false);
+    expect(z.vz).toBeGreaterThan(0);
+    approach(26);
+    expect(z).toMatchObject({ idle: true, vx: 0, vz: 0 });
+  });
+
+  it('clears the final wave with an active pile zombie and another still rising', () => {
+    const b = new Battle(newGrand(31));
+    b.plan.waveCounts = [0];
+    b.plan.regiments = [0];
+    b.plan.total = 0;
+    b.begin();
+    const p = b.squads[0].men[5];
+    const body = { x: p.x, z: p.z, id: 30000, time: 0, kind: 'man' as const, ci: 0, angle: 0 };
+    b.stirFromPile(body);
+    advance(b, 2);
+    b.stirFromPile({ ...body, id: 30001 });
+    expect(b.mobs.some((m) => m.fromPile)).toBe(true);
+    expect(b.remaining).toBe(0);
+    b.step(0.2);
+    expect(b.victorySeconds).toBeGreaterThan(0);
+    expect(b.kills).toBe(0);
+    expect(b.routed).toBe(0);
+    expect(b.remaining).toBe(0);
+  });
+});

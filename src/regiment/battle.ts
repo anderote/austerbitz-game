@@ -273,6 +273,7 @@ export type Mob = Point & {
   dress?: FallenDress;
   treated?: boolean;
   fromPile?: boolean;
+  idle?: boolean;
   recycled?: boolean;
   call?: Call;
   dodge?: number;
@@ -1012,6 +1013,7 @@ export class Battle {
   readonly wings: Wing[];
   readonly allies: Man[];
   routed = 0;
+  private leftBehind = 0;
   risen = 0;
   crossfire = 0;
   returnFire = 0;
@@ -1317,7 +1319,9 @@ export class Battle {
   private secureField() {
     // Only a cleared field starts the timed search for spoils.
     this.securedUntil = this.clock + Math.round(30 / STEP);
-    this.mobs.length = this.incoming.length = this.projectiles.length = this.restless.length = 0;
+    // Any survivors here are optional mound risings. Settle them without kill credit.
+    this.disperse();
+    this.incoming.length = this.projectiles.length = this.restless.length = 0;
     this.spawnIndex = this.spawns.length;
     this.countdown = 0;
     this.breachSite = undefined;
@@ -1337,7 +1341,7 @@ export class Battle {
       !this.wave ||
       this.wave !== this.plan.waveCounts.length ||
       this.pending ||
-      this.restless.length ||
+      this.restless.some((r) => !r.pile) ||
       this.incoming.length ||
       this.blight?.pending ||
       this.unsteady
@@ -1346,7 +1350,7 @@ export class Battle {
     let active = 0;
     const threshold = Math.min(20, Math.floor(this.plan.total * 0.012));
     for (const m of this.mobs) {
-      if (m.troop?.unit.retreat) continue;
+      if (m.fromPile || m.troop?.unit.retreat) continue;
       if (
         ++active > threshold ||
         m.kind === 'marshal' ||
@@ -1392,7 +1396,10 @@ export class Battle {
   }
   private disperse() {
     // No kills, loot, promotions or XP for anyone left unengaged.
-    this.routed += this.mobs.length;
+    for (const m of this.mobs) {
+      if (m.fromPile) this.leftBehind++;
+      else this.routed++;
+    }
     this.mobs.length = 0;
   }
   conclude() {
@@ -1431,12 +1438,14 @@ export class Battle {
       (this.rivalCamp?.returned ?? 0) -
       this.repeatLosses +
       this.risen +
-      this.restless.length -
+      this.restless.reduce((n, r) => n + Number(!r.pile), 0) -
+      this.mobs.reduce((n, m) => n + Number(!!m.fromPile && m.health > 0), 0) -
       this.crossfire -
       this.joined -
       this.kills -
       this.escaped -
-      this.routed
+      this.routed -
+      this.leftBehind
     );
   }
   get waveSize() {
@@ -3558,6 +3567,23 @@ export class Battle {
     z.passage = track;
     return track[0];
   }
+  private readonly regulars = new Spatial<Mob>();
+  private readonly livingEnemies: Mob[] = [];
+
+  private sensesLife(z: Mob) {
+    const radius = 24;
+    for (const tower of this.towers)
+      if (tower.life && dist2(z, tower) <= radius ** 2) return true;
+    for (const p of this.c.route ? this.friends.near(z, radius) : this.men)
+      if (p.hp > 0 && dist2(z, p) <= radius ** 2) return true;
+    for (const p of this.bearers.positions.near(z, radius))
+      if (p.hp > 0 && dist2(z, p) <= radius ** 2) return true;
+    if (this.livingEnemies.length)
+      for (const p of this.regulars.near(z, radius))
+        if (p.health > 0 && dist2(z, p) <= radius ** 2) return true;
+    return false;
+  }
+
   private updateMobs(dt: number) {
     const bounds = arena(this.map);
     const { mobs, men, c, cells } = this;
@@ -3565,6 +3591,11 @@ export class Battle {
     cells.fill(0);
     const { leaders, defences, following: next } = this;
     if ((this.clock & 3) === 0) this.horde.update(this.time);
+    this.livingEnemies.length = 0;
+    if (c.route && mobs.some((m) => m.fromPile)) {
+      for (const m of mobs) if (m.troop) this.livingEnemies.push(m);
+      if (this.livingEnemies.length) this.regulars.update(this.livingEnemies);
+    }
     leaders.clear();
     defences.clear();
     for (const w of c.works) if (w.kind !== 'beacon' && w.life > 0) defences.add(w, 15);
@@ -3595,6 +3626,20 @@ export class Battle {
           this.surface.pile(z.x, z.z),
           z.climbing ? (z.climbing.kind === 'rampart' ? 2.25 : z.climbing.kind === 'wire' ? 0.72 : 1.32) : 0,
         );
+      }
+      if (z.fromPile) {
+        // Sample on emergence, then stagger the checks over four ticks.
+        if (z.idle === undefined || ((this.clock + z.id) & 3) === 0) z.idle = !this.sensesLife(z);
+        if (z.idle) {
+          z.vx = z.vz = 0;
+          z.call = z.passage = z.pressure = undefined;
+          z.frenzy = false;
+          if (z.echo) {
+            z.echo.aim = 0;
+            z.echo.target = undefined;
+          }
+          continue;
+        }
       }
       const rear = c.route && this.hasCamp && z.z >= bounds.rear - 11;
       const nearby = defences.at(z);
@@ -5352,12 +5397,9 @@ export class Battle {
         this.sendWave();
       } else if (
         !this.pending &&
-        // A mound may keep recycling while the army reforms. Its own
-        // dead cannot hold the next wave in the queue indefinitely.
-        ((!this.mobs.length && !this.restless.length) ||
-          (this.wave < this.plan.waveCounts.length &&
-            this.mobs.every((m) => m.fromPile) &&
-            this.restless.every((r) => r.from.stirring))) &&
+        // A mound is a local hazard, never part of a wave or the victory condition.
+        this.mobs.every((m) => m.fromPile) &&
+        this.restless.every((r) => r.pile || (this.wave < this.plan.waveCounts.length && r.from.stirring)) &&
         !this.incoming.length &&
         !this.blight?.pending
       ) {
