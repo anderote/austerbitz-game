@@ -93,6 +93,19 @@ class Cloud {
             gl_FragColor=vec4(col*vTint.rgb,1.);
             return;
           }
+          // A stepped flame with a white-hot core and a curling, tapered tip.
+          if(shape>3.4 && shape<4.){
+            vec2 q=floor(vLocal*14.)/14.;
+            float h=.5+.5*q.y;
+            float bend=sin(h*6.+(shape-3.5)*32.)*h*.34;
+            float edge=abs(q.x-bend)/max(.04,(1.-h)*(.68+.82*h));
+            if(edge>1.)discard;
+            float heat=(1.-edge)*(1.-h);
+            vec3 c=mix(vec3(.95,.16,.026),vec3(1.,.62,.055),step(.14,heat));
+            c=mix(c,vec3(1.,.94,.49),step(.45,heat));
+            gl_FragColor=vec4(c*vTint.rgb,vTint.a*(1.-h*h));
+            return;
+          }
           float alpha=1.;
           if(shape>=4. && shape<6.){
             float l=vLocal.x*.5+.5;
@@ -183,6 +196,7 @@ export class Effects {
   private plumes: Plumes;
   private scars: Scars;
   private ash: Scars;
+  private formingAsh: Scars;
   private stamped = new WeakSet<object>();
   private tracks: Tracks;
   private glow: Cloud;
@@ -203,6 +217,7 @@ export class Effects {
     this.plumes = new Plumes(scene, light);
     this.scars = new Scars(scene, light);
     this.ash = new Scars(scene, light, true);
+    this.formingAsh = new Scars(scene, light, true);
     this.target = light.uniforms.cameraTarget.value;
     this.weather = new Weather(scene, light);
     this.tracks = new Tracks(scene);
@@ -464,8 +479,18 @@ export class Effects {
       const h = 0.17 + Math.sin(7.41 * i + t * 0.35) * 0.24;
       const u = x + Math.sin(4 * i + t * 0.9) * 0.47 * (1 - p) + wind * p * p * 0.67;
       const v = z + Math.cos(i * 5.2) * 0.49 * (1 - p);
-      const w = (0.14 + 0.55 * (1 - p)) * gust * fade;
+      const w = (0.1 + 0.43 * (1 - p)) * gust * fade;
       const yy = y - 0.52 + p * (1.48 + h) * gust * fade;
+      if (i < 6) {
+        const wave = Math.sin(t * 9 + i * 4 + x);
+        const length = (0.93 + 0.29 * wave + 0.24 * Math.sin(t * 14 + z + i)) * gust * fade;
+        this.dust.put(
+          x + Math.sin(i * 4.1) * 0.39 + wind * length * 0.09,
+          y - 0.5 + length * 0.5,
+          z + Math.cos(i * 3.4) * 0.34,
+          (0.44 + 0.11 * wave) * fade, length, 0xffffff, 0.91 * fade, 3.7 + wave * 0.18,
+        );
+      }
       this.plumes.cloud.put(
         u,
         yy,
@@ -475,7 +500,7 @@ export class Effects {
         w * 0.51,
         i + p * 1.86,
         p < 0.32 ? 0xffbc32 : p < 0.65 ? 0xff6711 : 0xb72e11,
-        0.93 * (1 - p * p),
+        0.68 * (1 - p * p) * fade,
         1,
       );
       flame.put(u, yy, v, w, w * 1.92, i % 2 === 0 ? 0xff9a22 : 0xf77519, 0.21 * (1 - p), 3);
@@ -733,16 +758,19 @@ export class Effects {
     }
     this.particles.length = keep;
     const clock = b.state === 'fight' ? this.eventClock : t;
+    this.ash.cool(now);
+    this.formingAsh.cool(now);
+    this.formingAsh.reset();
     for (const a of b.pyres.ash) {
       const { x, z } = a;
       if (!this.stamped.has(a)) {
-        this.ash.add(b, x, z, a.angle, 1.04, false);
+        this.ash.add(b, x, z, a.angle, 1.04, false, a.time);
         this.stamped.add(a);
       }
       const age = now - a.time;
       if (age >= 12) continue;
       const y = ground(x, z, b.map) + 0.1;
-      const fade = (1 - age / 12) * (0.67 + 0.26 * Math.cos(x * 4 + clock * 6.2));
+      const fade = (1 - age / 12) ** 2 * (0.73 + 0.24 * Math.cos(x * 4 + clock * 6.2));
       this.glow.put(x, y, z, 1.75, 0.74, 0xff430a, 0.34 * fade);
       for (let i = 0; i < 5; i++) {
         const u = x + Math.cos(i * 7.43 + z) * 0.54,
@@ -857,7 +885,13 @@ export class Effects {
         fade = 0;
       for (const h of site.fire.cells.values()) {
         if (h.until <= now) continue;
-        const f = Math.min(1, 0.3 + (now - h.since) * 2, (h.until - now) / 1.9);
+        const age = now - h.since;
+        const left = h.until - now;
+        const f = Math.min(1, 0.21 + age * 1.55, left / 3.8);
+        if (h.bed && !h.ash) {
+          const bed = h.bed;
+          if (now > bed.time - 4.1) this.formingAsh.add(b, bed.x, bed.z, bed.angle, 1.04, false, bed.time);
+        }
         if (f > fade) {
           brightest = h;
           fade = f;
@@ -868,6 +902,16 @@ export class Effects {
           Math.hypot(h.x - this.target.x, h.z - this.target.z) < 1.3 * this.light.uniforms.viewWidth.value + 6
         ) {
           this.cinders(h.x, height, h.z, clock, wind, f, close);
+          if (h.bed && left < 3.2) {
+            // A few light flakes lift off the crumbling surface.
+            for (let i = 0; i < 12; i++) {
+              const t = frac(clock * 0.78 + i * 0.371 + h.x);
+              const u = h.x + Math.sin(i * 4.7) * 0.46 + wind * t * t * 1.42;
+              const v = h.z + Math.cos(i * 2.3 + t) * 0.55;
+              const a = Math.sin(t * Math.PI) * Math.sin(left * Math.PI / 3.2);
+              this.dust.put(u, height + 0.1 + t * 1.32, v, 0.058, 0.037, i % 3 ? 0xc4bbb0 : 0x39302e, a, 2);
+            }
+          }
           emberBudget--;
         }
         if (flames++ < 12) this.fire(h.x, height + 0.63, h.z, 2.3, clock + h.x * 0.7 + h.z, night, wind, f);

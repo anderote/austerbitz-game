@@ -7,12 +7,17 @@ import type { Battle } from './battle';
 // camera. The same quad describes a torn patch of earth or a darkening stain.
 export function marks(light: Light, capacity: number, blood: boolean, ash = false) {
   const material = new T.ShaderMaterial({
-    uniforms: blood ? { ...light.uniforms, stainClock: { value: 0 } } : light.uniforms,
+    uniforms: blood || ash ? { ...light.uniforms, stainClock: { value: 0 } } : light.uniforms,
     defines: blood ? { BLOOD: 1 } : ash ? { ASH: 1 } : {},
     vertexShader: `
     varying vec2 point;
     varying float seed;
     varying vec4 shadowCoord;
+    #ifdef ASH
+      attribute float burnout;
+      uniform float stainClock;
+      varying float cooling;
+    #endif
     #ifdef BLOOD
       attribute vec2 stainTime;
       uniform float stainClock;
@@ -21,6 +26,10 @@ export function marks(light: Light, capacity: number, blood: boolean, ash = fals
     uniform mat4 regimentMatrix;
     void main(){
       vec3 pos=position;
+      #ifdef ASH
+        cooling=stainClock-burnout;
+        pos.xz*=smoothstep(-4.1,-.15,cooling);
+      #endif
       #ifdef BLOOD
         float age=max(0.,stainClock-stainTime.x);
         float spread=clamp(age/stainTime.y,0.,1.);
@@ -36,6 +45,9 @@ export function marks(light: Light, capacity: number, blood: boolean, ash = fals
     fragmentShader: `
     #ifdef BLOOD
       varying vec2 ageing;
+    #endif
+    #ifdef ASH
+      varying float cooling;
     #endif
     uniform float night;
     uniform sampler2D regimentShadows;
@@ -73,11 +85,18 @@ export function marks(light: Light, capacity: number, blood: boolean, ash = fals
         if(grain>.924&&large>.48)color+=vec3(.21,.112,.098)*(1.-ageing.x);
         color=mix(color,color*vec3(.49,.65,.56)+vec3(.037,.021,.007),ageing.x);
       #elif defined(ASH)
-        float r=length(p*vec2(1.18,.91))+.29*n;
-        if(r>1.13||(r>.88&&grain>.17))discard;
-        color=mix(vec3(.12,.095,.088),vec3(.42,.40,.38),smoothstep(.31,.91,n));
-        if(grain>.917&&r<.8)color+=vec3(.22,.21,.19);
-        if(r>.77)color*=vec3(.8,.64,.55);
+        // Powdery centre, broken charcoal crust and a thin scorched rim.
+        vec2 bed=p*vec2(1.15+.23*seed,.89);
+        bed.x+=.12*sin(7.*p.y+seed*24.);
+        float lobe=length(bed-vec2(.23*sin(seed*32.),.52))+.21;
+        float r=min(length(bed),lobe)+.36*n+.09*hash(floor(p*9.)-seed);
+        if(r>1.08||(r>.83&&grain>.19))discard;
+        float soot=smoothstep(.47,.92,r+.14*(large-.5));
+        float powder=floor(n*6.)/6.;
+        color=mix(vec3(.18,.155,.14),vec3(.73,.71,.68),powder);
+        color=mix(color,vec3(.104,.077,.065)+grain*.064,soot);
+        if(grain<.14&&large>.34)color*=.36;
+        if(grain>.91&&r<.74)color+=vec3(.21,.205,.19);
       #else
         float r=length(p)+n*.34;
         if(r>1.02||r>.83&&grain>.19)discard;
@@ -86,7 +105,15 @@ export function marks(light: Light, capacity: number, blood: boolean, ash = fals
       #endif
       vec3 s=shadowCoord.xyz*.5+.5;
       if(min(s.x,s.y)>0.&&max(s.x,s.y)<1.&&s.z>texture2D(regimentShadows,s.xy).x+.00026)color*=.74;
-      gl_FragColor=vec4(color*mix(vec3(1.),vec3(.55,.57,.76),night),1.);
+      color*=mix(vec3(1.),vec3(.55,.57,.76),night);
+      #ifdef ASH
+        float hot=1.-smoothstep(0.,3.+9.*large,max(0.,cooling));
+        float pulse=.85+.15*sin(5.*cooling+large*31.);
+        float ember=step(.68,grain*.65+large*.35)*hot*pulse*(1.-soot);
+        color=mix(color*.43,color,1.-hot);
+        color+=vec3(1.2,.19+.36*grain*hot,.034)*ember;
+      #endif
+      gl_FragColor=vec4(color,1.);
     }`,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -103,18 +130,26 @@ const pose = new T.Object3D();
 export class Scars {
   mesh: T.InstancedMesh;
   next = 0;
+  private burnout?: T.InstancedBufferAttribute;
   constructor(
     scene: T.Scene,
     light: Light,
     private ash = false,
   ) {
     this.mesh = marks(light, ash ? 768 : 384, false, ash);
+    if (ash) {
+      this.burnout = new T.InstancedBufferAttribute(new Float32Array(this.mesh.instanceMatrix.count), 1);
+      this.mesh.geometry.setAttribute('burnout', this.burnout.setUsage(T.DynamicDrawUsage));
+    }
     scene.add(this.mesh);
+  }
+  cool(now: number) {
+    (this.mesh.material as T.ShaderMaterial).uniforms.stainClock.value = now;
   }
   reset() {
     this.next = this.mesh.count = 0;
   }
-  add(b: Battle, x: number, z: number, angle: number, radius: number, bounce: boolean) {
+  add(b: Battle, x: number, z: number, angle: number, radius: number, bounce: boolean, burnout = 0) {
     if (water(x, z, b.map) || b.ice?.open(x, z)) return;
     const h = ground(x, z, b.map),
       r = 0.55;
@@ -126,6 +161,10 @@ export class Scars {
     pose.scale.set(bounce ? 0.254 : span, 1, bounce ? 0.562 : span * 1.06);
     pose.updateMatrix();
     this.mesh.setMatrixAt(this.next, pose.matrix);
+    if (this.burnout) {
+      this.burnout.setX(this.next, burnout);
+      this.burnout.needsUpdate = true;
+    }
     this.next = (this.next + 1) % this.mesh.instanceMatrix.count;
     this.mesh.count = Math.min(this.mesh.count + 1, this.mesh.instanceMatrix.count);
     this.mesh.instanceMatrix.needsUpdate = true;

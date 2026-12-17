@@ -17,6 +17,7 @@ attribute vec4 place;
 attribute vec4 state;
 attribute vec4 uniformData;
 attribute vec2 travel;
+varying vec4 charPose;
 attribute float fabric;
 ${dyes}
 uniform sampler2D skeleton;
@@ -94,7 +95,13 @@ void main(){
       }
     #endif
     float down=state.z;
-    if(down<0.) p.y+=travel.y*(p.z+.84);
+    // Keep the grain attached to the uncompressed body as it settles.
+    float burn=down<0.?max(0.,-travel.x):0.;
+    charPose=vec4(p+vec3(place.x,0.,place.z),burn);
+    if(down<0.){
+      p.y=mix(p.y,.055,smoothstep(.42,.98,burn));
+      p.y+=travel.y*(p.z+.84);
+    }
     if(down>0.){
       float a=down*1.568;
       p.yz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.yz;
@@ -113,7 +120,23 @@ void main(){
   sh=(sunMatrix*vec4(at,1.)).xyz*.5+.5;
   gl_Position=projectionMatrix*viewMatrix*vec4(at,1.);
 }`;
+// The visible silhouette and its cast shadow crumble along the same edge.
+const charring = `
+#ifdef DRESSED
+varying vec4 charPose;
+vec3 burnPattern(){
+  vec3 q=floor(charPose.xyz*24.);
+  vec3 tile=floor(q/4.);
+  float coarse=fract(52.982*fract(dot(tile,vec3(.06711,.0373,.005837))));
+  float fine=fract(52.982*fract(dot(q,vec3(.06711,.0373,.005837))));
+  float age=charPose.w-(coarse*.24+fine*.14);
+  if(age>.615) discard;
+  return vec3(age,coarse,fine);
+}
+#endif
+`;
 const fragment = `
+${charring}
 uniform vec3 sun;
 uniform vec3 focus;
 uniform sampler2D shade;
@@ -219,6 +242,20 @@ void main(){
       value+=base*vec3(.83,.44,.18)*night*fire;
     }
     if(lit>0)value+=reflectedLight(at,n)*(.29+base)*(.77+night*.76);
+    #ifdef DRESSED
+      if(charPose.w>0.){
+        vec3 crust=burnPattern();
+        float age=crust.x;
+        float grain=floor(crust.z*5.)*.2;
+        vec3 coal=vec3(.048,.036,.033)+grain*vec3(.105,.084,.072);
+        vec3 ash=vec3(.32,.304,.285)+grain*.29;
+        vec3 charred=mix(coal,ash,smoothstep(.38,.64,age));
+        float seam=1.-smoothstep(.0,.075,abs(age-.32));
+        float fleck=step(.81,crust.z)*smoothstep(.04,.26,age)*(1.-smoothstep(.35,.6,age));
+        charred+=vec3(1.,.195,.016)*(seam*(.32+.64*grain)+fleck);
+        value=mix(value,charred,smoothstep(.0,.16,age));
+      }
+    #endif
     value=mix(value,fogColor,min(.89,haze+mist*.11*smoothstep(0.,34.,focus.z-at.z)));
   #else
   if(inStudio<.5)value=mix(value,sky<.5?vec3(.917,.851,.668):sky<1.5?vec3(.973,.756,.568):vec3(.733,.787,.865),haze);
@@ -357,7 +394,13 @@ export class Paint {
           defines: mat.defines,
           side: T.DoubleSide,
           vertexShader: vertex,
-          fragmentShader: 'void main(){gl_FragColor=vec4(1.);}',
+          fragmentShader: `${charring}
+            void main(){
+              #ifdef DRESSED
+              if(charPose.w>.615) burnPattern();
+              #endif
+              gl_FragColor=vec4(1.);
+            }`,
         });
         this.depthMaterial.set(mat, depth);
       }

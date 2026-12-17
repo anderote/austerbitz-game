@@ -46,7 +46,7 @@ for (let z = -steps; z <= steps; z++)
     const gap = Math.hypot(Math.max(0, Math.abs(x) - 1), Math.max(0, Math.abs(z) - 1));
     if ((x || z) && gap * scale <= spread) adjacent.push(x + z * 4096);
   }
-type Hearth = Point & { fuel: Corpse[]; next: number; hot: number; since: number; until: number; ash?: Ash };
+type Hearth = Point & { fuel: Corpse[]; next: number; hot: number; since: number; until: number; bed?: Ash; ash?: Ash };
 
 // Heat passes between occupied neighbouring cells. A packed cell feeds
 // its own flame one casualty at a time. No all-pairs comparisons.
@@ -150,6 +150,9 @@ export class PyreFire {
       if (h.until <= now) h.since = now;
       const variation = (Math.imul(body.id, 2654435761) >>> 0) / 4294967296;
       body.burn = { start: now, end: now + 6.4 + variation * 2.2 };
+      // Anchor the growing scorch mark to the first layer to burn away.
+      if (!h.bed || body.burn.end < h.bed.time)
+        h.bed = { ...at, time: body.burn.end, angle: bodyAngle(body) };
       this.burning.push(body);
       h.until = Math.max(h.until, body.burn.end);
       h.next = now + Math.max(0.14, (0.36 + variation * 0.24) / (1 + h.fuel.length * 0.055));

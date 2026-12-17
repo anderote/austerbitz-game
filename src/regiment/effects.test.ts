@@ -23,6 +23,39 @@ function session() {
   return { b, effects, frame };
 }
 describe('Battlefield effects', () => {
+  it('settles a burning body into one cooling ash patch on simulation time', () => {
+    const { b, effects, frame } = session();
+    const body: Corpse = { x: 3, z: -13, angle: 0, id: 26, kind: 'man', ci: 1, time: -2 };
+    b.corpses.push(body);
+    b.pyres.ignite(body, 2);
+    const { start, end } = body.burn!;
+    const progress: number[] = [];
+    const stage: Stage = {
+      detail: 'near', begin() {}, inside: () => true, flush() {},
+      put(...args) {
+        if (args[1] === body.x && args[3] === body.z && args[7]! < 0) progress.push(-args[11]!);
+      },
+    };
+    const render = (time: number) => {
+      b.time = time;
+      b.pyres.update();
+      displayField(stage, b, true);
+      frame();
+    };
+    render(start);
+    expect(effects['formingAsh'].mesh.count).toBe(0);
+    render(start + 0.8 * (end - start));
+    render(b.time);
+    expect(progress[1]).toBeCloseTo(0.8);
+    expect(progress[2]).toBe(progress[1]);
+    expect(effects['formingAsh'].mesh.count).toBe(1);
+    expect(effects['ash'].mesh.count).toBe(0);
+    render(end + 0.1);
+    render(end + 14);
+    expect(progress).toHaveLength(3);
+    expect(effects['formingAsh'].mesh.count).toBe(0);
+    expect(effects['ash'].mesh.count).toBe(1);
+  });
   it('leaves a single stain after pickup and respects the gore switch', () => {
     const { b, effects, frame } = session();
     const mesh = effects['remains']['pools'].mesh;

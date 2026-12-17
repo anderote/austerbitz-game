@@ -588,6 +588,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     const restingY = h(centre.x, centre.z) + Math.min(depth, lift * (1 - weight));
     const startY = y + (m.fallLift ?? m.lift ?? 0) - (m.lift ?? 0);
     const tint = m.kind === 'man' || m.russian ? uniformOf(m) : risenTint(m.kind, m.echo, m.dress);
+    const burn = m.burn ? clamp((now - m.burn.start) / (m.burn.end - m.burn.start), 0, 1) : 0;
     const turn = -bodyAngle(m) - m.angle;
     const face = m.angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * progress;
     c.put(
@@ -599,11 +600,11 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       fallFrame(style, progress),
       size,
       -0.001 - progress,
-      (0.948 - 0.168 * progress) * (m.burn ? 1 - 0.79 * clamp((now - m.burn.start) / 3, 0, 1) : 1),
+      0.948 - 0.168 * progress,
       tint,
       // Keep the pose, equipment and colours when retiring the full mesh.
       (buried || archived) && progress === 1 && c.detail === 'near' ? 'middle' : c.detail,
-      0,
+      -burn, // Fallen figures reuse the unused stride channel for burn progress.
       (m.slope ?? 0) * settle,
     );
   };
