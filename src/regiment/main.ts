@@ -125,6 +125,7 @@ import { readSheet, manualKey, proofKey, trialField, editorExitKey } from './wor
 import { fieldWindows } from './windows';
 import './enamel.css';
 import './paint.css';
+import './touch.css';
 
 function main() {
   const demo = location.hash === millHash;

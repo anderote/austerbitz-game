@@ -1,0 +1,49 @@
+#world,
+#map,
+#hud {
+  -webkit-touch-callout: none;
+}
+@media (any-pointer: coarse) {
+  #hud #orders {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
+  #hud #orders > * {
+    flex-shrink: 0;
+  }
+}
+@media (any-pointer: coarse) and (min-width: 720px) and (min-height: 560px) {
+  #hud {
+    --control: 40px;
+  }
+  #hud #supplies {
+    height: 48px;
+  }
+  #hud #actions {
+    top: calc(var(--room) + 54px);
+  }
+  #hud #tools {
+    top: calc(var(--room) + 108px);
+  }
+  #hud :is(#orders, #actions, #supplies, #phase) button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  #hud #cards {
+    max-width: calc(100vw - 2 * (184px + var(--room)));
+  }
+  #hud #phase {
+    min-width: 174px;
+  }
+  #hud #hint {
+    margin-bottom: 10px;
+  }
+  #hud .field-flag::before {
+    content: '';
+    position: absolute;
+    inset: -7px;
+  }
+}

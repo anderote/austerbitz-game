@@ -436,6 +436,7 @@ export class Session {
   detail: import('./ranks').Detail = 'even';
   servicePage = 'officers' as 'officers' | 'cadre' | 'ranks' | 'honours';
   instructor = 0;
+  touchMode: 'group' | 'front' | null = null;
   aimingTorch = false;
   tool: Tool = null;
   post?: Post;

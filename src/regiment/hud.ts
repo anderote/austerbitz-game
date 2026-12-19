@@ -417,10 +417,16 @@ export function hud(g: Session) {
       : fireModes[s.fireMode]
     : 'Mixed';
   const heroic = co.training?.hero;
+  if (!selected.length || g.tool || g.aimingTorch || g.panel) g.touchMode = null;
+  const touchOrders = !g.tool && !g.aimingTorch && matchMedia('(any-pointer: coarse)').matches
+    ? (['group', 'front'] as const).map(mode =>
+        `<button data-action="touch-${mode}" aria-pressed="${g.touchMode === mode}" class="${g.touchMode === mode ? 'active' : ''}">${mode === 'group' ? 'Group' : 'Front'}</button>`
+      ).join('')
+    : '';
   el('orders').innerHTML = !selected.length
     ? ''
     : `
-    <button class="unit-title" data-action="growth" data-tip="Company skills, gear and standards • Shift + L">
+    ${touchOrders}<button class="unit-title" data-action="growth" data-tip="Company skills, gear and standards • Shift + L">
     <b>${selected.length > 1 ? selected.length + ' companies' : ranks[id] + ' · ' + safe(co.name)}</b><span id="order-note"></span>${selected.length === 1 ? '<i id="xp-bar"></i>' : ''}</button>
     <div class="shapes">${button('line', 'line', '', 'Form a line • L', s.formation === 'line' ? 'active' : '')}${button('square', 'square', '', 'Form square • X', s.formation === 'square' ? 'active' : '')}</div>
     ${marchers.length ? button('pace', '', 'Walk', 'Walk or run · R · Running costs more fatigue. Double right-click to run one leg.', 'pace-order') : ''}
@@ -915,7 +921,15 @@ export function tickHUD(g: Session) {
   el('event').classList.toggle('on', !!msg);
   el('event').classList.toggle('paused', paused);
   const count = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
-  const guide = g.aimingTorch
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const touchGuide = touch && g.aimingTorch
+    ? 'Tap ground or a building to throw · Tap the torch to cancel'
+    : touch && barrier(g.tool)
+      ? 'Tap successive posts or drag a wall · Done to finish'
+      : touch && g.tool && !['repair', 'remove'].includes(g.tool)
+        ? 'Tap to place · Rotate to turn · Done to finish'
+        : '';
+  const guide = touchGuide || (g.aimingTorch
     ? 'Throw torch · Left-click ground or a building · Right-click or Esc to cancel'
     : g.tool
       ? barrier(g.tool)
@@ -950,7 +964,7 @@ export function tickHUD(g: Session) {
               : b.countdown
                 ? 'Next wave in ' + Math.ceil(b.countdown) + 's   ·   ' + fronts[b.plan.fronts[b.wave]]
                 : b.time < 6
-                  ? '1 pause · 2 ½× · 3 1× · 4 2×  ·  F bayonets · G rally · Shift + G surge'
+                  ? touch ? 'Tap to move · Double-tap to run · Front to draw a line' : '1 pause · 2 ½× · 3 1× · 4 2×  ·  F bayonets · G rally · Shift + G surge'
                   : b.objective === 'open' && b.wave <= 2 && b.time < 24
                     ? 'Optional · ' + (instructions(b.objectiveSite) || b.objectiveSite.text)
                     : ''
@@ -961,10 +975,10 @@ export function tickHUD(g: Session) {
                   : g.c.route
                     ? maps[b.map].name + ' · ' + (b.orders?.objective ?? 'Defend the convoy')
                     : 'Hold the crossing · Your campaign is safe'
-                : matchMedia('(pointer: coarse)').matches
-                  ? 'Tap a company, then tap to move  ·  Pinch to zoom'
+                : touch
+                  ? 'Tap a company, then tap to move · Drag to pan · Pinch to zoom'
                   : 'Left-click to select   ·   Right-click to walk   ·   Double right-click to run   ·   Right-drag to form'
-              : '';
+              : '');
   const p = g.watch;
   if (p) {
     const mode = b.squads[p.man.company].fireMode;

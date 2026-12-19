@@ -387,7 +387,18 @@ export function controls(
     const a = target.dataset.action!;
     clearTip();
     sound.select();
-    action(a, e.shiftKey);
+    if (a === 'touch-group' || a === 'touch-front') {
+      const mode = a === 'touch-group' ? 'group' : 'front';
+      g.touchMode = g.touchMode === mode ? null : mode;
+      render();
+      if (g.touchMode) g.toast(mode === 'group'
+        ? 'Tap companies to add or remove · Tap ground to move together'
+        : 'Drag across the ground to draw a front · Tap Front to cancel');
+      return;
+    }
+    const add = g.touchMode === 'group' && a.startsWith('select:');
+    if (!add) g.touchMode = null;
+    action(a, e.shiftKey || add);
   });
   const commands: Record<string, string> = {
     enter: 'begin',
@@ -714,7 +725,7 @@ export function controls(
             ? 'torch'
             : g.tool
               ? 'work'
-              : e.button === 2
+              : e.button === 2 || (e.pointerType === 'touch' && g.touchMode === 'front')
                 ? 'order'
                 : e.pointerType === 'touch'
                   ? unit >= 0
@@ -769,7 +780,11 @@ export function controls(
       view.orbit((displaced ? dx : drag.x - x) * 0.006, (displaced ? dy : drag.y - y) * 0.005);
       displaced = true;
     } else if (drag.mode === 'orbit') view.orbit(dx * 0.006, dy * 0.005);
-    else if (drag.mode === 'pan' || drag.mode === 'touch') pan(dx, dy);
+    else if (drag.mode === 'touch') {
+      if (!displaced && Math.hypot(x - drag.x, y - drag.y) < 10) return;
+      displaced = true;
+      pan(dx, dy);
+    } else if (drag.mode === 'pan') pan(dx, dy);
     else if (Math.hypot(x - drag.x, y - drag.y) >= 6) {
       if (
         drag.mode === 'work' &&
@@ -804,7 +819,7 @@ export function controls(
       x = e.clientX,
       y = e.clientY;
     drag = undefined;
-    const simple = Math.hypot(x - d.x, y - d.y) < 6;
+    const simple = !displaced && Math.hypot(x - d.x, y - d.y) < (e.pointerType === 'touch' ? 10 : 6);
     const aim = (g.pointer = pointerAt(x, y));
     if (d.mode === 'torch') {
       if (!g.aimingTorch) return;
@@ -855,7 +870,7 @@ export function controls(
             d.shift,
           );
         else {
-          select([d.unit], d.shift);
+          select([d.unit], d.shift || g.touchMode === 'group');
         }
       } else if (!d.shift) select([]);
     } else if (d.mode === 'box' && !simple) {
@@ -874,6 +889,12 @@ export function controls(
         .map((s) => s.id);
       select(ids, d.shift);
     } else if (d.mode === 'order' || d.mode === 'soldier' || (d.mode === 'touch' && simple)) {
+      if (d.mode === 'order' && e.pointerType === 'touch' && simple) {
+        g.preview = [];
+        g.toast('Drag to draw a front · Tap Front to cancel');
+        return;
+      }
+      g.touchMode = null;
       const begin = d.origin;
       const draw = d.mode === 'order' && !simple;
       issue(
@@ -881,7 +902,7 @@ export function controls(
         d.shift,
         draw ? aim : undefined,
         simple ? (d.mark && d.mark.health > 0 ? d.mark : enemy(x, y)) : undefined,
-        d.mode === 'order' && simple ? e : undefined,
+        (d.mode === 'order' || d.mode === 'touch') && simple ? e : undefined,
       );
     }
     g.preview = [];
