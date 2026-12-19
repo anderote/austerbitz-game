@@ -745,7 +745,7 @@ export function controls(
       mark: mode === 'order' || mode === 'touch' ? enemy(x, y) : undefined,
     };
     if (mode === 'work' && !barrier(g.tool) && e.button === 0) g.placing = g.pointer;
-    if (mode === 'soldier' && !g.selected.includes(unit)) select([unit]);
+    if (mode === 'soldier' && !g.touchMode && !g.selected.includes(unit)) select([unit]);
     if (g.camp) action('camp');
   }
   canvas.addEventListener('pointermove', (e) => {
@@ -758,9 +758,12 @@ export function controls(
       const before = Math.hypot(old.x - other.x, old.y - other.y);
       const after = Math.hypot(x - other.x, y - other.y);
       if (before > 8 && after > 8) {
-        view.orbit(Math.atan2(y - other.y, x - other.x) - Math.atan2(old.y - other.y, old.x - other.x));
+        // Each pointer contributes half of the midpoint movement. A symmetric
+        // pinch cancels vertically, while parallel vertical strokes tilt the view.
+        const twist = Math.atan2(y - other.y, x - other.x) - Math.atan2(old.y - other.y, old.x - other.x);
+        view.orbit(twist, (old.y - y) * 0.0025);
         view.magnify(after / before, (x + other.x) / 2, (y + other.y) / 2);
-        if (!g.watch) view.pan((old.x - x) / 2, (old.y - y) / 2);
+        if (!g.watch) view.pan((old.x - x) / 2, 0);
       }
       down.set(e.pointerId, { x, y });
       return;

@@ -29,6 +29,25 @@ for (const engine of [webkit, chromium]) {
     if (engine === chromium) {
       const session = await page.context().newCDPSession(page);
       const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+      const span = () => game.locator('.field-flag:visible').evaluateAll(flags => {
+        const y = flags.map(flag => flag.getBoundingClientRect().top);
+        return Math.max(...y) - Math.min(...y);
+      });
+      const tilt = async (start, step) => {
+        for (let i = 0; i <= 8; i++) {
+          const y = start + step * i;
+          await touch(i ? 'touchMove' : 'touchStart', {x: 360, y, id: 0}, {x: 650, y, id: 1});
+        }
+        await touch('touchEnd');
+        await page.waitForTimeout(300);
+      };
+      const original = await span();
+      await tilt(310, -10);
+      const overhead = await span();
+      await tilt(230, 10);
+      const restored = await span();
+      assert.ok(overhead > original && restored < overhead, JSON.stringify({original, overhead, restored}));
+      assert.equal(await front.getAttribute('aria-pressed'), 'true');
       await touch('touchStart', { x: 310, y: 260 });
       await touch('touchMove', { x: 405, y: 260 });
       await touch('touchMove', { x: 605, y: 280 });
