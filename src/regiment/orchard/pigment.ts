@@ -303,8 +303,8 @@ float teamAt(vec2 p){
   if(z>=1. || abs(z-texture2D(depth,p).x)>.000002)return 0.;
   return floor(texture2D(teams,p).r*8.+.5);
 }
-vec3 outline(vec3 color,vec2 p,vec2 x,vec2 y){
-  if(inks<.5)return color;
+vec3 outline(vec3 color,vec3 unlined,vec2 p,vec2 x,vec2 y){
+  if(inks<0.)return color;
   float id=teamAt(p);
   float z=d(p);
   vec2 q=p;
@@ -314,8 +314,11 @@ vec3 outline(vec3 color,vec2 p,vec2 x,vec2 y){
     if(v<z){z=v;q=n;}
   }
   float nearId=teamAt(q);
+  // Keep the depth-tested selection mask even in the quiet view. Remove
+  // the generic silhouette too, without losing ink on scenery or buildings.
+  if(inks<.5 && id!=2. && nearId!=2.)return max(id,nearId)>.5?unlined:color;
   float clear=smoothstep(.68,.99,min(texture2D(rgb,p).a,texture2D(rgb,q).a));
-  if(nearId>.5 && id!=nearId && d(p)-z>.032){
+  if((inks>.5 || nearId==2.) && nearId>.5 && id!=nearId && d(p)-z>.032){
     vec3 ink=nearId<1.5?vec3(.028,.025,.045):nearId<2.5?vec3(1.,.985,.9):
       nearId<3.5?vec3(.19,.55,1.):nearId<4.5?vec3(.91,.19,.15):vec3(.36,.86,.22);
     color=mix(color,ink,clear*(nearId==2.?1.:.86));
@@ -362,17 +365,18 @@ void main(){
     col=col*vec3(1.08,1.06,.98)+vec3(.008,.005,.035);
     col+=(.48-.34*plain)*(floor(luma*8.+.5)/8.-luma);
     col=floor(clamp(col,0.,1.)*18.+.5)/18.;
+    vec3 unlined=col;
     col=mix(col,vec3(.085,.095,.145),max(rim*.82,outside*.16)*smoothstep(.65,.99,min(air,cover)));
     float dist=here-focal;
     float haze=smoothstep(6.,min(85.,36.+width*.56),dist);
     vec3 mist=mix(vec3(.86,.81,.71),vec3(.68,.76,.83),smoothstep(.59,.99,uv.y));
     col=mix(col,mist,lowView*haze*.86*texture2D(rgb,uv).a);
-    gl_FragColor=vec4(outline(col,uv,dx,dy),1.);
+    gl_FragColor=vec4(outline(col,mix(unlined,mist,lowView*haze*.86*air),uv,dx,dy),1.);
     return;
   }
 
   c*=1.-mask*strength*smoothstep(.65,.99,texture2D(rgb,p).a);
-  c=outline(c,p,h,v);
+  c=outline(c,texture2D(rgb,p).rgb,p,h,v);
   c*=1.-.094*dot(p-.5,p-.5);
   float bayer=fract(floor(gl_FragCoord.x)*.5+floor(gl_FragCoord.y)*.75);
   gl_FragColor=vec4(floor(c*34.+.24+bayer*.61)/34.,1.);
@@ -565,8 +569,8 @@ export class Paint {
     this.resolve.depthScale.value = this.camera.far - this.camera.near;
     this.resolve.strength.value = 0.236 * (1 - Math.min(1, width / 96));
     this.sunlight(time, width);
-    this.resolve.inks.value = this.field ? this.resolve.inks.value : 0;
-    if (this.resolve.inks.value) {
+    if (!this.field) this.resolve.inks.value = -1;
+    if (this.field) {
       for (const id of this.actors.children) id.visible = id.userData.source.visible;
       this.render.setRenderTarget(this.identities);
       this.render.render(this.actors, this.camera);

@@ -81,7 +81,7 @@ export class FieldMarch {
       }
       b.command?.army.muster(entries);
     }
-    b.message('Advance to ' + this.route.first.name + ' · Tab for map', true);
+    b.message('Advance to ' + this.route.first.name + ' · Shift+Tab for map', true);
   }
   observe(dt: number, spawn: (a: Appearance) => void) {
     const { b, route } = this;

@@ -442,7 +442,6 @@ export function controls(
     '=': 'in',
     '-': 'out',
     o: 'restore-line',
-    tab: 'map',
     i: 'fire',
     backspace: 'halt',
   };
@@ -453,7 +452,15 @@ export function controls(
       return;
     }
     const k = e.key.toLowerCase();
-    if (k === 'home' || k === 'tab' || k === 'escape') returnAngle = undefined;
+    if (k === 'tab') {
+      if (g.panel || e.ctrlKey || e.altKey || e.metaKey) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      if (e.shiftKey) returnAngle = undefined;
+      action(e.shiftKey ? 'map' : 'teamInk');
+      return;
+    }
+    if (k === 'home' || k === 'escape') returnAngle = undefined;
     if (e.code === 'Space' && !g.panel && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       if (!e.repeat) g.reviewing = true;

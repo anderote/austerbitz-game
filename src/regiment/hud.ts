@@ -436,7 +436,7 @@ export function hud(g: Session) {
       : button('campaign', 'flag', label('Orders'), mission.name + ' · ' + reward(mission)));
   el('tools').innerHTML = tools(g);
   el('viewtools').innerHTML =
-    button('map', 'scout', '', 'Tactical view • Tab', g.tactical ? 'active' : '') +
+    button('map', 'scout', '', 'Tactical view • Shift+Tab', g.tactical ? 'active' : '') +
     button(
       'support',
       'flag',

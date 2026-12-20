@@ -60,7 +60,9 @@ try {
     await b.waitForSelector('#mission');
     console.log('deploy');
     await click(a, 'art');
-    await click(b, 'ink');
+    await b.keyboard.press('Tab');
+    assert.equal(await b.locator('[data-kind=ink].active').count(), 0);
+    assert.equal(await a.locator('[data-kind=ink].active').count(), 1);
     await a.keyboard.press('1');
     const cards = a.locator('.roster button');
     assert.ok(await a.locator('.roster button.active').count() > 1);

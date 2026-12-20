@@ -34,4 +34,4 @@ The Node host simulates battles at 24 steps per second. Browsers replay the same
 - `node --import tsx scripts/sim-lan.ts` runs an unattended combat simulation until defeat, campaign completion or the step limit.
 - [Solo documentation](README.md) describes the broader single-player game. Co-op shares the solo simulation and renderer and has its own interface for orders.
 
-The host runs the simulation at 24 fixed steps per game second. Comma and period adjust shared speed between ½×, 1× and 2×. Space toggles your independent pause. Your partner is outlined in blue. A selected company has a dark inner edge and a white outer stroke.
+The host runs the simulation at 24 fixed steps per game second. Comma and period adjust shared speed between ½×, 1× and 2×. Space toggles your independent pause. Tab toggles team ink on your screen. Your partner is outlined in blue. A selected company has a dark inner edge and a white outer stroke.

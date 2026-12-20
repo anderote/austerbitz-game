@@ -500,16 +500,6 @@ export class Table {
     const litters = fieldLitters(b);
     displayField(this.cast, b, this.gore, 0, litters, selection?.selected, this.ownCompanies);
     this.people.update(b, selection, litters);
-    this.effects.update(
-      b,
-      this.set,
-      this.clock,
-      this.darkness,
-      dt,
-      this.gore,
-      this.width / this.render.domElement.width,
-    );
-    this.paint.u.fieldWind.value = b.duty?.air.wind ?? 0.68;
     if (!this.studio) {
       const r = this.paint.resolve;
       r.inks.value = this.teamInk ? 1 : 0;
@@ -518,6 +508,17 @@ export class Table {
       r.lowView.value = Math.min(1, Math.max(0, (.47-this.pitch)/.29));
       r.focal.value = this.camera.position.distanceTo(this.target)-this.camera.near;
     }
+    this.effects.update(
+      b,
+      this.set,
+      this.clock,
+      this.darkness,
+      dt,
+      this.gore,
+      this.width / this.render.domElement.width,
+      this.paint.resolve.cut.value === 1 ? 1 : this.paint.resolve.block.value,
+    );
+    this.paint.u.fieldWind.value = b.duty?.air.wind ?? 0.68;
     this.paint.draw(this.clock);
   }
 }

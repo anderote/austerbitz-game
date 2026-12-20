@@ -201,7 +201,7 @@ try {
   assert.equal((await save()).companies[1].fireMode, 'hold');
   await key('i');
   assert.equal((await save()).companies[1].fireMode, 'free');
-  await key('Tab');
+  await key('Shift+Tab');
   await p.waitForSelector('#hud.tactical');
   // Project points into the tactical camera's 1440 x 900 viewport.
   const cameraScale = 900 / 124;
@@ -263,7 +263,7 @@ try {
   for (const x of [0, 7.2, -7.2]) await p.mouse.click(u(x), v(-6));
   assert.equal((await save()).stores, 82);
   await click('defences');
-  await key('Tab');
+  await key('Shift+Tab');
   await key('Home');
   await key('Shift+i');
   assert.equal((await save()).companies[1].priority, 'fast');
@@ -772,7 +772,7 @@ try {
   await click('begin');
   await key(';');
   await p.waitForSelector('#event.paused');
-  await key('Tab');
+  await key('Shift+Tab');
   await p.waitForSelector('#hud.tactical');
   await snap('valmy-overview');
   assert.deepEqual(
@@ -1335,10 +1335,10 @@ async function fullMarch({ p, click, key, action, snap, save, close }) {
       await drag(831, 352, 877, 352, 'right');
       await close();
     }
-    await key('Tab');
+    await key('Shift+Tab');
     await p.waitForTimeout(150);
     await snap('map-' + night);
-    await key('Tab');
+    await key('Shift+Tab');
     await p.mouse.move(1240, 462);
     await snap('day-' + night);
     await click('begin');

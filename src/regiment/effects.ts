@@ -161,7 +161,7 @@ vec4 slash(vec2 p){
  return vec4(c,vTint.a);
 }
 
- void main(){ if(shape>95.){gl_FragColor=redDrop(vLocal);return;} if(shape>5.6&&shape<6.){gl_FragColor=slash(vLocal);return;} if(shape>75.){gl_FragColor=star(vLocal);return;} if(shape>55.){gl_FragColor=illustrated(vLocal,plumeData.y,plumeData.x);return;} if(shape>35.){gl_FragColor=powder(vLocal,plumeData.y,plumeData.x);return;} float alpha=1.;
+ void main(){ if(shape<-.5){gl_FragColor=vTint;return;} if(shape>95.){gl_FragColor=redDrop(vLocal);return;} if(shape>5.6&&shape<6.){gl_FragColor=slash(vLocal);return;} if(shape>75.){gl_FragColor=star(vLocal);return;} if(shape>55.){gl_FragColor=illustrated(vLocal,plumeData.y,plumeData.x);return;} if(shape>35.){gl_FragColor=powder(vLocal,plumeData.y,plumeData.x);return;} float alpha=1.;
           if(shape>=4. && shape<6.){
             float l=vLocal.x*.5+.5;
             if(shape<4.5)alpha=(1.-smoothstep(.18,1.,abs(vLocal.y)))*l*l;
@@ -277,7 +277,7 @@ export class Effects {
   private particles: Puff[] = [];
   private remains: Aftermath;
   powderEnabled = 2;
-  inkHits = true;
+  hitStyle: 'dots' | 'ink' | 'normal' = 'dots';
   private gore = true;
   private battle?: Battle;
   private eventClock = 0;
@@ -455,7 +455,7 @@ export class Effects {
       const crush = e.kind === 'crush';
       const angle = e.angle ?? r() * Math.PI * 2;
       const fall = e.kind === 'fall';
-      const inked = splatter && this.inkHits;
+      const inked = splatter && this.hitStyle !== 'normal';
       const count = inked
         ? crush
           ? 17
@@ -532,7 +532,7 @@ export class Effects {
     this.glow.put(x, y, z, glow * 1.71, glow * 1.41, 0xff6b15, (0.074 + 0.07 * night) * fade);
     this.glow.put(x, y - 0.19, z, glow * 0.72, glow * 0.65, 0xff781c, 0.16 * fade);
   }
-  update(b: Battle, setting: Setting, t: number, night: number, dt: number, gore: boolean, pixel: number) {
+  update(b: Battle, setting: Setting, t: number, night: number, dt: number, gore: boolean, pixel: number, block = 1) {
     this.gore = gore;
     if (this.battle !== b) {
       this.particles = [];
@@ -552,6 +552,10 @@ export class Effects {
     this.plumes.clear();
     const wind = b.duty?.air.wind ?? 0.68;
     const close = pixel < 0.091;
+    // A square exactly one resolve cell wide always covers one sample,
+    // even while the camera rotates or a drop travels between cells.
+    const cell = pixel * block;
+    const dots = this.hitStyle === 'dots';
     this.stream.begin(wind, pixel);
     this.glow.clear();
     this.dust.clear();
@@ -676,7 +680,7 @@ export class Effects {
           break;
         }
         case 'blood': {
-          if (this.inkHits) {
+          if (this.hitStyle !== 'normal') {
             const h = y - a * a * 7.9;
             const radius = p.size;
             const heading = Math.atan2(p.dx, -p.dz);
@@ -693,12 +697,29 @@ export class Effects {
               p.landed = hi;
               const u = p.x + p.dx * hi,
                 v = p.z + p.dz * hi;
-              if (radius > 0.068) this.remains.splash(b, u, v, radius * 1.33, heading);
-              if (radius > 0.15)
+              if (dots) {
+                if (radius > .137) this.remains.splash(b, u, v, .074, heading);
+              } else if (radius > 0.068) this.remains.splash(b, u, v, radius * 1.33, heading);
+              if (!dots && radius > 0.15)
                 this.remains.splash(b, u + 0.23 * p.dx * 0.5, v + 0.23 * p.dz * 0.5, radius * 0.58, heading);
             }
             if (p.landed !== undefined) {
               const age = a - p.landed;
+              if (dots) {
+                // Only the heaviest drops kick up a pair of short-lived specks.
+                if (!close || radius < .14 || age >= .14) {
+                  keep--;
+                  break;
+                }
+                const t = age / .14;
+                for (const side of [-1, 1]) {
+                  const phi = heading + side * 1.15;
+                  const u = p.x + p.dx * p.landed + Math.sin(phi) * t * .21;
+                  const v = p.z + p.dz * p.landed - Math.cos(phi) * t * .21;
+                  this.spray.put(u, b.surface.level(u, v) + .036 + t * (1-t) * .38, v, cell, cell, 0xb30c1b, 1, -1);
+                }
+                break;
+              }
               if (age > 0.23 || radius < 0.11) {
                 keep--;
                 break;
@@ -711,6 +732,23 @@ export class Effects {
                 const lift = (1 - t) * t * radius * (i ? 3.6 : 5.7);
                 const w = radius * (1 - t) * 0.85;
                 this.spray.put(u, b.surface.level(u, v) + 0.04 + lift, v, w, w, 0xdf2028, 1, 100);
+              }
+              break;
+            }
+            if (dots) {
+              const large = radius > .128 && cell < .056 && a < .34;
+              const w = cell * (large ? 2 : 1);
+              const tint = radius > .128 ? 0x99091c : p.dy > 1.8 ? 0xff2924 : 0xd40b20;
+              this.spray.put(x, h, z, w, w, tint, 1, -1);
+              // A second, slower arc fills the near side of the fan without
+              // extra simulation particles or random draws on render frames.
+              if (close && a < .32) {
+                const side = (radius - .11) * 3.1;
+                const u = p.x + (p.dx * .59 + p.dz * side) * a;
+                const v = p.z + (p.dz * .59 - p.dx * side) * a;
+                const height = p.y + (p.dy * .64 - .74) * a - 7.9 * a * a;
+                if (height > b.surface.level(u, v) + .025)
+                  this.spray.put(u, height, v, cell, cell, 0xb50a18, 1, -1);
               }
               break;
             }

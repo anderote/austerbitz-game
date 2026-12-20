@@ -209,7 +209,7 @@ function drawOrders() {
    .join('')}
  ${deploy ? '' : button('rally', b.rally > 0 ? 'Rally ' + Math.ceil(b.rally) : 'Rally army', '', b.rally > 0) + button('signal', 'Signal')}
  ${button('halt', 'Halt')}${button('pace', 'Run', '', false, !!s.quickMarch)}${button('brace', 'Brace', '', deploy)}${button('charge', 'Charge', '', deploy)}</div>
- <small>Digits by type · F1–F9 by company · Shift for range · Tap ground to move · Right-drag to form a line · Drag to pan · Scroll to zoom · Q/E rotate · Shift queues</small></footer>`;
+ <small>Tab for ink · Digits by type · F1–F9 by company · Shift for range · Tap ground to move · Right-drag to form a line · Drag to pan · Scroll to zoom · Q/E rotate · Shift queues</small></footer>`;
   // Don't replace the controls under a pointer when a clock or casualty count changes.
   const split = html.indexOf('<div id="buttons">');
   const controls = html.slice(split);
@@ -402,6 +402,14 @@ field.onwheel = (e) => {
 };
 window.onkeydown = (e) => {
   if (!battle || !table) return;
+  if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    if (!e.repeat) {
+      table.teamInk = !table.teamInk;
+      drawOrders();
+    }
+    return;
+  }
   if (/^Digit[0-9]$/.test(e.code) && !e.metaKey && !e.ctrlKey) {
     const ids = slots(battle).find((s) => s.key === Number(e.code.slice(-1)))?.members;
     if (ids?.length) {
