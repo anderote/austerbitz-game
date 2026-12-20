@@ -370,14 +370,6 @@ export function controls(
       tip.style.top = (r.top > tip.offsetHeight + 18 ? r.top - tip.offsetHeight - 10 : r.bottom + 10) + 'px';
     }, 435);
   });
-  document.addEventListener('pointerdown', (e) => {
-    const menu = document.getElementById('extra-orders');
-    if (!menu || menu.hidden || (e.target as Element).closest('#extra-orders,[aria-controls="extra-orders"]')) return;
-    menu.hidden = true;
-    el('orders').querySelector('[aria-controls="extra-orders"]')?.setAttribute('aria-expanded', 'false');
-    // Dismissing the menu on the battlefield should never send troops there.
-    if (e.target === canvas) e.stopPropagation();
-  }, true);
   document.addEventListener('click', (e) => {
     const openPosts = (e.target as Element).closest<HTMLButtonElement>('.quick-open');
     if (openPosts) {
@@ -395,16 +387,6 @@ export function controls(
     const a = target.dataset.action!;
     clearTip();
     sound.select();
-    const menu = document.getElementById('extra-orders');
-    if (menu && a === 'extra-orders') {
-      menu.hidden = !menu.hidden;
-      target.setAttribute('aria-expanded', String(!menu.hidden));
-      return;
-    }
-    if (menu && !menu.hidden) {
-      menu.hidden = true;
-      el('orders').querySelector('[aria-controls="extra-orders"]')?.setAttribute('aria-expanded', 'false');
-    }
     if (a === 'touch-group' || a === 'touch-front') {
       const mode = a === 'touch-group' ? 'group' : 'front';
       g.touchMode = g.touchMode === mode ? null : mode;

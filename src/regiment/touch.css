@@ -48,44 +48,56 @@
   }
 }
 
-/* Keep the primary orders on one line. Special orders open above the bar. */
-#hud #orders:has(#extra-orders) {
+/* Keep every available order in view without horizontal scrolling. */
+#hud #orders:has(.order-row) {
   overflow: visible;
+  flex-direction: column;
+  align-items: stretch;
   margin-bottom: 8px;
   gap: 3px;
   z-index: 5;
 }
-#hud #orders:has(#extra-orders) button {
+#hud #orders .order-row {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+#hud #orders .order-row .shapes {
+  display: contents;
+}
+#hud #orders .order-row button {
   width: auto;
+  flex: 1 0 auto;
   min-height: 44px;
-  padding-inline: 9px;
+  padding-inline: 7px;
   white-space: nowrap;
   font-size: 16px;
 }
-#hud #orders:has(#extra-orders) .unit-title {
-  max-width: 142px;
+#hud #orders .order-row .unit-title {
+  order: -1;
+  max-width: 132px;
 }
-#hud #orders #extra-orders {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 6px);
-  display: grid;
-  grid-template-columns: repeat(3, 120px);
-  gap: 4px;
-  padding: 6px;
-  background: #17283b;
-  border: 2px solid var(--rim);
-  box-shadow: var(--shadow);
-}
-#hud #orders #extra-orders .steel-order span {
+#hud #orders .order-row .steel-order span {
   display: inline;
 }
-#hud #orders [data-action='extra-orders'][aria-expanded='true'],
-#hud #orders:has(#extra-orders) [data-action='torch'] {
+#hud #orders .order-row [data-action='torch'] {
   background: #f5c361;
   color: var(--ink);
 }
-#hud #orders:has(#extra-orders) [data-action='torch'].active {
+#hud #orders .order-row [data-action='torch'].active {
   background: #912e1e;
   color: #fff4d1;
+}
+#hud:has(.order-row) :is(#hint, #watch) {
+  margin-bottom: 62px;
+}
+@media (max-width: 900px) {
+  #hud #orders .order-row button {
+    padding-inline: 5px;
+    gap: 3px;
+  }
+  #hud #orders .order-row button:not(.unit-title, .kit-switch) .icon {
+    display: none;
+  }
 }

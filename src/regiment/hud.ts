@@ -260,37 +260,32 @@ function drawCompanyCards(g: Session) {
 }
 
 // Reuse the live command buttons so cooldowns, selection and gear stay in sync.
-function compactOrders(aiming: boolean) {
+function tabletOrders(aiming: boolean, riders: boolean) {
   const bar = el('orders');
-  const menu = document.createElement('div');
-  menu.id = 'extra-orders';
-  menu.hidden = true;
   const labels: Record<string, string> = {
-    line: 'Line', square: 'Square', refit: 'Refit', command: 'Bonuses',
+    line: 'Line', square: 'Square', halt: 'Halt', refit: 'Refit', command: 'Bonuses',
   };
-  for (const key of ['line', 'square', 'melee', 'bayonet', 'brace', 'focus', 'refit', 'aid-post', 'command']) {
-    const item = bar.querySelector<HTMLButtonElement>(`[data-action="${key}"]`);
-    if (!item) continue;
-    if (labels[key]) item.append(labels[key]);
-    menu.append(item);
-  }
-  menu.insertAdjacentHTML('beforeend', button('priority', 'aim', 'Priority', 'Cycle target priority'));
-  bar.querySelector('.shapes')?.remove();
-  const ammo = bar.querySelector('.ammo-order');
-  if (ammo && menu.querySelector('[data-action="melee"]')) menu.append(ammo);
+  for (const [key, label] of Object.entries(labels))
+    bar.querySelector(`[data-action="${key}"]`)?.append(label);
+  bar.insertAdjacentHTML('beforeend', button('priority', 'aim', 'Priority', 'Cycle target priority'));
+  if (!riders) bar.querySelector('.fire-order')?.prepend('Fire · ');
   const torch = bar.querySelector<HTMLButtonElement>('[data-action="torch"]');
   if (torch) {
     torch.querySelector('span')!.textContent = aiming ? 'Cancel' : 'Torch';
     torch.setAttribute('aria-pressed', String(aiming));
     torch.dataset.tip = 'Tap the ground or a building to throw a torch';
   }
-  bar.querySelector('[data-action="halt"]')?.append('Halt');
-  const more = document.createElement('button');
-  more.textContent = 'More';
-  more.dataset.action = 'extra-orders';
-  more.setAttribute('aria-controls', menu.id);
-  more.setAttribute('aria-expanded', 'false');
-  bar.append(more, menu);
+  // Keep movement and formation together, with combat actions directly below.
+  const formation = document.createElement('div');
+  const combat = document.createElement('div');
+  formation.className = combat.className = 'order-row';
+  for (const item of Array.from(bar.children)) {
+    const primary = item.matches(
+      '.unit-title, .shapes, .pace-order, .fire-order, [data-action="touch-group"], [data-action="touch-front"], [data-action="halt"], [data-action="priority"]',
+    );
+    (primary ? formation : combat).append(item);
+  }
+  bar.append(formation, combat);
 }
 
 export function hud(g: Session) {
@@ -475,7 +470,7 @@ export function hud(g: Session) {
     ${button('command', 'flag', '', 'Active bonuses and standards • P · Colour recovery ' + colourRange(b, s).toFixed(1) + ' m · Improves with level')}
     `;
   if (selected.length && matchMedia('(pointer: coarse) and (min-width: 720px)').matches)
-    compactOrders(g.aimingTorch);
+    tabletOrders(g.aimingTorch, riders);
   const speeds = [0.5, 1, 2]
     .map((speed, index) =>
       button(

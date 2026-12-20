@@ -80,11 +80,19 @@ for (const engine of [webkit, chromium]) {
         cards.x + cards.width <= phase.x && orders.y + orders.height <= cards.y,
         JSON.stringify({ width, cards, orders, phase }),
       );
+      for (const key of ['line', 'square', 'fire', 'melee', 'bayonet', 'brace', 'halt', 'priority']) {
+        const box = await rect(`#orders [data-action="${key}"]`);
+        assert.ok(box && box.x >= 0 && box.x + box.width <= width && box.height >= 40, key);
+      }
       assert.ok((await button('pause').boundingBox()).height >= 40);
     }
-    await button('extra-orders').tap();
+    const fireMode = await button('fire').innerText();
+    await button('fire').tap();
+    assert.notEqual(await button('fire').innerText(), fireMode);
+    await button('melee').tap();
+    await game.locator('#orders [data-action="melee"][aria-pressed="true"]').waitFor();
     await button('square').tap();
-    assert.equal(await game.locator('#extra-orders:visible').count(), 0);
+    await button('line').tap();
 
     // Exercise the actual aiming flow without touching an existing player's save.
     await page.goto('about:blank');
