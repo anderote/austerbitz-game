@@ -1,3 +1,4 @@
+import {lanCamp} from './lan-camp';
 import { engagements, practiceFields } from './engagements';
 import { continental } from './itinerary';
 import { historicalOrders } from './orders-book';
@@ -54,7 +55,7 @@ export function openTitle(portal = false) {
           link('#russia', 'wagon', 'Russia · 1812', saved(marchName, '12 battles · No replacements')),
           showCoop ? link('#two-regiments', 'people', 'Two Regiments', 'LAN co-op · Two commanders') : '',
           link('#classic', 'fort', 'Seven Nights', saved(saveName, 'Survive the siege')),
-          link('#editor', 'quill', 'Campaign editor', 'Design custom battles and maps'),
+          lanCamp ? '' : link('#editor', 'quill', 'Campaign editor', 'Design custom battles and maps'),
         ].join(''),
     },
     chapters: { title: 'Chapters', sign: 'book', links: () => '' },
@@ -78,6 +79,7 @@ export function openTitle(portal = false) {
         ].join(''),
     },
   };
+  if(lanCamp) delete screens.battles;
   if (portal)
     screens.games = {
       title: 'More games',

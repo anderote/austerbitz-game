@@ -402,6 +402,11 @@ export type AfterAction = {
 };
 export type Campaign = {
   coop?: true;
+  wing?: {
+    split: number;
+    active: number[];
+    partner: Pick<Campaign, 'tech' | 'standardRank' | 'baggage' | 'hospital' | 'livery'>;
+  };
   column?: ColumnBook;
   baggage?: Baggage;
   expanded?: true;

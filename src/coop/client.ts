@@ -10,6 +10,9 @@ import { attributes, stats, points, canSpend, progress, service, perks } from '.
 import { kitKeys, kitList, requisition } from '../regiment/quartermaster';
 import { type Action, type Army, type Facility, command, muster, houses, works, owner, ids } from './army';
 
+import { companies, campaignLink } from './campaign';
+import type { Campaign } from '../regiment/regiment';
+import type { CampLink } from '../regiment/lan-camp';
 import { FieldReview } from '../regiment/field-review';
 import { cardSpan, commandGroups } from '../regiment/command-keys';
 const review = new FieldReview();
@@ -17,7 +20,7 @@ let speed = 1;
 function slots(b: Battle) {
   return Array.from(commandGroups(b, new Map()), ([key, group]) => ({
     key,
-    members: group.filter((i) => owner(i) === seat),
+    members: group.filter((i) => mine().includes(i)),
   }));
 }
 const el = (id: string) => document.getElementById(id)!;
@@ -66,7 +69,7 @@ let group: number[] = [],
   pin: (Point & { seat: number; until: number }) | undefined,
   pinging = false;
 let pending = Promise.resolve();
-function send(kind: string, key = '', extra: Partial<Action> = {}) {
+function send(kind: string, key = '', extra: Partial<Action> & { campaign?: Campaign } = {}) {
   const body = JSON.stringify({ kind, key, id: selected, group, epoch, connection, ...extra });
   pending = pending
     .then(async () => {
@@ -74,6 +77,94 @@ function send(kind: string, key = '', extra: Partial<Action> = {}) {
       if (!res.ok) toast('Order unavailable');
     })
     .catch(() => toast('Connection lost'));
+}
+const mine = () => (battle ? companies(battle.c, seat) : ids(seat));
+const side = (id: number) => (battle?.c.wing ? Number(id >= battle.c.wing.split) : owner(id));
+let saveTimer = 0;
+let campaignHash = '';
+let submitting = false;
+function refreshBar() {
+  const bar = camp.querySelector('#joint');
+  if (!bar) return;
+  const locked = ready[seat] || submitting || !connected;
+  const peer = 1 - seat;
+  const canReady = campaignHash && window.regimentCamp?.current?.status === 'camp';
+  const message =
+    !campaignHash && seat === 1
+      ? 'Regiment I chooses the campaign'
+      : !connected
+        ? 'Reconnecting…'
+        : !online[peer]
+          ? 'Partner offline'
+          : ready[peer]
+            ? 'Partner ready'
+            : locked
+              ? 'Waiting for partner…'
+              : 'Partner online';
+  bar.innerHTML =
+    '<b>Regiment ' +
+    (seat ? 'II' : 'I') +
+    '</b><span>' +
+    message +
+    '</span>' +
+    (seat === 0 && campaignHash && !locked ? button('choose', 'Campaigns') : '') +
+    (ready[seat]
+      ? button('cancel', 'Cancel ready')
+      : canReady
+        ? button('deploy', 'Ready to deploy', '', locked, true)
+        : '');
+  const f = camp.querySelector('iframe');
+  if (f) f.inert = locked;
+}
+function mountCamp(hash: string, book?: Pick<CampLink, 'current' | 'backup'>) {
+  clearTimeout(saveTimer);
+  campaignHash = hash;
+  submitting = false;
+  battle = undefined;
+  camp.hidden = false;
+  orders.hidden = field.hidden = overlay.hidden = status.hidden = true;
+  orders.innerHTML = '';
+  camp.innerHTML = '<div id="joint"></div>';
+  const link: CampLink = {
+    slot: String(seat),
+    ...book,
+    choose(key) {
+      if (seat !== 0) return toast('Regiment I chooses the campaign');
+      if (campaignLink(key) || key === '#title') {
+        clearTimeout(saveTimer);
+        if (link.current && link.current.status === 'camp') send('save', '', { campaign: link.current });
+        send('route', key === '#title' ? '' : key);
+      }
+    },
+    save(c) {
+      if (window.regimentCamp !== link || submitting || ready[seat]) return;
+      const first = !link.current;
+      link.current = c;
+      clearTimeout(saveTimer);
+      const commit = () => send('save', '', { campaign: c });
+      if (first) commit();
+      else saveTimer = window.setTimeout(commit, 300);
+      refreshBar();
+    },
+    ready(c, advance) {
+      if (window.regimentCamp !== link || submitting || ready[seat]) return;
+      clearTimeout(saveTimer);
+      submitting = true;
+      refreshBar();
+      send(advance ? 'advance' : 'deploy', '', { campaign: c });
+      pending.then(() => {
+        submitting = false;
+        refreshBar();
+      });
+    },
+  };
+  window.regimentCamp = link;
+  const frame = document.createElement('iframe');
+  frame.title = 'Austerbitz campaign';
+  frame.src = '/campaign.html' + (hash || '#title');
+  camp.append(frame);
+  if (!hash && seat === 1) toast('Regiment I chooses the campaign for both players');
+  refreshBar();
 }
 function drawCamp() {
   const { c, camps, report } = army,
@@ -161,6 +252,7 @@ function drawCamp() {
 }
 function hud() {
   if (seat < 0) return;
+  refreshBar();
   const partner = 1 - seat;
   const note = !connected
     ? 'Reconnecting…'
@@ -187,7 +279,7 @@ function drawOrders() {
  ${deploy ? button('ready', ready[seat] ? 'Cancel' : 'Start battle', '', false, true) : button('pause', paused[seat] ? 'Resume' : 'Pause')}
  ${b.orders?.decision ? button('accord', 'Accept terms', 'yes') + button('accord', 'Refuse', 'no') : ''}
  ${b.canConclude ? button('conclude', 'Claim victory', '', false, true) : ''}</div>
- <footer><div class="row roster">${ids(seat)
+ <footer><div class="row roster">${mine()
    .map((i) =>
      button(
        'select',
@@ -231,8 +323,10 @@ document.addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement).closest('button');
   if (!btn) return;
   const { kind, key } = btn.dataset;
+  if (kind === 'choose') return window.regimentCamp?.choose('#title');
+  if (kind === 'deploy') return window.regimentCamp?.prepare?.();
   if (kind === 'select' && battle && e.shiftKey) {
-    const span = cardSpan(ids(seat), group[0], Number(key));
+    const span = cardSpan(mine(), group[0], Number(key));
     group = e.ctrlKey || e.metaKey ? [...new Set([...group, ...span])] : span;
     selected = group.at(-1)!;
     drawOrders();
@@ -314,7 +408,15 @@ function join() {
       online = m.online;
       hud();
     }
+    if (m.warning) toast(m.warning);
+    if (m.route !== undefined) {
+      mountCamp(m.route, m.book);
+      return;
+    }
     if (m.army) {
+      clearTimeout(saveTimer);
+      delete window.regimentCamp;
+      status.hidden = false;
       army = m.army;
       group = [selected];
       pin = undefined;
@@ -328,6 +430,8 @@ function join() {
       } else {
         camp.innerHTML = '';
         battle = muster(army.c);
+        selected = mine()[0];
+        group = [selected];
         // Long rejoins must let the browser paint and send heartbeats.
         let cursor = 0;
         do {
@@ -341,7 +445,7 @@ function join() {
         } while (tick < m.tick);
         if (m.phase === 'fight') send('caughtUp');
         table ??= new Table(field, battle);
-        table.ownCompanies = ids(seat);
+        table.ownCompanies = mine();
         resize();
         battle.effects.length = 0;
         table.draw(battle, 0);
@@ -354,7 +458,7 @@ function join() {
     if (m.tick !== undefined && battle) advance(m.tick);
     if (m.epoch || m.entry) {
       if (battle) drawOrders();
-      else if (army) drawCamp();
+      else if (army && !window.regimentCamp) drawCamp();
     }
   }
 }
@@ -383,7 +487,7 @@ field.onpointerup = (e) => {
     return;
   }
   if (button === 0) {
-    const flag = ids(seat).find((i) => {
+    const flag = mine().find((i) => {
       const at = battle!.squads[i].at,
         p = table!.screen(at.x, at.z, 2);
       return Math.hypot(p.x - x, p.y - y) < 18;
@@ -420,7 +524,8 @@ window.onkeydown = (e) => {
   }
   if (/^F[1-9]$/.test(e.code)) {
     e.preventDefault();
-    select(seat * 9 + Number(e.code.slice(-1)) - 1, e.shiftKey);
+    const id = mine()[Number(e.code.slice(-1)) - 1];
+    if (id !== undefined) select(id, e.shiftKey);
   }
   if (!e.repeat && battle.state === 'fight' && !e.metaKey && !e.ctrlKey && (e.key === ',' || e.key === '.')) {
     send('speed', e.key === ',' ? 'down' : 'up');
@@ -458,8 +563,8 @@ function frame(now: number) {
       if (s.men.length)
         mark(
           s.at,
-          (owner(s.id) ? 'B' : 'A') + ((s.id % 9) + 1),
-          group.includes(s.id) ? '#ffe276' : owner(s.id) ? '#ffad99' : '#87deff',
+          (side(s.id) ? 'B' : 'A') + (s.id - (side(s.id) ? (battle.c.wing?.split ?? 9) : 0) + 1),
+          group.includes(s.id) ? '#ffe276' : side(s.id) ? '#ffad99' : '#87deff',
         );
     for (const m of battle.orders?.marks ?? []) {
       ink.beginPath();

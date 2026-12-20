@@ -566,6 +566,18 @@ export function batteryBonus(value: number, full: number, extra: number) {
   const gain = value - full;
   return full + (extra * gain) / (extra + gain);
 }
+// Share the field and roster while looking up each regiment's own training
+// and camp bonuses. Never mutate the other commander's campaign to swap stats.
+const partnerStats = new WeakMap<Campaign, Campaign>();
+function regimentFor(c: Campaign, id: number) {
+  if (!c.wing || id < c.wing.split) return c;
+  let partner = partnerStats.get(c);
+  if (!partner) {
+    partner = Object.assign(Object.create(c), c.wing.partner) as Campaign;
+    partnerStats.set(c, partner);
+  }
+  return partner;
+}
 function setup(
   c: Campaign,
   id: number,
@@ -574,6 +586,7 @@ function setup(
   inCamp = false,
   entry?: Formation,
 ): Squad {
+  c = regimentFor(c, id);
   const co = c.companies[id],
     arm = arms[co.arm],
     order = { ...(entry ?? co.order) };
@@ -640,6 +653,7 @@ function setup(
 const carriesMusicOrColours = (role: Soldier['role']) =>
   role === 'drummer' || role === 'fifer' || role === 'bearer';
 export function squadStats(c: Campaign, s: Squad, weather: string, all: Squad[], parties?: Man[][]) {
+  c = regimentFor(c, s.id);
   const co = c.companies[s.id];
   const arm = arms[co.arm];
   const band = s.baseReach === undefined ? fieldProfile(c, co.arm) : undefined;
@@ -753,8 +767,9 @@ export function squadStats(c: Campaign, s: Squad, weather: string, all: Squad[],
   if (!mounted(co.arm)) s.reach *= s.kit.sight;
   if (impactRadius(co.arm)) s.reach *= ammunition[co.shell ?? 'round'].reach;
 }
-export const recovery = (c: Campaign, s: Squad, supported = true) =>
-  Math.min(
+export const recovery = (c: Campaign, s: Squad, supported = true) => {
+  c = regimentFor(c, s.id);
+  return Math.min(
     0.94,
     0.42 +
       (distinction(c.companies[s.id], 'survivors') ? 0.04 : 0) +
@@ -766,8 +781,10 @@ export const recovery = (c: Campaign, s: Squad, supported = true) =>
         ? (c.baggage ? 0.08 * wardPower(c) : hospitals[c.hospital].survival) + trainedSurgeons(c)
         : 0),
   );
-export const movement = (c: Campaign, s: Squad) =>
-  stride(c.companies[s.id]) *
+};
+export const movement = (c: Campaign, s: Squad) => {
+  c = regimentFor(c, s.id);
+  return stride(c.companies[s.id]) *
   (1 +
     (mounted(c.companies[s.id].arm)
       ? 0.05 * (c.tech.remounts ?? 0)
@@ -784,8 +801,10 @@ export const movement = (c: Campaign, s: Squad) =>
   (mounted(c.companies[s.id].arm) && s.surge > 0 ? 1.38 : 1) *
   (1 + bonus(c.companies[s.id], 'march')) *
   (1 + s.fifes * 0.1);
-export const protection = (c: Campaign, s: Squad) =>
-  (1 - stationBonus(s.position).cover) *
+};
+export const protection = (c: Campaign, s: Squad) => {
+  c = regimentFor(c, s.id);
+  return (1 - stationBonus(s.position).cover) *
   (s.position?.life ? 1 - 0.04 * (c.tech.guards ?? 0) : 1) *
   (s.kit.command === 'guardian' ? 0.95 : 1) *
   (distinction(c.companies[s.id], 'flags') ? 0.95 : 1) *
@@ -805,6 +824,7 @@ export const protection = (c: Campaign, s: Squad) =>
         ? 1 - (benefit.brace * intensity(c.companies[s.id], 'brace')) / 100
         : 1)
     : 1);
+};
 // Losing men on the approach shakes a column more than losses in a set line.
 // Base this on individual movement. One late stretcher return or a sentry
 // crossing to a vacant firing step must not unsettle the rest of the company.
@@ -924,6 +944,7 @@ function shotAccuracy(
   veil: number,
   moving: boolean,
 ) {
+  c = regimentFor(c, s.id);
   const co = c.companies[s.id],
     massed = s.fireMode === 'volley';
   const rating =

@@ -1,3 +1,4 @@
+import {lanCamp} from './lan-camp';
 import { carrying } from './baggage';
 import { splitRanks } from './growth';
 import { isCountry, itinerary } from './itinerary';
@@ -72,7 +73,7 @@ export type Preferences = {
   gore: boolean;
   edge: boolean;
 };
-const prefix = 'austerblitz.regiment.1.';
+const prefix = 'austerblitz.regiment.1.' + (lanCamp ? lanCamp.slot+'.' : '');
 export const saveName = prefix + 'campaign';
 export const customName = prefix + 'custom',
   customCheckpoint = prefix + 'custom-dusk';
@@ -507,7 +508,7 @@ export class Session {
           : march
             ? marchName
             : saveName;
-    const prior = load(key);
+    const prior = lanCamp ? structuredClone(lanCamp.current) : load(key);
     this.c = prior
       ? accompany(prior)
       : custom
@@ -524,7 +525,7 @@ export class Session {
     if (this.c.status !== 'camp') this.panel = 'report';
     // Previous installations may have ended on a loss. They can still retry.
     if (this.c.status === 'defeat') {
-      const saved = load(backupFor(this.c));
+      const saved = lanCamp ? structuredClone(lanCamp.backup) : load(backupFor(this.c));
       if (saved && saved.status === 'camp' && saved.night === this.c.night && saved.seed === this.c.seed)
         this.checkpoint = accompany(saved);
     }
@@ -626,6 +627,10 @@ export class Session {
   }
   save() {
     if (this.fighting || this.practice) return;
+    if(lanCamp){
+      if(this.c.status!=='defeat')lanCamp.save(this.c);
+      return;
+    }
     if (!store(saveFor(this.c), this.rollingSave))
       this.toast('Storage unavailable. Export your campaign from the menu.');
   }

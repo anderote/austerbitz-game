@@ -203,9 +203,9 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
   for (const i of ids) {
     const co = c.companies[i];
     if (!co) continue;
-    const origin = anchor(map, i, co.arm, c.deployment);
-    const ideal = detachment && map >= mapOffset ? detachmentAnchor(c, map, ids, i, origin) : origin;
-    if (!c.route) {
+    const origin = anchor(map, c.wing ? i % 6 : i, co.arm, c.deployment);
+    const ideal = detachment && !c.wing && map >= mapOffset ? detachmentAnchor(c, map, ids, i, origin) : origin;
+    if (!c.route && !c.wing) {
       chosen.set(i, ideal);
       continue;
     }
@@ -243,7 +243,20 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
       ideal.z = 6 + Math.floor(iWing / 4) * 14;
       ideal.angle = engagement === 'ambush' ? -side * 0.38 : 0;
     }
-    if (c.coop) {
+    if(c.wing){
+      const right=i>=c.wing.split;
+      const line=c.wing.active.filter(id=>(id>=c.wing!.split)===right);
+      const k=line.indexOf(i),width=Math.max(2,Math.min(5,Math.ceil(bounds.right/28)));
+      ideal.x=(right?1:-1)*(14+26*(k%width));
+      ideal.z=6+14*Math.floor(k/width);
+      if (!c.route) {
+        ideal.files=10;
+        ideal.x=(right?1:-1)*(12+19*(k%3));
+        ideal.z= -5+11*Math.floor(k/3);
+        chosen.set(i,ideal);
+        continue;
+      }
+    } else if (c.coop) {
       // Keep counterparts on opposite banks of the deployment line.
       const local = i % 9;
       const side = i < 9 ? -1 : 1;
@@ -257,7 +270,7 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
         Math.abs(x) + candidate.w > bounds.right ||
         z + candidate.d > bounds.rear ||
         z - candidate.d <
-          Math.max(c.route?.custom ? -15 : -3, lineLimit(map, false, Math.abs(x) + candidate.w))
+          Math.max(c.wing ? -17 : c.route?.custom ? -15 : -3, lineLimit(map, false, Math.abs(x) + candidate.w))
       )
         return false;
       candidate.x = x;
@@ -267,7 +280,7 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
     let spot = free(ideal.x, ideal.z) ? candidate : undefined;
     if (!spot) {
       let best = Infinity;
-      for (let z = c.route?.custom ? -11 : 2; z <= bounds.rear; z++)
+      for (let z = c.wing ? -14 : c.route?.custom ? -11 : 2; z <= bounds.rear; z++)
         for (let x = Math.ceil(bounds.left + 1); x < bounds.right; x++) {
           const cost = (x - ideal.x) ** 2 + 1.45 * (z - ideal.z) ** 2;
           if (cost >= best || !free(x, z)) continue;

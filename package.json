@@ -14,7 +14,7 @@
     "test:browser": "node scripts/play-regiment.mjs",
     "build:solo": "node scripts/pack-regiment.mjs --solo",
     "build:viewer": "node viewer/build.cjs",
-    "build:lan": "vite build --outDir dist/lan",
+    "build:lan": "vite build --outDir dist/lan && node scripts/pack-regiment.mjs --lan",
     "lan": "npm run build:lan && node --import tsx scripts/lan.ts",
     "test:lan:browser": "npm run build:lan && node scripts/play-lan.mjs",
     "test:lan": "vitest run src/coop"

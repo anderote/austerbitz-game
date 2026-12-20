@@ -1,3 +1,4 @@
+import {lanCamp} from './lan-camp';
 import { barrier, endpoint, snapPost } from './engineering';
 import { aidLocked } from './regiment';
 import { schools, traditions, isTradition } from './traditions';
@@ -330,8 +331,14 @@ function main() {
       view.yaw = landscape(g.b.map) === 2 ? -0.39 : 0.34;
     }
   };
+  if(lanCamp)lanCamp.prepare=()=>{
+    if(g.practice||g.c.route?.replay||g.c.status!=='camp'||!g.b.fit)return g.toast('Choose the current day with a fit regiment');
+    if(g.panel==='road'&&g.roadDay===g.c.night)g.c.difficulty=g.roadDifficulty;
+    lanCamp?.ready(g.c);
+  };
   function start() {
     if (g.fighting || g.panel || g.c.status !== 'camp' || !g.b.fit) return;
+    if(lanCamp)return lanCamp.prepare?.();
     g.saveDeployment();
     savedView = g.watch
       ? { ...beforeWatch }
@@ -1387,6 +1394,12 @@ function main() {
       }
       case 'next':
         if (ordered(c) && g.panel !== 'march') return action('march-orders');
+        if(lanCamp){
+          const next=structuredClone(c);
+          if(nextDay(next,g.panel==='march'?structuredClone(g.itinerary):undefined))lanCamp.ready(next,true);
+          else g.toast('Review march orders before advancing');
+          return;
+        }
         if (nextDay(c, g.panel === 'march' ? g.itinerary : undefined)) {
           g.checkpoint = undefined;
           reset(false, !!c.route);
@@ -2794,6 +2807,11 @@ function main() {
 }
 void loadLetters().then(() => {
   try {
+    if(lanCamp)document.addEventListener('click',e=>{
+      const a=(e.target as Element).closest('a');
+      if(!a?.hash||a.hash.startsWith('#chapters'))return;
+      e.preventDefault();e.stopImmediatePropagation();lanCamp?.choose(a.hash);
+    },true);
     if (
       !location.hash ||
       location.hash === '#title' ||

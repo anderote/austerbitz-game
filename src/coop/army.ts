@@ -1,3 +1,4 @@
+import { companies } from './campaign';
 import { newMarch, addMan, nextDay, recruit, type Campaign } from '../regiment/regiment';
 import { Battle, fireModes, type FireMode } from '../regiment/battle';
 import { deployLine } from '../regiment/deployment';
@@ -111,19 +112,34 @@ export function settle(a: Army, b: Battle) {
 }
 export function muster(c: Campaign) {
   const copy = structuredClone(c);
-  deployLine(copy);
+  if (!deployLine(copy, copy.wing?.active, !!copy.wing) && copy.wing) {
+    // Wide armies can exceed the original map's deployment strip.
+
+    for (const seat of [0, 1]) {
+      const line = companies(copy, seat);
+      const width = Math.ceil(line.length / 4);
+      line.forEach((i, n) => {
+        const order = copy.companies[i].order;
+        order.x = (seat ? 1 : -1) * (12 + 23 * (n % width));
+        order.z = 3 + 11 * Math.floor(n / width);
+        order.angle = 0;
+        delete order.station;
+      });
+    }
+  }
   return new Battle(copy);
 }
 export function command(b: Battle, seat: number, a: Action) {
   const { kind, id, x, z, key, end } = a;
-  if (!owns(seat, id) || b.state === 'over') return false;
+  const owned = companies(b.c, seat);
+  if (!owned.includes(id) || b.state === 'over') return false;
   const group = a.group ?? [id];
   if (
     !Array.isArray(group) ||
     !group.includes(id) ||
-    group.length > 9 ||
+    group.length > owned.length ||
     new Set(group).size !== group.length ||
-    !group.every((i) => owns(seat, i))
+    !group.every((i) => owned.includes(i))
   )
     return false;
   if (

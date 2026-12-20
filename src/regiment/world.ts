@@ -676,6 +676,16 @@ export function wingPosts(map: number) {
   return result;
 }
 export function battlePlan(c: Campaign) {
+  const plan = basePlan(c);
+  if (c.wing) {
+    const extra=plan.waveCounts.map(n=>Math.ceil(n*0.35));
+    plan.waveCounts=plan.waveCounts.map((n,i)=>n+extra[i]);
+    plan.regiments=plan.regiments.map(n=>Math.ceil(n*1.35));
+    plan.total+=extra.reduce((n,v)=>n+v,0);
+  }
+  return plan;
+}
+function basePlan(c: Campaign) {
   const stage = stageOf(c);
   const day = stageDay(c);
   const endless = day > campaignLength(c);
