@@ -74,7 +74,9 @@ export function openOrchard() {
   const art = new Paint(canvas),
     air = new Air(art),
     field = new Orchard(art, air);
-  air.gore = preferences().gore;
+  const prefs = preferences();
+  air.gore = prefs.gore;
+  art.resolve.cut.value = prefs.pixelArt ? 0 : 1;
   const hud = node('o-status'),
     performanceBox = node('o-data'),
     options = node('o-options');

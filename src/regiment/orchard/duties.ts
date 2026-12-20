@@ -179,6 +179,7 @@ export function dutyTable(job: Duty) {
         j ? (seat ? 0.4 * u : medic || job === 'cook' ? 0 : 1.2 * u) : 0,
       );
     }
+    m[Joint.Hat].copy(m[Joint.Head]);
     m.forEach((bone, k) => bone.toArray(data, (i * Joint.Count + k) * 16));
   }
   return { data, count };

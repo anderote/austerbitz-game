@@ -1103,7 +1103,7 @@ function page(g: Session): [string, string, string, Panel?] {
       </section>
       ${row('sound', 'Master audio', 'Mute the entire game with M. Shift + M opens the soundtrack.', 'audio', prefs.sound ? 'On' : 'Off')}
       ${row('drum', 'Battle sounds', 'Bells, drums, fifes and the sounds of the field.', 'effects', prefs.effects ? 'On' : 'Off')}
-      ${row('eye', 'Art style', 'Switch battlefield rendering.', 'pixelArt', prefs.pixelArt ? 'Pixel art' : 'Original')}
+      ${row('eye', 'Art style', 'Switch the battlefield, camp and figure viewer.', 'pixelArt', prefs.pixelArt ? 'Pixel art' : 'Original')}
       ${row('flag', 'Team ink', 'Tab toggles team colours. Selected units keep a white outline.', 'teamInk', prefs.teamInk ? 'On' : 'Off')}
       ${row('eye', 'Pixel scale', 'Choose between a coarse pixel grid, classic and fine detail.', 'quality', prefs.quality < 1 ? 'Coarse' : prefs.quality > 1 ? 'Fine' : 'Classic')}
       ${row('flag', 'Company markers', 'Show standards above companies.', 'badges', prefs.badges ? 'On' : 'Off')}

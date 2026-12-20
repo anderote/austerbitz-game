@@ -1,0 +1,5 @@
+const fs=require('fs'),root=require('path').resolve(__dirname,'..');process.chdir(__dirname);fs.mkdirSync('../dist',{recursive:true})
+require(root+'/node_modules/esbuild').build({entryPoints:['viewer.ts'],bundle:true,minify:true,write:false,plugins:[{name:'field',setup(b){
+b.onLoad({filter:/regiment\/view\.ts$/},({path})=>({loader:'ts',contents:fs.readFileSync(path,'utf8').replace('displayField(this.cast, b, this.gore, 0, litters, selection?.selected, this.ownCompanies);','if (globalThis.demo) globalThis.showCast(this.cast,b); else displayField(this.cast,b,this.gore,0,litters,selection?.selected);')}))
+b.onLoad({filter:/regiment\/effects\.ts$/},({path})=>({loader:'ts',contents:fs.readFileSync(path,'utf8').replace('this.stream.flush();','if(globalThis.demo)globalThis.showFire(this,b,night); this.stream.flush();')}))
+}}]}).then(({outputFiles})=>fs.writeFileSync('../dist/Battle viewer.html',fs.readFileSync('layout.html','utf8')+'<script>'+outputFiles[0].text.replace(/<\/script/gi,'<\\/script')+'</script>'))

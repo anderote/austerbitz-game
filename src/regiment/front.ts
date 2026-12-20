@@ -40,6 +40,7 @@ function saved(key: string, fresh: string) {
   );
 }
 export function openTitle(portal = false) {
+  const showCoop = import.meta.env.VITE_SOLO_ONLY !== 'true';
   const path = portal ? './regiment.html' : '';
   const link = (hash: string, mark: string, name: string, info: string, id = '') =>
     `<a ${id ? 'id="' + id + '"' : ''} href="${hash.startsWith('#') ? path : ''}${hash}">${icon(mark)}<span>${name}<small>${info}</small></span><b>›</b></a>`;
@@ -51,7 +52,7 @@ export function openTitle(portal = false) {
         [
           link('#grand', 'shako', 'Grand Campaign', saved(grandName, '1792–1815 · Four chapters'), 'play'),
           link('#russia', 'wagon', 'Russia · 1812', saved(marchName, '12 battles · No replacements')),
-          link('#two-regiments', 'people', 'Two Regiments', 'LAN co-op · Two commanders'),
+          showCoop ? link('#two-regiments', 'people', 'Two Regiments', 'LAN co-op · Two commanders') : '',
           link('#classic', 'fort', 'Seven Nights', saved(saveName, 'Survive the siege')),
           link('#editor', 'quill', 'Campaign editor', 'Design custom battles and maps'),
         ].join(''),
@@ -160,34 +161,36 @@ export function openTitle(portal = false) {
   el('minimise').onclick = () => fold(true);
   el('show-menu').onclick = () => fold(false);
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !coop.open) {
+    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
       e.preventDefault();
       fold(!card.hidden);
     }
   });
-  const coop = document.createElement('dialog');
-  coop.style.cssText = 'background:#142430;color:#ffedc5;border:1px solid #d5ae69;padding:26px;max-width:min(440px,90vw);font:18px system-ui';
-  coop.innerHTML = `<h2>Two Regiments</h2><p>Host on a trusted local network. Run <code>npm run lan</code> in the game folder or open <b>Host co-op.command</b>.</p><p>Open the first private link on the host and share the second with your partner. Each commander has a separate camp.</p><form><label>Private regiment link<input type="url" required style="display:block;width:100%;margin:12px 0;padding:8px" placeholder="http://host:1812/#…"></label><button>Join</button> <button type="button">Back</button></form>`;
-  document.body.append(coop);
-  coop.querySelector('button[type=button]')!.addEventListener('click', () => coop.close());
-  const address = coop.querySelector('input')!;
-  address.oninput = () => address.setCustomValidity('');
-  coop.querySelector('form')!.onsubmit = e => {
-    e.preventDefault();
-    const dest = new URL(address.value);
-    if (/^https?:$/.test(dest.protocol) && /^#[a-f0-9]{32}$/.test(dest.hash) && dest.pathname === '/' && !dest.search && !dest.username && !dest.password)
-      location.assign(dest.href);
-    else {
-      address.setCustomValidity('Paste the complete private link from the host terminal.');
-      address.reportValidity();
-    }
-  };
-  document.addEventListener('click', e => {
-    if ((e.target as Element).closest('a[href$="#two-regiments"]')) {
+  if (showCoop) {
+    const coop = document.createElement('dialog');
+    coop.style.cssText = 'background:#142430;color:#ffedc5;border:1px solid #d5ae69;padding:26px;max-width:min(440px,90vw);font:18px system-ui';
+    coop.innerHTML = `<h2>Two Regiments</h2><p>Host on a trusted local network. Run <code>npm run lan</code> in the game folder or open <b>Host co-op.command</b>.</p><p>Open the first private link on the host and share the second with your partner. Each commander has a separate camp.</p><form><label>Private regiment link<input type="url" required style="display:block;width:100%;margin:12px 0;padding:8px" placeholder="http://host:1812/#…"></label><button>Join</button> <button type="button">Back</button></form>`;
+    document.body.append(coop);
+    coop.querySelector('button[type=button]')!.addEventListener('click', () => coop.close());
+    const address = coop.querySelector('input')!;
+    address.oninput = () => address.setCustomValidity('');
+    coop.querySelector('form')!.onsubmit = e => {
       e.preventDefault();
-      coop.showModal();
-    }
-  });
+      const dest = new URL(address.value);
+      if (/^https?:$/.test(dest.protocol) && /^#[a-f0-9]{32}$/.test(dest.hash) && dest.pathname === '/' && !dest.search && !dest.username && !dest.password)
+        location.assign(dest.href);
+      else {
+        address.setCustomValidity('Paste the complete private link from the host terminal.');
+        address.reportValidity();
+      }
+    };
+    document.addEventListener('click', e => {
+      if ((e.target as Element).closest('a[href$="#two-regiments"]')) {
+        e.preventDefault();
+        coop.showModal();
+      }
+    });
+  }
   if (!portal) window.addEventListener('hashchange', () => location.reload());
   // Deliberate opt-in on the title. In-game sound preferences stay untouched.
   const prefs = { ...settings(), sound: true, music: false, effects: false };
@@ -239,6 +242,8 @@ export function openTitle(portal = false) {
     table.quality = Math.min(1.18, prefs.quality);
     const camera = new MillCamera();
     const village = new CampView(table.render, () => {});
+    village.pixelArt = table.pixelArt = prefs.pixelArt;
+    table.teamInk = prefs.teamInk;
     const reel = [
       { name: 'The colours', camera: 1 },
       { name: 'Field battery', camera: 2 },

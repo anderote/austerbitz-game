@@ -2720,6 +2720,7 @@ function main() {
       lastParade = 0;
     }
     if (g.panel === 'base' || g.campReview) {
+      village.pixelArt = g.prefs.pixelArt;
       if (g.campReview) village.review(g, dt);
       else village.paint(g, dt);
       dirty = true;

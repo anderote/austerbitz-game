@@ -76,6 +76,7 @@ export function reducedFigure(f: Figure, detail: Detail) {
       ],
       7,
     );
+  if (!ragged) s.tag = Joint.Hat;
   if (f === 'fallenOfficer') {
     s.box(0, 0.258, 0, 0.56, 0.15, 0.25, ink);
     s.box(0, 0.334, 0, 0.31, 0.116, 0.248, ink);

@@ -598,7 +598,9 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     const startY = y + (m.fallLift ?? m.lift ?? 0) - (m.lift ?? 0);
     const tint = m.kind === 'man' || m.russian ? uniformOf(m) : risenTint(m.kind, m.echo, m.dress);
     const burn = m.burn ? clamp((now - m.burn.start) / (m.burn.end - m.burn.start), 0, 1) : 0;
-    const turn = -bodyAngle(m) - m.angle;
+    // The backward pose extends along +Z. Its footprint faces the other
+    // way, but the soldier still starts facing along the line.
+    const turn = -bodyAngle(m) - m.angle + (style === 14 ? Math.PI : 0);
     const face = m.angle + Math.atan2(Math.sin(turn), Math.cos(turn)) * progress;
     c.put(
       f,
@@ -632,7 +634,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       dress = from.dress ?? (from.kind === 'man' || from.russian ? from : undefined),
       f = risenModel(b, kind, from.id, from.echo, dress);
     const prone = clamp((due - now) / riseDuration, 0, 1);
-    const start = -bodyAngle(from);
+    const start = -bodyAngle(from) + (fallStyle(from, gore) === 14 ? Math.PI : 0);
     const turn = Math.atan2(Math.sin(Math.PI - start), Math.cos(Math.PI - start));
     const angle = start + turn * clamp(1 - 2 * prone, 0, 1);
     c.put(

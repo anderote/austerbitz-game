@@ -180,6 +180,7 @@ function face(s: Carve, f: Figure, bare = false) {
     }
     return;
   }
+  s.tag = Joint.Hat;
   if (officer) {
     s.profile(black, [
       [0.15, 0.131, 0.151],
@@ -918,7 +919,7 @@ export function additions(s: Carve, f: Figure, simple = false) {
       s.tag = Joint.Coat + stripe;
       s.box(side * 0.239, 1.442, 0, 0.128, 0.047, 0.198, gilt, -side * 0.14);
       for (let j = -1; j <= 1; j++) s.box(side * 0.293, 1.372, j * 0.062, 0.035, 0.12, 0.042, brass);
-      s.tag = Joint.Head + stripe;
+      s.tag = Joint.Hat + stripe;
       s.beam(side * 0.139, 0.344, -0.084, 0, 0.287, -0.19, 0.026, gilt);
       s.beam(side * 0.14, 0.352, -0.084, side * 0.135, 0.353, 0.1, 0.027, gilt);
       s.beam(side * 0.133, 0.353, 0.097, 0, 0.345, 0.176, 0.025, brass);

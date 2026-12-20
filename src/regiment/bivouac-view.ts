@@ -124,7 +124,8 @@ export class CampView {
   private point?: { x: number; z: number };
   private pointers = new Map<number, { x: number; y: number; drag: boolean }>();
   private selected?: CampPost;
-  private camera: T.Camera = this.ortho;
+  pixelArt = true;
+  private camera: T.OrthographicCamera | T.PerspectiveCamera = this.ortho;
   private pace = 0;
   private mouseAt?: { x: number; y: number };
   private state?: Session;
@@ -492,7 +493,8 @@ export class CampView {
     rig.life.update(b, clock, true);
     rig.paint.sunlight(clock);
     this.draw.setViewport(0, 0, canvas.width, canvas.height);
-    this.draw.render(rig.scene, this.camera);
+    if (this.pixelArt) rig.paint.camp(this.camera, canvas.width, canvas.height, this.span);
+    else this.draw.render(rig.scene, this.camera);
   }
   private labels(el: HTMLElement, g: Session, r: DOMRect) {
     const small = r.width < 640 || r.height < 290;
@@ -677,7 +679,9 @@ export class CampView {
       Math.round(rect.width * sx),
       Math.round(rect.height * sy),
     );
-    render.render(rig.scene, this.camera);
+    if (this.pixelArt)
+      rig.paint.camp(this.camera, Math.round(rect.width * sx), Math.round(rect.height * sy), this.span);
+    else render.render(rig.scene, this.camera);
     render.setViewport(0, 0, canvas.width, canvas.height);
   }
 }

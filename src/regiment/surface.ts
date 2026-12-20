@@ -1,4 +1,5 @@
 import { arena, clamp, ground, water, type Point } from './world';
+import { fallStyle } from './falls';
 import type { Corpse } from './battle';
 
 // One metre lattice per field. Roads and hills never move. A death touches
@@ -18,7 +19,8 @@ const packed = Uint8Array.from({ length: maxWeight + 1 }, (_, i) => {
   return Math.round(Math.min(moundLimit, depth) / unit);
 });
 export const restingLimit = 32768;
-export const bodyAngle = (body: Corpse) => body.restAngle ?? -body.angle + ((body.id % 5) - 2) * 0.17;
+export const bodyAngle = (body: Corpse) => body.restAngle ??
+  -body.angle + ((body.id % 5) - 2) * 0.17 + (fallStyle(body, false) === 14 ? Math.PI : 0);
 export const bodyCentre = (body: Corpse, size: number) => {
   const angle = bodyAngle(body);
   return { x: body.x - Math.sin(angle) * 0.84 * size, z: body.z - Math.cos(angle) * 0.84 * size };

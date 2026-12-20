@@ -3,6 +3,7 @@ import { illumination } from '../battle-light';
 import * as T from 'three';
 import { Joint, mounted, infantryman, makeFigure, attendant, saddleStaff, type Figure } from './figures';
 import { forKit, poseTable, period, footfall, gallopStart, clash, hitStart } from './poses';
+import { fallFrame } from './poses';
 import { grassShader } from './land';
 import { reducedFigure, type Detail } from './levels';
 import { kit } from '../people';
@@ -119,7 +120,8 @@ void main(){
       float grey=dot(c,vec3(.28,.58,.14));
       c=mix(c,vec3(grey*.51)+vec3(.18,.16,.129),.73*settled);
       p.y=mix(p.y,.055,smoothstep(.42,.98,burn));
-      p.y+=travel.y*(p.z+.84);
+      bool backward=pose>=${fallFrame(14, 0)}. && pose<=${fallFrame(14, 1)}.;
+      p.y+=travel.y*((backward?-p.z:p.z)+.84);
     }
     if(down>0.){
       float a=down*1.568;
@@ -293,7 +295,13 @@ uniform float strength; uniform float lowView; uniform float focal; uniform floa
 uniform float width;
 uniform float depthScale;
 varying vec2 coord;
-float d(vec2 p){return texture2D(depth,p).r*depthScale;}
+uniform float nearPlane;
+float d(vec2 p){
+  float z=texture2D(depth,p).r;
+  if(nearPlane<=0.)return z*depthScale;
+  float farPlane=nearPlane+depthScale;
+  return nearPlane*farPlane/(farPlane-z*depthScale);
+}
 float edge(vec2 p,float z,float threshold){
   float v=d(p)-z;
   return smoothstep(threshold,threshold*3.4,v);
@@ -419,6 +427,7 @@ export class Paint {
     strength: { value: 0.245 },
     width: { value: 1 },
     depthScale: { value: 480 },
+    nearPlane: { value: 0 },
   };
   readonly render: T.WebGLRenderer;
   private casters = new T.Scene();
@@ -565,18 +574,31 @@ export class Paint {
   draw(time: number) {
     this.render.info.reset();
     const width = this.camera.right * 2;
-    this.resolve.width.value = width;
-    this.resolve.depthScale.value = this.camera.far - this.camera.near;
-    this.resolve.strength.value = 0.236 * (1 - Math.min(1, width / 96));
     this.sunlight(time, width);
-    if (!this.field) this.resolve.inks.value = -1;
-    if (this.field) {
+    this.finish(this.camera, width, !!this.field);
+  }
+  // The camp occupies a sub-rectangle of the game's canvas. Resize only
+  // the colour/depth buffer and let Three restore the destination viewport.
+  camp(camera: T.OrthographicCamera | T.PerspectiveCamera, w: number, h: number, span: number) {
+    this.result.setSize(w,h);
+    this.resolve.pixel.value.set(1/w,1/h);
+    this.resolve.cut.value = 0;
+    this.resolve.block.value = w / span > 29 ? 2 : 1;
+    this.finish(camera, span, false);
+  }
+  private finish(camera: T.OrthographicCamera | T.PerspectiveCamera, width: number, teams: boolean) {
+    this.resolve.width.value = width;
+    this.resolve.depthScale.value = camera.far - camera.near;
+    this.resolve.nearPlane.value = camera instanceof T.PerspectiveCamera ? camera.near : 0;
+    this.resolve.strength.value = 0.236 * (1 - Math.min(1, width / 96));
+    if (!teams) this.resolve.inks.value = -1;
+    if (teams) {
       for (const id of this.actors.children) id.visible = id.userData.source.visible;
       this.render.setRenderTarget(this.identities);
       this.render.render(this.actors, this.camera);
     }
     this.render.setRenderTarget(this.result);
-    this.render.render(this.world, this.camera);
+    this.render.render(this.world, camera);
     this.render.setRenderTarget(null);
     this.render.render(this.screen, this.ortho);
   }

@@ -131,3 +131,9 @@ The browser tests use fresh profiles. Set `CHROME_PATH` to use an existing Chrom
 ## Two Regiments
 
 Run `npm run lan` to host [LAN co-op](COOP.md). The two private links open separate camps and one shared battle. Solo play and browser saves remain independent.
+
+## Local play and previews
+
+On one host with Node.js 22.12+ and npm installed, run `npm ci` and `npm run lan`. Open the Regiment I link yourself and send the Regiment II link privately to the second player on the same trusted network. Only the host needs this repo. Keep the terminal running. The campaign and seat keys stay in `.lan/`.
+
+Run `npm run build:viewer` and open `dist/Battle viewer.html` to compare the art styles and preview effects. The Deep Tech Week site uses `npm run build:solo` and serves `dist/Austerbitz-solo.html` without the LAN menu.

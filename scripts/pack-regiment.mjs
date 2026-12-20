@@ -5,8 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dir = resolve(root, 'dist');
+const solo = process.argv.includes('--solo');
 const { output } = await build({
   root,
+  define: { 'import.meta.env.VITE_SOLO_ONLY': JSON.stringify(String(solo)) },
   configFile: false,
   publicDir: false,
   logLevel: 'error',
@@ -43,7 +45,7 @@ const html = (await read('regiment.html'))
     () => '<script type="text/plain" id="notices">' + licenses.join('\n\n') + '</script>\n</body>',
   );
 await mkdir(dir, { recursive: true });
-const target = resolve(dir, 'Austerbitz.html');
+const target = resolve(dir, solo ? 'Austerbitz-solo.html' : 'Austerbitz.html');
 async function replaceGame(file) {
   // A refresh during compilation should still receive a complete game.
   const next = file + '.' + process.pid + '.tmp';

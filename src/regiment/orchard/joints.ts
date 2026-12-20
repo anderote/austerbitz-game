@@ -30,5 +30,6 @@ export const enum Joint {
   OffForeShin,
   OffHindShin,
   Accessory,
+  Hat, // Last of the 32 indices available below the fabric bits.
   Count,
 }

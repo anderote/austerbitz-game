@@ -484,6 +484,7 @@ export function joints(
     );
   }
   if (f === 'torch' && alternate && attack >= 0.6) m[Joint.Prop].makeScale(0, 0, 0);
+  m[Joint.Hat].copy(m[Joint.Head]);
   return m;
 }
 

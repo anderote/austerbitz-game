@@ -12,6 +12,8 @@
     "build:regiment:atlas": "node docs/regiment/build.mjs",
     "test:atlas": "node docs/regiment/verify.mjs",
     "test:browser": "node scripts/play-regiment.mjs",
+    "build:solo": "node scripts/pack-regiment.mjs --solo",
+    "build:viewer": "node viewer/build.cjs",
     "build:lan": "vite build --outDir dist/lan",
     "lan": "npm run build:lan && node --import tsx scripts/lan.ts",
     "test:lan:browser": "npm run build:lan && node scripts/play-lan.mjs",
