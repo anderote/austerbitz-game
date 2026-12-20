@@ -47,3 +47,45 @@
     inset: -7px;
   }
 }
+
+/* Keep the primary orders on one line. Special orders open above the bar. */
+#hud #orders:has(#extra-orders) {
+  overflow: visible;
+  margin-bottom: 8px;
+  gap: 3px;
+  z-index: 5;
+}
+#hud #orders:has(#extra-orders) button {
+  width: auto;
+  min-height: 44px;
+  padding-inline: 9px;
+  white-space: nowrap;
+  font-size: 16px;
+}
+#hud #orders:has(#extra-orders) .unit-title {
+  max-width: 142px;
+}
+#hud #orders #extra-orders {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  display: grid;
+  grid-template-columns: repeat(3, 120px);
+  gap: 4px;
+  padding: 6px;
+  background: #17283b;
+  border: 2px solid var(--rim);
+  box-shadow: var(--shadow);
+}
+#hud #orders #extra-orders .steel-order span {
+  display: inline;
+}
+#hud #orders [data-action='extra-orders'][aria-expanded='true'],
+#hud #orders:has(#extra-orders) [data-action='torch'] {
+  background: #f5c361;
+  color: var(--ink);
+}
+#hud #orders:has(#extra-orders) [data-action='torch'].active {
+  background: #912e1e;
+  color: #fff4d1;
+}

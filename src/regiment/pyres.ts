@@ -174,7 +174,7 @@ export class Pyres {
     nearest.count = 0;
     this.sites.push(site);
     if (this.sites.length === 1)
-      this.b.message('Restless dead · Select infantry with torches and press T', true);
+      this.b.message('Restless dead · Select equipped infantry and choose Torch', true);
   }
   private site({ x, z }: Point, manual = false): Site {
     return {

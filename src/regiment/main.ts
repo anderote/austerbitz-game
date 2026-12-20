@@ -2640,6 +2640,7 @@ function main() {
     }
   });
   const move = controls(g, view, sound, action, select, () => render());
+  matchMedia('(pointer: coarse) and (min-width: 720px)').addEventListener('change', () => hud(g));
   window.addEventListener('resize', () => {
     view.resize();
     markers.resize();

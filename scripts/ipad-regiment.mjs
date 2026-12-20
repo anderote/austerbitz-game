@@ -82,6 +82,34 @@ for (const engine of [webkit, chromium]) {
       );
       assert.ok((await button('pause').boundingBox()).height >= 40);
     }
+    await button('extra-orders').tap();
+    await button('square').tap();
+    assert.equal(await game.locator('#extra-orders:visible').count(), 0);
+
+    // Exercise the actual aiming flow without touching an existing player's save.
+    await page.goto('about:blank');
+    await page.goto((live || new URL('../dist/Austerbitz.html', import.meta.url).href) + '#classic');
+    await button('begin').waitFor();
+    await game.locator('#cards').evaluate(() => {
+      const key = 'austerblitz.regiment.1.campaign';
+      const campaign = JSON.parse(localStorage.getItem(key));
+      campaign.companies[1].gear.torches = 1;
+      localStorage.setItem(key, JSON.stringify(campaign));
+    });
+    await page.reload();
+    await button('begin').tap();
+    await button('pause').tap();
+    await game.locator('#cards [data-action="select:0"]').tap();
+    assert.equal(await button('torch').count(), 0);
+    await game.locator('#cards [data-action="select:1"]').tap();
+    await button('torch').tap();
+    assert.match(await button('torch').innerText(), /Cancel/);
+    await button('torch').tap();
+    assert.match(await button('torch').innerText(), /Torch/);
+    await button('torch').tap();
+    await page.touchscreen.tap(400, 440);
+    await game.locator('#notice').filter({ hasText: 'Torch ordered' }).waitFor();
+    assert.equal(await button('torch').getAttribute('aria-pressed'), 'false');
     assert.deepEqual(errors, []);
     console.log(engine.name(), 'passed');
   } finally {

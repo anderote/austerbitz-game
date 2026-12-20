@@ -259,6 +259,40 @@ function drawCompanyCards(g: Session) {
   }
 }
 
+// Reuse the live command buttons so cooldowns, selection and gear stay in sync.
+function compactOrders(aiming: boolean) {
+  const bar = el('orders');
+  const menu = document.createElement('div');
+  menu.id = 'extra-orders';
+  menu.hidden = true;
+  const labels: Record<string, string> = {
+    line: 'Line', square: 'Square', refit: 'Refit', command: 'Bonuses',
+  };
+  for (const key of ['line', 'square', 'melee', 'bayonet', 'brace', 'focus', 'refit', 'aid-post', 'command']) {
+    const item = bar.querySelector<HTMLButtonElement>(`[data-action="${key}"]`);
+    if (!item) continue;
+    if (labels[key]) item.append(labels[key]);
+    menu.append(item);
+  }
+  menu.insertAdjacentHTML('beforeend', button('priority', 'aim', 'Priority', 'Cycle target priority'));
+  bar.querySelector('.shapes')?.remove();
+  const ammo = bar.querySelector('.ammo-order');
+  if (ammo && menu.querySelector('[data-action="melee"]')) menu.append(ammo);
+  const torch = bar.querySelector<HTMLButtonElement>('[data-action="torch"]');
+  if (torch) {
+    torch.querySelector('span')!.textContent = aiming ? 'Cancel' : 'Torch';
+    torch.setAttribute('aria-pressed', String(aiming));
+    torch.dataset.tip = 'Tap the ground or a building to throw a torch';
+  }
+  bar.querySelector('[data-action="halt"]')?.append('Halt');
+  const more = document.createElement('button');
+  more.textContent = 'More';
+  more.dataset.action = 'extra-orders';
+  more.setAttribute('aria-controls', menu.id);
+  more.setAttribute('aria-expanded', 'false');
+  bar.append(more, menu);
+}
+
 export function hud(g: Session) {
   const { b, c, prefs, fighting, id, selected } = g;
   const co = c.companies[id],
@@ -418,9 +452,9 @@ export function hud(g: Session) {
     : 'Mixed';
   const heroic = co.training?.hero;
   if (!selected.length || g.tool || g.aimingTorch || g.panel) g.touchMode = null;
-  const touchOrders = !g.tool && !g.aimingTorch && matchMedia('(any-pointer: coarse)').matches
+  const touchOrders = !g.tool && matchMedia('(any-pointer: coarse)').matches
     ? (['group', 'front'] as const).map(mode =>
-        `<button data-action="touch-${mode}" aria-pressed="${g.touchMode === mode}" class="${g.touchMode === mode ? 'active' : ''}">${mode === 'group' ? 'Group' : 'Front'}</button>`
+        `<button ${g.aimingTorch ? 'disabled' : ''} data-action="touch-${mode}" aria-pressed="${g.touchMode === mode}" class="${g.touchMode === mode ? 'active' : ''}">${mode === 'group' ? 'Group' : 'Front'}</button>`
       ).join('')
     : '';
   el('orders').innerHTML = !selected.length
@@ -440,6 +474,8 @@ export function hud(g: Session) {
     ${kitButton(g)}
     ${button('command', 'flag', '', 'Active bonuses and standards • P · Colour recovery ' + colourRange(b, s).toFixed(1) + ' m · Improves with level')}
     `;
+  if (selected.length && matchMedia('(pointer: coarse) and (min-width: 720px)').matches)
+    compactOrders(g.aimingTorch);
   const speeds = [0.5, 1, 2]
     .map((speed, index) =>
       button(
