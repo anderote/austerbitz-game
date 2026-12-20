@@ -411,3 +411,14 @@
   background: #ffd262;
   box-shadow: inset 1px 1px #ae732f;
 }
+
+#hud #cards .unit .roman .group-key {
+  margin-left: 4px;
+  padding: 0 3px;
+  color: #142131;
+  background: #f2c975;
+  font: 14px/1 var(--pixels);
+}
+@media (pointer: coarse) {
+  #hud #cards .unit .roman .group-key { display: none; }
+}

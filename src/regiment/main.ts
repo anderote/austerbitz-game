@@ -1100,6 +1100,8 @@ function main() {
         break;
       case 'badges':
       case 'edge':
+      case 'pixelArt':
+      case 'teamInk':
       case 'gore':
       case 'shake':
         g.prefs[key] = !g.prefs[key];
@@ -2766,6 +2768,8 @@ function main() {
         : '';
     }
     sound.play(b.effects, b, g.frozen, view);
+    view.pixelArt = g.prefs.pixelArt;
+    view.teamInk = g.prefs.teamInk;
     view.gore = g.prefs.gore;
     view.draw(b, g.frozen ? 0 : dt, g.cinematic || g.panel ? undefined : g);
     b.effects.length = 0;

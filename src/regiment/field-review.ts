@@ -98,7 +98,7 @@ export class FieldReview {
   }
   // Keep the two outer flanks tied to the front rank. A wide company
   // should have the same reach at its edges as it has in the centre.
-  private sector(a: CanvasRenderingContext2D, v: Table, g: Session, s: Squad, active: boolean) {
+  private sector(a: CanvasRenderingContext2D, v: Table, g: Pick<Session, 'c' | 'b' | 'selected' | 'fighting'>, s: Squad, active: boolean) {
     const arm = g.c.companies[s.id].arm,
       horse = mounted(arm),
       gun = battery(arm);
@@ -209,6 +209,17 @@ export class FieldReview {
       a.fillStyle = tint;
       a.fillText(words, tag.x, tag.y);
     }
+  }
+  selection(a: CanvasRenderingContext2D, v: Table, g: Pick<Session, 'c' | 'b' | 'selected' | 'fighting'>) {
+    if (!g.selected.length) return;
+    a.save();
+    a.setLineDash([]);
+    for (const id of g.selected) {
+      const squad = g.b.squads[id];
+      if (!squad || squad.routing || !g.b.onField(id) || !squad.men.some(m => m.hp > 0 && !m.fled)) continue;
+      this.sector(a, v, g, squad, true);
+    }
+    a.restore();
   }
   draw(a: CanvasRenderingContext2D, v: Table, g: Session) {
     const b = g.b;

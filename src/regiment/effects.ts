@@ -48,11 +48,11 @@ class Cloud {
         attribute vec3 tint;
         varying vec2 vLocal;
         varying vec4 vTint;
-        varying float shape;
+        varying float shape; varying vec2 plumeData;
         void main(){
           vLocal=position.xy*2.;
           vTint=vec4(tint,style.z);
-          shape=style.w;
+          shape=style.w; plumeData=tailPos.xy;
           vec4 p=viewMatrix*vec4(centerPos,1.);
           if(shape>=4. && shape<6.){
             // Widen each world-space segment across its projection. Travel
@@ -64,7 +64,7 @@ class Cloud {
           }else{
             vec2 q=position.xy*style.xy;
             if(shape>=6.){
-              float a=shape-6.;
+              float a=shape>75.?shape-80.:shape>55.?shape-60.:shape>35.?shape-40.:shape-6.;
               q=mat2(cos(a),sin(a),-sin(a),cos(a))*q;
             }
             p.xy+=q;
@@ -75,9 +75,93 @@ class Cloud {
       fragmentShader: `
         varying vec2 vLocal;
         varying vec4 vTint;
-        varying float shape;
-        void main(){
-          float alpha=1.;
+        varying float shape; varying vec2 plumeData;
+float grain(vec2 p){
+ vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+ q+=dot(q,q.yzx+33.33);
+ return fract((q.x+q.y)*q.z);
+}
+float field(vec2 p){
+ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+ return mix(mix(grain(i),grain(i+vec2(1.,0.)),f.x),mix(grain(i+vec2(0.,1.)),grain(i+1.),f.x),f.y);
+}
+vec4 powder(vec2 local,float seed,float age){
+ vec2 w=local;
+ vec2 q=w*vec2(2.9,2.55)+vec2(seed*7.1,seed*2.4-age*.42);
+ float broad=field(q);
+ q+=vec2(broad,1.-broad)*1.3;
+ float fold=field(q*2.12+age*.41);
+ float fine=field(q*4.9-age*.27);
+ float swirls=.48*broad+.34*fold+.18*fine;
+ w.y+=.14*(broad-.5)+.09*sin(w.x*4.+seed+age);
+ float billow=1.-dot(w,w)+1.38*(swirls-.54);
+ float body=smoothstep(.03,.85,billow)*(1.-smoothstep(.65,1.,dot(w,w)));
+ float alpha=body*mix(.56,1.,fold)*mix(1.,smoothstep(.27,.66,swirls),age*.74);
+ float tone=floor(5.*clamp(.5+w.y*.44+(swirls-.5)*1.42,0.,1.))*.2;
+ vec3 shade=mix(vec3(.68,.73,.81),vec3(1.05,1.04,.99),tone);
+ return vec4(vTint.rgb*shade,min(1.,vTint.a*floor(alpha*12.+.5)/12.*(1.+1.46*smoothstep(.47,.89,alpha))));
+}
+// Layered billows. Gaps in the outer contour open as the cloud dissipates.
+float circleAt(vec2 p,vec2 centre,float radius){return length(p-centre)-radius;}
+vec4 illustrated(vec2 p,float seed,float age){
+ float phase=seed+age*6.;
+ p.x*=sin(seed*11.)>0.?1.:-1.;
+ p.y+=.045*sin(phase+p.x*4.);
+ float drift=.18*age;
+ float loss=.29*smoothstep(.42,.94,age);
+ vec2 cap=vec2(-.06+.105*sin(phase),.26+drift);
+ vec2 left=vec2(-.44-drift,.04+.15*cos(phase));
+ vec2 right=vec2(.43+drift,.04+.14*sin(phase));
+ float a=circleAt(p,cap,.41+.055*sin(seed)+.07*age-loss);
+ float b=circleAt(p,left,.31+.04*cos(seed)-loss*.7);
+ float c=circleAt(p,right,.34+.065*cos(seed*4.)-loss*.72);
+ float e=circleAt(p,vec2(.09,-.18),.39-loss*1.5);
+ float g=circleAt(p,vec2(-.28,-.21),.256-loss);
+ float d=min(min(a,b),min(min(c,e),g));
+ float bead=circleAt(p,vec2(.26+.12*cos(phase),.36+.08*sin(phase)),.21-.6*loss);
+ d=min(d,bead);
+ d=min(d,circleAt(p,vec2(-.52,-.17+.09*cos(seed)),.18-loss*.64));
+ float nib=clamp(fwidth(d)*1.6,.026,.092);
+ if(d>nib*.5)discard;
+ vec3 ink=vec3(.15,.145,.206),shade=vec3(.6,.64,.72),mid=vec3(.80,.81,.83),cream=vec3(1.,.963,.84);
+ float light=p.y+.09*sin(phase+6.*p.x)-.15*p.x+.08*cos(seed*2.);
+ vec3 paint=light<-.19?shade:light<.085?mid:cream;
+ if(d>-.09 && light<.06)paint=shade;
+ if(min(a,b)<-.08&&p.y>.27)paint=vec3(1.,.998,.945);
+ if(d>-.54*nib)paint=ink;
+ // Broken arcs follow the inside of the rolling cloud.
+ if((abs(a)<nib*.42&&p.x<cap.x-.09&&p.y<cap.y+.03)||
+    (abs(c)<nib*.46&&p.y<right.y&&p.x<right.x-.06)||
+    (abs(b)<nib*.39&&p.y<left.y-.09&&p.x<left.x+.07))paint=ink;
+ vec2 curl=p-cap+vec2(-.06,.034);
+ float arc=atan(curl.y,curl.x);
+ if(arc>-.7+.72*sin(seed)&&sin(seed*4.)>-.3&&abs(length(curl)-(.105+.032*arc))<nib*.37&&nib<.074)paint=vec3(.39,.41,.51);
+ if(age<.064&&d<-.08)paint=mix(paint,vec3(1.,.76,.36),.6-age*9.);
+ return vec4(paint*vTint.rgb,vTint.a);
+}
+vec4 star(vec2 p){
+ vec2 t=abs(p);
+ float spike=min(t.x*5.+t.y,t.y*6.+t.x);
+ float ray=min(spike,(abs(t.x-t.y)*6.+t.x+t.y)*1.45);
+ if(ray>1.)discard;
+ return vec4(ray<.6?vec3(1.,.96,.67):vec3(1.,.53,.08),vTint.a);
+}
+vec4 redDrop(vec2 p){
+ float r=length(p);
+ if(r>1.)discard;
+ vec3 c=r>.72?vec3(.21,.046,.094):p.y<-.14?vec3(.54,.027,.087):vTint.rgb;
+ if(length(p-vec2(-.21,.3))<.27)c=vec3(1.,.49,.32);
+ return vec4(c,vTint.a);
+}
+vec4 slash(vec2 p){
+ float u=.5+.5*p.x;
+ float edge=abs(p.y)-(.06+.93*pow(u,1.4));
+ if(edge>0.)discard;
+ vec3 c=edge>-.23?vec3(.24,.034,.08):p.y<0.?vTint.rgb:vec3(.96,.12,.13);
+ return vec4(c,vTint.a);
+}
+
+ void main(){ if(shape>95.){gl_FragColor=redDrop(vLocal);return;} if(shape>5.6&&shape<6.){gl_FragColor=slash(vLocal);return;} if(shape>75.){gl_FragColor=star(vLocal);return;} if(shape>55.){gl_FragColor=illustrated(vLocal,plumeData.y,plumeData.x);return;} if(shape>35.){gl_FragColor=powder(vLocal,plumeData.y,plumeData.x);return;} float alpha=1.;
           if(shape>=4. && shape<6.){
             float l=vLocal.x*.5+.5;
             if(shape<4.5)alpha=(1.-smoothstep(.18,1.,abs(vLocal.y)))*l*l;
@@ -99,6 +183,14 @@ class Cloud {
         }
       `,
     });
+    // Store smoke transmittance for the final ink pass.
+    if (!add) {
+      mat.blending = T.CustomBlending;
+      mat.blendSrc = T.SrcAlphaFactor;
+      mat.blendDst = T.OneMinusSrcAlphaFactor;
+      mat.blendSrcAlpha = T.ZeroFactor;
+      mat.blendDstAlpha = T.OneMinusSrcAlphaFactor;
+    }
     this.mesh = new T.Mesh(this.geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = add ? 3 : 2;
@@ -117,10 +209,13 @@ class Cloud {
     color: number,
     alpha: number,
     shape = 0,
+    age = 0,
+    seed = 0,
   ) {
     if (alpha < 0.003 || this.geo.instanceCount >= this.centers.count) return;
     const i = this.geo.instanceCount++;
     this.centers.setXYZ(i, x, y, z);
+    if (shape > 35) this.tails.setXYZ(i, age, seed, 0);
     this.styles.setXYZW(i, width, height, alpha, shape);
     this.colors.setXYZ(i, (color >> 16) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255);
   }
@@ -134,10 +229,10 @@ class Cloud {
     width: number,
     color: number,
     alpha: number,
-    solid = false,
+    solid: boolean | number = false,
   ) {
     const i = this.geo.instanceCount;
-    this.put(x, y, z, width, 0, color, alpha, solid ? 5 : 4);
+    this.put(x, y, z, width, 0, color, alpha, solid === 2 ? 5.75 : solid ? 5 : 4);
     if (i < this.geo.instanceCount) this.tails.setXYZ(i, tx, ty, tz);
   }
   flush() {
@@ -150,6 +245,8 @@ class Cloud {
   }
 }
 type Puff = {
+  powder?: number;
+  landed?: number;
   x: number;
   y: number;
   z: number;
@@ -173,11 +270,14 @@ export class Effects {
   private stream: FireStream;
   private glow: Cloud;
   private dust: Cloud;
+  private spray: Cloud;
   private water: BrokenIce;
   private rng = randomStream(2828);
   private weather: Weather;
   private particles: Puff[] = [];
   private remains: Aftermath;
+  powderEnabled = 2;
+  inkHits = true;
   private gore = true;
   private battle?: Battle;
   private eventClock = 0;
@@ -197,6 +297,8 @@ export class Effects {
     this.weather = new Weather(scene, light);
     this.tracks = new Tracks(scene);
     this.glow = new Cloud(scene, true, 2800);
+    this.spray = new Cloud(scene, false, 4800);
+    this.spray.mesh.renderOrder = 1.9;
     this.dust = new Cloud(scene, false, 8100);
     this.remains = new Aftermath(scene, light);
   }
@@ -229,6 +331,7 @@ export class Effects {
         const curl = (r() - 0.5) * (heavy ? 2.9 : 1.21);
         this.particles.push({
           type: 'smoke',
+          powder: 1,
           x,
           z,
           y: height,
@@ -315,6 +418,7 @@ export class Effects {
           spread = column ? 0.85 : 2 + r() * 1.75;
         this.particles.push({
           type: 'smoke',
+          powder: 2,
           x: e.x,
           z: e.z,
           y: y + 0.54,
@@ -351,20 +455,27 @@ export class Effects {
       const crush = e.kind === 'crush';
       const angle = e.angle ?? r() * Math.PI * 2;
       const fall = e.kind === 'fall';
-      const count = broken
-        ? 19
-        : !splatter
-          ? 2
-          : crush
-            ? 10 + Math.floor(4 * r())
-            : fall
-              ? 5
-              : 3 + Math.floor(3 * r());
+      const inked = splatter && this.inkHits;
+      const count = inked
+        ? crush
+          ? 17
+          : fall
+            ? 10
+            : 8
+        : broken
+          ? 19
+          : !splatter
+            ? 2
+            : crush
+              ? 10 + Math.floor(4 * r())
+              : fall
+                ? 5
+                : 3 + Math.floor(3 * r());
       const fan = !splatter ? 2.72 : crush ? 2.8 + 2 * r() : fall ? 1.2 + 2.7 * r() : 0.48 + 1.07 * r();
       const launch = !splatter ? 1.27 : crush ? 0.65 + 0.6 * r() : fall ? 0.7 + 0.53 * r() : 1.1 + 0.39 * r();
       for (let i = 0; i < count; i++) {
         const spread = angle + (r() - 0.5) * (broken ? 6.28 : i === 0 ? 0.35 : fan);
-        const run = (0.3 + r() * 0.83) * (crush ? 7 : fall ? 2.7 : 3.84);
+        const run = (inked ? 0.53 + r() * 0.92 : 0.3 + r() * 0.83) * (crush ? 7 : fall ? 2.7 : 3.84);
         const fine = splatter && i > 0 && r() < 0.45;
         this.particles.push({
           type: broken ? 'debris' : splatter ? 'blood' : 'dirt',
@@ -373,13 +484,25 @@ export class Effects {
           y: y + (broken ? 0.69 : launch),
           dx: Math.sin(spread) * run,
           dz: -Math.cos(spread) * run,
-          dy: r() * (crush ? 5.26 : fine ? 3.86 : 2.97) - 0.6,
+          dy: r() * (crush ? 5.26 : fine ? 3.86 : 2.97) - 0.6 + (inked ? 0.45 : 0),
           start: t,
           life: broken || !splatter ? 0.39 + r() * 0.43 : 0.77 + r() * 0.47,
           size: fine
             ? 0.044 + 0.049 * r()
             : 0.078 + r() * (broken ? 0.34 : crush ? 0.19 : fall ? 0.125 : 0.09),
-          color: !splatter ? 0x92644b : fine ? 0xad2130 : r() < 0.5 ? 0x75101c : 0x4e1521,
+          color: inked
+            ? fine
+              ? 0xff4b34
+              : i % 2
+                ? 0xd61e2b
+                : 0xb71024
+            : !splatter
+              ? 0x92644b
+              : fine
+                ? 0xad2130
+                : r() < 0.5
+                  ? 0x75101c
+                  : 0x4e1521,
         });
       }
     }
@@ -401,12 +524,13 @@ export class Effects {
     }
   }
   private fire(x: number, y: number, z: number, size: number, t: number, night: number, fade = 1) {
-    if (Math.hypot(x - this.target.x, z - this.target.z) > 1.4 * this.light.uniforms.viewWidth.value + 10) return;
-    const scale = clamp(Math.sqrt(size / 2.3), .54, 1.65);
-    this.stream.emit(x, y - .5, z, scale, t, fade);
-    const glow = size * (.88 + .08 * Math.sin(t * 11 + x) + .06 * Math.sin(t * 17 + z)) * fade;
+    if (Math.hypot(x - this.target.x, z - this.target.z) > 1.4 * this.light.uniforms.viewWidth.value + 10)
+      return;
+    const scale = clamp(Math.sqrt(size / 2.3), 0.54, 1.65);
+    this.stream.emit(x, y - 0.5, z, scale, t, fade);
+    const glow = size * (0.88 + 0.08 * Math.sin(t * 11 + x) + 0.06 * Math.sin(t * 17 + z)) * fade;
     this.glow.put(x, y, z, glow * 1.71, glow * 1.41, 0xff6b15, (0.074 + 0.07 * night) * fade);
-    this.glow.put(x, y - .19, z, glow * .72, glow * .65, 0xff781c, .16 * fade);
+    this.glow.put(x, y - 0.19, z, glow * 0.72, glow * 0.65, 0xff781c, 0.16 * fade);
   }
   update(b: Battle, setting: Setting, t: number, night: number, dt: number, gore: boolean, pixel: number) {
     this.gore = gore;
@@ -431,6 +555,7 @@ export class Effects {
     this.stream.begin(wind, pixel);
     this.glow.clear();
     this.dust.clear();
+    this.spray.clear();
     this.water.update(b.ice, now, night);
     for (const e of b.effects) this.emit(b, e);
     // Bound live particles even for several simultaneous volleys. New
@@ -495,7 +620,13 @@ export class Effects {
     let keep = 0;
     for (const p of this.particles) {
       const a = this.eventClock - p.start;
-      const f = a / p.life;
+      const treatment = this.powderEnabled;
+      const extended = p.powder === 1 ? (p.size > 2.1 ? 2.48 : 1.81) : 0;
+      const f = a / (p.life + (treatment ? extended : 0));
+      if (f >= 1 && a < p.life + extended) {
+        this.particles[keep++] = p;
+        continue;
+      }
       if (f >= 1 || (!gore && p.type === 'blood')) continue;
       this.particles[keep++] = p;
       const x = p.x + p.dx * a,
@@ -503,6 +634,10 @@ export class Effects {
         z = p.z + p.dz * a;
       switch (p.type) {
         case 'flash': {
+          if (treatment === 2) {
+            const sz = p.size * (2.2 - f);
+            this.glow.put(p.x, p.y, p.z, sz, sz, 0xffee95, 1 - f * f, 80 + 0.25 * Math.sin(p.x));
+          }
           const w = p.size * (1 - f * 0.56),
             strength = (1 - f) * (1 - f);
           this.light.flares.add(x, y, z, strength * p.size * 1.21);
@@ -541,6 +676,83 @@ export class Effects {
           break;
         }
         case 'blood': {
+          if (this.inkHits) {
+            const h = y - a * a * 7.9;
+            const radius = p.size;
+            const heading = Math.atan2(p.dx, -p.dz);
+            if (p.landed === undefined && h <= b.surface.level(x, z) + 0.028) {
+              // Find first contact between frames, even at double speed.
+              let lo = 0,
+                hi = a;
+              for (let j = 0; j < 7; j++) {
+                const t = (lo + hi) / 2;
+                if (p.y + p.dy * t - 7.9 * t * t > b.surface.level(p.x + p.dx * t, p.z + p.dz * t) + 0.028)
+                  lo = t;
+                else hi = t;
+              }
+              p.landed = hi;
+              const u = p.x + p.dx * hi,
+                v = p.z + p.dz * hi;
+              if (radius > 0.068) this.remains.splash(b, u, v, radius * 1.33, heading);
+              if (radius > 0.15)
+                this.remains.splash(b, u + 0.23 * p.dx * 0.5, v + 0.23 * p.dz * 0.5, radius * 0.58, heading);
+            }
+            if (p.landed !== undefined) {
+              const age = a - p.landed;
+              if (age > 0.23 || radius < 0.11) {
+                keep--;
+                break;
+              }
+              const t = age / 0.23;
+              for (let i = -1; i <= 1; i++) {
+                const phi = heading + i * 1.46;
+                const u = p.x + p.dx * p.landed + Math.sin(phi) * t * radius * 2;
+                const v = p.z + p.dz * p.landed - Math.cos(phi) * t * radius * 2;
+                const lift = (1 - t) * t * radius * (i ? 3.6 : 5.7);
+                const w = radius * (1 - t) * 0.85;
+                this.spray.put(u, b.surface.level(u, v) + 0.04 + lift, v, w, w, 0xdf2028, 1, 100);
+              }
+              break;
+            }
+            const prev = Math.max(0, a - (0.036 + radius * 0.39) * (1 - 0.65 * f));
+            const w = Math.max(pixel * 1.18, radius * 1.24);
+            if (a > 0.008)
+              this.spray.streak(
+                x,
+                h,
+                z,
+                p.x + p.dx * prev,
+                p.y + p.dy * prev - 7.9 * prev * prev,
+                p.z + p.dz * prev,
+                w,
+                p.color,
+                0.98,
+                2,
+              );
+            this.spray.put(x, h, z, w, w, p.color, 1, 100);
+            if (radius > 0.137 && a < 0.125) {
+              // Short, stepped counter-spray at the point of impact.
+              const t = Math.floor(a * 40) / 5;
+              for (let i = -1; i <= 1; i++) {
+                const u = p.x - p.dx * t * 0.14 + i * p.dz * 0.067 * t;
+                const v = p.z - p.dz * t * 0.14 - i * p.dx * 0.067 * t;
+                this.spray.streak(
+                  u,
+                  p.y + (0.32 + i * 0.27) * t,
+                  v,
+                  p.x,
+                  p.y,
+                  p.z,
+                  radius * (1 - t) * 1.34,
+                  0xb31326,
+                  1,
+                  2,
+                );
+              }
+            }
+            break;
+          }
+
           if (y - a * a * 7.9 > b.surface.level(x, z) + 0.035) {
             const prev = Math.max(0, a - Math.min(0.104, 0.028 + p.size * 0.34));
             this.dust.streak(
@@ -571,6 +783,79 @@ export class Effects {
           this.glow.put(x, y, z, p.size * 0.37, p.size * 0.37, 0xffeede, 0.98 * (1 - f), 1);
           break;
         case 'smoke': {
+          if (treatment === 2 && p.powder) {
+            const seed = p.size * 8.31 + p.dy * 3.7;
+            const heavy = p.size > 2.1;
+            const jet = 1 - Math.exp(-5.5 * a);
+            const billow = Math.sin(seed + f * 5);
+            const age = Math.floor(f * 48) / 48;
+            const px = p.x + p.dx * jet + wind * a * (0.5 + 0.18 * a) + 0.22 * billow * jet;
+            const pz = p.z + p.dz * jet + 0.15 * a + 0.18 * Math.cos(seed + a) * jet;
+            const py = p.y + (0.37 + 0.87 * p.dy) * Math.log1p(a * 1.8) + 0.34 * a + 0.16 * billow * jet;
+            const size = p.size * (0.24 + 0.89 * jet + 1.16 * f) * (0.91 + 0.2 * Math.sin(seed));
+            const opacity = 1 - Math.min(1, Math.max(0, (f - 0.23) / 0.57)) ** 0.85;
+            const tilt = 0.22 * billow + 0.16 * Math.sin(seed * 3);
+            const color = p.powder === 2 ? 0xb6a5a0 : 0xfffdf9;
+            if (p.dy > 0.78 || heavy || p.powder === 2) {
+              this.dust.put(px, py, pz, size * (1.14 + 0.27 * f), size, color, opacity, 60 + tilt, age, seed);
+            } else {
+              this.dust.put(
+                px,
+                py,
+                pz,
+                size * 1.48,
+                size * 0.8,
+                0xfff5ea,
+                0.38 * opacity,
+                40 + tilt,
+                age,
+                seed,
+              );
+            }
+            if (p.dy > 1.05 && a > 0.16) {
+              this.dust.put(
+                px + size * 0.48,
+                py + size * (0.37 + 0.3 * f),
+                pz,
+                size * 0.42,
+                size * 0.36,
+                color,
+                opacity * 0.94,
+                60 - tilt,
+                age,
+                seed + 2,
+              );
+            }
+            break;
+          }
+          if (treatment && p.powder === 1) {
+            const jet = 1 - Math.exp(-3.8 * a);
+            const seed = p.size * 5.71 + p.dy * 2;
+            const roll = Math.sin(seed + a * 1.6);
+            const rise = (0.15 + 0.68 * p.dy) * Math.log1p(a * 1.6) + 0.34 * a;
+            const px = p.x + p.dx * jet + wind * a * (0.52 + 0.22 * a) + 0.22 * roll * jet;
+            const pz = p.z + p.dz * jet + 0.18 * a + 0.17 * Math.cos(seed + a) * jet;
+            const py = p.y + rise + 0.14 * roll * jet;
+            const size = p.size * (0.21 + 0.83 * jet + 2.2 * f);
+            const opacity = (0.47 - night * 0.14) * Math.pow(1 - f, 1.34);
+            const tilt = 0.16 * Math.sin(seed + a * 0.73);
+            this.dust.put(px, py, pz, size * (1.31 + 0.84 * f), size, 0xfffaf2, opacity, 40 + tilt, f, seed);
+            if (p.dy > 0.94) {
+              this.dust.put(
+                px + 0.38 * wind * a,
+                py + 0.23 * size,
+                pz - 0.18 * jet,
+                size * (1.9 + 1.8 * f),
+                size * 0.48,
+                0xfff9eb,
+                opacity * 0.56 * jet,
+                40 + tilt + 0.09,
+                f,
+                seed + 5,
+              );
+            }
+            break;
+          }
           const jet = 1 - 1 / (1 + 3.24 * a);
           const size = p.size * (0.147 + jet * 0.814 + f * 0.94);
           const twist = p.size * 7.12 + f * 2.41;
@@ -668,20 +953,20 @@ export class Effects {
       const { w, d } = buildingSize(t);
       const strength = Math.min(1, 0.25 + (now - start) / 2);
       // Space sources along actual wall lengths, even for long, narrow sheds.
-      const nx = Math.max(1, Math.ceil(w * 2 / 1.42));
-      const nz = Math.max(1, Math.ceil(d * 2 / 1.42));
+      const nx = Math.max(1, Math.ceil((w * 2) / 1.42));
+      const nz = Math.max(1, Math.ceil((d * 2) / 1.42));
       let i = 0;
       const burn = (dx: number, dz: number, level: number) => {
         const { x, z } = pointAt(t, dx, dz);
-        this.fire(x, y + height * level, z, 4.1, clock + i++ * .713, night, strength);
+        this.fire(x, y + height * level, z, 4.1, clock + i++ * 0.713, night, strength);
       };
       for (const side of [-1, 1]) {
-        for (let j = 0; j < nx; j++) burn((2*j/nx-1)*w*side, d*side, .34 + .12*(i%3));
-        for (let j = 0; j < nz; j++) burn(w*side, (1-2*j/nz)*d*side, .34 + .12*(i%3));
+        for (let j = 0; j < nx; j++) burn(((2 * j) / nx - 1) * w * side, d * side, 0.34 + 0.12 * (i % 3));
+        for (let j = 0; j < nz; j++) burn(w * side, (1 - (2 * j) / nz) * d * side, 0.34 + 0.12 * (i % 3));
       }
-      for (let j = 0; j < Math.max(nx,nz); j++) {
-        const f = (2*j+1)/Math.max(nx,nz)-1;
-        burn(w >= d ? w*f : 0, w < d ? d*f : 0, .96);
+      for (let j = 0; j < Math.max(nx, nz); j++) {
+        const f = (2 * j + 1) / Math.max(nx, nz) - 1;
+        burn(w >= d ? w * f : 0, w < d ? d * f : 0, 0.96);
       }
     }
     for (const [t, end] of b.pyres.buildings.ashes) {
@@ -699,18 +984,31 @@ export class Effects {
       const fade = 1 - age / 12;
       for (let i = 0; i < 14; i++) {
         const { x, z } = pointAt(t, w * Math.sin(i * 21), d * Math.cos(i * 8));
-        const y = ground(x, z, b.map) + .13;
-        this.glow.put(x, y, z, 1.22, .51, 0xff5720, fade * (.49 + .23 * Math.cos(clock * 6 + i)));
-        if (i < 5 && age < 3) this.fire(x, y + .45, z, 2, clock + i, night, 1 - age / 3);
-        const p = frac(i / 14 + age * .34);
-        this.dust.put(x + wind*p*p*4, y+p*3, z, 1.6+p, 1.6+p, 0x494443, fade*(1-p)*.43, 6+i);
+        const y = ground(x, z, b.map) + 0.13;
+        this.glow.put(x, y, z, 1.22, 0.51, 0xff5720, fade * (0.49 + 0.23 * Math.cos(clock * 6 + i)));
+        if (i < 5 && age < 3) this.fire(x, y + 0.45, z, 2, clock + i, night, 1 - age / 3);
+        const p = frac(i / 14 + age * 0.34);
+        this.dust.put(
+          x + wind * p * p * 4,
+          y + p * 3,
+          z,
+          1.6 + p,
+          1.6 + p,
+          0x494443,
+          fade * (1 - p) * 0.43,
+          6 + i,
+        );
       }
     }
     for (const m of b.mobs) {
-      if (!m.burning || m.health <= 0 ||
-          Math.hypot(m.x - this.target.x, m.z - this.target.z) > this.light.uniforms.viewWidth.value + 5) continue;
+      if (
+        !m.burning ||
+        m.health <= 0 ||
+        Math.hypot(m.x - this.target.x, m.z - this.target.z) > this.light.uniforms.viewWidth.value + 5
+      )
+        continue;
       const y = ground(m.x, m.z, b.map) + (m.lift ?? 0) + 1.03;
-      this.fire(m.x, y, m.z, 1.3, clock + m.id, night, .73);
+      this.fire(m.x, y, m.z, 1.3, clock + m.id, night, 0.73);
     }
     for (const site of b.pyres.sites) {
       const { x, z, phase } = site;
@@ -798,7 +1096,8 @@ export class Effects {
         }
         const height = b.surface.level(h.x, h.z);
         if (
-          Math.hypot(h.x - this.target.x, h.z - this.target.z) < 1.3 * this.light.uniforms.viewWidth.value + 6
+          Math.hypot(h.x - this.target.x, h.z - this.target.z) <
+          1.3 * this.light.uniforms.viewWidth.value + 6
         ) {
           if (h.bed && left < 3.2) {
             // A few light flakes lift off the crumbling surface.
@@ -806,7 +1105,7 @@ export class Effects {
               const t = frac(clock * 0.78 + i * 0.371 + h.x);
               const u = h.x + Math.sin(i * 4.7) * 0.46 + wind * t * t * 1.42;
               const v = h.z + Math.cos(i * 2.3 + t) * 0.55;
-              const a = Math.sin(t * Math.PI) * Math.sin(left * Math.PI / 3.2);
+              const a = Math.sin(t * Math.PI) * Math.sin((left * Math.PI) / 3.2);
               this.dust.put(u, height + 0.1 + t * 1.32, v, 0.058, 0.037, i % 3 ? 0xc4bbb0 : 0x39302e, a, 2);
             }
           }
@@ -823,7 +1122,7 @@ export class Effects {
     }
     const rubble = [...b.ruins];
     const burned = (x: number, z: number) =>
-      rubble.some(f => Math.abs(x - f.x) <= f.w + 0.5 && Math.abs(z - f.z) <= f.d + 0.5);
+      rubble.some((f) => Math.abs(x - f.x) <= f.w + 0.5 && Math.abs(z - f.z) <= f.d + 0.5);
     for (const g of setting.windows) {
       if (rubble.length && burned(g.x, g.z)) continue;
       if (g.fire) this.fire(g.x, g.y, g.z, g.size, clock, night);
@@ -897,6 +1196,7 @@ export class Effects {
     this.plumes.submit();
     this.stream.flush();
     this.dust.flush();
+    this.spray.flush();
     this.glow.flush();
     this.remains.update(b, gore);
   }

@@ -57,7 +57,7 @@ export function joints(
   if (gun(f)) {
     const back = march ? 0 : f === 'rotary'
       ? .024 * Math.sin(Math.PI * (i % 9) / 9) ** 2
-      : smooth(0, 4, i) * (1 - smooth(7, 31, i)) * .381;
+      : smooth(0, 3, i) * (.48 - .068 * smooth(3, 6, i)) * (1 - smooth(8, 22, i));
     m[Joint.Root] = pivot(v(), v(0, 0, back));
     for (let k = 0; k < 2; k++)
       m[Joint.NearWheel + k] = pivot(
@@ -68,7 +68,7 @@ export function joints(
     m[Joint.Barrel] = pivot(
       v(0, 1.094, 0),
       v(0, 1.094, back),
-      0.125 * back,
+      f === 'rotary' || march ? .125 * back : back * (.076 + .22 * Math.cos((i - 2) * 1.18) * Math.exp(-i * .21)),
       0,
       f === 'rotary' && !march ? i * 2 * pi / (period - 1) : 0,
     );
@@ -146,7 +146,7 @@ export function joints(
     rock +
     (horse && march ? (fast ? 0.05 : 0.024) * (1 - Math.cos(gait * (fast ? 1 : 2) - 0.64)) : 0) -
     lower * 0.47 -
-    (service ? 0.128 * lean + 0.061 * flinchCrew : 0) -
+    (service ? 0.128 * lean + 0.155 * flinchCrew : 0) -
     0.079 * blow -
     0.04 * flinch -
     (steel && alternate ? 0.115 : 0.045) * brace +
@@ -237,18 +237,18 @@ export function joints(
     prop = pivot(
       v(),
       v(
-        -0.127,
-        1.105 + up + 0.096 * working + 0.126 * lean + 0.055 * flinchCrew,
+        -.127 - (.22 - .1 * forward) * working,
+        1.105 + up * (1 - working) + .074 * working + .055 * flinchCrew,
         -0.276 - 0.099 * working - 0.199 * forward - 0.047 * lean,
       ),
       -0.185 - 1.383 * working + 0.218 * flinchCrew + 0.038 * sway,
-      0,
-      0.072,
+      -.482 * working,
+      .072 * (1 - working),
     );
   else if (f === 'porter')
     prop = pivot(
       v(),
-      v(0, 1.091 + up - 0.144 * lean, -0.301 - 0.108 * working - 0.137 * forward),
+      v(0, 1.091 + up + .22 * working - .34 * forward, -0.301 - 0.108 * working - 0.137 * forward),
       -0.21 * lean,
       0.062 * sway,
       0,
@@ -510,7 +510,7 @@ export function poseTable(f: Figure) {
       frame = joints(f, 0, false, reach, 0, false, { attack: t, alternate, steel: infantryman(f) });
     } else if (i < fallStart) {
       const t = (i - hitStart) / (fallStart - hitStart - 1);
-      frame = joints(f, 0, false, 0, Math.sin(t * pi));
+      frame = joints(f, 0, false, 0, 1.25*smooth(0,.19,t)*(1-smooth(.25,.85,t))-.13*Math.sin(pi*smooth(.69,1,t)));
     } else if (i >= lateStart && mounted(f))
       frame = joints(f, i - gallopStart, true, 0, 0, false, { fast: true });
     else if (i >= carryStart && f === 'medic') {

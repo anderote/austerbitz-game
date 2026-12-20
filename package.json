@@ -7,11 +7,15 @@
   "scripts": {
     "dev": "vite --open /regiment.html",
     "check": "tsc --noEmit",
-    "build": "npm run check && node scripts/pack-regiment.mjs && npm run build:regiment:atlas",
-    "test": "vitest run src/regiment",
+    "build": "npm run check && node scripts/pack-regiment.mjs && npm run build:regiment:atlas && npm run build:lan",
+    "test": "vitest run src/regiment src/coop",
     "build:regiment:atlas": "node docs/regiment/build.mjs",
     "test:atlas": "node docs/regiment/verify.mjs",
-    "test:browser": "node scripts/play-regiment.mjs"
+    "test:browser": "node scripts/play-regiment.mjs",
+    "build:lan": "vite build --outDir dist/lan",
+    "lan": "npm run build:lan && node --import tsx scripts/lan.ts",
+    "test:lan:browser": "npm run build:lan && node scripts/play-lan.mjs",
+    "test:lan": "vitest run src/coop"
   },
   "dependencies": {
     "@fontsource/jersey-10": "^5.3.1",

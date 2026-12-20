@@ -8,9 +8,9 @@ function progress(t: number, porter: boolean) {
 function path(t: number, porter: boolean) {
   const u = progress(t, porter);
   return {
-    side: porter ? 1.206 - 0.223 * u : -1.164 + 0.415 * u,
-    along: porter ? 1.312 - 0.321 * u : -0.797 - 1.04 * u,
-    turn: porter ? -0.687 - 0.22 * u : 1.09 + 0.945 * u,
+    side: porter ? 1.206 - 0.223 * u : -1.164 + 0.715 * u,
+    along: porter ? 1.312 - 0.321 * u : -0.797 - 1.61 * u,
+    turn: porter ? -0.687 - 0.22 * u : 1.09 + 1.57 * u,
   };
 }
 // Seven barrels share the 63 intervals of the looping pose strip.

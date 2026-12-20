@@ -286,15 +286,18 @@ export function openDrill() {
             : key === 'g'
               ? 'rally'
               : null;
-    if (!next && !['1', '2', '3', '4'].includes(key)) return;
+    if (!next && ![',', '.', ';'].includes(key)) return;
     e.preventDefault();
     if (e.repeat) return;
     if (next) button(next).click();
-    else if (key === '1') {
-      if (running) play();
-    } else {
-      speeds[Number(key) - 2].click();
-      if (!running) play();
+    else if (key === ';') play();
+    else {
+      const index = (running ? [0, .5, 1, 2].indexOf(rate) : 0) + (key === ',' ? -1 : 1);
+      if (index === 0) play();
+      else if (index > 0 && index <= speeds.length) {
+        speeds[index - 1].click();
+        if (!running) play();
+      }
     }
   });
   const resize = () => {

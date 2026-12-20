@@ -12,15 +12,18 @@ varying float kind, age, curl;
 float hash(float x) { return fract(sin(x)*4375.37); }
 void main() {
   float i = float(gl_VertexID / 4);
-  float time = state.x;
+  // Offset the exposure clock per source so neighbouring fires do not beat in unison.
+  float clock = state.x;
+  float offset = hash(dot(source.xz,vec2(3.17,9.32)));
+  float time = floor((clock+offset)*14.)/14.;
   float seed = i * 13.17;
-  curl = time * 8. + seed;
+  curl = time * 8. + seed + offset*6.28;
   float r = hash(seed + 2.1);
   float speed = hash(seed + 6.8);
   float strength = state.y;
   float scale = source.w * (.32 + .68 * strength);
   float phase = fract(i * .618034);
-  float heat = .9 + .1 * sin(time*7. + r*3.);
+  float heat = .92 + .14*sin(time*7.+r*3.) + .09*sin(time*13.+r);
   vec3 p = source.xyz;
   vec2 size;
   uvLocal = position.xy * 2.;
@@ -41,20 +44,21 @@ void main() {
     float plume = low ? i-29. : floor((i-5.)/4.);
     float angle = plume*2.4;
     float radius = .53*sqrt(plume/5.);
-    float rise = age*(low ? .42 : 1.04 + .83*r)*heat;
+    float rise = age*(low ? .42 : 1.12 + .95*r)*heat;
     float twist = sin(time*6. - rise*4. + angle);
     vec2 base = vec2(cos(angle),sin(angle))*radius;
-    vec2 drift = vec2(wind*.29,0.)*rise*rise + vec2(twist, cos(time*5.+angle))*(.055+.105*age);
+    vec2 drift = vec2(wind*.29,0.)*rise*rise + vec2(twist, cos(time*5.+angle))*(.052+.17*age);
     p += vec3(base.x+drift.x, (low ? -.06 : .1)+rise, base.y+drift.y)*scale;
     float width = (low ? .86 : .48+.22*r)*(1.-.83*age);
     size = vec2(width,width*(1.35+.65*speed))*scale;
     tint = vec4(1.,.85,.24,strength*smoothstep(0.,.10,age)*(1.-smoothstep(.43,1.,age)));
   } else {
     kind = 2.;
+    time=floor((clock+offset)*24.)/24.;
     age = fract(time*(.38+.52*speed)+phase);
     float swirl = seed + 5.*age;
     p += vec3(.54*sin(swirl) + wind*age*age*2.6, .33+age*(1.8+2.6*r), .61*cos(swirl))*scale;
-    size = vec2(1.,1.7+speed)*max(.042*scale,1.18*pixel);
+    size = vec2(1.,1.2+speed*2.1)*max((.064-.033*age)*scale,1.65*pixel);
     tint = vec4(1.,.84-.58*age,.13,strength*smoothstep(0.,.08,age)*(1.-age*age));
   }
   vec4 view = viewMatrix * vec4(p,1.);
@@ -68,21 +72,26 @@ varying float kind, age, curl;
 void main() {
   vec2 q = uvLocal;
   float r = dot(q,q);
-  if (r>1.) discard;
+  if (kind<1.5 && r>1.) discard;
   if(kind<.5) {
     float edge = 1.-r+.19*q.x*(q.x*q.x-3.*q.y*q.y);
     gl_FragColor = vec4(tint.rgb,tint.a*smoothstep(0.,.88,edge));
   } else if(kind<1.5) {
     // Shear and pinch the rising lobes so their tips break into wisps.
+    q=floor(q*12.+.5)/12.;
     float h = .5+.5*q.y;
-    float bend = .31*sin(5.*h-curl) + .11*sin(12.*h+curl*.67);
+    float bend = .4*sin(6.5*h-curl) + .12*sin(12.*h-curl*.67);
     float side = (q.x + h*bend) / max(.18, .87-.67*h*h);
     float edge = side*side + q.y*q.y;
     if (edge > 1.) discard;
-    float heat = floor(10.*(1.-age-.36*edge-.19*q.y))/10.;
+    // Pinch off a bright tip and leave a jagged copper border.
+    if(age>.43 && age<.68 && abs(h-.72)<.054 && abs(side)>.08)discard;
+    float heat = floor(5.*(1.-age-.36*edge-.19*q.y))/5.;
     vec3 c = mix(vec3(.84,.12,.02),vec3(1.,.46,.035),smoothstep(.02,.43,heat));
     c = mix(c,vec3(1.,.96,.57),smoothstep(.42,.93,heat));
-    gl_FragColor = vec4(c,tint.a*(1.-smoothstep(.33,1.,edge)));
+    if(edge>.77)c=vec3(.87,.19,.036);
+    if(heat>.71)c=vec3(1.,.986,.73);
+    gl_FragColor = vec4(c,tint.a*(edge>.77?.68:.96));
   } else gl_FragColor = tint;
 }`;
 

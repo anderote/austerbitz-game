@@ -127,3 +127,7 @@ npm run test:atlas
 ```
 
 The browser tests use fresh profiles. Set `CHROME_PATH` to use an existing Chromium or Chrome executable instead of downloading one.
+
+## Two Regiments
+
+Run `npm run lan` to host [LAN co-op](COOP.md). The two private links open separate camps and one shared battle. Solo play and browser saves remain independent.

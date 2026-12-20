@@ -757,6 +757,11 @@ export class Field {
       col,
     );
   }
+  // Keep map symbols and progress bars at a distance. Only label individual
+  // collection parties and contested ground once the player zooms in.
+  private closeLabels(g: Session) {
+    return !g.tactical && this.view.zoom >= 1.1;
+  }
   private details(g: Session) {
     const a = this.overlay,
       b = g.b,
@@ -835,8 +840,9 @@ export class Field {
             : camp.occupied
               ? 'Taking baggage · ' + Math.ceil(seizureTime - camp.occupied) + 's'
               : 'Enemy baggage · Hold 8s';
-        this.caption(view.screen(flag.x, flag.z, 6.5), msg, color);
-        if (!camp.overrun)
+        if (this.closeLabels(g)) this.caption(view.screen(flag.x, flag.z, 6.5), msg, color);
+        else this.symbol(view.screen(flag.x, flag.z, 3), 'wagon', color);
+        if (!camp.overrun && this.closeLabels(g))
           this.caption(
             view.screen(camp.site.gate.x, camp.site.gate.z - 3, 5),
             '✚ ' +
@@ -1192,7 +1198,9 @@ export class Field {
     a.clearRect(0, 0, w, h);
     if ((g.cinematic && !g.reviewing) || g.panel) return;
     if (g.reviewing) this.review.draw(a, this.view, g);
+    else this.review.selection(a, this.view, g);
     this.drawMap(g);
+    const close = this.closeLabels(g);
     const flags: XY[] = [];
     const small = g.tactical || this.view.w / this.view.width < 2.1;
     const tiny = g.tactical && this.view.w / this.view.width < 1.45;
@@ -1241,10 +1249,6 @@ export class Field {
       if (!s.men.length) continue;
       const active = g.selected.includes(id);
       const warm = g.hover === id;
-      if (active || warm) {
-        if (!g.reviewing && (g.tactical || warm) && active && !g.showSupport && g.selected.length <= 2)
-          this.circle(s.at, s.reach, 'rgba(37,61,79,.64)', [7, 6]);
-      }
       const moving =
         s.queue.length ||
         s.wheel ||
@@ -1394,6 +1398,7 @@ export class Field {
       if (lethal) this.circle(site, rotRadius, '#ea8bff', [4, 3]);
       const equipped = b.pyres.equipped(g.group);
       if (hover && equipped) this.circle(site, rotRadius, '#ffd690', [3, 3]);
+      if (!close && !hover) continue;
       const hazard = stirring
         ? 'Dead rising in ' + Math.max(1, Math.ceil(site.due - b.time)) + 's'
         : frozen ? 'Frozen dead' : lethal ? 'Deadly rot' : active ? 'Restless mound' : 'Restless dead';
@@ -1440,7 +1445,7 @@ export class Field {
         if (!f) continue;
         const at = this.view.screen(f.x, f.z, 1.7 + f.lift);
         const tint = f.runner ? '#97efc4' : '#ffcf75';
-        if (g.tactical || g.showSupport || g.selected.includes(s.id)) {
+        if (close && (g.showSupport || g.selected.includes(s.id))) {
           const message = f.runner ? 'Recovering colours' : 'Colours down';
           for (const { man, post } of f.escorts ?? [])
             this.stroke([this.view.screen(man.x, man.z, 0.35), this.view.screen(post.x, post.z, 0.35)], tint, 1, [3, 4]);
@@ -1452,7 +1457,9 @@ export class Field {
         const { ride: r } = cart;
         if (cart.to < 0 || (!g.showDuty && cart.health > 80 && cart.to !== g.id)) continue;
         const tint = cart.health < 80 ? '#ff7752' : '#90facd';
-        this.caption(this.view.screen(r.x, r.z, 3.9), 'Supply · ' + ranks[cart.to], tint);
+        const cartAt = this.view.screen(r.x, r.z, 3.9);
+        if (close) this.caption(cartAt, 'Supply · ' + ranks[cart.to], tint);
+        else this.symbol(cartAt, 'wagon', tint);
         if (g.showDuty)
           this.stroke(
             [
@@ -1490,8 +1497,9 @@ export class Field {
             [5, 4],
           );
         }
-        if (!urgent && !service) {
+        if (!close || (!urgent && !service)) {
           if (p.colours) this.symbol(screen, 'fort', tint);
+          else if (urgent || service || p.contested) this.symbol(screen, 'wagon', tint);
           continue;
         }
         prize(
@@ -1513,7 +1521,7 @@ export class Field {
           urgent,
         );
       }
-      if (service) {
+      if (close && service) {
         for (const [flag, p] of b.duty.prizes)
           prize(this.view.screen(p.x, p.z, 3.8), ranks[flag.company] + ' · № ' + flag.number, '#86fbb3');
         for (const [p, flag] of b.duty.recaptured)
@@ -1523,7 +1531,7 @@ export class Field {
     const aid = b.command?.request;
     if (aid && !g.tool && !b.orders?.decision) {
       this.circle(aid, 14, '#5af6cf', [8, 6]);
-      this.caption(
+      if (close) this.caption(
         this.view.screen(aid.x, aid.z, 2.9),
         aid.held ? 'Holding · ' + Math.ceil(4 - aid.held) + 's' : 'Aid · ' + aid.wing.name,
         '#72ffe0',
@@ -1583,10 +1591,10 @@ export class Field {
           target.enemyHeld ? '#ff4d4b' : accent,
           target.enemyHeld ? [] : [9, 6],
         );
-        const compact = this.view.w < 720 || g.tactical;
+        const compact = this.view.w < 720 || !close;
         const letter = target.goal ? '⇥' : String.fromCharCode(65 + target.index);
         const reclaim = target.enemyHeld && !target.contested && target.guard >= 0;
-        const label = target.enemyHeld ? (reclaim ? 'Retaking ' : 'Enemy · ') + letter : letter;
+        const label = close && target.enemyHeld ? (reclaim ? 'Retaking ' : 'Enemy · ') + letter : letter;
         this.caption(
           q,
           label + (compact ? '' : '   ' + target.name),

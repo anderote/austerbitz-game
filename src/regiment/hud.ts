@@ -1,3 +1,4 @@
+import { commandGroups } from './command-keys';
 import { barrier } from './engineering';
 import { aidLocked } from './regiment';
 import { studied } from './studies';
@@ -201,6 +202,7 @@ function drawCompanyCards(g: Session) {
   const scroll = cards.scrollLeft;
   const changed = cards.dataset.selected !== String(id);
   cards.dataset.selected = String(id);
+  const bindings = commandGroups(b, g.groups);
   const arranged = cardOrder(c.companies).filter((i) => b.onField(i));
   arrangeCards(arranged.length);
   cards.classList.toggle('in-action', fighting);
@@ -232,17 +234,19 @@ function drawCompanyCards(g: Session) {
             ? 'Chasseurs'
             : 'Gren. Garde'
           : title.replace('-pounders', '-pdr');
+        const hotkeys = [...bindings].filter(([, ids]) => ids.includes(i)).map(([key]) => key);
         const tip =
           ranks[i] +
           ' · ' +
           co.name +
           ' · ' +
           title +
+          (hotkeys.length ? ' · Group ' + hotkeys.join(', ') : '') +
           (i < 9 ? ' · F' + (i + 1) : '') +
-          ' · Select company · Shift + L for skills and gear';
+          ' · Shift-click for a range · Ctrl/Cmd-click to toggle · Shift + L for skills and gear';
         return `<div class="unit-card ${gap ? 'first-corps' : ''}"><button class="unit ${guard ? 'imperial' : ''} ${selectedCard ? 'chosen' : ''}" data-arm="${arm}" data-action="select:${i}" aria-label="${ranks[i]} · ${safe(co.name)} · ${title}" aria-pressed="${selectedCard}" data-tip="${safe(tip)}">
       ${mark}
-      <span class="roman">${ranks[i]}</span><span class="level-tab" id="level${i}"></span><span class="count" id="count${i}"></span>
+      <span class="roman">${ranks[i]}${hotkeys.length ? `<small class="group-key">${hotkeys[0]}</small>` : ''}</span><span class="level-tab" id="level${i}"></span><span class="count" id="count${i}"></span>
       ${grade(i)}
       <strong class="arm-label">${label.replace('infantry', 'inf<span>antry</span>')}</strong>${meter('grit' + i)}<span class="reload" id="cool${i}"></span></button>
       <button type="button" class="rankup" id="ready${i}" data-action="train-here:${i}" aria-label="Spend points · ${safe(co.name)}" data-tip="Company training" hidden>+</button></div>`;
@@ -491,12 +495,12 @@ export function hud(g: Session) {
   if (selected.length && matchMedia('(pointer: coarse) and (min-width: 720px)').matches)
     tabletOrders(g.aimingTorch);
   const speeds = [0.5, 1, 2]
-    .map((speed, index) =>
+    .map((speed) =>
       button(
         'speed:' + speed,
         '',
         speed + '×',
-        'Simulation speed • ' + (index + 2),
+        'Simulation speed • Comma slows, period speeds up',
         prefs.speed === speed && !g.paused ? 'active' : '',
       ),
     )
@@ -533,7 +537,7 @@ export function hud(g: Session) {
         'pause',
         g.paused ? 'play' : 'pause',
         '',
-        g.paused ? 'Resume • 1' : 'Pause • 1',
+        g.paused ? 'Resume • Semicolon' : 'Pause • Semicolon',
         g.paused ? 'active' : '',
       ) +
       speeds +
@@ -1015,7 +1019,7 @@ export function tickHUD(g: Session) {
               : b.countdown
                 ? 'Next wave in ' + Math.ceil(b.countdown) + 's   ·   ' + fronts[b.plan.fronts[b.wave]]
                 : b.time < 6
-                  ? touch ? 'Tap to move · Double-tap to run · Front to draw a line' : '1 pause · 2 ½× · 3 1× · 4 2×  ·  F bayonets · G rally · Shift + G surge'
+                  ? touch ? 'Tap to move · Double-tap to run · Front to draw a line' : '1–9 groups · , slower · . faster · ; pause  ·  F bayonets · G rally · Shift + G surge'
                   : b.objective === 'open' && b.wave <= 2 && b.time < 24
                     ? 'Optional · ' + (instructions(b.objectiveSite) || b.objectiveSite.text)
                     : ''

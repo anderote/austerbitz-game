@@ -8,6 +8,8 @@ import type { Battle } from './battle';
 export function marks(light: Light, capacity: number, blood: boolean, ash = false) {
   const material = new T.ShaderMaterial({
     uniforms: blood || ash ? { ...light.uniforms, stainClock: { value: 0 } } : light.uniforms,
+    transparent: ash,
+    depthWrite: !ash,
     defines: blood ? { BLOOD: 1 } : ash ? { ASH: 1 } : {},
     vertexShader: `
     varying vec2 point;
@@ -33,7 +35,7 @@ export function marks(light: Light, capacity: number, blood: boolean, ash = fals
       #ifdef BLOOD
         float age=max(0.,stainClock-stainTime.x);
         float spread=clamp(age/stainTime.y,0.,1.);
-        ageing=vec2(smoothstep(2.,35.,age),spread);
+        ageing=vec2(smoothstep(.65,13.,age),spread);
         pos.xz*=vec2(.16,.12)+vec2(.84,.88)*(1.-pow(vec2(1.-spread),vec2(2.6,1.75)));
       #endif
       vec4 p=instanceMatrix*vec4(pos,1.);
@@ -81,7 +83,12 @@ export function marks(light: Light, capacity: number, blood: boolean, ash = fals
         if(rim>0.&&grain>.098*chance&&!(trail>0.&&splash<(.14+.39*lobe)*trail+.093&&grain<.26*(1.-trail*.74))) discard;
         color=mix(vec3(.285,.056,.089),vec3(.535,.078,.102),smoothstep(-.22,.09,rim));
         color+=vec3(.123,.022,.01)*(n-.4);
-        color+=vec3(.081,.006,.004)*(1.-ageing.x);
+
+        if(rim>-.036)color=vec3(.265,.036,.085);
+        else if(rim<-.21)color=vec3(.38,.033,.082);
+        else color=vec3(.67,.057,.091);
+        if(p.y>.075 && rim<-.04 && rim>-.11 && large>.38)color=vec3(.94,.185,.15);
+        color+=vec3(.078,.011,.008)*(1.-ageing.x);
         if(grain>.924&&large>.48)color+=vec3(.21,.112,.098)*(1.-ageing.x);
         color=mix(color,color*vec3(.49,.65,.56)+vec3(.037,.021,.007),ageing.x);
       #elif defined(ASH)
@@ -93,10 +100,10 @@ export function marks(light: Light, capacity: number, blood: boolean, ash = fals
         if(r>1.08||(r>.83&&grain>.19))discard;
         float soot=smoothstep(.47,.92,r+.14*(large-.5));
         float powder=floor(n*6.)/6.;
-        color=mix(vec3(.18,.155,.14),vec3(.73,.71,.68),powder);
+        color=mix(vec3(.23,.20,.17),vec3(.48,.445,.39),powder);
         color=mix(color,vec3(.104,.077,.065)+grain*.064,soot);
-        if(grain<.14&&large>.34)color*=.36;
-        if(grain>.91&&r<.74)color+=vec3(.21,.205,.19);
+        if(grain<.14&&large>.34)color*=.76;
+        if(grain>.91&&r<.74)color+=vec3(.076,.068,.053);
       #else
         float r=length(p)+n*.34;
         if(r>1.02||r>.83&&grain>.19)discard;
@@ -112,8 +119,10 @@ export function marks(light: Light, capacity: number, blood: boolean, ash = fals
         float ember=step(.68,grain*.65+large*.35)*hot*pulse*(1.-soot);
         color=mix(color*.43,color,1.-hot);
         color+=vec3(1.2,.19+.36*grain*hot,.034)*ember;
+        gl_FragColor=vec4(color,(.47+.34*hot)*(1.-smoothstep(.57,1.04,r)));
+      #else
+        gl_FragColor=vec4(color,1.);
       #endif
-      gl_FragColor=vec4(color,1.);
     }`,
     polygonOffset: true,
     polygonOffsetFactor: -1,

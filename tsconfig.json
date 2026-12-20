@@ -16,5 +16,5 @@
     "types": ["vitest/globals", "vite/client"],
     "jsx": "preserve"
   },
-  "include": ["src", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "scripts/lan.ts", "scripts/sim-lan.ts", "vite.config.ts", "vitest.config.ts"]
 }

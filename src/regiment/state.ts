@@ -67,6 +67,8 @@ export type Preferences = {
   badges: boolean;
   speed: number;
   shake: boolean;
+  pixelArt: boolean;
+  teamInk: boolean;
   gore: boolean;
   edge: boolean;
 };
@@ -114,6 +116,8 @@ export const defaults: Preferences = {
   badges: true,
   speed: 1,
   shake: true,
+  pixelArt: true,
+  teamInk: true,
   gore: true,
   edge: false,
 };
@@ -201,7 +205,7 @@ export function settings(): Preferences {
       'localPlaylist',
       'repeat',
       'shake',
-      'gore',
+      'pixelArt', 'teamInk', 'gore',
       'badges',
       'edge',
     ] as const)

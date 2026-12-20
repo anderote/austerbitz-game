@@ -93,7 +93,7 @@ export function plate(f: Figure, view: number, gore = true) {
           : view === 4
             ? upgrades
             : view === 5
-              ? falls.slice(0, !gore || mounted(f) ? 6 : 7)
+              ? mounted(f) ? falls.slice(0,6) : falls.filter((_, i) => gore || i !== 6)
               : view === 6
                 ? ['Guard', 'Advance', 'Strike', 'Recover']
                 : infantryman(f)
@@ -147,7 +147,7 @@ export function studio(o: Orchard, f: Figure, view: number, time: number, spin: 
     if (view === 5) {
       const beat = (time * 1.1) % 2.57;
       const k = Math.max(0, Math.min(1, (beat - 0.33 - i * 0.042) / 0.88));
-      o.actors(kind).add(x - 0.23, 0, 0, angle, fallFrame(i, k), scale, -k);
+      o.actors(kind).add(x - 0.23, 0, 0, angle, fallFrame(!o.air.gore && i >= 6 ? i + 1 : i, k), scale, -k);
       continue;
     }
     if (view === 6) {

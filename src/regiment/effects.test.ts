@@ -105,6 +105,10 @@ describe('Battlefield effects', () => {
     expect(live()).toContain('smoke');
     b.step(3);
     frame();
+    // The last ink curls linger after the original plume would expire.
+    expect(live()).toContain('smoke');
+    b.step(2);
+    frame();
     expect(live()).toHaveLength(0);
   });
   it('carries hit direction and raised footing into the effect, with immediate gore toggle', () => {

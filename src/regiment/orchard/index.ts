@@ -142,7 +142,7 @@ export function openOrchard() {
       <div><b>Pixels</b><span>${buttons('pixels', density, pixels)}</span></div>
       <div><b>Frame rate</b>${segment('stats', '1', stats ? 'Shown' : 'Hidden', stats)}</div>
       <p>Drag or WASD to pan. Hold the middle or right button to orbit. Tap the middle button to reset. Use Q and E to turn.</p>
-      <p>Wheel or pinch to zoom. Space pauses. Keys 1–4 set speed. H hides the interface.</p>
+      <p>Wheel or pinch to zoom. Space pauses. Comma slows time and period speeds it up. H hides the interface.</p>
       <p>Base range sets the line company’s starting value. Weather and other conditions change the first contact distance.</p>`;
     performanceBox.hidden = !stats;
   }
@@ -545,7 +545,9 @@ export function openOrchard() {
       preset = 0;
       lens.jump();
       controls();
-    } else if (/^[1234]$/.test(e.key)) setSpeed(Number(e.key) - 1);
+    } else if (!e.repeat && (e.key === ',' || e.key === '.')) {
+      setSpeed(Math.max(0, Math.min(3, speed + (e.key === ',' ? -1 : 1))));
+    }
   });
   draw(performance.now());
 }

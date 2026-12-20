@@ -6,6 +6,7 @@ import { level, type Detail } from './levels';
 // All positions stay in Battle coordinates. Reject whole figures in clip
 // space before reading their poses, never remove anyone from the simulation.
 export class CompanyCast {
+  ink = 0;
   detail: Detail = 'near';
   private groups = new Map<string, Cast>();
   private matrix = new T.Matrix4();
@@ -34,6 +35,7 @@ export class CompanyCast {
     paint.world.add(this.shadow);
   }
   begin() {
+    this.ink = 0;
     this.visible = this.shadow.count = 0;
     const cam = this.paint.camera;
     this.detail = level(
@@ -81,7 +83,7 @@ export class CompanyCast {
       this.groups.set(key, (g = new Cast(this.paint, f, count, detail)));
     }
     this.visible++;
-    g.add(x, y, z, angle, frame, size, fall, brightness, uniform, stride, turn);
+    g.add(x, y, z, angle, frame, size, fall, brightness, uniform, stride, turn, fall ? 0 : this.ink);
     if (f !== 'looseColour' && detail === 'far' && !fall && this.shadow.count < this.shadow.instanceMatrix.count) {
       this.transform
         .makeScale(0.513 * size, 1, 0.398 * size)

@@ -16,7 +16,8 @@ attribute float tag;
 attribute vec4 place;
 attribute vec4 state;
 attribute vec4 uniformData;
-attribute vec2 travel;
+attribute vec3 travel;
+varying float faction;
 varying vec4 charPose;
 attribute float fabric;
 ${dyes}
@@ -108,11 +109,15 @@ void main(){
         p.xz=turn*p.xz;n.xz=turn*n.xz;
       }
     #endif
+    faction=travel.z;
     float down=state.z;
     // Keep the grain attached to the uncompressed body as it settles.
     float burn=down<0.?max(0.,-travel.x):0.;
     charPose=vec4(p+vec3(place.x,0.,place.z),burn);
     if(down<0.){
+      float settled=smoothstep(.57,1.,-down);
+      float grey=dot(c,vec3(.28,.58,.14));
+      c=mix(c,vec3(grey*.51)+vec3(.18,.16,.129),.73*settled);
       p.y=mix(p.y,.055,smoothstep(.42,.98,burn));
       p.y+=travel.y*(p.z+.84);
     }
@@ -281,9 +286,10 @@ void main(){
 // darken, so little white straps survive at company distance.
 const ink = `
 uniform sampler2D rgb;
-uniform sampler2D depth;
+uniform sampler2D depth, teams, teamDepth;
+uniform float inks;
 uniform vec2 pixel;
-uniform float strength;
+uniform float strength; uniform float lowView; uniform float focal; uniform float cut; uniform float block;
 uniform float width;
 uniform float depthScale;
 varying vec2 coord;
@@ -292,6 +298,34 @@ float edge(vec2 p,float z,float threshold){
   float v=d(p)-z;
   return smoothstep(threshold,threshold*3.4,v);
 }
+float teamAt(vec2 p){
+  float z=texture2D(teamDepth,p).x;
+  if(z>=1. || abs(z-texture2D(depth,p).x)>.000002)return 0.;
+  return floor(texture2D(teams,p).r*8.+.5);
+}
+vec3 outline(vec3 color,vec2 p,vec2 x,vec2 y){
+  if(inks<.5)return color;
+  float id=teamAt(p);
+  float z=d(p);
+  vec2 q=p;
+  for(int i=0;i<4;i++){
+    vec2 n=p+(i==0?x:i==1?-x:i==2?y:-y);
+    float v=d(n);
+    if(v<z){z=v;q=n;}
+  }
+  float nearId=teamAt(q);
+  float clear=smoothstep(.68,.99,min(texture2D(rgb,p).a,texture2D(rgb,q).a));
+  if(nearId>.5 && id!=nearId && d(p)-z>.032){
+    vec3 ink=nearId<1.5?vec3(.028,.025,.045):nearId<2.5?vec3(1.,.985,.9):
+      nearId<3.5?vec3(.19,.55,1.):nearId<4.5?vec3(.91,.19,.15):vec3(.36,.86,.22);
+    color=mix(color,ink,clear*(nearId==2.?1.:.86));
+  }else if(id>.5){
+    color*=1.+.073*clear;
+    if(id==2. && (teamAt(p+x)!=id || teamAt(p-x)!=id || teamAt(p+y)!=id || teamAt(p-y)!=id))
+      color=mix(color,vec3(.045,.035,.055),clear*.76);
+  }
+  return color;
+}
 void main(){
   vec2 p=coord;
   float z=d(p);
@@ -299,7 +333,46 @@ void main(){
   vec2 h=vec2(pixel.x,0.),v=vec2(0.,pixel.y);
   float gap=max(.047,pixel.x*width*2.2);
   float mask=max(max(edge(p+h,z,gap),edge(p-h,z,gap)),max(edge(p+v,z,gap),edge(p-v,z,gap)));
-  c*=1.-mask*strength;
+  if(p.x>=cut){
+    vec2 pitch=pixel*block;
+    vec2 uv=(floor(p/pitch)*block+floor(block*.5)+.5)*pixel;
+    vec3 col=texture2D(rgb,uv).rgb;
+    float here=d(uv);
+    vec2 dx=vec2(pitch.x,0.),dy=vec2(0.,pitch.y);
+    float separation=max(.14,width*pitch.x*2.4);
+    // Reject a continuous depth slope even at grazing angles. Only ink
+    // the residual step after extrapolating from the opposite neighbour.
+    vec2 a=vec2(d(uv+dx),d(uv+dy))-here;
+    vec2 b=vec2(d(uv-dx),d(uv-dy))-here;
+    vec2 kink=a+b;
+    vec2 jump=min(max(a,b),kink);
+    vec2 drop=min(-min(a,b),-kink);
+    float outside=smoothstep(separation,separation*3.4,max(jump.x,jump.y));
+    float rim=smoothstep(separation,separation*2.4,max(drop.x,drop.y));
+    float relief=max(abs(kink.x),abs(kink.y));
+    float plain=(1.-smoothstep(.014,.085,relief))*smoothstep(.025,.13,col.g-col.b);
+    vec3 nearby=(texture2D(rgb,uv+dx).rgb+texture2D(rgb,uv-dx).rgb+texture2D(rgb,uv+dy).rgb+texture2D(rgb,uv-dy).rgb)*.25;
+    col=mix(col,nearby,.72*plain);
+    col=mix(col,col*vec3(.88,.99,1.14),plain*.75);
+    float air=texture2D(rgb,uv).a;
+    float cover=min(min(texture2D(rgb,uv+dx).a,texture2D(rgb,uv-dx).a),min(texture2D(rgb,uv+dy).a,texture2D(rgb,uv-dy).a));
+    col=mix(texture2D(rgb,uv).rgb,col,smoothstep(.45,.99,air));
+    float luma=dot(col,vec3(.26,.63,.11));
+    col=mix(vec3(luma),col,1.18);
+    col=col*vec3(1.08,1.06,.98)+vec3(.008,.005,.035);
+    col+=(.48-.34*plain)*(floor(luma*8.+.5)/8.-luma);
+    col=floor(clamp(col,0.,1.)*18.+.5)/18.;
+    col=mix(col,vec3(.085,.095,.145),max(rim*.82,outside*.16)*smoothstep(.65,.99,min(air,cover)));
+    float dist=here-focal;
+    float haze=smoothstep(6.,min(85.,36.+width*.56),dist);
+    vec3 mist=mix(vec3(.86,.81,.71),vec3(.68,.76,.83),smoothstep(.59,.99,uv.y));
+    col=mix(col,mist,lowView*haze*.86*texture2D(rgb,uv).a);
+    gl_FragColor=vec4(outline(col,uv,dx,dy),1.);
+    return;
+  }
+
+  c*=1.-mask*strength*smoothstep(.65,.99,texture2D(rgb,p).a);
+  c=outline(c,p,h,v);
   c*=1.-.094*dot(p-.5,p-.5);
   float bayer=fract(floor(gl_FragCoord.x)*.5+floor(gl_FragCoord.y)*.75);
   gl_FragColor=vec4(floor(c*34.+.24+bayer*.61)/34.,1.);
@@ -316,6 +389,8 @@ export class Paint {
       magFilter: T.NearestFilter,
     });
   private shadow = this.target(2048);
+  private identities = this.target(1);
+  private actors = new T.Scene();
   private result = this.target(1);
   private screen = new T.Scene();
   private ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
@@ -330,8 +405,11 @@ export class Paint {
     sky: { value: 0 },
     inStudio: { value: 0 },
   };
-  private resolve = {
+  resolve = {lowView:{value:0},focal:{value:0},cut:{value:1},block:{value:2},
     depth: { value: this.result.depthTexture },
+    teams: { value: this.identities.texture },
+    teamDepth: { value: this.identities.depthTexture },
+    inks: { value: 1 },
     rgb: { value: this.result.texture },
     pixel: { value: new T.Vector2() },
     strength: { value: 0.245 },
@@ -384,6 +462,7 @@ export class Paint {
   }
   size(w: number, h: number) {
     this.render.setSize(w, h, false);
+    this.identities.setSize(w, h);
     this.result.setSize(w, h);
     this.resolve.pixel.value.set(1 / w, 1 / h);
   }
@@ -401,6 +480,18 @@ export class Paint {
     mesh.frustumCulled = false;
     this.world.add(mesh);
     this.objects.push(mesh);
+    // Keep the team channel separate from smoke opacity. Reuse the pose
+    // texture and instances, then reject hidden fragments against scene depth.
+    if (this.field && mat.defines.DRESSED) {
+      const id = new T.Mesh(geometry, new T.ShaderMaterial({
+        uniforms: mat.uniforms, defines: mat.defines, side: T.DoubleSide, vertexShader: vertex,
+        fragmentShader: `varying float faction;
+          void main(){if(faction<.5)discard;gl_FragColor=vec4(faction/8.,0.,0.,1.);}`,
+      }));
+      id.frustumCulled = false;
+      id.userData.source = mesh;
+      this.actors.add(id);
+    }
     if (casts) {
       let depth = this.depthMaterial.get(mat);
       if (!depth) {
@@ -439,6 +530,9 @@ export class Paint {
       quad.geometry.dispose();
       quad.material.dispose();
     }
+    for (const id of this.actors.children) (id as T.Mesh<T.BufferGeometry,T.ShaderMaterial>).material.dispose();
+    this.actors.clear();
+    this.identities.dispose();
     this.casters.clear();
     this.shadow.dispose();
     this.result.dispose();
@@ -471,6 +565,12 @@ export class Paint {
     this.resolve.depthScale.value = this.camera.far - this.camera.near;
     this.resolve.strength.value = 0.236 * (1 - Math.min(1, width / 96));
     this.sunlight(time, width);
+    this.resolve.inks.value = this.field ? this.resolve.inks.value : 0;
+    if (this.resolve.inks.value) {
+      for (const id of this.actors.children) id.visible = id.userData.source.visible;
+      this.render.setRenderTarget(this.identities);
+      this.render.render(this.actors, this.camera);
+    }
     this.render.setRenderTarget(this.result);
     this.render.render(this.world, this.camera);
     this.render.setRenderTarget(null);
@@ -519,7 +619,7 @@ export class Cast {
       new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(T.DynamicDrawUsage);
     this.geo.setAttribute(
       'travel',
-      (this.travel = new T.InstancedBufferAttribute(new Float32Array(capacity * 2), 2).setUsage(
+      (this.travel = new T.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(
         T.DynamicDrawUsage,
       )),
     );
@@ -543,11 +643,12 @@ export class Cast {
     clothing: Uniform = issue,
     stride = 0,
     turn = 0,
+    ink = 0,
   ) {
     if (this.count >= this.pose.count) throw new Error('Formation exceeds the figure batch.');
     const i = this.count++;
     this.pose.setXYZW(i, x, y, z, face);
-    this.travel.setXY(i, stride, turn);
+    this.travel.setXYZ(i, stride, turn, ink);
     this.state.setXYZW(
       i,
       this.infantry && clothing.kit >= 0 ? forKit(frame, clothing.kit & 7) : frame,

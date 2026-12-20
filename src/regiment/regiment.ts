@@ -401,6 +401,7 @@ export type AfterAction = {
   duration: number;
 };
 export type Campaign = {
+  coop?: true;
   column?: ColumnBook;
   baggage?: Baggage;
   expanded?: true;

@@ -1,3 +1,4 @@
+import { cardSpan, commandGroups, timeKey } from './command-keys';
 import { structureHeight, torchTarget } from './building-fire';
 import { armKeys, mounted, impactRadius } from './units';
 import { fitMoves, offLimits } from './deployment';
@@ -398,6 +399,19 @@ export function controls(
     }
     const add = g.touchMode === 'group' && a.startsWith('select:');
     if (!add) g.touchMode = null;
+    if (!add && a.startsWith('select:') && target.matches('#cards .unit')) {
+      const id = Number(a.slice(7));
+      const toggle = e.ctrlKey || e.metaKey;
+      if (e.shiftKey) {
+        const cards = Array.from(document.querySelectorAll<HTMLElement>('#cards .unit[data-action^="select:"]'),
+          card => Number(card.dataset.action!.slice(7)));
+        const span = cardSpan(cards, g.selected[0], id);
+        select(toggle ? [...new Set([...g.selected, ...span])] : span);
+        return;
+      }
+      action(a, toggle);
+      return;
+    }
     action(a, e.shiftKey || add);
   });
   const commands: Record<string, string> = {
@@ -415,7 +429,7 @@ export function controls(
     k: 'equipment',
     j: 'hospital',
     p: 'command',
-    ',': 'duty',
+    '<': 'duty',
     n: 'staff',
     u: 'support',
     h: 'camera',
@@ -433,7 +447,8 @@ export function controls(
     backspace: 'halt',
   };
   window.addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLInputElement) {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement || (e.target instanceof HTMLElement && e.target.isContentEditable)) {
       if (e.key === 'Escape') action('close');
       return;
     }
@@ -445,11 +460,13 @@ export function controls(
       return;
     }
     const digit = e.code.match(/^(?:Digit|Numpad)([0-9])$/)?.[1] ?? k;
-    const times: Record<string, string> = { '1': 'pause', '2': 'speed:0.5', '3': 'speed:1', '4': 'speed:2' };
-    if (g.fighting && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && Object.hasOwn(times, digit)) {
-      e.preventDefault();
-      if (!e.repeat) action(times[digit] ?? 'pause');
-      return;
+    if (g.fighting) {
+      const change = timeKey(e, g.paused ? 0 : g.prefs.speed);
+      if (change !== undefined) {
+        e.preventDefault();
+        if (!e.repeat && change) action(change);
+        return;
+      }
     }
     if (
       g.fighting &&
@@ -535,17 +552,20 @@ export function controls(
           g.groups.delete(n);
           g.toast('Group ' + n + ' reset');
         }
+        render();
       } else {
-        const ids = (fn ? undefined : g.groups.get(n)) ?? (n >= 1 && n <= g.b.squads.length ? [n - 1] : []);
+        const ids = fn
+          ? (n <= g.b.squads.length ? [n - 1] : [])
+          : (commandGroups(g.b, g.groups).get(n) ?? []);
         if (!ids.length) return;
         select(ids, e.shiftKey);
         const now = performance.now();
-        if (!e.shiftKey && n === lastNumber && now - numberTime < 355) {
+        if (!e.shiftKey && (fn ? n + 10 : n) === lastNumber && now - numberTime < 355) {
           action('center');
           lastNumber = -1;
         } else {
           numberTime = now;
-          lastNumber = n;
+          lastNumber = fn ? n + 10 : n;
         }
       }
       return;

@@ -80,7 +80,7 @@ export function dutyPanel(g: Session) {
   if (g.showDuty) delete toggle.dataset.tip;
   else
     toggle.dataset.tip =
-      'Field service • Comma · ' +
+      'Field service • Shift + Comma · ' +
       (k.max ? k.ammo + ' / ' + k.max + ' rounds · ' : '') +
       Math.round(100 - k.fatigue) +
       '% stamina · ' +

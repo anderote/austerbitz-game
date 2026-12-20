@@ -111,6 +111,8 @@ const fieldArmy = posting(
   'Choose up to 24 companies. Those left in camp can train.',
 );
 export function postingAt(c: Campaign, day = stageDay(c)) {
+  // Both human regiments march together, including on reconnaissance days.
+  if (c.coop) return;
   if (!c.route || c.route.custom) return;
   const name = stageAt(day, c)?.name;
   if (Object.hasOwn(orders, name)) return orders[name];

@@ -1,3 +1,4 @@
+import { rates, timeKey } from './command-keys';
 import { STEP } from './battle';
 import type { Sound } from './sound';
 import type { Session } from './state';
@@ -10,7 +11,7 @@ import './mill-show.css';
 const button = (id: string, mark: string, text: string, title = text) =>
   `<button type="button" data-show="${id}" title="${title}" aria-label="${title}">${mark ? icon(mark) : ''}${text ? `<span>${text}</span>` : ''}</button>`;
 const times = ['Pause', '½×', '1×', '2×'];
-const rates = [0, 0.5, 1, 2];
+
 const symbols = ['camera', 'shako', 'wheel', 'horse', 'skull', 'scout'];
 const select = (n: number) => button('camera' + n, symbols[n], angles[n]);
 const help = 'Drag to orbit · Scroll to zoom · H hides the controls';
@@ -39,7 +40,7 @@ export class MillShow {
       </header>
       <aside class="brass-rim">${button('audio', 'mute', 'Sound', 'Toggle battle sounds and music')}${button('replay', 'pivot', '', 'Restart demonstration')}${button('clean', 'eye', '', 'Hide controls · H')}</aside>
       <footer>
-      <div class="brass-rim clock-row">${rates.map((_, i) => button('speed' + i, i ? '' : 'pause', i ? times[i] : '', times[i] + ' · ' + (i + 1))).join('')}</div>
+      <div class="brass-rim clock-row">${rates.map((_, i) => button('speed' + i, i ? '' : 'pause', i ? times[i] : '', times[i] + (i ? ' · Comma / period' : ' · Semicolon'))).join('')}</div>
       <nav class="brass-rim" aria-label="Battle cameras">${angles.map((_, i) => select(i)).join('')}</nav>
       <div class="brass-rim mill-take">${button('lead', 'flag', 'Take command', 'Take command · Enter')}</div>
       </footer>
@@ -88,7 +89,10 @@ export class MillShow {
           if (el.classList.contains('clean')) this.clean();
           else if (this.manual) this.look(0);
           else this.handoff();
-        } else if (/^[1-4]$/.test(e.key)) this.speed(+e.key - 1);
+        } else if (e.key === ',' || e.key === '.' || e.key === ';' || e.key === 'Pause') {
+          const change = timeKey(e, g.paused ? 0 : g.prefs.speed);
+          if (change) this.speed(change === 'pause' ? 0 : rates.indexOf(Number(change.slice(6))));
+        }
         else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft')
           this.look((this.camera.mode + (e.code === 'ArrowRight' ? 1 : angles.length - 1)) % angles.length);
         else return;
@@ -224,7 +228,7 @@ export class MillShow {
         const on = id === 'camera' + mode || id === 'speed' + speed || (id === 'audio' && this.listening);
         if (id === 'audio') node.innerHTML = icon(this.listening ? 'sound' : 'mute') + '<span>Sound</span>';
         if (id === 'speed0') {
-          node.title = (speed === 0 ? 'Resume' : 'Pause') + ' · 1';
+          node.title = (speed === 0 ? 'Resume' : 'Pause') + ' · Semicolon';
           node.setAttribute('aria-label', node.title);
           node.innerHTML = icon(speed === 0 ? 'play' : 'pause');
         }

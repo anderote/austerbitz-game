@@ -116,7 +116,7 @@ try {
   // Updating the countdown used to freeze the field at the first arrival.
   const beforeRelief = await p.locator('#cards .unit').count();
   const kept = await p.locator('#cards .chosen').getAttribute('data-action');
-  await key('4');
+  await key('.');
   await click('headquarters');
   for (const n of [1, 2]) {
     await p.waitForFunction(
@@ -129,7 +129,7 @@ try {
     assert.equal(await p.locator('.arrival-plan [id^="relief-"]').count(), 2 - n);
   }
   await click('headquarters');
-  await key('3');
+  await key(',');
   console.log('Timed relief passed. Both waves joined with orders open and selection intact.');
   await close();
   await click('leave-siege');
@@ -333,7 +333,7 @@ try {
   assert.equal(await p.locator('#event.paused').count(), 0);
   await snap('held-field-review');
   await p.keyboard.up('Space');
-  await key('1');
+  await key(';');
   await p.waitForSelector('#event.paused');
   await key('v');
   assert.match(await action('fire').textContent(), /Volley/);
@@ -538,7 +538,7 @@ try {
   assert.equal(await p.locator('#event.paused').count(), 0);
   await snap('held-field-review');
   await p.keyboard.up('Space');
-  await key('1');
+  await key(';');
   await p.waitForSelector('#event.paused');
   await click('menu');
   for (const name of ['new', 'import', 'export', 'siege']) assert.equal(await action(name).count(), 0);
@@ -770,7 +770,7 @@ try {
   assert.equal(await p.locator('#capacity').textContent(), '/1176');
   assert.equal(await p.locator('#cards .unit').count(), 9);
   await click('begin');
-  await key('1');
+  await key(';');
   await p.waitForSelector('#event.paused');
   await key('Tab');
   await p.waitForSelector('#hud.tactical');
@@ -956,14 +956,14 @@ try {
   const finishDrill = () =>
     drill.locator('#play').filter({ hasText: 'Play again' }).waitFor({ timeout: 14000 });
   assert.equal(await drill.locator('canvas').count(), 2);
-  await key('2');
+  await key('.');
   await charge.locator('.state').filter({ hasText: 'Moving' }).waitFor();
-  await key('1');
+  await key(';');
   assert.equal(await charge.locator('.threshold').textContent(), '24%');
   await key('Backspace');
   assert.equal(await charge.locator('.threshold').textContent(), '17%');
   await key('r');
-  await key('4');
+  for (let step = 0; step < 3; step++) await key('.');
   await finishDrill();
   const heldShots = Number(await stand.locator('.shots').textContent());
   assert.ok(heldShots > 100);
@@ -972,7 +972,7 @@ try {
   await snap('charge');
   await p.setViewportSize({ width: 390, height: 844 });
   await drill.locator('#order').selectOption('.5');
-  await key('4');
+  for (let step = 0; step < 3; step++) await key('.');
   await finishDrill();
   assert.equal(Number(await stand.locator('.shots').textContent()), heldShots);
   assert.ok(Number(await charge.locator('.shots').textContent()) > 100);
@@ -1003,7 +1003,7 @@ try {
   const beforeDrill = await snapshot();
   await click('begin');
   await key('F2');
-  await key('2');
+  await key(',');
   const mark = async (state, percentage) => {
     await p.waitForFunction(
       ({ state, percentage }) => {
@@ -1030,12 +1030,12 @@ try {
     return r.scrollTop;
   });
   assert.ok(here > 0);
-  await key('1');
+  await key(';');
   await key('Backspace');
   assert.match(await liveState.innerText(), /Breaks at 17%/);
   assert.doesNotMatch(await liveState.innerText(), /shock/);
   assert.equal(await roll.evaluate((r) => r.scrollTop), here);
-  await key('2');
+  await key(';');
   await mark('Form', '17%');
   await mark('', '10%');
   await p.waitForFunction(() =>
@@ -1086,12 +1086,12 @@ try {
   assert.match(await p.locator('#foot-roll').textContent(), /0\/1,440/);
   assert.match(await p.locator('#train-roll').textContent(), /0\/12/);
   await click('begin');
-  await key('1');
+  await key(';');
   await p.waitForSelector('#event.paused');
   await click('select:4');
-  await p.keyboard.down('Shift');
+  await p.keyboard.down('Control');
   await click('select:5');
-  await p.keyboard.up('Shift');
+  await p.keyboard.up('Control');
   await click('headquarters');
   await p.locator('.paired').filter({ hasText: 'Cover both' }).click();
   await p.locator('.paired:disabled').filter({ hasText: 'Posted' }).waitFor();
@@ -1112,7 +1112,7 @@ try {
   await click('posting:2');
   assert.ok(await p.locator('[data-action="posting:2"].chosen').isVisible());
   await click('begin');
-  await key('4');
+  for (let step = 0; step < 3; step++) await key('.');
   await click('guard-go:2');
   await p.waitForFunction(
     () => document.querySelector('[data-action="guard-find"]')?.innerText.includes('Rallied'),
@@ -1176,7 +1176,7 @@ try {
   await p.locator('.custom-road').waitFor();
   await click('road-go');
   await click('begin');
-  await key('1');
+  await key(';');
   assert.ok((await snapshot())[rolled].startsWith('roll1:'));
   await p.reload();
   await boot();

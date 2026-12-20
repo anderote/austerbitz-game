@@ -10,41 +10,65 @@ const step = (a: number, b: number, t: number) => smooth(a, b, t);
 const arc = (t: number) => 4 * t * (1 - t);
 const blend = (a: Vector3, b: Vector3, f: number) => a.clone().lerp(b, f);
 export function collapse(f: Figure, base: Matrix4[], style: number, t: number) {
+  if (mounted(f) && style >= 7) style = 0;
+  const variant = style - 7;
+  const brace = style === 8,
+    slump = style === 9,
+    skid = style === 11;
   const horse = mounted(f),
     undead = risen(f),
-    kneel = style === 1,
-    side = style === 2,
-    back = style === 3,
+    kneel = style === 1 || slump,
+    side = style === 2 || style === 7,
+    back = style === 3 || style === 10 || skid,
     trip = style === 4,
-    thrown = style >= 5;
+    thrown = style === 5 || style === 6;
   const m = base.map((a) => a.clone());
   if (!t) return m;
   const left = style % 2 === 0 ? -1 : 1;
   const bendTime = step(0.045, kneel ? 0.562 : 0.37, t),
-    settle = step(kneel ? 0.371 : 0.081, 0.825, t);
-  const travel = step(0.065, trip ? 0.92 : 0.81, t);
+    settle = brace
+      ? 0.64 * step(0.05, 0.45, t) + 0.36 * step(0.57, 0.88, t)
+      : slump
+        ? 0.49 * step(0.05, 0.31, t) + 0.51 * step(0.54, 0.89, t)
+        : step(kneel ? 0.371 : 0.081, 0.825, t);
+  const travel = skid ? step(0.02, 0.99, t) : step(0.065, trip ? 0.92 : 0.81, t);
   const tuck = step(0.08, 0.38, t) * (1 - step(0.435, 0.78, t));
   const flight = arc(Math.min(1, t / 0.794));
   const sink = step(0.72, 0.823, t) * (1 - step(0.825, 0.948, t));
-  const twist = side ? 1.275 : back ? 2.99 : trip ? -0.33 : kneel ? 0.657 : thrown ? -2.78 : -0.12;
-  const spin = twist * step(0.08, side ? 0.727 : 0.837, t);
-  const z = -(horse && (trip || thrown) ? 1.72 : 0.834) * travel - (trip ? 0.312 : thrown ? 0.387 : 0) * flight;
-  const x = (horse ? 1.22 * step(0.14, 0.81, t) * left : 0) + (side ? 0.29 * left : trip ? -0.15 : 0.089) * flight;
+  const twist =
+    variant >= 0
+      ? [-1.36, 0.36, -0.84, -3.16, 2.81, 0.04][variant]
+      : side
+        ? 1.275
+        : back
+          ? 2.99
+          : trip
+            ? -0.33
+            : kneel
+              ? 0.657
+              : thrown
+                ? -2.78
+                : -0.12;
+  const spin = twist * step(slump ? 0.52 : 0.08, side ? 0.727 : 0.837, t);
+  const z =
+    -(horse && (trip || thrown) ? 1.72 : 0.834) * travel - (trip ? 0.312 : thrown ? 0.387 : 0) * flight;
+  const x =
+    (horse ? 1.22 * step(0.14, 0.81, t) * left : 0) + (side ? 0.29 * left : trip ? -0.15 : 0.089) * flight;
   const endY = back || thrown ? 0.324 : side ? 0.237 : 0.194;
   const startY = at(base[Joint.Coat], 0, 0.938, 0).y;
   const y =
     lerp(startY, endY, settle) -
-    (kneel ? 0.371 : 0.121) * tuck +
+    (slump ? 0.045 : kneel ? 0.371 : 0.121) * tuck +
     (thrown ? 0.594 : horse ? 0.155 : 0) * flight -
     0.051 * sink;
-  const drop = step(kneel ? 0.361 : 0.052, 0.788, t);
+  const drop = brace || slump ? settle : step(kneel ? 0.361 : 0.052, 0.788, t);
   const bendForward =
     half * drop + (kneel ? 0.487 : trip ? 0.288 : back ? -0.336 : 0.09) * tuck + 0.138 * sink;
   const root = pivot(
     v(0, 0.938, 0),
     v(x, y, z),
     -bendForward,
-    (side ? 0.64 : trip ? -0.24 : 0.127) * flight,
+    (style === 7 ? -0.73 : style === 10 ? 0.91 : side ? 0.64 : trip ? -0.24 : 0.127) * flight,
     spin,
   );
   const torso = (m[Joint.Coat] = root);
@@ -58,17 +82,28 @@ export function collapse(f: Figure, base: Matrix4[], style: number, t: number) {
     .multiply(new Matrix4().makeRotationX(-0.32 * tuck + 0.117 * settle));
   for (let i = 0; i < 2; i++) {
     const sign = i ? 1 : -1,
-      spread = i === 0 ? 0.29 : 0.164,
-      reach = i === 0 ? 0.573 : 0.341;
+      spread =
+        variant >= 0
+          ? (i ? [0.41, 0.28, 0.18, 0.16, 0.33, 0.37] : [0.12, 0.14, 0.38, 0.42, 0.09, 0.39])[variant]
+          : i === 0
+            ? 0.29
+            : 0.164,
+      reach =
+        variant >= 0
+          ? (i ? [0.18, 0.56, 0.21, 0.59, 0.26, 0.76] : [0.46, 0.28, 0.38, 0.29, 0.57, 0.76])[variant]
+          : i === 0
+            ? 0.573
+            : 0.341;
     const hip = at(torso, sign * 0.092, 0.938, 0);
     const start = at(base[Joint.LeftFoot + i], 0, 0, 0);
     const stride = step(i * 0.041, 0.892, t);
     const foot = blend(
       start,
-      v(x + sign * spread * (back ? -1 : 1), 0.087, z + 0.696 + sign * 0.073),
+      v(x + sign * spread * (back ? -1 : 1), 0.087, z + (slump && i ? 0.39 : 0.696) + sign * 0.073),
       stride,
     );
     if (trip || thrown || horse) foot.y += flight * (trip ? (i ? 0.496 : 0.193) : 0.368);
+    if (skid) foot.z += 0.29 * flight;
     foot.z += tuck * (kneel ? 0.021 : 0.187);
     const knee = bend(
       hip,
@@ -86,18 +121,30 @@ export function collapse(f: Figure, base: Matrix4[], style: number, t: number) {
     m[Joint.LeftShin + i] = link(foot, knee);
     m[Joint.LeftFoot + i] = pivot(origin, foot, -settle * (back ? -1.1 : 1.17), sign * settle * 0.432);
     const shoulder = at(torso, sign * 0.212, 1.364, 0);
-    const open = step(i * 0.06, 0.7 + i * 0.13, t);
+    const open = brace && i ? step(0, 0.43, t) : step(i * 0.06, 0.7 + i * 0.13, t);
     const startHand = at(base[Joint.LeftHand + i], 0, 0, 0);
     const hand = blend(
       startHand,
       v(
         x + sign * reach * (back || thrown ? -1 : 1),
         0.076,
-        z - (trip ? 0.963 : side ? 0.682 : i ? 0.312 : back ? 0.045 : 0.767),
+        z -
+          (variant >= 0
+            ? (i ? [0.87, 0.81, 0.22, 0.56, 0.09, 0.47] : [0.42, 0.31, 0.73, 0.12, 0.32, 0.47])[variant]
+            : trip
+              ? 0.963
+              : side
+                ? 0.682
+                : i
+                  ? 0.312
+                  : back
+                    ? 0.045
+                    : 0.767),
       ),
       open,
     );
     hand.y += flight * (thrown ? 0.605 : back ? 0.425 : undead ? 0.122 : 0.152);
+    if (brace && i) hand.y = lerp(hand.y, 0.075, open);
     hand.x += left * 0.144 * flight;
     // Stop an outstretched hand from pulling the elbow away from the shoulder.
     if (hand.distanceTo(shoulder) > 0.681) hand.sub(shoulder).setLength(0.681).add(shoulder);
@@ -119,14 +166,15 @@ export function collapse(f: Figure, base: Matrix4[], style: number, t: number) {
     }
   }
   const start = at(base[Joint.Prop], 0, 0, 0);
-  const propDrop = step(0.051, 0.806, t);
+  const propDrop = step(slump ? 0.29 : 0.051, brace ? 0.49 : 0.806, t);
   const prop = blend(start, v(x - 0.52, 0.072, z + 0.192), propDrop);
   prop.y += (thrown ? 0.332 : 0.067) * flight;
   m[Joint.Prop] = pivot(
     origin,
     prop,
     -half * propDrop,
-    (flag(f) ? 1.31 : 0.416) * (1 - propDrop) + 0.284 * propDrop,
+    (flag(f) ? 1.31 : 0.416) * (1 - propDrop) +
+      (variant >= 0 ? [0.65, -0.16, 0.36, 1.17, 0.75, -0.38][variant] : 0.284) * propDrop,
     0,
   );
   m[Joint.Cloth] = m[Joint.Prop].clone();

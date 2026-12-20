@@ -296,8 +296,8 @@ export function ledger(g: Session, crest: (k: keyof typeof standards) => string)
       ' crowns · ' +
       (g.fighting
         ? g.paused
-          ? 'Paused · 1 to resume'
-          : 'Live ' + g.prefs.speed + '× · 1 to pause'
+          ? 'Paused · ; to resume'
+          : 'Live ' + g.prefs.speed + '× · ; to pause'
         : 'In camp'),
     g.panel === 'equipment'
       ? header(g) + gearBook(g)

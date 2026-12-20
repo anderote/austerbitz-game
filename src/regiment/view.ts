@@ -78,6 +78,10 @@ export class Table {
   private ray = new T.Vector3();
   yaw = 0.48;
   gore = true;
+  pixelArt = true;
+  teamInk = true;
+  ownCompanies?: readonly number[];
+  studio = false;
   pitch = 0.625;
   x = 0;
   z = 1;
@@ -494,7 +498,7 @@ export class Table {
     this.paint.economy = this.quality < 0.8;
     this.paint.u.sky.value = u.mist.value >= 0.63 ? 2 : 0;
     const litters = fieldLitters(b);
-    displayField(this.cast, b, this.gore, 0, litters);
+    displayField(this.cast, b, this.gore, 0, litters, selection?.selected, this.ownCompanies);
     this.people.update(b, selection, litters);
     this.effects.update(
       b,
@@ -506,6 +510,14 @@ export class Table {
       this.width / this.render.domElement.width,
     );
     this.paint.u.fieldWind.value = b.duty?.air.wind ?? 0.68;
+    if (!this.studio) {
+      const r = this.paint.resolve;
+      r.inks.value = this.teamInk ? 1 : 0;
+      r.cut.value = this.pixelArt ? 0 : 1;
+      r.block.value = this.zoom > 1.25 ? 2 : 1;
+      r.lowView.value = Math.min(1, Math.max(0, (.47-this.pitch)/.29));
+      r.focal.value = this.camera.position.distanceTo(this.target)-this.camera.near;
+    }
     this.paint.draw(this.clock);
   }
 }

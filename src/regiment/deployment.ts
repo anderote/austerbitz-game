@@ -243,6 +243,13 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
       ideal.z = 6 + Math.floor(iWing / 4) * 14;
       ideal.angle = engagement === 'ambush' ? -side * 0.38 : 0;
     }
+    if (c.coop) {
+      // Keep counterparts on opposite banks of the deployment line.
+      const local = i % 9;
+      const side = i < 9 ? -1 : 1;
+      ideal.x = side * [14, 41, 68, 14, 41, 68, 93, 93, 24][local];
+      ideal.z = [6, 6, 6, 19, 19, 19, 8, 21, 32][local];
+    }
     const candidate = block(map, ideal, sizes[i]);
     const free = (x: number, z: number) => {
       if (c.route?.custom && (Math.abs(x) > bounds.right - 4 || z > 48)) return false;

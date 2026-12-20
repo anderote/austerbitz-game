@@ -43,7 +43,7 @@ import { colours, type Arm, type Company, type Job } from '../regiment';
 import { mounted as riding, battery } from '../units';
 import { fallStyle } from '../falls';
 
-export type Stage = Pick<CompanyCast, 'inside' | 'begin' | 'put' | 'flush' | 'detail'>;
+export type Stage = Pick<CompanyCast, 'inside' | 'begin' | 'put' | 'flush' | 'detail'> & { ink?: number };
 const TAU = Math.PI * 2;
 const cycleFrame = (a: number) => ((Math.abs(a) * footfall) / TAU) % footfall;
 const stepFrame = (a: number) => Math.min(footfall - 1, cycleFrame(a));
@@ -132,7 +132,7 @@ export function troopModel(arm: Arm, role: Job, aide = false): Figure {
   if (arm === 'guard' || arm === 'grenadier') return 'guard';
   return role === 'sergeant' ? 'sergeant' : 'fusilier';
 }
-// A promoted gun captain is the first crewman. The gun and its two
+// A promoted captain renders beside the loading team. The piece and its
 // attendants remain a single participant in the simulation.
 export function batteryLead(arm: Arm, role: Job): Figure {
   if (role === 'private' || role === 'sergeant') return 'crew';
@@ -263,6 +263,15 @@ export function companyPiece(
   light = 1,
   lead: Figure = 'crew',
 ) {
+  // Retain both working positions when an officer or standard is attached.
+  if (lead !== 'crew' && f !== 'rotary') {
+    const px = x - Math.cos(face)*scale - Math.sin(face)*1.44;
+    const pz = z - Math.sin(face)*scale + Math.cos(face)*1.44;
+    c.put(lead, px, y + ground(px,pz,b.map) - ground(x,z,b.map), pz, face,
+      walk >= 0 ? period + stepFrame(walk) : musician(lead) ? (b.time*12)%period : idle(b.time,0),
+      .954, 0, light, unit);
+    lead = 'crew';
+  }
   const moving = walk >= 0;
   const pulse = moving ? period + stepFrame(walk) : phase;
   c.put(f, x, y, z, face, pulse, scale, 0, light, unit);
@@ -334,7 +343,7 @@ function lossModel(b: Battle, m: Corpse): Figure {
       : enemyModel(m.enemyRole ?? (m.mounted ? 'horse' : 'line'), m.heavy, m.light);
   return risenModel(b, m.kind, m.id, m.echo, m.dress);
 }
-export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, litters = fieldLitters(b)) {
+export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, litters = fieldLitters(b), selected: readonly number[] = [], own?: readonly number[]) {
   const sub = b.fraction * STEP;
   const now = b.time + sub;
   const companies = b.c.companies.map((co, i) => regiment(b, co, i));
@@ -358,6 +367,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
   c.begin();
   if (b.base.length) followers(c, b, now);
   for (const s of b.squads) {
+    c.ink = own && !own.includes(s.id) ? 3 : selected.includes(s.id) ? 2 : 1;
     const co = b.c.companies[s.id],
       team = companies[s.id];
     const size = scalePiece(co.arm);
@@ -423,6 +433,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
         );
     }
   }
+  c.ink = 3;
   for (const w of b.wings)
     for (const p of w.men) {
       if (p.hp <= 0) continue;
@@ -441,6 +452,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
         w.truce ? truce : allied,
       );
     }
+  c.ink = 1;
   for (const tower of b.towers)
     if (tower.life && b.pyres.buildings.progress(tower, b.time) < .68) {
       const { x, z, sentries: rank = 1, shot } = tower;
@@ -463,6 +475,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     }
   for (const m of b.mobs) {
     const { x, z, id, kind, face, troop: t, echo: e } = m;
+    c.ink = t ? 4 : 5;
     const y = h(x, z) + (m.lift ?? 0);
     if (!c.inside(x, y, z)) continue;
     const moving = Math.abs(m.vx) + Math.abs(m.vz) > 0.09;
@@ -560,6 +573,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       );
     }
   }
+  c.ink = 0;
   const fallen = (m: Corpse, archived: boolean) => {
     if (m.stirring) return;
     const { x, z } = m,
