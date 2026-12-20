@@ -260,32 +260,51 @@ function drawCompanyCards(g: Session) {
 }
 
 // Reuse the live command buttons so cooldowns, selection and gear stay in sync.
-function tabletOrders(aiming: boolean, riders: boolean) {
+function tabletOrders(aiming: boolean) {
   const bar = el('orders');
   const labels: Record<string, string> = {
     line: 'Line', square: 'Square', halt: 'Halt', refit: 'Refit', command: 'Bonuses',
   };
   for (const [key, label] of Object.entries(labels))
     bar.querySelector(`[data-action="${key}"]`)?.append(label);
-  bar.insertAdjacentHTML('beforeend', button('priority', 'aim', 'Priority', 'Cycle target priority'));
-  if (!riders) bar.querySelector('.fire-order')?.prepend('Fire · ');
+  bar.insertAdjacentHTML('beforeend', button('priority', 'eye', 'Priority', 'Cycle target priority'));
+  bar.querySelector('.unit-title')?.insertAdjacentHTML('afterbegin', icon('guard'));
+  bar.querySelector('[data-action="touch-group"]')?.insertAdjacentHTML('afterbegin', icon('people'));
+  bar.querySelector('[data-action="touch-front"]')?.insertAdjacentHTML('afterbegin', icon('pivot'));
+  const pace = bar.querySelector('.pace-order');
+  if (pace) pace.innerHTML = icon('right') + '<span>Walk</span>';
+  const fire = bar.querySelector('.fire-order');
+  if (fire) fire.setAttribute('aria-label', 'Fire or pursuit mode · ' + fire.textContent);
+  const charge = bar.querySelector('[data-action="bayonet"] .icon');
+  if (charge) charge.outerHTML = icon('next');
+  const shell = bar.querySelector('.ammo-order .icon');
+  if (shell) shell.outerHTML = icon('wheel');
   const torch = bar.querySelector<HTMLButtonElement>('[data-action="torch"]');
   if (torch) {
     torch.querySelector('span')!.textContent = aiming ? 'Cancel' : 'Torch';
     torch.setAttribute('aria-pressed', String(aiming));
     torch.dataset.tip = 'Tap the ground or a building to throw a torch';
   }
-  // Keep movement and formation together, with combat actions directly below.
-  const formation = document.createElement('div');
-  const combat = document.createElement('div');
-  formation.className = combat.className = 'order-row';
-  for (const item of Array.from(bar.children)) {
-    const primary = item.matches(
-      '.unit-title, .shapes, .pace-order, .fire-order, [data-action="touch-group"], [data-action="touch-front"], [data-action="halt"], [data-action="priority"]',
-    );
-    (primary ? formation : combat).append(item);
+  // Keep the same order within each group as the available commands change.
+  const groups = [
+    ['Formation', ['touch-group', 'touch-front', 'pace', 'line', 'square', 'halt']],
+    ['Combat', ['fire', 'priority', 'shell', 'melee', 'bayonet', 'brace']],
+    ['Abilities', ['torch', 'focus', 'refit', 'aid-post', 'command', 'duty']],
+  ] as const;
+  const items = Array.from(bar.querySelectorAll<HTMLButtonElement>('button[data-action]'))
+    .filter(item => !item.closest('#kit-readout'));
+  for (const [title, keys] of groups) {
+    const group = document.createElement('div');
+    group.className = 'order-group';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', title);
+    for (const key of keys) {
+      const item = items.find(item => item.dataset.action?.split(':')[0] === key);
+      if (item) group.append(item);
+    }
+    if (group.childElementCount) bar.append(group);
   }
-  bar.append(formation, combat);
+  bar.querySelector('.shapes')?.remove();
 }
 
 export function hud(g: Session) {
@@ -470,7 +489,7 @@ export function hud(g: Session) {
     ${button('command', 'flag', '', 'Active bonuses and standards • P · Colour recovery ' + colourRange(b, s).toFixed(1) + ' m · Improves with level')}
     `;
   if (selected.length && matchMedia('(pointer: coarse) and (min-width: 720px)').matches)
-    tabletOrders(g.aimingTorch, riders);
+    tabletOrders(g.aimingTorch);
   const speeds = [0.5, 1, 2]
     .map((speed, index) =>
       button(
@@ -885,7 +904,8 @@ export function tickHUD(g: Session) {
     const group = selected.filter((s) => b.canSetPace(s.id));
     const n = group.filter((s) => s.order.run).length;
     const label = n && n === group.length ? 'Run' : n ? 'Mixed' : 'Walk';
-    if (pace.textContent !== label) pace.textContent = label;
+    const caption = pace.querySelector('span') ?? pace;
+    if (caption.textContent !== label) caption.textContent = label;
     pace.classList.toggle('active', !!n);
     pace.setAttribute('aria-pressed', n && n !== group.length ? 'mixed' : String(!!n));
   }

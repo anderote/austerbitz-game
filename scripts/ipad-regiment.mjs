@@ -80,6 +80,13 @@ for (const engine of [webkit, chromium]) {
         cards.x + cards.width <= phase.x && orders.y + orders.height <= cards.y,
         JSON.stringify({ width, cards, orders, phase }),
       );
+      const groups = game.locator('#orders .order-group');
+      assert.deepEqual(await groups.evaluateAll(nodes => nodes.map(n => n.getAttribute('aria-label'))),
+        ['Formation', 'Combat', 'Abilities']);
+      assert.deepEqual(await groups.locator('button').evaluateAll(buttons => buttons.filter(b => {
+        const icon = b.querySelector('.icon')?.getBoundingClientRect();
+        return !icon?.width || b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1;
+      }).map(b => b.dataset.action)), []);
       for (const key of ['line', 'square', 'fire', 'melee', 'bayonet', 'brace', 'halt', 'priority']) {
         const box = await rect(`#orders [data-action="${key}"]`);
         assert.ok(box && box.x >= 0 && box.x + box.width <= width && box.height >= 40, key);
@@ -110,6 +117,7 @@ for (const engine of [webkit, chromium]) {
     await game.locator('#cards [data-action="select:0"]').tap();
     assert.equal(await button('torch').count(), 0);
     await game.locator('#cards [data-action="select:1"]').tap();
+    assert.equal(await game.locator('[aria-label="Abilities"] [data-action="torch"] .icon:visible').count(), 1);
     await button('torch').tap();
     assert.match(await button('torch').innerText(), /Cancel/);
     await button('torch').tap();
