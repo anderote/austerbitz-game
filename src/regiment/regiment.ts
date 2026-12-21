@@ -405,6 +405,7 @@ export type Campaign = {
   wing?: {
     split: number;
     active: number[];
+    kept: number[];
     partner: Pick<Campaign, 'tech' | 'standardRank' | 'baggage' | 'hospital' | 'livery'>;
   };
   column?: ColumnBook;
@@ -1453,7 +1454,7 @@ export function validate(c: Campaign): boolean {
         (co.order.station === undefined || typeof co.order.station === 'boolean') &&
         whole(co.order.files, MAX_FILES) &&
         (co.order.spread === undefined || co.order.spread === 1.66 || co.order.spread === 2.3) &&
-        co.order.files >= 5 &&
+        co.order.files >= 1 &&
         Number.isFinite(co.order.angle) &&
         own(standards, co.standard) &&
         validPennants(co) &&

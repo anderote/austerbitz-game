@@ -5,7 +5,7 @@ import { coverage } from './care';
 import { colourTiming, fieldRole } from './colour-party';
 import { FieldReview } from './field-review';
 import { impactRadius } from './units';
-import { radius as rotRadius, severeRot, thawRadius, torchReach } from './pyres';
+import { blueRadius, radius as rotRadius, severeRot, thawRadius, torchReach } from './pyres';
 import { towerRange, standing, stations } from './baggage';
 import { lineLimit, flankStart, flankRear } from './deployment';
 import { positions, isPost, isPosition, postTitle } from './defences';
@@ -1073,7 +1073,7 @@ export class Field {
       }
     } else if (g.quick < 0 && g.hoverMan && g.hoverMan.hp > 0 && now - g.hoverAt > 480 && !g.showSupport) {
       const p = g.hoverMan;
-      const name = p.man.name;
+      const name = p.man.name + (p.prize ? '  ★ Elite bearer' : '');
       const status = p.target
         ? 'Aiming  ' + Math.floor(p.aim * 100) + '%'
         : p.shot > 0
@@ -1352,6 +1352,17 @@ export class Field {
           this.caption(this.view.screen(point.x, point.z, 2.8), 'Depot ' + (i + 1), '#ffde89');
         }
     }
+    if (b.hospital && (g.tactical || g.reviewing || g.pointer)) {
+      const mark = (q: typeof b.hospital.waiting[number]) => {
+        if (q.body.patient !== 'revival') return;
+        const hover = g.pointer && dist2(g.pointer, q.body) < 4;
+        if (g.tactical || g.reviewing || hover)
+          this.caption(this.view.screen(q.body.x, q.body.z, (q.body.lift ?? 0) + 1.9),
+            hover ? '✚ Recover ' + q.man.man.name : '✚', '#bafad5');
+      };
+      for (const q of b.hospital.waiting) mark(q);
+      for (const t of b.hospital.teams) if (!t.loaded) mark(t.casualty);
+    }
     if (b.hospital && (g.tactical || g.pointer))
       for (const s of b.hospital.facilities(b)) {
         if (!g.tactical && (!g.pointer || dist2(g.pointer, s) > 10)) continue;
@@ -1375,12 +1386,13 @@ export class Field {
     }
     if (g.aimingTorch && g.pointer) {
       const point = g.pointer;
-      this.circle(point, 1.8, '#ffd05f', [4, 3]);
+      const blue = g.aimingTorch === 'blue';
+      this.circle(point, blue ? blueRadius : 1.8, blue ? '#6befff' : '#ffd05f', [4, 3]);
       this.caption(
         this.view.screen(point.x, point.z, 2.1 + b.surface.pile(point.x, point.z)),
-        torchTarget(b, point) ? 'Burn building' : 'Throw torch',
-        '#ffe6a2',
-        '#402614ef',
+        blue ? 'Blue Flame · Zombies only' : torchTarget(b, point) ? 'Burn building' : 'Throw torch',
+        blue ? '#a9faff' : '#ffe6a2',
+        blue ? '#082854ef' : '#402614ef',
       );
     }
     for (const site of b.pyres.sites) {
@@ -1391,7 +1403,7 @@ export class Field {
       if (!g.tactical && !g.reviewing && !hover && !site.bearer && !site.toss && !stirring) continue;
       const active = site.phase === 'active',
         lethal = active && site.core >= severeRot;
-      const hue = site.bearer || site.toss ? '#ffdc87' : lethal ? '#f6b1ff' : frozen ? '#a4e6ff' : '#a0ffcd';
+      const hue = site.blue ? '#6befff' : site.bearer || site.toss ? '#ffdc87' : lethal ? '#f6b1ff' : frozen ? '#a4e6ff' : '#a0ffcd';
       if (site.manual) this.circle(site, 1.8, hue, [4, 3]);
       else if (frozen) this.circle(site, thawRadius, '#87dbff', [5, 3]);
       else this.circle(site, active ? site.reach : torchReach, '#85ffc1', [6, 4]);
@@ -1673,6 +1685,9 @@ export class Field {
       a.fillRect(x - 4, y - 4, 9, 9);
       a.fillStyle = '#283d45';
       a.fillRect(x - 1, y - 1, 3, 3);
+      const n = b.squads[lead.id].men.length, files = Math.min(n, lead.to.files);
+      this.caption({ x: clamp(x, 92, this.view.w - 92), y: clamp(y - 24, 62, this.view.h - 70) },
+        files + (files === 1 ? ' file' : ' files') + ' × ' + Math.ceil(n / files) + ' ranks', '#c8ffe7');
     }
     if (g.marquee) {
       const p = g.marquee;

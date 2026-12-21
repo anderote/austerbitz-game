@@ -1,5 +1,5 @@
 import { gradeOf, suitOf, suitNames, type Silk, type Suit, type Worth, valueOfUnit } from './spoils';
-import { trophyBonus, colourTiming, fieldRole, colourRange, colourEscorts, checkEscorts, escortPost, freeRunners, assignment } from './colour-party';
+import { trophyCount, trophyBonus, colourTiming, fieldRole, colourRange, colourEscorts, checkEscorts, escortPost, freeRunners, assignment } from './colour-party';
 import { trained } from './attaches';
 import { setting, studied } from './studies';
 import { assignDuty, SearchParty } from './staff-duty';
@@ -387,9 +387,8 @@ export class FieldDuty {
   readonly prizes = new Map<Colours, Man>();
   readonly recaptured = new Map<Mob, Silk>();
   private readonly dismounted = new WeakSet<Detachment>();
-  private readonly laden = new Set<Man>();
   carryingPrize(p: Man) {
-    return this.laden.has(p);
+    return !!p.prize;
   }
   private readonly issued = new Set<string>();
   private readonly routed = new WeakSet<Detachment>();
@@ -580,7 +579,7 @@ export class FieldDuty {
   }
   private lose(f: Colours, p: Man, m?: Mob) {
     this.prizes.delete(f);
-    this.laden.delete(p);
+    delete p.prize;
     this.rallyAt.delete(f);
     const i = this.citations.colours.indexOf(f);
     if (i >= 0) this.citations.colours.splice(i, 1);
@@ -614,7 +613,7 @@ export class FieldDuty {
         q.pursuit ||
         q.thrust ||
         fieldRole(q) !== 'private' ||
-        this.laden.has(q)
+        q.prize
       )
         continue;
       const s = b.squads[q.man.company],
@@ -675,7 +674,7 @@ export class FieldDuty {
           s.order.station ||
           s.refit ||
           (this.search.busy && this.search.company === s.id) ||
-          this.laden.has(q) ||
+          q.prize ||
           !b.onField(s.id) ||
           !this.drops.includes(drop) ||
           !b.roads.clear(q, drop) ||
@@ -709,7 +708,7 @@ export class FieldDuty {
           q.hp <= 0 ||
           q.fled ||
           (party && party.runner !== q) ||
-          this.laden.has(q) ||
+          q.prize ||
           (p.colours && fieldRole(q) === 'bearer') ||
           b.squads[q.man.company]?.fallenColours?.runner === q ||
           escortPost(b.squads[q.man.company]?.fallenColours, q) ||
@@ -762,14 +761,14 @@ export class FieldDuty {
         const trophy = { ...f, day: b.c.night, company: s.id, man: man.man.id };
         this.citations.colours.push(trophy);
         this.prizes.set(trophy, man);
-        this.laden.add(man);
+        man.prize = true;
         s.heldColours++;
         const k = this.key(f);
         if (!this.heartened.has(k)) {
           this.heartened.add(k);
           s.morale = Math.min(100, s.morale + 10 + 2 * gradeOf(f));
         }
-        b.message(ranks[s.id] + ' took ' + p.name + ' · ' + trophyBonus(s.heldColours) + ' · Protect ' + man.man.name, true);
+        b.message(ranks[s.id] + ' took ' + p.name + ' · ' + trophyBonus(trophyCount(s)) + ' · Elite bearer ' + man.man.name, true);
       } else {
         this.recovered++;
         this.lastCollector = s.id;

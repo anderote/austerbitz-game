@@ -488,7 +488,7 @@ export function slot(f: Formation, index: number, count: number): Point {
   };
 }
 export function room(
-  f: Pick<Formation, 'angle' | 'files' | 'spread' | 'station' | 'files'>,
+  f: Pick<Formation, 'angle' | 'files' | 'spread' | 'station'>,
   count = 20,
   map = 0,
 ) {
@@ -522,12 +522,29 @@ export function order(at: Point, prev: Formation, end?: Point, count = 20, map =
   let { angle, files } = prev;
   let { x, z } = at;
   if (end && dist2(at, end) > 0.0001) {
-    files = clamp(Math.round(Math.sqrt(dist2(at, end)) / (SPACING * (prev.spread ?? 1))) + 1, 5, MAX_FILES);
+    const span = Math.sqrt(dist2(at, end)) / (SPACING * (prev.spread ?? 1));
+    files = span < 0.85 ? 1 : Math.min(MAX_FILES, Math.round(span) + 1);
     angle = Math.atan2(end.z - at.z, end.x - at.x);
     ({ x, z } = fromFrontLeft(at, angle, files, count, prev.spread));
   }
   const spread = prev.spread;
-  const r = room({ angle, files, spread }, count, map);
+  let r = room({ angle, files, spread }, count, map);
+  // Only change a requested frontage if the footprint won't fit at all.
+  // Very long columns need widening, while wide lines need narrowing.
+  if (r.left > r.right || r.front > r.rear) {
+    let nearest = Infinity;
+    const requested = files;
+    for (let n = 1; n <= Math.min(MAX_FILES, count); n++) {
+      const distance = Math.abs(n - requested);
+      if (distance >= nearest) continue;
+      const fit = room({ angle, files: n, spread }, count, map);
+      if (fit.left > fit.right || fit.front > fit.rear) continue;
+      r = fit;
+      nearest = distance;
+      files = n;
+    }
+    if (end) ({ x, z } = fromFrontLeft(at, angle, files, count, spread));
+  }
   return {
     x: clamp(x, r.left, r.right),
     z: clamp(z, r.front, r.rear),
@@ -774,7 +791,10 @@ function basePlan(c: Campaign) {
         Number(forces.pressure >= 0.95) +
         Number(c.difficulty === 'imperial');
   const grand = c.route?.grand && field === 'both' && !itinerary(c).solo;
-  const extraWaves = endless ? 0 : Math.min((grand ? 18 : 12) - original.length,
+  // The ridge has one garrison and just the two scripted counterattacks.
+  // Keep this on the historical field, including practice and chapter play.
+  const ridge = !endless && stage.field?.name === 'Jemappes';
+  const extraWaves = endless || ridge ? 0 : Math.min((grand ? 18 : 12) - original.length,
     depth + forces.extraWaves + (grand ? 6 : 0));
   if (extraWaves > 0) {
     const middle = original[Math.floor((original.length - 1) / 2)];
@@ -842,6 +862,7 @@ function basePlan(c: Campaign) {
     };
   }
   const wings = inTrial(c, 'isolated') ? [] : wingPosts(fieldIndex(c));
+  const reserveShare = (i: number) => ridge && i > 0 ? 0.5 : 1;
   // Distribute the extra flank columns over alternating waves. The enemy
   // strength in the player's sector remains independent of these supports.
   const flanks = columns.map(([, , men], i) => {
@@ -851,7 +872,7 @@ function basePlan(c: Campaign) {
       men ? 144 : 224,
       Math.round(
         (men ? (c.route?.grand && day <= 6 && wings.length >= 4 ? (day === 6 ? 87 : 109) : 119) : 139) *
-          pressure *
+          pressure * reserveShare(i) *
           (c.difficulty === 'story' ? 0.9 : c.difficulty === 'imperial' ? 1.21 : 1),
       ),
     );
@@ -863,7 +884,8 @@ function basePlan(c: Campaign) {
     // Expand the historical grand battles while retaining the endless-mode
     // wave limit and leaving the supporting wings on their own budget.
     const extra = mode === 'both' && c.difficulty !== 'story' ? Math.max(0, men * factor - 650) * 0.12 : 0;
-    return Math.min(waveLimit, Math.round((size * factor + extra) * (expanded ? 1.25 : 1))) + wings.length * flanks[i];
+    return Math.min(waveLimit, Math.round((size * factor + extra) * (expanded ? 1.25 : 1) * reserveShare(i))) +
+      wings.length * flanks[i];
   });
   const regiments = columns.map(([size, , men], i) => {
     const flank = flanks[i] * wings.length;
@@ -890,6 +912,7 @@ function basePlan(c: Campaign) {
     return Math.floor((core * share) / guardSection) * guardSection;
   });
   return {
+    limitedReserves: ridge,
     hollow,
     support: mode,
     title: endless ? 'Endless march · ' + (day - campaignLength(c)) : stage.title,

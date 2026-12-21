@@ -154,7 +154,7 @@ export function validUnit(u: CompanyPlan) {
     !title(u.name, 23) ||
     !range(u.veteran, 0, 3) ||
     !has(standards, u.standard) ||
-    !range(u.files, 5, 40)
+    !range(u.files, 1, 40)
   )
     return false;
   const [lo, hi] = allowedCount(u.arm);

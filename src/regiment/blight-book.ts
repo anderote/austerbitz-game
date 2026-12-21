@@ -72,8 +72,7 @@ export function requiem(c: Campaign, r?: Requiem) {
     r.sealed +
     ' sites sealed</summary>' +
     '<p>' +
-    r.riders +
-    ' riders · ' +
+    (r.riders ? r.riders + ' riders · ' : '') +
     r.flags +
     ' standards fallen · ' +
     r.lastShots +
@@ -97,10 +96,9 @@ export function requiem(c: Campaign, r?: Requiem) {
           safe(m.name) +
           '</b> · ' +
           ranks[m.company] +
-          ' · Fell day ' +
-          m.fallen +
-          ' · ' +
-          (peace.has(m.id) ? 'Laid to rest' : 'Lost in the dark') +
+          (m.fallen
+            ? ' · Fell day ' + m.fallen + ' · ' + (peace.has(m.id) ? 'Laid to rest' : 'Lost in the dark')
+            : ' · Rescued from the risen') +
           (m.personal?.medals?.length
             ? '<br>' + m.personal.medals.map((k) => medals[k][0]).join(' · ')
             : '') +

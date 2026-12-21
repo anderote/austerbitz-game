@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { formColumns } from './columns';
 import { Battle, STEP, companyFigures, steadiness } from './battle';
-import { newGrand, validate } from './regiment';
+import { newGrand, nextDay, validate } from './regiment';
 import { dist2 } from './world';
 import { colourRange, freeRunners } from './colour-party';
 import { promotionSchedule } from './growth';
@@ -291,13 +291,21 @@ it('locks a victory for thirty seconds to collect supplies and colours before se
   expect(b.report?.citations?.colours).toHaveLength(1);
   expect(b.conclude()).toBe(false);
   expect(validate(c)).toBe(true);
+  const back = JSON.parse(JSON.stringify(c));
+  expect(nextDay(back)).toBe(true);
+  const award = new Battle(back).squads[s.id];
+  expect(award.keptColours).toBe(1);
+  expect(award.heldColours).toBe(0);
+  expect(award.men.some(p => p.prize)).toBe(false);
+  back.history[0].citations.colours[0].exchanged = true;
+  expect(new Battle(back).squads[s.id].keptColours).toBe(0);
 });
 
 describe('Volunteer colour parties', () => {
   it('allows one standard per soldier and stacks only the colours still held by this company', () => {
     const { b, s, d } = field();
     const bearer = s.men.find(m => m.man.role === 'bearer')!;
-    const [first, second] = s.men.filter(m => m.man.role === 'private');
+    const [first, second, other] = s.men.filter(m => m.man.role === 'private' && m.ranged);
     const at = { x: bearer.x, z: bearer.z };
     for (const p of [first, second, bearer]) Object.assign(p, at, { moving: false });
     const collect = (p: typeof first) => {
@@ -309,7 +317,14 @@ describe('Volunteer colour parties', () => {
     d.standard(at, 51);
     collect(bearer);
     expect(d.prizes.size).toBe(0);
-    const base = companyFigures(b, s), spirit = steadiness(s);
+    const figures = (p: typeof first) => companyFigures(b, { ...s, men: [p] });
+    const harm = () => {
+      const hp = first.hp;
+      b['hurtMan'](first, 0.01);
+      return hp - first.hp;
+    };
+    const normal = harm();
+    const base = figures(first), plain = figures(other), spirit = steadiness(s);
     collect(first);
     collect(first);
     expect(s.heldColours).toBe(1);
@@ -317,17 +332,35 @@ describe('Volunteer colour parties', () => {
     collect(second);
     expect(s.heldColours).toBe(2);
     expect(new Set(d.prizes.values()).size).toBe(2);
-    expect(companyFigures(b, s).damage).toBeCloseTo(base.damage * 1.06);
-    expect(companyFigures(b, s).melee).toBeCloseTo(base.melee * 1.06);
+    expect(figures(other).damage).toBeCloseTo(plain.damage * 1.06);
+    expect(figures(other).melee).toBeCloseTo(plain.melee * 1.06);
+    expect(figures(first).damage).toBeCloseTo(base.damage * 1.06 * 2.5);
+    expect(figures(first).melee).toBeCloseTo(base.melee * 1.06 * 2.5);
+    expect(figures(first).aim - base.aim).toBeCloseTo(25);
+    expect(harm()).toBeCloseTo(normal * 0.5, 7);
     expect(steadiness(s)).toBeCloseTo(spirit + .5);
     first.hp = 0;
     d.settle();
     expect(s.heldColours).toBe(1);
+    expect(d.carryingPrize(first)).toBe(false);
     expect(steadiness(s)).toBeCloseTo(spirit + .25);
     s.routing = 1;
     d.settle();
     expect(s.heldColours).toBe(0);
+    expect(d.carryingPrize(second)).toBe(false);
     expect(steadiness(s)).toBeCloseTo(spirit);
+  });
+  it('speeds up the reload of the carrier only, including a reload in progress', () => {
+    const { b, s, d } = field();
+    const [one, two] = s.men.filter(p => p.ranged && p.man.role === 'private');
+    d.standard(one, 88);
+    b.friends.update([one]);
+    b.time += 5;
+    d['salvage'](4);
+    one.recovery = two.recovery = 6;
+    b.step(STEP);
+    expect(6 - one.recovery).toBeCloseTo((6 - two.recovery) * 1.5, 6);
+    expect(one.recovery).toBeLessThan(two.recovery);
   });
   it('sends a single private from a stationary line and brings the prize back to his slot', () => {
     const { b, d, s } = field();

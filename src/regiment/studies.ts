@@ -49,6 +49,7 @@ const topics = {
   escort: ['Escort duty', 'returned', 'Escort a missing soldier home after 20s of searching.'],
   vigil: ['Burial watch', 'flag', 'A chosen company seals a site twice as fast for 10 fatigue.'],
   rollcall: ['Last roll call', 'quill', 'Use the full 30s for a second rescue or eight supplies.'],
+  blueFlame: ['Blue Flame', 'fire', 'Requires Missing rolls. Infantry equipped with torches also carry blue fire. It burns active zombies only.'],
   winter: ['Winter survey', 'ice', 'Forecast the next cold march and count losses to exposure.'],
   shelter: ['Shelter maps', 'tent', 'Halt under cover for five supplies. Halve exposure.'],
   cache: ['Supply caches', 'chest', 'Set aside eight supplies. Reclaim them on a cold march.'],
@@ -83,9 +84,9 @@ export type Research = {
   edition?: 2;
   orders?: Partial<Record<Setting, number>>;
 };
-function branch(title: string, keys: [Study, Study, Study, Study, Study, Study]) {
+function branch(title: string, keys: [Study, Study, Study, Study, Study, Study] | [Study, Study, Study, Study, Study, Study, Study]) {
   const [root, left, right, a, b] = keys;
-  const edges: Study[][] = [[], [root], [root], [left], [right], [a, b]];
+  const edges: Study[][] = [[], [root], [root], [left], [right], [a, b], [root]];
   return {
     title,
     nodes: keys.map((key, i) => {
@@ -96,8 +97,8 @@ function branch(title: string, keys: [Study, Study, Study, Study, Study, Study])
         icon,
         effect,
         needs: edges[i],
-        cost: [3, 8, 8, 18, 18, 35][i],
-        shortCost: [3, 3, 3, 5, 5, 6][i],
+        cost: [3, 8, 8, 18, 18, 35, 5][i],
+        shortCost: [3, 3, 3, 5, 5, 6, 3][i],
       };
     }),
   };
@@ -107,7 +108,7 @@ export const branches = [
   branch('Field care', ['nursing', 'relays', 'rounds', 'flying', 'leave', 'triage']),
   branch('Field command', ['signals', 'survey', 'drill', 'rotation', 'rally', 'instructors']),
   branch('Intelligence', ['surveyors', 'village', 'riders', 'landmarks', 'posts', 'atlas']),
-  branch('The outbreak', ['rolls', 'search', 'watch', 'escort', 'vigil', 'rollcall']),
+  branch('The outbreak', ['rolls', 'search', 'watch', 'escort', 'vigil', 'rollcall', 'blueFlame']),
   branch('Winter road', ['winter', 'shelter', 'cache', 'warmth', 'sledges', 'quarters']),
 ];
 const nodes = branches.flatMap((b) => b.nodes);

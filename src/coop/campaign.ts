@@ -4,6 +4,7 @@ import { countryRoute } from '../regiment/itinerary';
 import { fieldIndex } from '../regiment/world';
 import { mobiliseTrain, settleTrain } from '../regiment/baggage';
 import { openReturn, closeReturn } from '../regiment/column';
+import { keptColours } from '../regiment/spoils';
 import { recordHonours } from '../regiment/road';
 import type { Battle } from '../regiment/battle';
 
@@ -50,7 +51,8 @@ export function combine([a, b]: Campaign[]) {
   const active = [...line(a), ...line(b).map((i) => i + split)];
   c.coop = true;
   const { tech, standardRank, baggage, hospital, livery } = other;
-  c.wing = { split, active, partner: { tech, standardRank, baggage, hospital, livery } };
+  const kept = other.companies.map((_, id) => keptColours(other, id));
+  c.wing = { split, active, kept, partner: { tech, standardRank, baggage, hospital, livery } };
   c.companies.push(...other.companies);
   for (const m of other.roster) {
     m.id += offset;

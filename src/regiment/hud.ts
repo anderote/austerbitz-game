@@ -264,10 +264,10 @@ function drawCompanyCards(g: Session) {
 }
 
 // Reuse the live command buttons so cooldowns, selection and gear stay in sync.
-function tabletOrders(aiming: boolean) {
+function tabletOrders(aiming: Session['aimingTorch']) {
   const bar = el('orders');
   const labels: Record<string, string> = {
-    line: 'Line', square: 'Square', halt: 'Halt', refit: 'Refit', command: 'Bonuses',
+    line: 'Line', column: 'Column', square: 'Square', halt: 'Halt', refit: 'Refit', command: 'Bonuses',
   };
   for (const [key, label] of Object.entries(labels))
     bar.querySelector(`[data-action="${key}"]`)?.append(label);
@@ -285,15 +285,15 @@ function tabletOrders(aiming: boolean) {
   if (shell) shell.outerHTML = icon('wheel');
   const torch = bar.querySelector<HTMLButtonElement>('[data-action="torch"]');
   if (torch) {
-    torch.querySelector('span')!.textContent = aiming ? 'Cancel' : 'Torch';
-    torch.setAttribute('aria-pressed', String(aiming));
+    torch.querySelector('span')!.textContent = aiming === true ? 'Cancel' : 'Torch';
+    torch.setAttribute('aria-pressed', String(aiming === true));
     torch.dataset.tip = 'Tap the ground or a building to throw a torch';
   }
   // Keep the same order within each group as the available commands change.
   const groups = [
-    ['Formation', ['touch-group', 'touch-front', 'pace', 'line', 'square', 'halt']],
+    ['Formation', ['touch-group', 'touch-front', 'pace', 'halt', 'line', 'column', 'square']],
     ['Combat', ['fire', 'priority', 'shell', 'melee', 'bayonet', 'brace']],
-    ['Abilities', ['torch', 'focus', 'refit', 'aid-post', 'command', 'duty']],
+    ['Abilities', ['torch', 'blue-torch', 'focus', 'refit', 'aid-post', 'command', 'duty']],
   ] as const;
   const items = Array.from(bar.querySelectorAll<HTMLButtonElement>('button[data-action]'))
     .filter(item => !item.closest('#kit-readout'));
@@ -480,12 +480,13 @@ export function hud(g: Session) {
     : `
     ${touchOrders}<button class="unit-title" data-action="growth" data-tip="Company skills, gear and standards • Shift + L">
     <b>${selected.length > 1 ? selected.length + ' companies' : ranks[id] + ' · ' + safe(co.name)}</b><span id="order-note"></span>${selected.length === 1 ? '<i id="xp-bar"></i>' : ''}</button>
-    <div class="shapes">${button('line', 'line', '', 'Form a line • L', s.formation === 'line' ? 'active' : '')}${button('square', 'square', '', 'Form square • X', s.formation === 'square' ? 'active' : '')}</div>
+    <div class="shapes">${button('line', 'line', '', 'Form a line • L', s.formation === 'line' ? 'active' : '')}${button('column', 'column', '', 'Form the narrowest column that fits · [ and ] adjust files', s.formation === 'column' ? 'active' : '')}${button('square', 'square', '', 'Form square • X', s.formation === 'square' ? 'active' : '')}</div>
     ${marchers.length ? button('pace', '', 'Walk', 'Walk or run · R · Running costs more fatigue. Double right-click to run one leg.', 'pace-order') : ''}
-    ${button('fire', s.fireMode === 'hold' ? 'hold' : s.fireMode === 'volley' ? 'next' : 'aim', fire, (riders ? 'Pursue nearby enemies or hold position · I' : 'Fire orders · I') + '   /   Priority · ' + (selected.every((i) => b.squads[i].priority === s.priority) ? (guns.length === selected.length && s.priority === 'nearest' ? 'Formation centre' : priorities[s.priority]) : 'Mixed') + '   /   Shift + I to change', 'fire-order')}
+    ${button('fire', s.fireMode === 'hold' ? 'hold' : s.fireMode === 'volley' ? 'next' : 'aim', fire, (riders ? 'Pursue nearby enemies or hold position · I' : guns.length ? 'Fire orders · I' : 'Fire orders · I · At will adds two firing ranks at normal damage. Volley concentrates damage' + (c.route ? ' and adds one firing rank.' : '.')) + '   /   Priority · ' + (selected.every((i) => b.squads[i].priority === s.priority) ? (guns.length === selected.length && s.priority === 'nearest' ? 'Formation centre' : priorities[s.priority]) : 'Mixed') + '   /   Shift + I to change', 'fire-order')}
     ${guns.length ? button('shell:' + next, 'aim', '<span>' + (mixed ? 'Mixed ammo' : ammunition[shell].name) + '</span>', (mixed ? 'Selected batteries' : ammunition[shell].hint) + ' · Click for ' + ammunition[next].name + ' · ' + ammunition[next].hint, 'ammo-order') : ''}
     ${fighting && g.group.some(infantry) ? button('melee', 'lance', '<span>Bayonets</span>', 'Fix or remove bayonets · F · Reloads take 20% longer while fixed.', 'steel-order') + button('bayonet', 'lance', '<span>Charge</span>', 'Bayonet charge · Shift + F · Mark an enemy within 40 m or rush the nearest. Costs fatigue.', 'steel-order') + button('brace', 'shield', '<span>Brace</span>', 'Brace · Shift + X · Halt and give up fire to resist contact after 1.5 s. Repeat to release.', 'steel-order') : ''}
-    ${fighting && b.pyres.equipped(g.group) ? button('torch', 'fire', '<span>T</span>', 'Throw torch · T then click ground or a building · Esc cancels', g.aimingTorch ? 'active' : '') : ''}
+    ${fighting && b.pyres.equipped(g.group) ? button('torch', 'fire', '<span>T</span>', 'Throw torch · T then click ground or a building · Esc cancels', g.aimingTorch === true ? 'active' : '') : ''}
+    ${fighting && b.pyres.blueEquipped(g.group) ? button('blue-torch', 'fire', '<span>' + (g.aimingTorch === 'blue' ? 'Cancel' : 'Blue') + '</span>', 'Blue Flame · Shift + T · Burns active zombies only. Spares bodies, buildings and the living.', 'blue-order' + (g.aimingTorch === 'blue' ? ' active' : '')) : ''}
     ${fighting ? button('halt', 'halt', '', riders ? 'Halt and hold • Backspace · I resumes pursuit' : 'Halt and clear the route • Backspace') + '<button data-action="focus" id="focus" data-tip="' + (riders ? 'Charge' : 'Surge') + ' • Shift + G' + (heroic ? ' · ' + heroics[heroic].name : '') + '">' + icon('horn') + '<span id="focus-text"></span></button>' : ''}
     ${fighting && b.hasCamp ? button('refit', 'medic', '', 'Return to the medical tent · Shift + J · Heal, take available replacements and return to the same post') : ''}
     ${b.hospital && studied(c, 'nursing') && selected.length === 1 ? button('aid-post', 'returned', 'Rescue', 'Place the stretcher post here · ' + coverage + ' m · Click again to clear · Hold Space for area', (fighting ? b.hospital.post?.company : c.baggage?.care?.company) === id ? 'active' : '', !standing(c, 'ward') || !b.hospital.eligible(b, id)) : ''}
@@ -978,14 +979,14 @@ export function tickHUD(g: Session) {
   const count = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
   const touch = matchMedia('(pointer: coarse)').matches;
   const touchGuide = touch && g.aimingTorch
-    ? 'Tap ground or a building to throw · Tap the torch to cancel'
+    ? g.aimingTorch === 'blue' ? 'Tap ground to burn active zombies · Tap Cancel to stop' : 'Tap ground or a building to throw · Tap the torch to cancel'
     : touch && barrier(g.tool)
       ? 'Tap successive posts or drag a wall · Done to finish'
       : touch && g.tool && !['repair', 'remove'].includes(g.tool)
         ? 'Tap to place · Rotate to turn · Done to finish'
         : '';
   const guide = touchGuide || (g.aimingTorch
-    ? 'Throw torch · Left-click ground or a building · Right-click or Esc to cancel'
+    ? g.aimingTorch === 'blue' ? 'Blue Flame · Click ground to burn active zombies only · Esc cancels' : 'Throw torch · Left-click ground or a building · Right-click or Esc to cancel'
     : g.tool
       ? barrier(g.tool)
         ? 'Right-click ' + (g.placing ? 'next post' : 'first post') + ' · Left-click to finish'

@@ -115,6 +115,11 @@
 #hud #orders .order-group:has(> button:nth-child(4):last-child) button {
   flex-basis: calc((100% - 3px) / 2);
 }
+/* Four short orders, then three full labels. A third row would cover
+   the follow-camera button and the current order hint. */
+#hud #orders .order-group:has(> button:nth-child(7)) button:nth-child(-n+4) {
+  flex-basis: calc((100% - 9px) / 4);
+}
 #hud #orders .order-group button .icon {
   display: block;
   width: 16px;

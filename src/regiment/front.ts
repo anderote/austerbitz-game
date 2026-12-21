@@ -52,6 +52,7 @@ export function openTitle(portal = false) {
       links: () =>
         [
           link('#grand', 'shako', 'Grand Campaign', saved(grandName, '1792–1815 · Four chapters'), 'play'),
+          lanCamp ? '' : link('#tutorial', 'book', 'Tutorial', 'Field school · Learn by playing'),
           link('#russia', 'wagon', 'Russia · 1812', saved(marchName, '12 battles · No replacements')),
           showCoop ? link('#two-regiments', 'people', 'Two Regiments', 'LAN co-op · Two commanders') : '',
           link('#classic', 'fort', 'Seven Nights', saved(saveName, 'Survive the siege')),
@@ -64,6 +65,7 @@ export function openTitle(portal = false) {
       sign: 'drum',
       links: () =>
         [
+          link('#tutorial', 'book', 'Tutorial', 'Infantry, artillery, the dead and camp'),
           ...practiceFields.map(([slug, name, mark]) => {
             const field = continental.fields.find((f) => f.name === name)!;
             const type = historicalOrders[field.mapId].engagement!;
@@ -95,7 +97,7 @@ export function openTitle(portal = false) {
     `<button type="button" id="${id}" title="${label}" aria-label="${label}">${icon(mark)}${copy}</button>`;
   document.body.classList.add('at-title');
   document.body.innerHTML = `<canvas id="parade" aria-hidden="true"></canvas><main id="front">
-   <div id="mast"><div class="gilt">${pennon}<h1>Austerbitz</h1>${pennon}</div><div class="ribbon-date">1792 &nbsp;◆&nbsp; 1815</div></div>
+   <div id="mast"><div class="gilt">${pennon}<h1>Austerbitz</h1>${pennon}</div><div class="ribbon-subtitle">Napoleonic Infantry Tycoon</div></div>
    <section class="start-window" id="start-window" aria-label="Main menu">
     <header class="title-bar">${icon('shako')}<strong>Austerbitz</strong>${key('minimise', 'close', 'Hide menu · Esc')}</header>
     <nav aria-label="Game modes">${Object.entries(screens)

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { assign, orders } from './formation';
-import { arena, dist2, randomStream, slot, type Point } from './world';
-import { newMarch, expenses } from './regiment';
+import { arena, dist2, randomStream, slot, fromFrontLeft, room, type Point } from './world';
+import { newMarch, expenses, validate } from './regiment';
+import { Battle } from './battle';
 
 const group = [120, 96, 72].map((headcount, id) => ({
   id,
@@ -9,6 +10,34 @@ const group = [120, 96, 72].map((headcount, id) => ({
   order: { x: id * 30 - 30, z: 4, angle: 0, files: 24 },
 }));
 describe('Dragging infantry frontages', () => {
+  it('allows every narrow file count and keeps the column through a saved deployment and march', () => {
+    const c = newMarch(2);
+    const b = new Battle(c);
+    const s = b.squads[1], start = { x: 78, z: 15 };
+    for (const files of [4, 3, 2, 1]) {
+      const [move] = orders([s], start, { x: start.x, z: start.z + Math.max(0.5, (files - 1) * 1.24) }, b.map);
+      expect(move.to.files).toBe(files);
+      expect(b.move(s.id, move.to)).toBe(true);
+      expect(b.squads[s.id].order.files).toBe(files);
+      expect(b.squads[s.id].formation).toBe('column');
+      expect(validate(c)).toBe(true);
+    }
+    const restored = new Battle(JSON.parse(JSON.stringify(c)));
+    const company = restored.squads[s.id];
+    expect(company.order.files).toBe(1);
+    expect(company.formation).toBe('column');
+    restored.begin();
+    const [move] = orders([company], { x: 0, z: 20 }, undefined, b.map);
+    expect(restored.move(s.id, move.to)).toBe(true);
+    expect(company.order.files).toBe(1);
+    c.companies[s.id].order.files = 0;
+    expect(validate(c)).toBe(false);
+  });
+  it('draws whole groups in single file without the old 32-rank ceiling', () => {
+    const moves = orders(group, { x: 80, z: 3 }, { x: 80, z: 6 }, 4);
+    expect(moves.map(m => m.to.files)).toEqual([1, 1, 1]);
+    expect(new Set(moves.map(m => m.to.z)).size).toBe(3);
+  });
   for (const [label, start, end] of [
     ['straight', { x: -47, z: 0 }, { x: 47, z: 0 }],
     ['diagonal', { x: -46, z: -40 }, { x: 35, z: 11 }],
@@ -76,11 +105,18 @@ describe('Pin the front-left file at the start of the drag', () => {
         const unit = { id: 0, men: Array(count), order: { ...start, files: 10, angle: 0, spread } };
         for (const length of [1, 4, 8.39, 13, 24.32, 59.31]) {
           const [m] = orders([unit], start, { x: start.x + dx * length, z: start.z + dz * length }, 15);
-          pinned(head(m, count));
+          // When the new single file is longer than the ground behind
+          // the pin, slide it only as far as the map boundary requires.
+          const raw = fromFrontLeft(start, angle, m.to.files, count, spread);
+          const box = room(raw, count, 15);
+          if (raw.z > box.rear) expect(m.to.z).toBeCloseTo(box.rear);
+          else if (raw.z < box.front) expect(m.to.z).toBeCloseTo(box.front);
+          else pinned(head(m, count));
+          const pivot = head(m, count);
           for (let j = 0; j < count; j++) {
             const p = slot(m.to, j, count);
-            expect((p.x - start.x) * dx + (p.z - start.z) * dz).toBeGreaterThan(-1e-8);
-            expect((p.z - start.z) * dx - (p.x - start.x) * dz).toBeGreaterThan(-1e-8);
+            expect((p.x - pivot.x) * dx + (p.z - pivot.z) * dz).toBeGreaterThan(-1e-8);
+            expect((p.z - pivot.z) * dx - (p.x - pivot.x) * dz).toBeGreaterThan(-1e-8);
           }
         }
       }

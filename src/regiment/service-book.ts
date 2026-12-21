@@ -444,7 +444,7 @@ export function trophiesWall(g: Session) {
   return (
     `<section class="trophy-desk">
     <div class="trophy-cap"><span>${icon('flag')} ${stock.length} held · ${captures.length} taken</span><span>${icon('wagon')} ${c.baggage?.supplies ?? 0}/${carrying(c)} supplies</span><span>${icon('coin')} ${c.stores} crowns</span><span data-tip="Each capture adds a smaller bonus. Traded flags still count toward supplies. Fractions carry over.">${icon('award')} +${bank} per victory</span></div>
-    <div class="keep-or-trade"><div>${icon('drum')}<b>Keep · +${rate(stock.length)} XP per reservist</b><span>Smaller gains with each flag, up to grade III. Fractions carry over. +${bonus + 1} XP at ${goal} held.</span></div>
+    <div class="keep-or-trade"><div>${icon('drum')}<b>Keep · +${rate(stock.length)} XP per reservist</b><span>Each kept flag also grants its company +3% damage and +0.25 morale/s until sold. +${bonus + 1} XP at ${goal} held.</span></div>
     <div>${icon('wagon')}<b>${quote ? '+' + quote.supplies + ' supplies · +' + quote.crowns + ' crowns' : 'Sell sets of three'}</b><span>${quote ? 'Keep ' + (stock.length - selected.length) + ' flags for +' + after + ' XP per reservist. Victory income stays the same.' : 'Three of one arm or one of each. Max sets sells the most flags that fit, regulars first.'}</span></div></div>
     ${
       stock.length

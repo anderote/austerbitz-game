@@ -270,7 +270,7 @@ const army = (a: Album, f: CanvasField, t: Cursor) => {
         lo,
         Math.min(hi, 2688 - totalStrength(a) + u.count),
       ),
-      counter('files', 'Files', u.files, 5, 40),
+      counter('files', 'Files', u.files, 1, 40),
       menu('veteran', 'Experience', u.veteran, choices(training)),
     ) +
     trio(

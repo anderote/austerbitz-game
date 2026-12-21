@@ -113,6 +113,7 @@ export function missionBrief(g: Session) {
  <div class="brief-grid" style="--brief-ratio:${w / h}">${terrain}
  <div class="brief-text"><b>${mission}</b><div>${orders}</div>
  ${kind ? '<div class="brief-tactic">' + engagements[kind][1] + '</div>' : ''}
+ ${plan.limitedReserves ? '<div class="brief-tactic">Two reserve waves follow the garrison. Their numbers are upper limits and shrink with your losses.</div>' : ''}
  ${sites ? '<div class="brief-sites">' + sites + (range !== undefined ? ' &nbsp; · &nbsp; Nearest post ' + range + ' m' : '') + '</div>' : ''}
  ${frozen ? '<div class="brief-tactic">Ice-blue rings mark frozen dead. Burn them from 12 m away. Coming within 9 m wakes them in 4 seconds.</div>' : ''}
  <div class="brief-support">${icon(b.hasCamp ? 'tent' : 'people')} <b>${supportNames[b.support]}</b> · ${supportNotes[b.support]}</div>

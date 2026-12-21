@@ -74,7 +74,7 @@ export function joints(
     );
     return m;
   }
-  const dead = risen(f),
+  const dead = risen(f) && f !== 'fallenMusket',
     horse = mounted(f),
     officer = staff(f),
     music = f === 'drum' || f === 'fallenDrum',

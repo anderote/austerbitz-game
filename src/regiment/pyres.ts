@@ -5,6 +5,7 @@ import type { Battle, Corpse, Man, Mob, Squad } from './battle';
 import type { Station } from './orders-book';
 import { scene } from './road';
 import { fits } from './quartermaster';
+import { studied } from './studies';
 import { offLimits } from './deployment';
 import { PyreFire, visitDead, type Ash, type Toss } from './pyre-fire';
 import { dist2, ground, water, type Point } from './world';
@@ -18,6 +19,7 @@ export const moundSize = 36,
   severeRot = 54,
   warningTime = 50,
   torchReach = 12,
+  blueRadius = 3.5,
   riseReach = 18,
   restTime = 6;
 export type Victim = Man | Mob | Corpse;
@@ -37,6 +39,9 @@ type Heap = Point & { count: number };
 type Site = Point & {
   phase: 'warning' | 'burning' | 'active' | 'ground';
   manual?: boolean;
+  blue?: boolean;
+  owner?: Man;
+  expires?: number;
   building?: Structure;
   raised: number;
   reach: number;
@@ -219,7 +224,7 @@ export class Pyres {
   ignitionRadius(radius: number) {
     return this.b.plan.weather === 'Rain' ? radius * .55 : radius;
   }
-  ignite({ x, z }: Point, radius: number) {
+  ignite({ x, z }: Point, radius: number, owner?: Man) {
     radius = this.ignitionRadius(radius);
     const at = { x, z };
     this.buildings.ignite(this.b, at, radius);
@@ -227,6 +232,7 @@ export class Pyres {
     if (!fire.lit) return;
     const site = this.site(at, true);
     site.fire = fire;
+    site.owner = owner;
     site.phase = 'burning';
     site.lit = this.b.time;
     this.sites.push(site);
@@ -347,7 +353,7 @@ export class Pyres {
           p.hp > 0 && !p.fled && (!!b.c.route || !p.recovery) && (!!p.wing || b.onField(p.man.company))
         : 'health' in p
           ? p.health > 0 && !!p.troop
-          : !!p.patient && !p.stirring);
+          : !!p.patient && p.patient !== 'revival' && !p.stirring);
     if (site.mark) {
       const target = site.mark.target;
       if (!exposed(target)) site.mark = undefined;
@@ -385,6 +391,9 @@ export class Pyres {
   // Drag orders and ordinary movement outside these small targets are unchanged.
   equipped(squads: readonly Squad[]) {
     return squads.some((s) => this.hasTorches(s));
+  }
+  blueEquipped(squads: readonly Squad[]) {
+    return !!studied(this.b.c, 'blueFlame') && this.equipped(squads);
   }
   private hasTorches(s: Squad) {
     const co = this.b.c.companies[s.id];
@@ -465,10 +474,18 @@ export class Pyres {
   }
   // Ground orders can target a single casualty before a mound forms.
   // They share the throwing animation and fire simulation, never the rot budget.
-  orderAt(point: Point, squads: readonly Squad[]) {
+  orderAt(point: Point, squads: readonly Squad[], blue = false) {
     const b = this.b;
-    const building = torchTarget(b, point);
+    const building = !blue && torchTarget(b, point);
     if (!building && (water(point.x, point.z, b.map) || b.ice?.open(point.x, point.z))) return 'Choose dry ground';
+    if (blue) {
+      if (!this.blueEquipped(squads)) return 'Research Blue Flame and equip infantry with torches';
+      const spot = this.site(point, true);
+      spot.blue = true;
+      const error = this.dispatch(spot, squads, point);
+      if (!error) this.sites.push(spot);
+      return error;
+    }
     if (building) {
       if (this.buildings.burning.has(building) || this.sites.some(s => s.building === building))
         return 'Building already targeted';
@@ -553,6 +570,15 @@ export class Pyres {
       now = b.time;
     if (site.toss) {
       if (now < site.toss.end) return;
+      if (site.blue) {
+        // Never construct a PyreFire here. Blue light cannot claim a pile,
+        // light a building, consume a fallen soldier or harm a bearer.
+        delete site.toss;
+        site.phase = 'burning';
+        site.lit = now;
+        site.expires = now + (b.plan.weather === 'Rain' ? 3.5 : 5);
+        return;
+      }
       if (site.building) this.buildings.burning.set(site.building, now);
       const fire = new PyreFire(b, site.toss.to);
       delete site.toss;
@@ -599,6 +625,7 @@ export class Pyres {
     const end = now + 0.68 + 0.045 * d;
     const { x, z } = aim;
     const tip = torchTip(p, now, true);
+    site.owner = p;
     site.toss = {
       from: { x: tip.x, z: tip.z, y: ground(p.x, p.z, b.map) + (p.lift ?? 0) + tip.height },
       to: { x, z, y: b.surface.level(x, z) + 0.23 },
@@ -618,6 +645,11 @@ export class Pyres {
     for (let i = this.sites.length - 1; i >= 0; i--) {
       const site = this.sites[i];
       if (site.manual) {
+        if (site.expires !== undefined) {
+          if (now >= site.expires || b.ice?.open(site.x, site.z)) this.sites.splice(i, 1);
+          else if (now >= this.nextHeat) b.blueFire(site, blueRadius, site.owner);
+          continue;
+        }
         if (site.fire ? !site.fire.update(b, this.ash) : !site.bearer && !site.toss) this.sites.splice(i, 1);
         continue;
       }
@@ -636,11 +668,11 @@ export class Pyres {
       site.search = now;
       site.due = now + warningTime;
     }
-    if (now >= this.nextHeat && (this.buildings.burning.size || this.sites.some(s => s.fire))) {
+    if (now >= this.nextHeat) {
       this.nextHeat = now + 0.25 - 1e-8;
-      const fires = this.sites.flatMap(s => s.fire ? [s.fire] : []);
-      b.scorch(p => {
-        for (const fire of fires) if (fire.touches(p, now)) return true;
+      const fires = this.sites.filter(s => s.fire);
+      if (fires.length || this.buildings.burning.size) b.scorch(p => {
+        for (const site of fires) if (site.fire!.touches(p, now)) return site.owner ?? true;
         return this.buildings.touches(p);
       });
     }

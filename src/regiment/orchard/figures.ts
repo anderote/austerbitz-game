@@ -46,14 +46,14 @@ export type Figure =
   | 'russian'
   | 'runner'
   | 'fallen'
+  | 'fallenMusket'
   | 'fallenGuard'
   | 'fallenOfficer'
   | 'fallenMedic'
   | 'fallenDrum'
   | 'fallenColour'
   | 'brute'
-  | 'armoured'
-  | 'revenant';
+  | 'armoured';
 export const gun = (f: Figure) => f === 'piece' || f === 'rotary';
 export const civilian = (f: Figure) => f === 'laundress' || f === 'carter' || f === 'cook';
 export const attendant = (f: Figure) =>
@@ -70,12 +70,11 @@ export const mounted = (f: Figure) =>
   f === 'rider' ||
   f === 'mountedColour' ||
   f === 'hussar' ||
-  f === 'cuirassier' ||
-  f === 'revenant';
+  f === 'cuirassier';
 export const staff = (f: Figure) => f === 'rider' || f === 'officer' || f === 'fallenOfficer';
 export const flag = (f: Figure) =>
   f === 'colour' || f === 'looseColour' || f === 'fallenColour' || f === 'fanion' || f === 'mountedColour';
-export const dressedDead = (f: Figure) => f.startsWith('fallen') || f === 'armoured' || f === 'revenant';
+export const dressedDead = (f: Figure) => f.startsWith('fallen') || f === 'armoured';
 export const infantryman = (f: Figure) =>
   !risen(f) &&
   !mounted(f) &&
@@ -869,7 +868,7 @@ function prop(s: Carve, f: Figure) {
     s.rod([-0.029, 0.098, -0.071], [0.027, 0.157, 0.092], 0.016, 0.017, gilt);
     s.rod([0, 0.122, -0.044], [0, 0.625, -0.204], 0.023, 0.019, 0xd2dae6);
     s.rod([0, 0.625, -0.204], [0, 0.947, -0.254], 0.019, 0.001, 0xfff3db);
-  } else if (!risen(f) && !mounted(f)) {
+  } else if (f === 'fallenMusket' || (!risen(f) && !mounted(f))) {
     longarm(s);
   }
 }
@@ -1130,15 +1129,6 @@ const liveries: Partial<Record<Figure, Record<number, number>>> = {
   hussar: { [navy]: 0x213868, [indigo]: 0x213868, [scarlet]: 0xf0c046 },
   cuirassier: { 0x89462a: 0x51362a, 0xa55b30: 0x684635 },
   grey: { 0x89462a: 0xb8aa92, 0xa55b30: 0xe1d6c7 },
-  revenant: {
-    0x89462a: 0xa29b8d,
-    0xa55b30: 0x8d8173,
-    [navy]: 0x414955,
-    [red]: 0x7a3032,
-    [ivory]: 0xb4a085,
-    [wool]: 0xa08f77,
-    [cheek]: 0xa49680,
-  },
   fallen: {
     [navy]: 0x40455a,
     [indigo]: 0x374355,

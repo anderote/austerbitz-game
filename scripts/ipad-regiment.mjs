@@ -87,7 +87,8 @@ for (const engine of [webkit, chromium]) {
         const icon = b.querySelector('.icon')?.getBoundingClientRect();
         return !icon?.width || b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1;
       }).map(b => b.dataset.action)), []);
-      for (const key of ['line', 'square', 'fire', 'melee', 'bayonet', 'brace', 'halt', 'priority']) {
+      assert.ok(orders.height <= 138, 'Orders should fit in two rows');
+      for (const key of ['line', 'column', 'square', 'fire', 'melee', 'bayonet', 'brace', 'halt', 'priority']) {
         const box = await rect(`#orders [data-action="${key}"]`);
         assert.ok(box && box.x >= 0 && box.x + box.width <= width && box.height >= 40, key);
       }

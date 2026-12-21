@@ -18,6 +18,15 @@ export const valueOfUnit = (u: Detachment): Worth =>
 export function trophies(c: Campaign) {
   return c.history.flatMap((h) => (h?.won ? (h.citations?.colours ?? []) : []));
 }
+// Use the victory ledger, so older saves get the bonus without migration.
+// Only the original capturing company keeps it, and selling removes it.
+export function keptColours(c: Campaign, company: number) {
+  if (c.wing && company >= c.wing.split) return c.wing.kept[company - c.wing.split] ?? 0;
+  let n = 0;
+  for (const r of c.history) if (r?.won && r.citations)
+    for (const f of r.citations.colours) if (f.company === company && !f.exchanged) n++;
+  return n;
+}
 // Each flag still matters after the first few sets. Carry partial supplies
 // and XP across wins without mutating a save when opening a preview.
 const precision = 1000000;

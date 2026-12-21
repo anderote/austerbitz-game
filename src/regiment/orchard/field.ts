@@ -147,7 +147,6 @@ export function enemyModel(role: Trooper['role'], heavy = false, light = false):
   return light ? 'light' : 'fusilier';
 }
 export function foe(kind: Strain, id: number, echo?: Echo['role']): Figure {
-  if (echo === 'horse') return 'revenant';
   if (echo === 'flag') return 'fallenColour';
   if (echo === 'drum') return 'fallenDrum';
   if (echo === 'captain') return 'fallenOfficer';
@@ -317,10 +316,9 @@ function echoTrim(e: Echo): Uniform {
 // Resolve the same uniform during the rise, on the march and after the
 // next fall. A dropped standard remains a pickup, never a second flag.
 export function risenModel(b: Battle, kind: Strain, id: number, e?: Echo, dress?: FallenDress): Figure {
-  if (e?.role === 'flag' || e?.role === 'horse') return foe(kind, id, e.role);
+  if (e?.role === 'flag') return foe(kind, id, e.role);
   const co = dress ? b.c.companies[dress.ci] : e?.person && b.c.companies[e.person.company];
   const job = dress?.job ?? e?.person?.role;
-  if (dress?.mounted) return 'revenant';
   if (job === 'medic') return 'fallenMedic';
   if (job === 'officer' || dress?.enemyRole === 'officer') return 'fallenOfficer';
   if (job === 'drummer' || job === 'fifer' || e?.role === 'drum') return 'fallenDrum';
@@ -329,6 +327,7 @@ export function risenModel(b: Battle, kind: Strain, id: number, e?: Echo, dress?
   return dress ? 'fallen' : foe(kind, id, e?.role);
 }
 function lossModel(b: Battle, m: Corpse): Figure {
+  if (m.horseOnly) return 'bay';
   // The pickup owns the pole and cloth, including after the body is archived.
   if (m.russian && m.enemyRole === 'standard') return 'fusilier';
   if (m.echo?.role === 'flag' && !m.russian && m.kind !== 'man') return 'fallen';
@@ -546,7 +545,8 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
         moving && frame !== stride ? stride : 0,
       );
     } else {
-      const f = risenModel(b, kind, id, e, m.dress);
+      const rank = m.muster;
+      const f = rank ? 'fallenMusket' : risenModel(b, kind, id, e, m.dress);
       const stride = runningPose(f, charge, m.step);
       const frame = m.hit
         ? stagger(1 - m.hit / 0.2)
@@ -554,8 +554,11 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
           ? strike(f, swing, m.cut ?? id)
           : moving
             ? stride
-            : mounted(f)
-              ? idle(now, id)
+            : rank
+              ? drillFrame(
+                  rank.fired ? rank.fired + 0.34 - b.time : 0, 0.34,
+                  rank.fired ? rank.fired + 13 - b.time : 0, 13,
+                  rank.target ? 1 - (rank.release - now) / 2.4 : 0, sub)
               : stepFrame(m.step + now * 0.69);
       c.put(
         f,
@@ -685,7 +688,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     for (const [f, p] of b.duty.prizes)
       standard(f, p.x, h(p.x, p.z) + (p.lift ?? 0) + (p.gallop !== undefined ? 0.87 : 0), p.z, p.face + Math.PI, p.moving ? p.walk : -1);
     for (const [m, f] of b.duty.recaptured) {
-      const rider = m.troop?.role === 'horse' || m.echo?.role === 'horse';
+      const rider = m.troop?.role === 'horse';
       standard(f, m.x, h(m.x, m.z) + (m.lift ?? 0) + (rider ? 0.87 : 0), m.z, m.face + Math.PI, Math.abs(m.vx) + Math.abs(m.vz) > 0.09 ? m.step : -1);
     }
   }

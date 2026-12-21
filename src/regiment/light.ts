@@ -229,6 +229,11 @@ uniform float warm;
 uniform float viewWidth;
 uniform sampler2D shadeMap;
 uniform sampler2D regimentShadows;
+#ifdef LAND
+uniform sampler2D bloodMap;
+uniform vec4 bloodRect;
+uniform float bloodClock;
+#endif
 uniform mat4 regimentMatrix;
 uniform float night;
 uniform float mist;
@@ -262,6 +267,22 @@ void main(){
         albedo*=vec3(.91,.94,.98);
         float puddle=smoothstep(.61,.92,dirt*.7+r*.4);
         albedo+=vec3(.085,.116,.158)*puddle*(.72+.28*sin(tile.x+clock*2.6));
+      }
+    }
+    if(bloodRect.z>0.){
+      vec2 tile=floor(world.xz*13.);
+      float grain=hash(tile);
+      vec2 shift=(vec2(grain,hash(tile.yx+.31))-.5)*.105;
+      vec3 pool=texture2D(bloodMap,(world.xz+shift-bloodRect.xy)/bloodRect.zw).rgb;
+      if(pool.g>.009){
+        float rim=smoothstep(.008+grain*.025,.16,pool.g);
+        float wetness=smoothstep(.005,.092,pool.r);
+        vec3 stain=mix(albedo*vec3(.81,.47,.48),vec3(.247,.083,.065),.37+.47*pool.g);
+        float ripple=sin(dot(tile,vec2(.54,.23))+grain*1.2-bloodClock*3.2);
+        float glint=smoothstep(.77,1.,ripple)*(.038+.115*pool.b)*smoothstep(.42,.95,grain);
+        vec3 blood=mix(vec3(.51,.085,.075),vec3(.247,.034,.052),sqrt(pool.r));
+        blood+=vec3(.84,.64,.57)*glint+grain*vec3(.052,.022,.011);
+        albedo=mix(albedo,mix(stain,blood,wetness),rim*(.54+.45*max(wetness,pool.g)));
       }
     }
   #elif !defined(ACTORS)
@@ -334,6 +355,9 @@ export class Light {
     lights: { value: this.lights },
     groundMap: { value: null as T.Texture | null },
     footfall: { value: null as T.DataTexture | null },
+    bloodMap: { value: null as T.DataTexture | null },
+    bloodRect: { value: new T.Vector4() },
+    bloodClock: { value: 0 },
     footBounds: { value: new T.Vector4() },
     wet: { value: 0 },
     shadeMap: { value: this.shadow.depthTexture },
@@ -385,6 +409,7 @@ export class Light {
     mat.dispose();
   }
   dispose() {
+    this.uniforms.bloodMap.value?.dispose();
     this.shadow.dispose();
     for (const mat of [this.landscape, this.village, this.human, this.mob]) mat.dispose();
   }

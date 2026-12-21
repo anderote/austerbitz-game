@@ -179,6 +179,35 @@ it('loses the camp objective but keeps fighting after the baggage train falls', 
 });
 
 describe('Objective-paced counterattacks', () => {
+  it('limits Jemappes to its opening army and two finite reserves sized to standing soldiers', () => {
+    const b = battle('jemappes');
+    const { plan } = b;
+    const [opening, approach, crest] = plan.waveCounts;
+    expect(plan.waveCounts).toHaveLength(3);
+    expect(approach).toBeLessThan(opening);
+    expect(crest).toBeLessThan(opening);
+    b.begin();
+    expect(b.pending).toBe(opening);
+    // Leave only a single company in good order. Routed units and
+    // undeployed companies don't enlarge the counterattack.
+    const line = b.squads.find(s => s.men.length > 100)!;
+    for (const s of b.squads) if (s !== line) s.routing = 5;
+    const ready = line.men.length;
+    b['sendWave']();
+    expect(b.pending).toBe(Math.ceil(ready * 0.6));
+    expect(plan.total).toBe(opening + b.pending + crest);
+    const second = b.pending;
+    line.men.length = 40;
+    b['sendWave']();
+    expect(b.pending).toBe(34);
+    expect(plan.total).toBe(opening + second + b.pending);
+    expect(plan.regiments).toEqual(plan.waveCounts);
+    expect(b['spawns'].filter(a => a.troop?.unit.flankGuard)).toHaveLength(plan.flanks[2] * b.wings.length);
+    expect(b['spawns'].filter(a => a.troop?.role === 'crew')).toHaveLength(plan.guns[2]);
+    expect(b.orders!.counterOrder).toBeUndefined();
+    expect(b['readyForReserves'](999)).toBe(false);
+    expect(battle('almeida').plan.limitedReserves).toBe(false);
+  });
   it('gives time to manoeuvre after clearing a wave and sends a counterattack after the capture', () => {
     const b = battle('jemappes');
     b.begin();

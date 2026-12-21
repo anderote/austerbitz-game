@@ -1249,12 +1249,12 @@ body:has(.camp-office) :is(#overlay, #hud, #restore, #station, #training, #quick
 #shade .branch-tree .study-node.saving {
   background: #a9c3d9;
 }
-.branch-tree .study-node:is(:first-child, :last-child) {
+.branch-tree .study-node:is(:first-child, :nth-child(6), :nth-child(7)) {
   grid-column: 1/-1;
   width: 78%;
   justify-self: center;
 }
-.branch-tree .study-node:is(:first-child, :last-child)::after {
+.branch-tree .study-node:is(:first-child, :nth-child(6))::after {
   content: '';
   position: absolute;
   width: 66%;
@@ -1262,9 +1262,14 @@ body:has(.camp-office) :is(#overlay, #hud, #restore, #station, #training, #quick
   top: calc(100% + 1px);
   border-inline: 3px solid #765135;
 }
-.branch-tree .study-node:last-child::after {
+.branch-tree .study-node:nth-child(6)::after {
   top: auto;
   bottom: calc(100% + 1px);
+}
+#shade .branch-tree .study-node:nth-child(7) .icon,
+#hud #orders .blue-order .icon {
+  color: #159df5;
+  filter: drop-shadow(0 0 2px #d7feff);
 }
 @media (max-width: 1080px) {
   #shade .camp-ledger > nav .icon {
@@ -1782,4 +1787,23 @@ body:has(.camp-office) :is(#overlay, #hud, #restore, #station, #training, #quick
   .combat-values {
     grid-template-columns: repeat(4, 1fr);
   }
+}
+
+/* Keep the building under the pointer visible while its description is open. */
+.camp-hover {
+  position: absolute;
+  pointer-events: none;
+  z-index: 5;
+  background: #142c43f7;
+  color: #fff1ce;
+  border: 2px solid #efc774;
+  outline: 1px solid #101925;
+  box-shadow: 3px 4px #08111f66;
+  width: max-content;
+  max-width: min(305px, calc(100% - 18px));
+  padding: 8px 11px;
+  font-size: 17px;
+  line-height: 1.1;
+  text-align: left;
+  white-space: normal;
 }

@@ -20,6 +20,9 @@ export const colourTiming = {
 
 // These stack within the capturing company, separate from standard auras.
 export const trophyDamage = 3;
+export const carrier = { damage: 2.5, protection: 0.5, reload: 1.5, aim: 0.25 };
+export const carrierDescription = 'Elite bearer · ×2.5 damage · half combat damage taken · +25 points aim · 50% faster reload';
+export const trophyCount = (s: Squad) => s.heldColours + s.keptColours;
 export const trophySpirit = .25;
 export const trophyBonus = (count: number) =>
   count + ' captured · +' + count * trophyDamage + '% damage · +' + (count * trophySpirit).toFixed(2) + ' morale/s';

@@ -1,3 +1,4 @@
+import { campHint, paradeHint, projectHint } from './camp-hints';
 import { combatReadout } from './ledger';
 import {
   activeRank,
@@ -134,7 +135,7 @@ function project(c: Campaign, k: Project) {
         ' · ' +
         projectBenefit(c, k, campLimit) +
         milestone;
-  return `<div class="camp-item"><canvas data-project="${k}" aria-hidden="true"></canvas><div><strong>${a.name}</strong> <span class="camp-level">${rank}/${a.cost.length}</span><p>${broken && k === 'billets' ? 'Inactive · ' : rank ? '' : 'Build · '}${effect}${bank}${upcoming && effect !== upcoming ? '<br><b class="camp-next">Next · ' + upcoming + '</b>' : ''}${needs ? '<br><b>Build ' + improvements[needs].name + ' first</b>' : ''}</p></div>${button(broken ? 'camp-tab:repairs' : 'camp-buy:' + k, '', status, tip, broken ? 'damaged' : 'camp-buy', !broken && !funded(c, k))}</div>`;
+  return `<div class="camp-item" data-tip="${safe(projectHint(c, k))}"><canvas data-project="${k}" aria-hidden="true"></canvas><div><strong>${a.name}</strong> <span class="camp-level">${rank}/${a.cost.length}</span><p>${broken && k === 'billets' ? 'Inactive · ' : rank ? '' : 'Build · '}${effect}${bank}${upcoming && effect !== upcoming ? '<br><b class="camp-next">Next · ' + upcoming + '</b>' : ''}${needs ? '<br><b>Build ' + improvements[needs].name + ' first</b>' : ''}</p></div>${button(broken ? 'camp-tab:repairs' : 'camp-buy:' + k, '', status, tip, broken ? 'damaged' : 'camp-buy', !broken && !funded(c, k))}</div>`;
 }
 function repair(c: Campaign, k: Station) {
   const price = repairCost(c, k),
@@ -430,7 +431,7 @@ function researchPanel(g: Session) {
     <div class="branch-tabs">${menu}</div>
     ${staffOrders(g)}
     <div class="branch-tree">${tree}</div>
-    <p>Complete both paths to unlock the last study. ${campaignLength(c) <= 30 ? 'Reduced costs apply on short campaigns.' : 'Studies last the full campaign.'}</p>
+    <p>Complete both paths to unlock ${branches[studyBranch].nodes[5].name}. ${campaignLength(c) <= 30 ? 'Reduced costs apply on short campaigns.' : 'Studies last the full campaign.'}</p>
   </section>`;
 }
 function hospitalOrders(g: Session) {
@@ -469,7 +470,7 @@ function hospitalOrders(g: Session) {
   const report = last?.night === c.night - 1 ? last.care : undefined;
   return `<div class="care-orders">
     <strong>${icon('medic')} Stretcher post ${orders ? (flag ? '· ' + ranks[selected!] + ' Company' : '· None') : '· Field nursing required'}</strong>
-    <p>${orders ? 'Choose a starting company. Use Rescue in battle to move the post.' : 'Study Field nursing to build aid posts and mark a collection area.'} Casualties within ${coverage} m get priority on two trips in three. Every third trip goes to the oldest request.</p>
+    <p>${orders ? 'Choose a starting company. Use Rescue in battle to move the post.' : 'Study Field nursing to build aid posts and mark a collection area.'} Casualties within ${coverage} m get priority on two trips in three. Every third trip takes the nearest safe casualty anywhere. Bearers avoid live zombies.</p>
     ${orders ? `<p><b>Battlefield aid posts</b> · ${4 + Math.round(activeRank(c, 'beds'))} beds each · ${Number((8 + carePlan(c).seconds).toFixed(1))} s per patient. Build on the field to shorten stretcher trips.</p>` : ''}
     ${orders ? `<div>${button('aid-cover:none', '', 'None', 'Collect across the field', flag ? '' : 'chosen')}${list}</div>` : ''}
     ${selected !== undefined && !flag ? '<p class="camp-state">Chosen company absent. Choose another company or clear the post.</p>' : ''}
@@ -623,7 +624,7 @@ export function showCamp(g: Session, keep: boolean) {
         'inspect:' + k,
         mark,
         '<span>' + title + '</span>',
-        hurt ? 'Rebuild ' + title : 'Visit ' + title,
+        campHint(c, k),
         'camp-place' + (k === g.campPost ? ' chosen' : '') + (hurt ? ' damaged' : ''),
       );
     })
@@ -727,11 +728,11 @@ export function showCamp(g: Session, keep: boolean) {
  ${campTitle(g)}
  <div class="camp-body" id="camp-body"><div class="camp-picture">
  <div class="camp-paint" id="camp-art" role="region" aria-label="Camp of ${safe(c.name)}">${pins}
- ${button('review-ground', 'line', '<span>Parade</span>', 'Review the army on the parade ground', 'camp-place parade-pin')}
+ ${button('review-ground', 'line', '<span>Parade</span>', paradeHint, 'camp-place parade-pin')}
  <div class="project-marker" hidden></div>
  <nav class="camp-camera">${look('map', 'eye', g.tour ? 'Manage' : 'Explore', 'Show the whole camp')}${look('walk', 'people', g.onFoot ? 'Overhead' : 'Walk', 'Walk through camp with WASD · Drag to look')}${look('night', 'sun', '', 'Change the time of day')}</nav>
  <nav class="camp-lens">${look('left', 'reset', '', 'Turn left · Q')}${look('right', 'reset', '', 'Turn right · E')}${look('out', 'minus', '', 'Zoom out')}${look('in', 'plus', '', 'Zoom in')}${look('home', 'scout', '', 'Return to overview · Home')}</nav>
- <div class="camp-hint"></div></div>
+ <div class="camp-hint"></div><div class="camp-hover" role="tooltip" hidden></div></div>
  <div class="camp-caption">${c.guard ? button('guard-roll', 'crown', march?.guard ? (march.guard > 0 ? march.guard + ' veterans return · Inspect the Guard' : -march.guard + ' veterans enter the Guard · Inspect roll') : c.guard.returnDay ? 'Imperial Guard · View veterans' : 'Veterans on Guard service · View roll', 'Open the Guard roll and inspect individual service', 'guard-link') : safe(subtitle)}</div>
  <div class="camp-roll">${count('people', 'Fit', n.personnel)}${count('medic', 'In care', n.wounded)}${count('grave', 'Dead', n.dead)}
  ${count('tent', 'Roll', enlisted(c) + '/' + troopCap(c))}${count('horse', 'Horses', n.horses)}${count('fort', 'Guns', n.guns)}</div>

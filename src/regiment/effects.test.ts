@@ -69,6 +69,51 @@ describe('Battlefield effects', () => {
     frame();
     expect(mesh.visible).toBe(true);
     expect(mesh.count).toBe(1);
+    b.time = 1;
+    frame();
+    const { bloodMap, bloodRect } = effects['light'].uniforms;
+    expect(bloodMap.value!.image.data.some(v => v > 0)).toBe(true);
+    const upload = bloodMap.value!.version;
+    frame();
+    expect(bloodMap.value!.version).toBe(upload);
+    frame(false);
+    expect(bloodRect.value.z).toBe(0);
+    frame(true);
+    expect(bloodRect.value.z).toBeGreaterThan(0);
+    effects['remains'].begin(new Battle(newCampaign(23)));
+    expect(bloodMap.value).toBeNull();
+    expect(bloodRect.value.z).toBe(0);
+  });
+  it('carries tall dark smoke downwind and lets the plume outlive the fire', () => {
+    const { b, effects, frame } = session();
+    for (let i = 0; i < 16; i++)
+      b.corpses.push({ x: 3, z: -13, angle: 0, id: i, kind: 'man', ci: 1, time: -2 });
+    b.pyres.ignite(b.corpses[0], 2);
+    const clouds = effects['plumes'].cloud;
+    const soot = effects['soot'];
+    const update = (time: number) => {
+      b.time = time;
+      b.pyres.update();
+      frame();
+    };
+    update(1);
+    expect(soot.puffs.length).toBeGreaterThan(0);
+    const { x, y, wind } = soot.puffs[0];
+    update(5.75);
+    let k = 0;
+    for (let i = 1; i < clouds['geo'].instanceCount; i++)
+      if (clouds['centre'].getY(i) > clouds['centre'].getY(k)) k = i;
+    expect(clouds['centre'].getY(k)).toBeGreaterThan(y + 7);
+    expect((clouds['centre'].getX(k) - x) * Math.sign(wind)).toBeGreaterThan(1);
+    const count = soot.puffs.length;
+    frame();
+    expect(soot.puffs.length).toBe(count);
+    const last = Math.max(...b.corpses.map(c => c.burn?.end ?? 0));
+    update(last - 0.7);
+    update(last + 0.4);
+    expect(soot.puffs.length).toBeGreaterThan(0);
+    update(last + 17);
+    expect(soot.puffs).toHaveLength(0);
   });
   it('separates the blast, settling debris and high smoke and stops them on pause', () => {
     const { b, effects, frame } = session();

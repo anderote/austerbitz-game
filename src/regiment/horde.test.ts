@@ -1,7 +1,7 @@
 import { it, describe, expect } from 'vitest';
 import { Battle, STEP, type Strain } from './battle';
 import { build, newCampaign } from './regiment';
-import { Horde } from './horde';
+import { haunt, Horde } from './horde';
 import { Navigation } from './navigation';
 import { dist2 } from './world';
 
@@ -23,6 +23,47 @@ function field(wall = false) {
 }
 
 describe('Horde response', () => {
+  it('keeps about seven in ten near their grave and gives the rest longer walks', () => {
+    const { add } = field();
+    const samples = Array.from({ length: 2000 }, () => haunt(add(0, -11), 221));
+    const local = samples.filter(p => p.radius <= 4);
+    expect(local.length).toBeGreaterThan(1300);
+    expect(local.length).toBeLessThan(1500);
+    expect(samples.filter(p => p.radius >= 24).length).toBeGreaterThan(150);
+    expect(samples.filter(p => p.radius >= 9 && p.radius < 24).length).toBeGreaterThan(300);
+  });
+  it('occasionally dresses two ragged ranks, fires a weak volley and breaks off at close quarters', () => {
+    const { b, add } = field();
+    const group = Array.from({ length: 12 }, (_, i) => add((i % 6) * 1.25 - 3, -11 - Math.floor(i / 6)));
+    for (const m of group) m.fromPile = true;
+    const p = b.squads[1].men[5];
+    Object.assign(p, { x: 0, z: 5, goal: { x: 0, z: 5 } });
+    b.step(0.3);
+    const horde = new Horde();
+    for (let i = 1; i <= 24 && !group.some(m => m.muster); i++) {
+      b.time = i * 12;
+      horde.muster(b, i * 288);
+    }
+    const ranks = group.filter(m => m.muster);
+    expect(ranks.length).toBeGreaterThan(5);
+    const face = ranks[0].muster!.face;
+    const depths = ranks.map(m => -Math.sin(face)*m.muster!.x + Math.cos(face)*m.muster!.z);
+    expect(Math.max(...depths) - Math.min(...depths)).toBeGreaterThan(1.2);
+    b.time += 10;
+    for (const m of ranks) {
+      const place = m.muster!;
+      Object.assign(m, { x: place.x, z: place.z });
+      expect(horde.volley(b, m)).toBe(true);
+      horde.volley(b, m);
+    }
+    expect(b.incoming).toHaveLength(ranks.length);
+    expect(b.incoming.every(shot => shot.power < 1 && !shot.cursed)).toBe(true);
+    const centre = ranks[0];
+    Object.assign(p, { x: centre.x, z: centre.z + 2, goal: { x: centre.x, z: centre.z + 2 } });
+    b.step(0.1);
+    expect(centre.muster).toBeUndefined();
+    expect(centre.wander).toBeUndefined();
+  });
   it('turns nearby stragglers towards a fight without tracking a moving soldier forever', () => {
     const { b, add } = field();
     const p = b.squads[0].men[5];
@@ -42,7 +83,7 @@ describe('Horde response', () => {
     b.step(3);
     expect(flank.call).toBeUndefined();
   });
-  it('draws pile zombies to close gunfire and stops them after the sound fades', () => {
+  it('draws pile zombies to close gunfire and resumes a slow walk when it fades', () => {
     const { b, add } = field();
     const s = b.squads[0], p = s.men.find(q => q.ranged)!;
     Object.assign(p, { x: 0, z: -10, goal: { x: 0, z: -10 } });
@@ -53,9 +94,33 @@ describe('Horde response', () => {
     b.step(0.5);
     expect(close.call).toMatchObject({ x: 0, z: -10 });
     expect(close.vx).toBeLessThan(0);
-    expect(far.idle).toBe(true);
+    expect(far.wander).toBeDefined();
+    expect(close.wander).toBeUndefined();
     b.step(3);
-    expect(close).toMatchObject({ idle: true, vx: 0, vz: 0 });
+    expect(close.wander).toBeDefined();
+    expect(Math.hypot(close.vx, close.vz)).toBeGreaterThan(0.1);
+    expect(Math.hypot(close.vx, close.vz)).toBeLessThan(0.8);
+  });
+  it('fans out from the same point, turns and stays on clear ground in a replay', () => {
+    function walk() {
+      const { b, add } = field(true);
+      const group = Array.from({ length: 12 }, () => add(0, -11));
+      for (const m of group) m.fromPile = true;
+      b.step(3);
+      const directions = group.map(m => m.face);
+      expect(group.some(m => m.x < -1)).toBe(true);
+      expect(group.some(m => m.x > 1)).toBe(true);
+      for (let i = 0; i < 48; i++) {
+        b.step(0.25);
+        for (const m of group) {
+          expect(b.roads.solid(m)).toBe(false);
+          expect(Math.hypot(m.vx, m.vz)).toBeLessThan(0.751);
+        }
+      }
+      expect(group.some((m, i) => Math.abs(m.face - directions[i]) > 0.4)).toBe(true);
+      return group.map(({ x, z }) => [x, z]);
+    }
+    expect(walk()).toEqual(walk());
   });
   it('allows pile zombies to hear nearby melee but ignore breaches and distant fights', () => {
     const { b, add } = field();

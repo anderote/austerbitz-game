@@ -1,4 +1,5 @@
 import { visualRank } from './baggage';
+import { campHint, projectHint } from './camp-hints';
 import { describe, expect, it } from 'vitest';
 import { newGrand } from './regiment';
 import { Battle } from './battle';
@@ -16,6 +17,18 @@ import { alongLoop, cartLap, mess, seatAt } from './camp-life';
 import { footway } from './bivouac-view';
 
 describe('The moving camp', () => {
+  it('explains every camp post, the next upgrade and actual repair costs', () => {
+    const c = newGrand(9);
+    for (const post of posts) expect(campHint(c, post)).toContain(campPosts[post][5]);
+    for (const k of Object.keys(improvements) as Project[]) {
+      expect(projectHint(c, k)).toContain(improvements[k].name);
+      expect(projectHint(c, k)).not.toContain('undefined');
+    }
+    expect(campHint(c, 'ward')).toContain('beds');
+    expect(campHint(c, 'forge')).toContain('supplies');
+    c.baggage!.condition.ward = 0;
+    expect(campHint(c, 'ward')).toMatch(/Repair for \d+ supplies/);
+  });
   it('keeps each wagon on a continuous loop, including the four corners and the seam', () => {
     for (let i = -1; i < 502; i++) {
       const a = alongLoop(i * 0.17),

@@ -101,7 +101,8 @@ try {
   await p.locator('#motion').click();
   await p.locator('#change-view').click();
   await p.locator('[data-screen="battles"]').click();
-  assert.equal(await p.locator('#front-links a').count(), 21);
+  assert.equal(await p.locator('#front-links a').count(), 22);
+  assert.equal(await p.locator('#front-links a[href="#tutorial"]').count(), 1);
   assert.equal(await p.locator('#front-links a[href^="#battle-"]').count(), 14);
   await p.locator('#front-links a[href="#battle-marengo"]').click();
   await boot();
@@ -641,9 +642,18 @@ try {
   await click('research-branch:1');
   assert.equal(await action('camp-study:nursing').isDisabled(), true);
   await snap('research');
+  await click('research-branch:4');
+  assert.equal(await p.locator('.study-node').count(), 7);
+  assert.equal(await action('camp-study:blueFlame').isDisabled(), true);
+  await snap('blue-flame');
+  await click('research-branch:1');
   await click('camp-tab:train');
   await click('review-ground');
   await click('quarters');
+  await action('inspect:ward').hover();
+  await p.locator('#tip:visible').waitFor();
+  assert.match(await p.locator('#tip').innerText(), /nearest safe casualties/);
+  await snap('hospital-hover');
   await click('inspect:ward');
   // The camp and parade are neighbours. Keep each desk, even through a soldier's record.
   await click('review');
@@ -1089,9 +1099,11 @@ try {
   await key(';');
   await p.waitForSelector('#event.paused');
   await click('select:4');
-  await p.keyboard.down('Control');
+  // macOS reserves Control-click for the context menu.
+  await p.keyboard.down('ControlOrMeta');
   await click('select:5');
-  await p.keyboard.up('Control');
+  await p.keyboard.up('ControlOrMeta');
+  await p.locator('#cards [data-action="select:5"].chosen').waitFor();
   await click('headquarters');
   await p.locator('.paired').filter({ hasText: 'Cover both' }).click();
   await p.locator('.paired:disabled').filter({ hasText: 'Posted' }).waitFor();

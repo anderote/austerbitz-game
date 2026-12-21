@@ -108,7 +108,7 @@ export function controls(
     view.pan(dx, dy);
   };
   function pointerAt(x: number, y: number) {
-    if (g.aimingTorch) {
+    if (g.aimingTorch === true) {
       // Pick roofs and walls too, particularly when the camera is near level.
       for (let height = 12; height > 0; height -= 0.5) {
         const at = view.pick(x, y, height);
@@ -419,6 +419,8 @@ export function controls(
     escape: 'escape',
     x: 'square',
     l: 'line',
+    '[': 'narrower',
+    ']': 'wider',
     g: 'rally',
     f: 'melee',
     b: 'build',
@@ -594,9 +596,9 @@ export function controls(
       if (!e.repeat) action('rotate', k === 'q' || (k === 'r' && e.shiftKey));
       return;
     }
-    if (k === 't' && g.fighting && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (k === 't' && g.fighting && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
-      if (!e.repeat) action('torch');
+      if (!e.repeat) action(e.shiftKey ? 'blue-torch' : 'torch');
       return;
     }
     if (g.fighting && k === 'r') {
@@ -855,11 +857,12 @@ export function controls(
       if (!g.aimingTorch) return;
       if (e.button === 2) return action('escape');
       if (!simple) return;
-      const message = g.b.pyres.orderAt(aim, g.group);
+      const blue = g.aimingTorch === 'blue';
+      const message = g.b.pyres.orderAt(aim, g.group, blue);
       if (message) return g.toast(message);
       g.aimingTorch = false;
       g.ping = { x: aim.x, z: aim.z, time: performance.now() };
-      g.toast('Torch ordered');
+      g.toast(blue ? 'Blue Flame ordered' : 'Torch ordered');
       render();
       return;
     }

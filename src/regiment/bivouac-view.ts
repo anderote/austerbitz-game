@@ -1,4 +1,5 @@
 import { visualRank } from './baggage';
+import { campHint, paradeHint, projectHint } from './camp-hints';
 import { Paint } from './orchard/pigment';
 import * as T from 'three';
 import {
@@ -315,6 +316,7 @@ export class CampView {
       { passive: false },
     );
     el.onpointerdown = (e) => {
+      this.mouseAt = undefined;
       if ((e.target as HTMLElement).closest('button') || this.pointers.size >= 2) return;
       e.preventDefault();
       el.setPointerCapture(e.pointerId);
@@ -324,6 +326,10 @@ export class CampView {
     el.onpointermove = (e) => {
       const pt = this.pointers.get(e.pointerId);
       if (!pt) {
+        if (e.pointerType === 'touch' || (e.target as Element).closest('button')) {
+          this.mouseAt = undefined;
+          return;
+        }
         if (this.rect && this.state) {
           const a = this.pick(e.clientX, e.clientY);
           el.style.cursor = a ? 'pointer' : this.state.onFoot ? 'crosshair' : 'grab';
@@ -499,6 +505,24 @@ export class CampView {
   private labels(el: HTMLElement, g: Session, r: DOMRect) {
     const small = r.width < 640 || r.height < 290;
     const hover = this.mouseAt ? this.pick(this.mouseAt.x, this.mouseAt.y) : undefined;
+    const info = el.querySelector<HTMLElement>('.camp-hover');
+    if (info) {
+      if (!this.mouseAt || !hover || hover.startsWith('person:') || this.pointers.size) {
+        info.hidden = true;
+      } else {
+        if (info.dataset.key !== hover) {
+          info.dataset.key = hover;
+          info.textContent = hover === 'review' ? paradeHint :
+            hover.startsWith('inspect-yard:') ? projectHint(g.c, hover.split(':')[1].split('-')[0] as Project)
+              : campHint(g.c, hover.slice(8) as CampPost);
+        }
+        info.hidden = false;
+        const x = this.mouseAt.x - r.left, y = this.mouseAt.y - r.top;
+        const w = info.offsetWidth, h = info.offsetHeight;
+        info.style.left = clamp(x + w + 22 < r.width ? x + 16 : x - w - 16, 6, r.width - w - 6) + 'px';
+        info.style.top = clamp(y - h / 2, 6, r.height - h - 6) + 'px';
+      }
+    }
     const busy: [number, number, number][] = [];
     for (const k of campLabels) {
       const action = k === 'parade' ? 'review-ground' : 'inspect:' + k;

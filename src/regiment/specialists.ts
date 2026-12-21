@@ -16,11 +16,11 @@ const brass = 0xffbf49,
 
 // All figures face local -Z. The diagonal pairs alternate at the trot.
 // Separate mesh tags let the rider, tail and legs move in the same instanced draw.
-export function cavalry(heavy: boolean, led = false, shade = false) {
+export function cavalry(heavy: boolean, led = false) {
   const s = new Sculpt();
-  const hide = shade ? 0xb6b3a4 : heavy ? 0x433434 : 0xa95c32,
-    muzzle = shade ? 0x504450 : heavy ? 0x68605a : 0xd3905a;
-  const mane = shade ? 0x252037 : heavy ? 0x201c29 : 0x4b2a25;
+  const hide = heavy ? 0x433434 : 0xa95c32,
+    muzzle = heavy ? 0x68605a : 0xd3905a;
+  const mane = heavy ? 0x201c29 : 0x4b2a25;
   const wool = heavy ? 0x254683 : 0xa62435;
   const coat = heavy ? 0xd1e1eb : wool;
   s.box(0, 1.02, 0, 0.68, 0.62, 1.43, hide);
@@ -39,15 +39,7 @@ export function cavalry(heavy: boolean, led = false, shade = false) {
   for (const side of [-1, 1]) {
     const x = 0.222 * side;
     s.box(0.122 * side, 2.07, -0.728, 0.091, 0.19, 0.1, hide, -side * 0.21, -0.2);
-    if (shade) {
-      s.box(0.198 * side, 1.854, -0.95, 0.045, 0.146, 0.154, 0x291732);
-      s.tag = 8;
-      s.box(0.227 * side, 1.854, -0.95, 0.03, 0.087, 0.092, 0xff69a0);
-      s.tag = 0;
-      for (let i = 0; i < 5; i++)
-        s.box(0.32 * side, 0.91, -0.5 + 0.21 * i, 0.076, 0.398, 0.066, 0x6b6266, 0.17, 0.09);
-      s.box(0.218 * side, 1.68, -0.99, 0.054, 0.07, 0.295, 0x393043, 0, -0.27);
-    } else s.box(0.195 * side, 1.855, -0.95, 0.03, 0.062, 0.078, ink);
+    s.box(0.195 * side, 1.855, -0.95, 0.03, 0.062, 0.078, ink);
     s.box(0.2 * side, 1.84, -0.86, 0.048, 0.42, 0.052, leather, 0.0, -0.25);
     s.box(0.206 * side, 1.79, -0.87, 0.052, 0.072, 0.072, brass);
     s.box(0.16 * side, 1.67, -1.201, 0.038, 0.048, 0.065, mane);
@@ -99,14 +91,9 @@ export function cavalry(heavy: boolean, led = false, shade = false) {
     s.box(0.31 * side, 1.924, -0.281, 0.15, 0.146, 0.136, cream);
   }
   s.box(0, 2.116, 0.03, 0.367, 0.104, 0.347, red);
-  s.box(0, 2.298, 0.016, 0.36, 0.36, 0.338, shade ? 0x94a295 : skin);
+  s.box(0, 2.298, 0.016, 0.36, 0.36, 0.338, skin);
   s.box(0, 2.293, 0.151, 0.37, 0.381, 0.112, leather);
   for (const side of [-1, 1]) s.box(side * 0.103, 2.322, -0.165, 0.052, 0.053, 0.028, ink);
-  if (shade) {
-    s.tag = 8;
-    for (const side of [-1, 1]) s.box(side * 0.103, 2.322, -0.189, 0.079, 0.063, 0.026, 0xff854c);
-    s.tag = 0;
-  }
   s.box(0, 2.212, -0.162, 0.25, 0.047, 0.04, leather);
   s.box(0, 2.47, -0.049, 0.456, 0.069, 0.545, ink);
   if (heavy) {

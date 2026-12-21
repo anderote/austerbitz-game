@@ -12,9 +12,8 @@ import type { Spatial } from './spatial';
 import { setting } from './studies';
 import { atCamp, standing } from './baggage';
 
-// The blight is a fictional curse. A memory rides on a real actor. The
-// original soldier stays on the roll of the dead and never counts twice.
-type Remnant = 'line' | 'horse' | 'flag' | 'drum' | 'captain' | 'straggler';
+// A named remnant keeps the original soldier's identity through recovery.
+type Remnant = 'line' | 'flag' | 'drum' | 'captain' | 'straggler';
 type File = { standard?: Mob; alive: boolean; number: number; dread: number };
 export type Echo = {
   role: Remnant;
@@ -27,7 +26,6 @@ export type Echo = {
   aim: number;
   fired: number;
   target?: Man;
-  windup?: number;
 };
 export type Source = Point & {
   kind: 'grave' | 'village';
@@ -45,7 +43,7 @@ export const originName = { grave: 'Mass grave', village: 'Abandoned village' };
 export type Requiem = {
   named: number[];
   quieted: number[];
-  riders: number;
+  riders: number; // Retained for earlier campaign reports.
   flags: number;
   sealed: number;
   awoken: number;
@@ -81,7 +79,6 @@ export function echoName(e: Echo) {
     (e.rival ? e.rival + ' · ' : '') +
     {
       line: 'Last volley',
-      horse: 'Pale horse',
       flag: 'Black standard',
       drum: 'Hollow drum',
       captain: 'Lost captain',
@@ -94,7 +91,7 @@ export function identity(c: Campaign, m: Soldier): Echo {
   const co = c.companies[m.company],
     cloth = colours[c.livery];
   const role: Remnant = mounted(co.arm)
-    ? 'horse'
+    ? 'straggler'
     : m.role === 'bearer'
       ? 'flag'
       : m.role === 'drummer' || m.role === 'fifer'
@@ -133,7 +130,7 @@ function remnant(role: Remnant, rival?: Rival, file?: File): Echo {
 }
 export function formerEnemy(b: Battle, t: NonNullable<Mob['troop']>) {
   const role =
-    t.role === 'horse' ? 'horse' : t.role === 'standard' ? 'flag' : t.role === 'officer' ? 'captain' : 'line';
+    t.role === 'horse' ? 'straggler' : t.role === 'standard' ? 'flag' : t.role === 'officer' ? 'captain' : 'line';
   return remnant(role, t.unit.rival ?? scene(b.map)?.rival ?? 'Russian');
 }
 export const curseCount = (c: Campaign) =>
@@ -315,9 +312,9 @@ export class Blight {
         inSection++;
         continue;
       }
-      if (a.kind === 'runner' && ++lone % 6 === 0) a.echo = remnant('horse');
-      if (a.kind === 'captain' && ++lone % 4 === 1) a.echo = remnant('drum');
-      if (a.kind === 'lost' && ++lone % (this.scale > 0.78 ? 14 : 34) === 0) a.echo = remnant('line');
+      if (a.kind === 'runner' || a.kind === 'captain' || a.kind === 'lost') lone++;
+      if (a.kind === 'captain' && lone % 4 === 1) a.echo = remnant('drum');
+      if (a.kind === 'lost' && lone % (this.scale > 0.78 ? 14 : 34) === 0) a.echo = remnant('line');
     }
   }
   raise(m: Mob) {
@@ -329,11 +326,6 @@ export class Blight {
         armour = 1.52 + 0.48 * this.dread;
       }
       armour *= 1 + 0.28 * this.scale + 0.77 * this.dread;
-    }
-    if (e.role === 'horse') {
-      this.report.riders++;
-      m.speed = Math.max(5.2, 1.18 * m.speed);
-      armour *= 3.15;
     }
     if (e.role === 'flag' || e.role === 'drum') armour *= 1.34;
     if (e.person) {
@@ -359,7 +351,7 @@ export class Blight {
       this.report.flags++;
       this.b.duty?.standard(m, e.file?.number ?? 90000 + m.id, true);
     }
-    if (e.person) {
+    if (e.person && !this.report.quieted.includes(e.person.id)) {
       this.report.quieted.push(e.person.id);
       if (e.person.personal?.medals?.length || e.person.role === 'officer')
         e.person.deeds.push('Day ' + this.b.c.night + ' · Laid to rest');
@@ -433,10 +425,6 @@ export class Blight {
   // down, the survivors stop dressing on the colours and press forward.
   cadence(m: Mob) {
     const e = m.echo!;
-    if (e.role === 'horse') {
-      if (m.z >= -33 && !e.windup) e.windup = this.b.time;
-      return !e.windup ? 1 : this.b.time - e.windup < 3.3 ? 1.46 : 1.09;
-    }
     const standard = e.file?.standard;
     if (!standard || standard === m || !e.file?.alive || m.z > -6 || Math.abs(standard.x - m.x) > 14)
       return 1;
@@ -530,25 +518,13 @@ export class Blight {
       const person = i === 0 ? this.interred.shift() : undefined;
       const e = person
         ? identity(b.c, person)
-        : remnant(
-            i % 51 === 1
-              ? 'flag'
-              : i % 13 === 4
-                ? 'horse'
-                : i % 9 === 3
-                  ? 'line'
-                  : i % 53 === 19
-                    ? 'drum'
-                    : 'straggler',
-          );
+        : remnant(i % 51 === 1 ? 'flag' : i % 9 === 3 ? 'line' : i % 53 === 19 ? 'drum' : 'straggler');
       const kind =
-        e.role === 'horse'
-          ? 'runner'
-          : e.role === 'flag' || e.role === 'captain' || e.role === 'drum'
-            ? 'captain'
-            : i % 6 === 0 || e.person
-              ? 'hollow'
-              : 'lost';
+        e.role === 'flag' || e.role === 'captain' || e.role === 'drum'
+          ? 'captain'
+          : i % 6 === 0 || e.person
+            ? 'hollow'
+            : 'lost';
       const m = b.revenant(at, kind, s.x * 0.64 + Math.sin(i) * 9);
       if (e.role !== 'straggler' || e.person) {
         m.echo = e;

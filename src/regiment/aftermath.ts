@@ -4,6 +4,7 @@ import * as T from 'three';
 import { Battle, STEP, fallDuration, strains, type Corpse } from './battle';
 import { ground, water } from './world';
 import type { Light } from './light';
+import { BloodFlow } from './blood-flow';
 
 const dummy = new T.Object3D();
 // Separate rings keep a volley of tiny droplets from erasing the larger
@@ -82,16 +83,34 @@ export class Aftermath {
   private seen = new WeakSet<Corpse>();
   private field?: Battle;
   private down: Corpse[] = [];
-  constructor(scene: T.Scene, light: Light) {
+  private flow?: BloodFlow;
+  private cuts = 0;
+  constructor(scene: T.Scene, private light: Light) {
     this.pools = new StainLayer(scene, light, 4096);
     this.flecks = new StainLayer(scene, light, 3072);
   }
   begin(b: Battle) {
     if (this.field === b) return;
     this.field = b;
+    const { bloodMap, bloodRect } = this.light.uniforms;
+    bloodMap.value?.dispose();
+    bloodMap.value = null;
+    bloodRect.value.set(0, 0, 0, 0);
+    this.flow = undefined;
+    this.cuts = 0;
     this.seen = new WeakSet();
     this.pools.reset();
     this.flecks.reset();
+  }
+  private runoff(b: Battle) {
+    if (this.flow) return this.flow;
+    const flow = new BloodFlow(b.roads.bounds, (x, z) =>
+      water(x, z, b.map) || b.ice?.open(x, z) || b.roads.solid({ x, z }) ? Infinity : ground(x, z, b.map), b.time);
+    const map = new T.DataTexture(flow.pixels, flow.width, flow.depth);
+    map.minFilter = map.magFilter = T.LinearFilter;
+    map.needsUpdate = true;
+    this.light.uniforms.bloodMap.value = map;
+    return (this.flow = flow);
   }
   splash(b: Battle, x: number, z: number, size: number, heading: number) {
     const shape = Math.abs((x * 3.67 + z * 1.97) % 1);
@@ -123,6 +142,7 @@ export class Aftermath {
         scale *
         (m.mounted ? 1.58 : m.impact !== undefined ? 1.35 : m.transient ? 0.72 : 0.97 + 0.29 * variation);
       const shape = Math.abs((m.id * 0.618034) % 1);
+      this.runoff(b).spill(x, z, size * (m.mounted ? 0.37 : m.transient ? 0.115 : 0.22));
       this.pools.stamp(
         b,
         x,
@@ -136,5 +156,15 @@ export class Aftermath {
     }
     this.pools.flush(b, gore);
     this.flecks.flush(b, gore);
+    const { bloodMap, bloodRect, bloodClock } = this.light.uniforms;
+    const f = this.flow;
+    if (!f || !gore) {
+      bloodRect.value.z = 0;
+      return;
+    }
+    if (b.ice) while (this.cuts < b.ice.cuts.length) f.cut(b.ice.cuts[this.cuts++]);
+    bloodClock.value = b.time + b.fraction * STEP;
+    bloodRect.value.set(f.left, f.front, f.width * f.cell, f.depth * f.cell);
+    if (f.advance(bloodClock.value)) bloodMap.value!.needsUpdate = true;
   }
 }

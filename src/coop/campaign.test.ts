@@ -4,6 +4,29 @@ import { newCampaign, newExpedition, validate, nextDay } from '../regiment/regim
 import { muster, command } from './army';
 import { battlePlan } from '../regiment/world';
 import { continental } from '../regiment/itinerary';
+import { blankCitation } from '../regiment/distinctions';
+
+it('keeps the two captains’ captured standards on the right companies between joint battles', () => {
+  const pair = [12, 34].map(seed => newExpedition(seed, 'regular', true));
+  const c = combine(pair), field = muster(c);
+  field.begin();
+  field['finish'](true);
+  const awards = field.report!.citations ??= blankCitation();
+  const own = companies(c, 0)[0], guest = companies(c, 1)[0];
+  for (const company of [own, guest, guest, guest]) {
+    const man = field.squads[company].men[awards.colours.length].man.id;
+    awards.colours.push({ company, man, day: 1, enemy: 'Prussian', number: 41 + awards.colours.length });
+  }
+  const back = returns(pair, field);
+  for (const campaign of back) expect(nextDay(campaign)).toBe(true);
+  const next = muster(combine(back));
+  expect(next.squads[own].keptColours).toBe(1);
+  expect(next.squads[guest].keptColours).toBe(3);
+  expect(next.squads[guest + 1].keptColours).toBe(0);
+  back[1].history[0].citations!.colours[0].exchanged = 2;
+  expect(muster(combine(back)).squads[guest].keptColours).toBe(2);
+});
+
 for (const key of ['classic', 'europe', ...continental.chapters.map((c) => c.key)])
   it(
     'two original regiments ' + key,

@@ -110,11 +110,12 @@ import {
   wounded,
 } from './regiment';
 import { RADIUS } from './objectives';
-import { Difficulty, dist2, initialOrders, order } from './world';
+import { Difficulty, dist2, initialOrders, MAX_FILES, order } from './world';
 import { arrangeCards, hud, tickHUD } from './hud';
 import { panel, updateLedger } from './panels';
 import { Field } from './field';
 import { openDrill } from './drill-view';
+import { openTutorial } from './tutorial';
 import { Sound } from './sound';
 import { controls } from './controls';
 import './pixels.css';
@@ -430,6 +431,7 @@ function main() {
       hash.startsWith('#chapters') ||
       hash === '#title' ||
       hash === '#battles' ||
+      hash === '#tutorial' ||
       custom ||
       hash === '#editor' ||
       hash === '#custom' ||
@@ -980,17 +982,22 @@ function main() {
         )
           g.save();
         break;
-      case 'torch':
+      case 'blue-torch':
+      case 'torch': {
         if (!g.fighting || g.panel) return;
-        if (!g.aimingTorch && !b.pyres.equipped(g.group))
+        const mode = key === 'blue-torch' ? 'blue' : true;
+        if (!b.pyres.equipped(g.group))
           return g.toast('Select infantry equipped with torches under Gear');
-        g.aimingTorch = !g.aimingTorch;
+        if (mode === 'blue' && !b.pyres.blueEquipped(g.group))
+          return g.toast('Research Blue Flame under The outbreak');
+        g.aimingTorch = g.aimingTorch === mode ? false : mode;
         g.tool = null;
         g.placing = undefined;
         g.camp = false;
         g.preview = [];
         render();
         return;
+      }
       case 'escape':
         if (g.aimingTorch) {
           g.aimingTorch = false;
@@ -2534,11 +2541,17 @@ function main() {
         break;
       }
       case 'line':
+      case 'column':
+      case 'narrower':
+      case 'wider':
       case 'square':
         b.moveGroup(
           g.group.map((s) => {
             const files =
-              key === 'line'
+              key === 'column' ? 1
+              : key === 'narrower' ? Math.max(1, s.order.files - 1)
+              : key === 'wider' ? Math.min(MAX_FILES, s.order.files + 1)
+              : key === 'line'
                 ? s.men.length > 64
                   ? Math.ceil(s.men.length / 5)
                   : 10
@@ -2546,6 +2559,10 @@ function main() {
             return { id: s.id, to: order(s.order, { ...s.order, files }, undefined, s.men.length, b.map) };
           }),
         );
+        if (g.selected.length === 1 && g.squad.men.length) {
+          const files = Math.min(g.squad.order.files, g.squad.men.length);
+          g.toast(files + (files === 1 ? ' file' : ' files') + ' × ' + Math.ceil(g.squad.men.length / files) + ' ranks');
+        }
         g.save();
         break;
       case 'in':
@@ -2820,6 +2837,7 @@ void loadLetters().then(() => {
     )
       openTitle();
     else if (location.hash === '#editor') openWorkshop();
+    else if (location.hash === '#tutorial' && !lanCamp) openTutorial();
     else if (location.hash === '#drill') openDrill();
     else if (location.hash.startsWith('#orchard')) openOrchard();
     else main();

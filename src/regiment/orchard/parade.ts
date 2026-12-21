@@ -43,6 +43,7 @@ export const rivals = [
   ['widow', 'Widow'],
   ['runner', 'Runner'],
   ['fallen', 'Fallen soldier'],
+  ['fallenMusket', 'Risen musketeer'],
   ['fallenGuard', 'Fallen grenadier'],
   ['fallenOfficer', 'Fallen officer'],
   ['fallenMedic', 'Fallen medic'],
@@ -50,7 +51,6 @@ export const rivals = [
   ['fallenColour', 'Black standard'],
   ['armoured', 'Armoured dead'],
   ['brute', 'Gravedigger'],
-  ['revenant', 'Dead rider'],
 ] as const;
 export const figures = [...companies, ...rivals] as const;
 export const layouts = ['Firing line', 'Column', 'Square', 'Skirmishers', 'Cavalry', 'Battery'] as const;

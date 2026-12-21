@@ -3,7 +3,7 @@ import { studied } from './studies';
 import { clinicGate, medicalTent } from './camp';
 import type { Battle, Man, Corpse } from './battle';
 import type { Navigation } from './navigation';
-import type { Campaign, Building } from './regiment';
+import type { Campaign, Building, Soldier } from './regiment';
 import { pointAt } from './engineering';
 import { atCamp, carePlan, standing, tentCount, activeRank } from './baggage';
 import { bodyCentre } from './surface';
@@ -13,7 +13,7 @@ import { dist2, type Point } from './world';
 type Clinic = Point & { work?: Building; capacity: number; seconds: number; used: number; inbound: number };
 type Gate = ReturnType<typeof clinicGate>;
 type Casualty = { man: Man; body: Corpse; retry?: number };
-export type Litter = Carry & { clinic?: Clinic; casualty: Casualty; covered?: boolean };
+export type Litter = Carry & { clinic?: Clinic; casualty: Casualty; covered?: boolean; escape?: Point };
 export type Carry = Point & {
   loaded: boolean;
   lower: number;
@@ -39,6 +39,10 @@ export class Hospital {
   returned = 0;
   received = 0;
   private next = 0;
+  private survey = 0;
+  private terrain?: Navigation;
+  private revision = -1;
+  private safe?: Uint8Array;
   post?: Point & { company: number };
   private trips = 0;
   private covered = 0;
@@ -106,8 +110,10 @@ export class Hospital {
       .filter((s) => s.used + s.inbound < s.capacity)
       .sort((a, b) => score(a) - score(b))) {
       const { entrance, door } = this.gate(clinic, id, nav);
-      const direct = origin.z >= entrance.z && nav.clear(door, origin);
-      const via = direct ? [] : nav.via(entrance, origin);
+      if (this.safe && (nav.solid(door, this.safe) || nav.solid(entrance, this.safe) ||
+          nav.solid(origin, this.safe) || !nav.clear(door, entrance, this.safe))) continue;
+      const direct = origin.z >= entrance.z && nav.clear(door, origin, this.safe);
+      const via = direct ? [] : nav.via(entrance, origin, this.safe);
       if (via) return { clinic, home: door, path: direct ? [origin] : [entrance, ...via, origin] };
     }
   }
@@ -161,14 +167,19 @@ export class Hospital {
       .slice(0, 3)
       .map((m) => m.id);
     return {
-      awaiting: this.waiting.length + this.teams.length - carried,
+      awaiting: this.waiting.filter(q => !q.man.man.fallen).length +
+        this.teams.filter(t => !t.loaded && !t.casualty.man.man.fallen).length,
       carried,
       admitted: this.beds.length,
-      covered: this.covered,
+      covered: this.covered - this.teams.filter(t => t.covered && t.casualty.man.man.fallen).length,
       rescued,
       names,
       renown: won && !c.route?.replay && rescued >= 3 ? (c.tech.lodging ?? 0) : 0,
     };
+  }
+  has(m: Soldier) {
+    return this.waiting.some(q => q.man.man === m) || this.teams.some(t => t.casualty.man.man === m) ||
+      this.beds.some(q => q.man.man === m);
   }
   withdraw(body: Corpse) {
     const q = this.waiting.findIndex((c) => c.body === body);
@@ -197,25 +208,34 @@ export class Hospital {
     if (!this.waiting.length || this.teams.length >= this.plan.bearers || b.time < this.next) return;
     // Stagger the route searches even if most of a company falls at once.
     this.next = b.time + 0.12;
-    // Two expedited trips, then the oldest reachable casualty anywhere.
-    // Do this once per dispatch. Never preempt a team already en route.
+    // Use the nearest available clinic, including forward dressing stations.
+    // Explicit post and triage orders can expedite two trips out of three.
+    const sites = this.facilities(b).filter(s => s.used + s.inbound < s.capacity);
+    if (!sites.length) return;
     const expedite = this.trips % 3 !== 2;
-    const order = wardOrder(b.c);
+    const order = expedite ? wardOrder(b.c) : 'regular';
     let index = -1,
+      best = Infinity,
       covered = false;
     for (let j = 0; j < this.waiting.length; j++) {
       const q = this.waiting[j];
       if ((q.retry ?? 0) > b.time) continue;
+      if (this.safe && nav.solid(q.body, this.safe) && !nav.solid(q.body)) continue;
+      if (q.man.man.fallen && !b.roomFor(q.man.man)) {
+        q.retry = b.time + 2;
+        continue;
+      }
       const near = !!this.post && dist2(this.post, q.body) <= coverage * coverage;
-      if (
-        index < 0 ||
-        (near && !covered) ||
-        (near === covered && precedence(q.man.man, this.waiting[index].man.man, order) < 0)
-      ) {
+      const priority = index < 0 ? -1 : expedite && near !== covered ? (near ? -1 : 1) :
+        precedence(q.man.man, this.waiting[index].man.man, order);
+      if (priority > 0) continue;
+      let distance = Infinity;
+      for (const site of sites) distance = Math.min(distance, dist2(q.body, site));
+      if (priority < 0 || distance < best) {
         index = j;
         covered = near;
+        best = distance;
       }
-      if (!expedite || (order === 'regular' && (!this.post || covered))) break;
     }
     if (index < 0) return;
     const casualty = this.waiting[index];
@@ -271,6 +291,22 @@ export class Hospital {
       this.returned++;
       this.rescued.set(patient.man.man.id, patient.man);
     }
+    if (!this.waiting.length && !this.teams.length) return;
+    // Refresh the shared danger map three times a second. A long column of
+    // living reinforcements entering the field needn't trigger a rebuild.
+    if (this.survey <= b.time || this.terrain !== nav || this.revision !== nav.revision ||
+        (this.safe && !b.mobs.length)) {
+      this.survey = b.time + 0.32;
+      this.terrain = nav;
+      this.revision = nav.revision;
+      const danger = b.mobs.filter(m => !m.troop && m.health > 0);
+      this.safe = danger.length ? nav.avoiding(danger, 8.5, this.safe) : undefined;
+      for (const t of this.teams) {
+        delete t.escape;
+        if (this.safe && (nav.solid(t, this.safe) || (t.path[0] && !nav.clear(t, t.path[0], this.safe))))
+          t.nav = undefined;
+      }
+    }
     this.dispatch(b, nav);
     for (let i = this.teams.length - 1; i >= 0; i--) {
       const t = this.teams[i];
@@ -282,6 +318,13 @@ export class Hospital {
         t.lifting = false;
       }
       const { man, body } = t.casualty;
+      if (!t.loaded && man.man.fallen && !t.path.length && !b.roomFor(man.man)) {
+        this.teams.splice(i, 1);
+        if (t.covered) this.covered--;
+        t.casualty.retry = b.time + 2;
+        this.waiting.push(t.casualty);
+        continue;
+      }
       if (!t.clinic || !this.online(b, t.clinic)) {
         const target = this.destination(b, nav, t.loaded ? t : body, man.man.id);
         if (!target) {
@@ -298,11 +341,29 @@ export class Hospital {
           t.x = shore.x;
           t.z = shore.z;
         }
+        if (this.safe && nav.solid(t, this.safe)) {
+          // A moving horde can overtake a clear path. Walk back out of
+          // danger on open ground. Search once per survey, not every tick.
+          const escape = t.escape ??= nav.space(t, undefined, p => !nav.solid(p, this.safe) && nav.clear(t, p));
+          if (escape === t || dist2(t, escape) < 0.018) {
+            t.pause = b.time + 0.32;
+            continue;
+          }
+          if (t.path[0] !== escape) t.path = [escape];
+          carryStep(b, t, body, dt, this.plan.pace);
+          continue;
+        }
+        delete t.escape;
         const goal = nav.space(
           t.loaded ? this.gate(t.clinic, man.man.id, nav).entrance : bodyCentre(body, 1),
         );
-        const direct = t.loaded && t.z >= goal.z && nav.clear(t, t.home);
-        const path = direct ? [] : nav.via(t, goal);
+        if (this.safe && (nav.solid(goal, this.safe) ||
+            (t.loaded && !nav.clear(goal, t.home, this.safe)))) {
+          t.pause = b.time + 0.32;
+          continue;
+        }
+        const direct = t.loaded && t.z >= goal.z && nav.clear(t, t.home, this.safe);
+        const path = direct ? [] : nav.via(t, goal, this.safe);
         if (!path) {
           t.pause = b.time + 1.5;
           continue;
@@ -311,7 +372,9 @@ export class Hospital {
         t.nav = nav;
         t.revision = nav.revision;
       }
-      if (carryStep(b, t, body, dt, this.plan.pace)) {
+      const delivered = carryStep(b, t, body, dt, this.plan.pace);
+      if (t.loaded && man.man.fallen) b.recoverFallen(man, body);
+      if (delivered) {
         this.teams.splice(i, 1);
         const cursed = man.man.curse;
         if (cursed) b.blight?.tend(man);

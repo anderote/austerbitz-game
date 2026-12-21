@@ -1,10 +1,10 @@
 import { march } from './maneuver';
 import { describe, it, expect } from 'vitest';
 import { Battle, STEP, Mob } from './battle';
-import { newCampaign, validate } from './regiment';
+import { newCampaign, newGrand, validate } from './regiment';
 import { advance, launch } from './flight';
 import { sampleRate, samples, takes, Cue, position } from './samples';
-import { initialOrders } from './world';
+import { initialOrders, slot } from './world';
 
 function creature(id: number, x: number, z: number): Mob {
   return {
@@ -41,14 +41,20 @@ function encounter() {
 }
 describe('Individual firing', () => {
   it.each(['free', 'volley'] as const)('fires outward on all four faces in %s mode', (mode) => {
-    const { b, s } = encounter();
-    b.setFire(s.id, mode);
-    b.mobs.length = 0;
+    // Leave an interior even when the three outer ranks on every face fire.
+    const b = new Battle(newGrand(37));
+    b.plan.regiments[0] = b.plan.waveCounts[0] = 0;
+    b.begin();
+    const s = b.squads[1];
+    for (const unit of b.squads) b.setFire(unit.id, unit === s ? mode : 'hold');
+    s.order = { x: 0, z: 0, files: 11, angle: 0 };
+    s.at = { x: 0, z: 0 };
+    s.men.forEach((p, i) => Object.assign(p, (p.goal = slot(s.order, i, s.men.length)), { path: [] }));
     for (const [i, [dx, dz]] of [
-      [0, -9],
-      [0, 7],
-      [-10, 0],
-      [10, 0],
+      [0, -14],
+      [0, 14],
+      [-14, 0],
+      [14, 0],
     ].entries()) {
       b.mobs.push(creature(820 + i, s.at.x + dx, s.at.z + dz));
     }

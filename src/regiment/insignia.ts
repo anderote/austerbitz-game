@@ -34,6 +34,7 @@ const marks: Record<string, string> = {
   book: 'M12 6Q6 2 2 5v15q5-3 10 0 5-3 10 0V5q-5-3-10 1v14M5 9l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1',
   flag: 'M5 22V3M3 3h4M5 5c5-6 10 5 16 0v10c-6 5-11-6-16 0',
   line: 'M2 8h20v3H2zM2 15h20v3H2z',
+  column: 'M7 2h4v4H7zM13 2h4v4h-4zM7 8h4v4H7zM13 8h4v4h-4zM7 14h4v4H7zM13 14h4v4h-4zM7 20h4v2H7zM13 20h4v2h-4z',
   shield: 'M12 2q3 3 9 3c0 9-3 14-9 17C6 19 3 14 3 5q6 0 9-3ZM12 5v13',
   square: 'M3 4h18v16H3zM7 8h10v8H7z',
   cart: 'M2 6h3l3 10h12l2-10H6m3-3h8l2 3M4 10h17M10 6v10m6-10v10M10 19a2 2 0 1 0 0 .1M21 19a2 2 0 1 0 0 .1',

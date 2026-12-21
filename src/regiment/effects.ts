@@ -4,6 +4,8 @@ import { roofScale, structureHeight, size as buildingSize } from './building-fir
 import { radius as rotRadius, severeRot } from './pyres';
 import { Scars } from './field-marks';
 import { Plumes } from './plumes';
+import { PyreSmoke } from './pyre-smoke';
+import { blueRadius } from './pyres';
 import { flashPoint, torchTip } from './orchard/sockets';
 import { BrokenIce } from './broken-ice';
 import { cellSize } from './conditions';
@@ -262,6 +264,7 @@ type Puff = {
 const frac = (x: number) => x - Math.floor(x);
 export class Effects {
   private plumes: Plumes;
+  private soot = new PyreSmoke();
   private scars: Scars;
   private ash: Scars;
   private formingAsh: Scars;
@@ -523,19 +526,20 @@ export class Effects {
         });
     }
   }
-  private fire(x: number, y: number, z: number, size: number, t: number, night: number, fade = 1) {
+  private fire(x: number, y: number, z: number, size: number, t: number, night: number, fade = 1, blue = false) {
     if (Math.hypot(x - this.target.x, z - this.target.z) > 1.4 * this.light.uniforms.viewWidth.value + 10)
       return;
     const scale = clamp(Math.sqrt(size / 2.3), 0.54, 1.65);
-    this.stream.emit(x, y - 0.5, z, scale, t, fade);
+    this.stream.emit(x, y - 0.5, z, scale, t, fade, blue);
     const glow = size * (0.88 + 0.08 * Math.sin(t * 11 + x) + 0.06 * Math.sin(t * 17 + z)) * fade;
-    this.glow.put(x, y, z, glow * 1.71, glow * 1.41, 0xff6b15, (0.074 + 0.07 * night) * fade);
-    this.glow.put(x, y - 0.19, z, glow * 0.72, glow * 0.65, 0xff781c, 0.16 * fade);
+    this.glow.put(x, y, z, glow * 1.71, glow * 1.41, blue ? 0x1160ff : 0xff6b15, (0.074 + 0.07 * night) * fade);
+    this.glow.put(x, y - 0.19, z, glow * 0.72, glow * 0.65, blue ? 0x17ecff : 0xff781c, 0.16 * fade);
   }
   update(b: Battle, setting: Setting, t: number, night: number, dt: number, gore: boolean, pixel: number, block = 1) {
     this.gore = gore;
     if (this.battle !== b) {
       this.particles = [];
+      this.soot.reset();
       this.scars.reset();
       this.ash.reset();
       this.stamped = new WeakSet();
@@ -976,13 +980,13 @@ export class Effects {
         6 + age,
       );
     }
-    for (const { bearer: p } of b.pyres.sites) {
+    for (const { bearer: p, blue } of b.pyres.sites) {
       if (!p || p.hp <= 0) continue;
       const tip = torchTip(p, now);
       const y = ground(p.x, p.z, b.map) + (p.lift ?? 0) + tip.height;
       const flicker = 0.82 + 0.14 * Math.sin(clock * 20 + p.x) + 0.08 * Math.sin(clock * 33 + p.z);
-      this.glow.put(tip.x, y, tip.z, 1.16 * flicker, 1.28 * flicker, 0xff7111, 0.49);
-      this.glow.put(tip.x, y + 0.07, tip.z, 0.25, 0.46 * flicker, 0xffd84c, 0.84, 3);
+      this.glow.put(tip.x, y, tip.z, 1.16 * flicker, 1.28 * flicker, blue ? 0x159aff : 0xff7111, 0.49);
+      this.glow.put(tip.x, y + 0.07, tip.z, 0.25, 0.46 * flicker, blue ? 0x90fdff : 0xffd84c, 0.84, 3);
     }
     for (const [t, start] of b.pyres.buildings.burning) {
       const y = ground(t.x, t.z, b.map);
@@ -1046,10 +1050,19 @@ export class Effects {
       )
         continue;
       const y = ground(m.x, m.z, b.map) + (m.lift ?? 0) + 1.03;
-      this.fire(m.x, y, m.z, 1.3, clock + m.id, night, 0.73);
+      this.fire(m.x, y, m.z, 1.3, clock + m.id, night, 0.73, m.burning.blue);
     }
     for (const site of b.pyres.sites) {
-      const { x, z, phase } = site;
+      const { x, z, phase, blue } = site;
+      if (blue && site.expires !== undefined) {
+        const fade = clamp(Math.min((now - site.lit) * 5, (site.expires - now) * 1.5), 0, 1);
+        for (let i = 0; i < 13; i++) {
+          const r = blueRadius * Math.sqrt(i / 14);
+          const u = x + Math.sin(i * 2.4) * r, v = z + Math.cos(i * 2.4) * r;
+          this.fire(u, b.surface.level(u, v) + 0.54, v, 1.09, clock + i * 1.5, night, fade, true);
+        }
+        continue;
+      }
       if (site.toss) {
         const { start, end, from, to } = site.toss;
         const t = clamp((now - start) / (end - start), 0, 1);
@@ -1074,11 +1087,12 @@ export class Effects {
               1,
               true,
             );
-            this.dust.put(u, height, v, w * 2.1, w * 3.1, 0xff7e11, 1, 3);
-            this.glow.put(u, height, v, 2.15, 2.15, 0xff5e0d, 0.77);
-            this.light.flares.add(u, height, v, 0.72);
+            this.dust.put(u, height, v, w * 2.1, w * 3.1, blue ? 0x51ecff : 0xff7e11, 1, 3);
+            this.glow.put(u, height, v, 2.15, 2.15, blue ? 0x1275ff : 0xff5e0d, 0.77);
+            if (!blue) this.light.flares.add(u, height, v, 0.72);
           }
-          this.glow.put(u, height, v, w * 1.6, w * 2, i < 3 ? 0xffed90 : 0xff6411, 1 - i / 9, 3);
+          this.glow.put(u, height, v, w * 1.6, w * 2,
+            blue ? (i < 3 ? 0xbaffff : 0x004cff) : (i < 3 ? 0xffed90 : 0xff6411), 1 - i / 9, 3);
         }
       }
       if (b.fieldSecured && phase !== 'burning') continue;
@@ -1148,7 +1162,7 @@ export class Effects {
             }
           }
         }
-        this.fire(h.x, height + 0.63, h.z, 2.3, clock + h.x * 0.7 + h.z, night, f);
+        this.fire(h.x, height + 0.63, h.z, 2.3 + Math.min(2, h.load * 0.11), clock + h.x * 0.7 + h.z, night, f);
       }
       if (fade)
         this.light.flares.add(
@@ -1158,6 +1172,7 @@ export class Effects {
           fade * (1.29 + 0.27 * Math.sin(clock * 13)),
         );
     }
+    this.soot.update(b, now, wind, this.plumes);
     const rubble = [...b.ruins];
     const burned = (x: number, z: number) =>
       rubble.some((f) => Math.abs(x - f.x) <= f.w + 0.5 && Math.abs(z - f.z) <= f.d + 0.5);

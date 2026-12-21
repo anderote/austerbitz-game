@@ -2,7 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { Battle, type Appearance } from './battle';
 import { newMarch, newGrand, nextDay, validate, treat } from './regiment';
 import { casualtyTally } from './returns';
-import { identity, echoName, expandIsolation, purge, curseCount } from './blight';
+import { identity, echoName, expandIsolation, purge, curseCount, formerEnemy } from './blight';
+import { horseBody } from './close-order';
+import { mounted, risen } from './orchard/figures';
+import { figures } from './orchard/parade';
+import { risenModel } from './orchard/field';
 import { hollowColumns } from './columns';
 import { water } from './world';
 import { kit } from './people';
@@ -64,7 +68,25 @@ describe('The second rising', () => {
     second.step(1.5);
     expect(other.phase).toBe('rising');
     expect(second.blight!.report.awoken).toBe(other.size - other.left);
-    expect(second.mobs.some((m) => m.echo?.role === 'horse')).toBe(true);
+    expect(second.mobs.length).toBeGreaterThan(6);
+    expect(second.mobs.some(horseBody)).toBe(false);
+    expect(second.blight!.report.riders).toBe(0);
+  });
+  it('keeps riders in living armies but raises all their remnants on foot', () => {
+    const b = fight();
+    const entries: Appearance[] = Array.from({ length: 40 }, () => ({
+      x: 0, z: -20, goal: 0, kind: 'runner', time: 0,
+    }));
+    b.blight!.muster(entries);
+    for (const a of entries) b['spawn'](a);
+    expect(b.mobs.some(horseBody)).toBe(false);
+    expect(figures.some(([f]) => risen(f) && mounted(f))).toBe(false);
+    const rider = b.men.find((p) => p.gallop !== undefined && p.man.role === 'private')!;
+    expect(horseBody(rider)).toBe(true);
+    const enemy = formerEnemy(b, { role: 'horse', unit: {} } as NonNullable<Appearance['troop']>);
+    for (const e of [enemy, identity(b.c, rider.man)]) {
+      expect(risenModel(b, 'lost', 1, e)).toBe('fallen');
+    }
   });
   it('preserves a fallen veteran’s name, ribbons and coat, and records a single return', () => {
     const c = march(),
@@ -160,7 +182,6 @@ describe('The second rising', () => {
   it('uses distinct instanced models with complete buffers', () => {
     for (const id of [
       'blackSilk',
-      'paleHorse',
       'burial',
       'lamp',
       'pin',

@@ -1,6 +1,6 @@
 import { longarm } from './equipment';
 import { Carve, sides } from './carve';
-import { Joint, risen, dressedDead, mounted, gun, carriage, additions, type Figure } from './figures';
+import { Joint, risen, dressedDead, mounted, gun, carriage, additions, makeFigure, type Figure } from './figures';
 export type Detail = 'near' | 'middle' | 'far';
 
 // The camera is orthographic. Every soldier shares the same pixel density,
@@ -11,6 +11,7 @@ export function level(last: Detail, pixelsPerUnit: number): Detail {
   return 'far';
 }
 export function reducedFigure(f: Figure, detail: Detail) {
+  if (f === 'bay' || f === 'grey') return makeFigure(f);
   const s = new Carve(),
     small = detail === 'far',
     dead = risen(f);
@@ -149,7 +150,7 @@ export function reducedFigure(f: Figure, detail: Detail) {
       s.box(x, 0.371, z * 1.14, 0.115, 0.558, 0.145, 0x513329);
       s.box(x, 0.088, z * 1.08, 0.146, 0.139, 0.21, ink);
     }
-    if (f === 'cuirassier' || f === 'revenant') {
+    if (f === 'cuirassier') {
       s.tag = Joint.Coat;
       s.box(0, 1.244, -0.053, 0.386, 0.394, 0.312, 0xa5abb6);
       s.tag = Joint.Head;
@@ -190,7 +191,7 @@ export function reducedFigure(f: Figure, detail: Detail) {
   } else if (f === 'drum' || f === 'fallenDrum') {
     s.tag = Joint.Prop;
     s.box(0, 0, 0, 0.41, 0.402, 0.41, 0xd38623);
-  } else if (!dead) longarm(s, detail);
+  } else if (!dead || f === 'fallenMusket') longarm(s, detail);
   if (!small) additions(s, f, true);
   return s.geometry();
 }

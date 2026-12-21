@@ -77,8 +77,7 @@ export function runUp(p: Man, s: Squad, dx: number, dz: number, dt: number) {
 
 export function windUp(p: Man, s: Squad, m: Mob, now: number) {
   const angle = Math.atan2(m.x - p.x, p.z - m.z);
-  const horse = m.troop?.role === 'horse' || m.echo?.role === 'horse';
-  const guard = meetsCharge(s, p, m, now) ? (horse ? 1.2 : 0.45) : 0;
+  const guard = meetsCharge(s, p, m, now) ? (horseBody(m) ? 1.2 : 0.45) : 0;
   const momentum =
     s.steel && s.steel.mode !== 'brace' && faces(p, m, s.order.angle)
       ? (p.impetus ?? 0) * (1 - 0.48 * s.kit.burden) * (0.6 + 0.004 * s.kit.cohesion)
@@ -126,7 +125,7 @@ export function secondContact(
 // Contact distances are centre to centre. A mounted figure takes more
 // space, but both sides must still be able to reach each other in melee.
 export function horseBody(p: Man | Mob) {
-  return 'kind' in p ? p.troop?.role === 'horse' || p.echo?.role === 'horse' : p.gallop !== undefined;
+  return 'kind' in p ? p.troop?.role === 'horse' : p.gallop !== undefined;
 }
 
 // Intersect the proposed step with a standing body. Stop at first contact,

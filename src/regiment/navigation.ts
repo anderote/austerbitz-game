@@ -126,8 +126,26 @@ export class Navigation {
   }
   // Avoid ending a formation inside an existing work. Keep distinct places
   // for the men whose usual slots are unavailable.
-  solid(p: Point) {
-    return !!this.blocked[this.grid.cell(p.x, p.z)];
+  solid(p: Point, blocked = this.blocked) {
+    return !!blocked[this.grid.cell(p.x, p.z)];
+  }
+  // A temporary route overlay uses exactly the same collision and corner
+  // checks as formations. It never alters the field for other units.
+  avoiding(centres: readonly Point[], radius: number, reuse?: Uint8Array) {
+    const { size, cell } = this.grid;
+    const blocked = reuse?.length === size ? reuse : new Uint8Array(size);
+    blocked.set(this.blocked);
+    const r = Math.ceil(radius * 2);
+    for (let j = -r; j <= r; j++) {
+      const span = Math.sqrt(r * r - j * j) * 0.5;
+      for (const p of centres) {
+        const z = p.z + j * 0.5;
+        const left = cell(p.x - span, z);
+        const right = cell(p.x + span, z);
+        blocked.fill(1, left, right + 1);
+      }
+    }
+    return blocked;
   }
   space(goal: Point, reserved?: Point[] | Reservations, accepts?: (p: Point) => boolean) {
     const { cell, cols, centre } = this.grid;
@@ -160,22 +178,22 @@ export class Navigation {
     }
     return goal;
   }
-  clear(a: Point, b: Point) {
+  clear(a: Point, b: Point, blocked = this.blocked) {
     const { cell, cols } = this.grid;
     if (a.x === b.x || a.z === b.z) {
       const start = cell(a.x, a.z),
         end = cell(b.x, b.z);
-      if (!this.blocked[start]) {
+      if (!blocked[start]) {
         const step = a.x === b.x ? cols : 1;
         for (let i = Math.min(start, end), last = Math.max(start, end); i <= last; i += step)
-          if (this.blocked[i]) return false;
+          if (blocked[i]) return false;
         return true;
       }
     }
     const dx = b.x - a.x,
       dz = b.z - a.z,
       n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) * 5);
-    for (let i = 1; i <= n; i++) if (this.blocked[cell(a.x + (dx * i) / n, a.z + (dz * i) / n)]) return false;
+    for (let i = 1; i <= n; i++) if (blocked[cell(a.x + (dx * i) / n, a.z + (dz * i) / n)]) return false;
     return true;
   }
   // A rout can send entire columns towards the same edge on a single tick.
@@ -400,9 +418,9 @@ export class Navigation {
   }
   // A* is needed only for obstructed orders. Remove intermediate cells
   // wherever the next leg can be walked directly.
-  via(from: Point, goal: Point): Point[] | undefined {
+  via(from: Point, goal: Point, blocked = this.blocked): Point[] | undefined {
     const { cell, centre, cols, steps } = this.grid;
-    if (this.clear(from, goal)) return [];
+    if (this.clear(from, goal, blocked)) return [];
     const start = cell(from.x, from.z),
       end = cell(goal.x, goal.z);
     const gx = end % cols,
@@ -423,7 +441,7 @@ export class Navigation {
         let at = from;
         for (let k = path.length - 1; k >= 0; ) {
           let j = k;
-          while (j > 0 && this.clear(at, path[j - 1])) j--;
+          while (j > 0 && this.clear(at, path[j - 1], blocked)) j--;
           if (j === 0) break;
           at = path[j];
           result.push(at);
@@ -434,10 +452,10 @@ export class Navigation {
       for (let i = 0; i < steps.length; i++) {
         const d = steps[i],
           next = id + d;
-        if (this.blocked[next] || this.seen[next]) continue;
+        if (blocked[next] || this.seen[next]) continue;
         if (i >= 4) {
           const v = Math.sign(d) * cols;
-          if (this.blocked[id + v] || this.blocked[id + d - v]) continue;
+          if (blocked[id + v] || blocked[id + d - v]) continue;
         }
         const score = this.cost[id] + (i < 4 ? 1 : Math.SQRT2);
         if (score >= this.cost[next] - 0.0001) continue;

@@ -4,16 +4,17 @@ import * as T from 'three';
 // cycle, independent of frame rate, camera position and other fires going out.
 const vertexShader = `
 attribute vec4 source;
-attribute vec2 state;
+attribute vec3 state;
 uniform float wind, pixel;
 varying vec2 uvLocal;
 varying vec4 tint;
-varying float kind, age, curl;
+varying float kind, age, curl, blue;
 float hash(float x) { return fract(sin(x)*4375.37); }
 void main() {
   float i = float(gl_VertexID / 4);
   // Offset the exposure clock per source so neighbouring fires do not beat in unison.
   float clock = state.x;
+  blue = state.z;
   float offset = hash(dot(source.xz,vec2(3.17,9.32)));
   float time = floor((clock+offset)*14.)/14.;
   float seed = i * 13.17;
@@ -36,6 +37,7 @@ void main() {
     size = vec2(1.05,1.2)*scale*(1.+age*1.9);
     tint = vec4(mix(vec3(.19,.145,.12), vec3(.65,.62,.58), age),
                 .43*strength*smoothstep(0.,.22,age)*(1.-age));
+    if(blue>.5)tint=vec4(.18,.55,1.,tint.a*.35);
   } else if (i < 35.) {
     kind = 1.;
     age = fract(time*(.96 + .68*speed) + phase);
@@ -60,6 +62,7 @@ void main() {
     p += vec3(.54*sin(swirl) + wind*age*age*2.6, .33+age*(1.8+2.6*r), .61*cos(swirl))*scale;
     size = vec2(1.,1.2+speed*2.1)*max((.064-.033*age)*scale,1.65*pixel);
     tint = vec4(1.,.84-.58*age,.13,strength*smoothstep(0.,.08,age)*(1.-age*age));
+    if(blue>.5)tint.rgb=vec3(.25,.94,1.);
   }
   vec4 view = viewMatrix * vec4(p,1.);
   view.xy += position.xy * size;
@@ -68,7 +71,7 @@ void main() {
 const fragmentShader = `
 varying vec2 uvLocal;
 varying vec4 tint;
-varying float kind, age, curl;
+varying float kind, age, curl, blue;
 void main() {
   vec2 q = uvLocal;
   float r = dot(q,q);
@@ -91,6 +94,11 @@ void main() {
     c = mix(c,vec3(1.,.96,.57),smoothstep(.42,.93,heat));
     if(edge>.77)c=vec3(.87,.19,.036);
     if(heat>.71)c=vec3(1.,.986,.73);
+    if(blue>.5) {
+      c=mix(vec3(.08,.19,.94),vec3(.08,.87,1.),smoothstep(.02,.48,heat));
+      c=mix(c,vec3(.84,1.,1.),smoothstep(.46,.92,heat));
+      if(edge>.77)c=vec3(.22,.44,1.);
+    }
     gl_FragColor = vec4(c,tint.a*(edge>.77?.68:.96));
   } else gl_FragColor = tint;
 }`;
@@ -128,7 +136,7 @@ export class FireStream {
       return a;
     };
     this.sources = grow('source', 4, this.sources);
-    this.states = grow('state', 2, this.states);
+    this.states = grow('state', 3, this.states);
     this.mesh.geometry.dispose();
     this.mesh.geometry = geometry;
   }
@@ -137,11 +145,11 @@ export class FireStream {
     this.uniforms.wind.value = wind;
     this.uniforms.pixel.value = pixel;
   }
-  emit(x: number, y: number, z: number, scale: number, clock: number, fade: number) {
+  emit(x: number, y: number, z: number, scale: number, clock: number, fade: number, blue = false) {
     if (fade <= 0) return;
     if (this.count === this.sources.count) this.allocate(this.count * 2);
     this.sources.setXYZW(this.count, x, y, z, scale);
-    this.states.setXY(this.count++, clock, fade);
+    this.states.setXYZ(this.count++, clock, fade, Number(blue));
   }
   flush() {
     this.mesh.visible = this.count > 0;

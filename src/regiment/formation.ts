@@ -189,10 +189,10 @@ function frontage(group: Band[], start: Point, end: Point, map: number): Move[] 
   // stretch. No gap or rounding error may travel back to the anchor.
   const interval = spacing.slice(1).map((p, i) => 0.64 + (spacing[i] + p) * 0.5 * SPACING);
   const gaps = interval.reduce((a, b) => a + b, 0);
-  for (let rows = 1; rows <= Math.min(32, Math.max(...counts)); rows++) {
+  for (let rows = 1; rows <= Math.max(...counts); rows++) {
     const files = counts.map((n, i) => {
       const ranks = cohort.includes(i) ? rows : Math.max(1, Math.round((rows * n * spacing[i]) / average));
-      return clamp(Math.ceil(n / ranks), 5, MAX_FILES);
+      return clamp(Math.ceil(n / ranks), 1, MAX_FILES);
     });
     const depths = counts.map((n, i) => Math.ceil(n / files[i]));
     const w = files.map((f, i) => (Math.min(f, counts[i]) - 1) * SPACING * spacing[i]);
@@ -226,10 +226,13 @@ function frontage(group: Band[], start: Point, end: Point, map: number): Move[] 
     const overflow = occupied - span;
     const dx = clamp(0, left, right),
       dz = clamp(0, front, rear);
+    // A short drag explicitly requests columns. Across unequal companies,
+    // avoid adding extra files merely to equalise the lengths of their tails.
+    const narrow = span < gaps + 4 * SPACING * group.length;
     const score =
-      4 * Math.hypot(dx, dz) +
+      (narrow ? 0.02 : 4) * Math.hypot(dx, dz) +
       Math.abs(overflow) * (overflow > 0 ? 2 : 1) +
-      rankError * Math.max(8, desired * 1.6);
+      rankError * (narrow ? 0.001 : Math.max(8, desired * 1.6));
     if (score < best) {
       best = score;
       layouts = centres.map((f) => ({ ...f, x: f.x + dx, z: f.z + dz }));

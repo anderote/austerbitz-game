@@ -23,7 +23,6 @@ type Kit =
   | 'lamp'
   | 'pin'
   | 'blackSilk'
-  | 'paleHorse'
   | 'wraith'
   | 'deadDrum'
   | 'devoured'
@@ -95,7 +94,6 @@ export function kit(type: Kit, articulated = false) {
   if (type === 'lamp') return lamp();
   if (type === 'pin') return medalPin();
   if (type === 'blackSilk') return blackSilk();
-  if (type === 'paleHorse') return cavalry(false, false, true);
   const returned = type === 'wraith' || type === 'deadDrum' || type === 'devoured';
   if (type === 'wraith') type = 'line';
   if (type === 'deadDrum') type = 'drummer';

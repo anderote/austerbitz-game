@@ -5,6 +5,7 @@ import { risenModel } from './orchard/field';
 import { landmarks } from './geography';
 import { launch } from './flight';
 import { moundSize, warningTime } from './pyres';
+import { PyreFire, visitDead } from './pyre-fire';
 import { researchBook } from './studies';
 import { conductResearch, restore } from './baggage';
 import { supply } from './quartermaster';
@@ -41,6 +42,101 @@ function advance(b: Battle, seconds: number) {
   }
 }
 describe('Restless ground', () => {
+  it('shelters the lower layers of a deep pile for longer than an exposed body', () => {
+    const b = new Battle(newGrand(42));
+    b.begin();
+    const at = { x: 0, z: -9 };
+    const bodies: Corpse[] = Array.from({ length: 12 }, (_, id) => ({
+      ...at, kind: 'man', id: id + 1, ci: 0, angle: 0, restAngle: 0, time: 0,
+    }));
+    b.corpses.push(...bodies);
+    const fire = new PyreFire(b, at, 2);
+    for (let i = 0; i < 160; i++) {
+      b.time += 0.1;
+      fire.update(b, []);
+    }
+    const duration = (body: Corpse) => body.burn!.end - body.burn!.start;
+    expect(duration(bodies[0])).toBeGreaterThan(duration(bodies.at(-1)!) * 1.2);
+    expect(b.corpses.length).toBeGreaterThan(0);
+    b.time += 32;
+    expect(fire.update(b, [])).toBe(false);
+    expect(b.corpses).toHaveLength(0);
+  });
+  it('adds blue fire to ordinary torch gear and confines it to active zombies', () => {
+    const c = newGrand(11);
+    c.stores = 200;
+    expect(supply(c, 0, 'torches')).toBe(true);
+    const locked = new Battle(c);
+    expect(locked.pyres.blueEquipped([locked.squads[0]])).toBe(false);
+    researchBook(c).points = 8;
+    expect(conductResearch(c, 'blueFlame')).toBe(false);
+    expect(conductResearch(c, 'rolls')).toBe(true);
+    expect(conductResearch(c, 'blueFlame')).toBe(true);
+    expect(validate(c)).toBe(true);
+    const b = new Battle(c);
+    b.plan.regiments[0] = b.plan.waveCounts[0] = 0;
+    b.begin();
+    b.countdown = 400;
+    const s = b.squads[0], p = s.men[5];
+    for (const unit of b.squads) b.setFire(unit.id, 'hold');
+    expect(b.pyres.blueEquipped([s])).toBe(true);
+    expect(b.pyres.equipped([s])).toBe(true);
+    const at = { x: p.x, z: p.z - 4 };
+    const body: Corpse = { ...at, id: 208, kind: 'man', ci: -1, angle: 0, time: 0 };
+    b.corpses.push(body);
+    const z = b.revenant(at, 'lost', 0);
+    Object.assign(z, at, { speed: 0, attack: 200 });
+    const hp = p.hp;
+    expect(b.pyres.orderAt(at, [s], true)).toBe('');
+    const blue = b.pyres.sites.at(-1)!.bearer!, blueXP = blue.man.xp;
+    b.step(2.8);
+    expect(z.burning?.blue).toBe(true);
+    expect(b.pyres.sites.some(t => t.fire)).toBe(false);
+    b.step(6);
+    expect(z.health).toBeLessThanOrEqual(0);
+    expect(blue.man.xp).toBe(blueXP + 2);
+    expect(p.hp).toBe(hp);
+    expect(b.corpses).toContain(body);
+    expect(b.corpses.every(m => !m.burn)).toBe(true);
+    expect(b.pyres.ash).toHaveLength(0);
+    expect(b.pyres.buildings.burning.size).toBe(0);
+    const other = b.revenant(at, 'lost', 0);
+    Object.assign(other, at, { speed: 0, attack: 200, health: 1 });
+    expect(b.pyres.orderAt(at, [s])).toBe('');
+    const red = b.pyres.sites.find(t => t.bearer)!.bearer!, redXP = red.man.xp;
+    b.step(6);
+    expect(body.burn).toBeDefined();
+    expect(other.health).toBeLessThanOrEqual(0);
+    expect(red.man.xp).toBe(redXP + 2);
+  });
+  it('leaves a horse behind as cover and fuel for exactly three times a foot casualty’s burn', () => {
+    const b = new Battle(newGrand(42));
+    b.begin();
+    const foot: Corpse = { x: 0, z: -9, id: 72, time: 0, kind: 'man', ci: 0, angle: 0, permanent: true };
+    const horse = { ...foot, x: 3, mounted: true };
+    for (const body of [foot, horse]) {
+      b.corpses.push(body);
+      b.surface.deposit(body, 1);
+    }
+    b.stirFromPile(horse);
+    advance(b, 1);
+    expect(b.mobs.at(-1)?.dress).not.toHaveProperty('mounted');
+    expect(b.corpses).toContain(horse);
+    expect(b.surface.count).toBe(2);
+    const able: Corpse[] = [];
+    visitDead(b, horse, 6, x => able.push(x));
+    expect(able).toEqual([foot]);
+    const fire = new PyreFire(b, foot, 6);
+    const length = (p: Corpse) => p.burn!.end - p.burn!.start;
+    expect(length(horse)).toBeCloseTo(3 * length(foot));
+    b.time += 14;
+    expect(fire.update(b, [])).toBe(true);
+    expect(b.corpses).toEqual([horse]);
+    expect(fire.touches(horse, b.time)).toBe(true);
+    b.time += 25;
+    expect(fire.update(b, [])).toBe(false);
+    expect(b.surface.count).toBe(0);
+  });
   it('returns military casualties in their own dress even after a second death', () => {
     const b = new Battle(newGrand(42));
     b.begin();
@@ -49,7 +145,7 @@ describe('Restless ground', () => {
       [{ job: 'medic' }, 'fallenMedic'],
       [{ job: 'officer' }, 'fallenOfficer'],
       [{ ci: -1, russian: true, enemyRole: 'guard' }, 'fallenGuard'],
-      [{ mounted: true }, 'revenant'],
+      [{ mounted: true }, 'fallen'],
     ] as const;
     for (const [dress, figure] of cases) {
       const body: Corpse = { x: 0, z: -9, id: 30000, time: b.time, kind: 'man', ci: 0, angle: 0, ...dress };
@@ -57,7 +153,8 @@ describe('Restless ground', () => {
       for (let life = 0; life < 2; life++) {
         advance(b, 2);
         const z = b.mobs.at(-1)!;
-        expect(z.dress).toMatchObject(dress);
+        if ('mounted' in dress) expect(z.dress).not.toHaveProperty('mounted');
+        else expect(z.dress).toMatchObject(dress);
         expect(risenModel(b, z.kind, z.id, z.echo, z.dress)).toBe(figure);
         expect(z.echo).toBeUndefined();
         if (!life) {
@@ -333,12 +430,15 @@ describe('Restless ground', () => {
     b['hurtMan'](p, 1e4);
     const body = h.waiting[0].body;
     b.surface.archive(b.corpses.pop()!);
-    advance(b, 23);
-    expect(site.mark?.target === body).toBe(true);
     if (stage !== 'waiting') {
+      // Dispatch before the outbreak. New crews avoid the live horde.
       h.post = { x: 0, z: 0, company: 0 };
       h.update(b, b.roads, 0.1, () => false);
       expect(h.teams).toHaveLength(1);
+    }
+    advance(b, 23);
+    expect(site.mark?.target === body).toBe(true);
+    if (stage !== 'waiting') {
       const t = h.teams[0];
       if (stage === 'loaded') {
         t.path = [];
@@ -396,7 +496,11 @@ describe('Restless ground', () => {
     advance(b, warningTime + 120);
     expect(site.empty).toBe(true);
     const zombie = b.revenant({ x: 9, z: 0 }, 'runner', 0);
-    b['damageMob'](zombie, 999);
+    const s = b.squads[1], killer = s.men[5];
+    const { xp } = killer.man, { merit } = s;
+    b['damageMob'](zombie, 999, killer);
+    expect(killer.man.xp).toBe(xp + 2);
+    expect(s.merit).toBe(merit + 1);
     const count = b.kills;
     const purse = b.c.marks;
     for (let i = 0; i < 3; i++) {
@@ -407,7 +511,9 @@ describe('Restless ground', () => {
       expect(b.risen).toBe(prior + 1);
       const risen = b.mobs.at(-1)!;
       expect(risen).toMatchObject({ x: 9, z: 0, kind: 'runner', fromPile: true, recycled: true });
-      b['damageMob'](risen, 999);
+      b['damageMob'](risen, 999, killer);
+      expect(killer.man.xp).toBe(xp + 2);
+      expect(s.merit).toBe(merit + 1);
       expect(b.kills).toBe(count);
       expect(b.c.marks).toBe(purse);
     }
@@ -464,7 +570,7 @@ describe('Restless ground', () => {
     expect(left).toBeGreaterThan(0);
     expect(left).toBeLessThan(moundSize);
     expect(b.pyres.ash.length).toBeGreaterThan(0);
-    advance(b, 25);
+    advance(b, 45);
     expect(b.surface.pending.has(patient)).toBe(true);
     expect(b.surface.pile(p.x, p.z)).toBe(0);
     expect(b.corpses).toHaveLength(0);
@@ -612,7 +718,7 @@ describe('Restless ground', () => {
     advance(b, 4);
     expect(next.burn).toBeDefined();
     expect(fresh.burn!.start).toBeGreaterThan(next.burn!.start);
-    advance(b, 32);
+    advance(b, 52);
     expect(b.corpses).toEqual([far]);
     expect(b.pyres.sites).toHaveLength(0);
   });
@@ -743,7 +849,7 @@ describe('Blast and rot', () => {
 });
 
 describe('Zombies from corpse piles', () => {
-  it('stands idle until a living soldier comes within 5.5 m and stops when he leaves', () => {
+  it('wanders, chases a living soldier inside 5.5 m, then resumes walking', () => {
     const b = new Battle(newGrand(31));
     b.plan.regiments[0] = b.plan.waveCounts[0] = 0;
     b.begin();
@@ -761,12 +867,14 @@ describe('Zombies from corpse piles', () => {
       b.step(0.2);
     };
     approach(6);
-    expect(z).toMatchObject({ idle: true, vx: 0, vz: 0 });
+    expect(z.wander).toBeDefined();
+    expect(Math.hypot(z.vx, z.vz)).toBeGreaterThan(0);
     approach(5);
-    expect(z.idle).toBe(false);
-    expect(z.vz).toBeGreaterThan(0);
+    expect(z.wander).toBeUndefined();
+    expect(z.vz).toBeGreaterThan(1);
     approach(6);
-    expect(z).toMatchObject({ idle: true, vx: 0, vz: 0 });
+    expect(z.wander).toBeDefined();
+    expect(Math.hypot(z.vx, z.vz)).toBeLessThan(0.8);
   });
 
   it('clears the final wave with an active pile zombie and another still rising', () => {

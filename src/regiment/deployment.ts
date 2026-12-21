@@ -5,7 +5,7 @@ import { corners } from './engineering';
 import { landmarks } from './geography';
 import type { Campaign, Arm } from './regiment';
 import { battery, initialSize, mounted } from './units';
-import { arena, fieldIndex, initialOrders, room, type Formation, type Point } from './world';
+import { arena, clamp, fieldIndex, initialOrders, room, type Formation, type Point } from './world';
 import { mapOffset, grandBook, scene, workshop } from './road';
 
 // Northern edge of the French line, shift of the centre, then the depth
@@ -57,7 +57,13 @@ export function limitOrder(map: number, fighting: boolean, f: Formation, n: numb
   const r = room(f, n, map),
     edge = Math.abs(f.x) + (bounds.right - r.right);
   const z = lineLimit(map, fighting, edge) + (r.front - bounds.front);
-  if (z > r.rear && f.files < 60) return limitOrder(map, fighting, { ...f, files: f.files + 1 }, n);
+  if (z > r.rear && f.files < Math.min(60, n)) {
+    const wider = { ...f, files: f.files + 1 };
+    const fit = room(wider, n, map);
+    wider.x = clamp(wider.x, fit.left, fit.right);
+    wider.z = Math.min(wider.z, fit.rear);
+    return limitOrder(map, fighting, wider, n);
+  }
   return f.z < z ? { ...f, z: Math.min(r.rear, z) } : f;
 }
 type Block = Point & { w: number; d: number };

@@ -18,14 +18,14 @@ import {
 } from './close-order';
 import { towerRange } from './baggage';
 import { Pyres, type Victim } from './pyres';
-import { trophyDamage, trophySpirit, fieldRole, lowerColours, recoverColours, abandonRun, relieveRunner, assignment, escortPost, type Escort, type FallenColours } from './colour-party';
+import { carrier, trophyCount, trophyDamage, trophySpirit, fieldRole, lowerColours, recoverColours, abandonRun, relieveRunner, assignment, escortPost, type Escort, type FallenColours } from './colour-party';
 import { stageWave } from './opening-lines';
 import { rallyPlaces } from './rally';
 import { edgeOf, firingRanks, threatenedEdges } from './firing-ranks';
-import { Horde, pileSight, type Call } from './horde';
+import { Horde, haunt, pileSight, wander, type Call, type Haunt, type Muster, type Wander } from './horde';
 import { wheelPlan, advanceWheel, turnToward, rideStep, type Wheel } from './drill-motion';
 import { fieldProfile, marchInContact, enemyBand, rangeAccuracy, volleyInterval } from './exchange';
-import { flagXP, gradeOf, reward, trophyDrill } from './spoils';
+import { flagXP, gradeOf, keptColours, reward, trophyDrill } from './spoils';
 import { ammunition, bursts, burstScale, formationTarget, isShell, piecePower, type Shell } from './battery-orders';
 import { infantryPrecision } from './flight';
 import { fieldParty, reinforcementPlan, type FieldParty } from './field-party';
@@ -269,20 +269,23 @@ export type Effect = Point & {
 // combat abilities. Never retain the whole corpse or its terrain cells.
 export type FallenDress = Pick<
   Corpse,
-  'ci' | 'job' | 'enemyRole' | 'colours' | 'mounted' | 'heavy' | 'light' | 'coat' | 'russian'
+  'ci' | 'job' | 'enemyRole' | 'colours' | 'heavy' | 'light' | 'coat' | 'russian'
 >;
 export function fallenDress(body: Corpse): FallenDress | undefined {
   if (body.dress) return body.dress;
   if (body.kind !== 'man' && !body.russian) return;
-  const { ci, job, enemyRole, colours, mounted, heavy, light, coat, russian } = body;
-  return { ci, job, enemyRole, colours, mounted, heavy, light, coat, russian };
+  const { ci, job, enemyRole, colours, heavy, light, coat, russian } = body;
+  return { ci, job, enemyRole, colours, heavy, light, coat, russian };
 }
 export type Mob = Point & {
+  former?: Soldier;
   dress?: FallenDress;
   treated?: boolean;
   // Local outbreak zombies do not join the advancing waves.
   fromPile?: boolean;
-  idle?: boolean;
+  wander?: Wander;
+  haunt?: Haunt;
+  muster?: Muster;
   recycled?: boolean;
   call?: Call;
   dodge?: number;
@@ -306,7 +309,7 @@ export type Mob = Point & {
   goalX: number;
   attack: number;
   swipe?: number;
-  burning?: { until: number; next: number; owner?: Man };
+  burning?: { until: number; next: number; owner?: Man; blue?: boolean };
   cut?: number;
   hit: number;
   stun: number;
@@ -323,6 +326,7 @@ export type Man = Point & {
   thrust?: Thrust;
   closeVariant?: number;
   fieldRole?: 'bearer' | 'private';
+  prize?: boolean;
   wing?: Wing;
   lift?: number;
   man: Soldier;
@@ -426,7 +430,7 @@ export type Squad = {
   // A temporary field exercise may issue one base range to this company.
   baseReach?: number;
   reach: number;
-  formation: 'line' | 'square';
+  formation: 'line' | 'square' | 'column';
   position?: Post;
   support: number;
   highGround?: string;
@@ -437,6 +441,7 @@ export type Squad = {
   focus: number;
   fifes: number;
   flags: Standard[];
+  keptColours: number;
   heldColours: number;
   pennant?: Company['pennant'];
   sources: Man[];
@@ -450,16 +455,15 @@ export const riseDuration = 0.64;
 export const riseKind = (m: Corpse) =>
   m.kind !== 'man' && !m.russian
     ? m.kind
-    : m.echo?.role === 'horse'
-      ? 'runner'
-      : m.echo && ['captain', 'flag', 'drum'].includes(m.echo.role)
-        ? 'captain'
-        : m.echo?.medals
-          ? 'hollow'
-          : m.id % 5 === 1
-            ? 'runner'
-            : 'lost';
+    : m.echo && ['captain', 'flag', 'drum'].includes(m.echo.role)
+      ? 'captain'
+      : m.echo?.medals
+        ? 'hollow'
+        : m.id % 5 === 1
+          ? 'runner'
+          : 'lost';
 export type Corpse = Point & {
+  former?: Soldier;
   dress?: FallenDress;
   /** Visual identity at the instant of loss, independent of later transfers. */
   job?: Soldier['role'];
@@ -474,7 +478,7 @@ export type Corpse = Point & {
   moundCells?: number[];
   burn?: { start: number; end: number };
   destroyed?: boolean;
-  patient?: 'friendly' | 'rival';
+  patient?: 'friendly' | 'rival' | 'revival';
   permanent?: boolean;
   transient?: boolean;
   restAngle?: number;
@@ -485,6 +489,7 @@ export type Corpse = Point & {
   russian?: boolean;
   impact?: number;
   mounted?: boolean;
+  horseOnly?: boolean;
   time: number;
   angle: number;
   kind: Strain | 'man';
@@ -578,6 +583,11 @@ function regimentFor(c: Campaign, id: number) {
   }
   return partner;
 }
+function formationShape(order: Formation, count: number): Squad['formation'] {
+  if (order.station || order.files > Math.max(5, Math.ceil(Math.sqrt(count)))) return 'line';
+  // A thin marching file doesn't have the defensive faces of a square.
+  return order.files === 1 || count > 1.6 * order.files ** 2 ? 'column' : 'square';
+}
 function setup(
   c: Campaign,
   id: number,
@@ -638,6 +648,7 @@ function setup(
     support: 0,
     fifes: 0,
     flags: [],
+    keptColours: keptColours(c, id),
     heldColours: 0,
     sources: [],
     inspiring: 0,
@@ -645,8 +656,7 @@ function setup(
     drums: 0,
     medics: 0,
     focus: 0,
-    formation:
-      !order.station && order.files <= Math.max(5, Math.ceil(Math.sqrt(start.length))) ? 'square' : 'line',
+    formation: formationShape(order, start.length),
   };
 }
 
@@ -853,7 +863,7 @@ export const lineSupport = (s: Squad) =>
   s.routing ? 0 : 0.36 * clamp((s.men.length - s.marching - s.forming - 40) / 80, 0, 1);
 const shock = (p: Man) => (p.moving ? 1.42 : p.settle > 0 ? 1.1 : 0.83);
 export const steadiness = (s: Squad) =>
-  s.heldColours * trophySpirit +
+  trophyCount(s) * trophySpirit +
   (stationBonus(s.position).spirit +
     (s.kit.unbroken ? 0.25 : 0) +
     (s.kit.command === 'magnetic' ? 0.33 : 0) +
@@ -874,7 +884,8 @@ function attackPower(c: Campaign, s: Squad, p: Man, close: boolean, roll: number
   const drill = 1 + p.xp * 0.069 + s.support * 0.04 + (s.surge > 0 ? 0.22 : 0);
   return (
     (p.man.aide ? 1 : arm.power) *
-    (1 + s.heldColours * trophyDamage / 100) *
+    (1 + trophyCount(s) * trophyDamage / 100) *
+    (p.prize ? carrier.damage : 1) *
     (z &&
     'kind' in z &&
     (z.kind === 'brute' || z.kind === 'hollow' || z.kind === 'captain' || z.kind === 'marshal') &&
@@ -964,6 +975,7 @@ function shotAccuracy(
     (facing < 0 ? 0.16 : 0);
   return (
     precision +
+    (p.prize ? carrier.aim : 0) +
     (massed ? (c.route ? 0.025 : 0.08) : 0) -
     (moving ? march.penalty : 0) -
     (scar(p.man, 'burn') ? 0.04 : 0) -
@@ -974,8 +986,11 @@ function shotAccuracy(
 }
 function firingDepthForOrder(c: Campaign, s: Squad) {
   const co = c.companies[s.id];
-  const volley = c.route && s.fireMode === 'volley' && !mounted(co.arm) && !battery(co.arm);
-  return firingDepth(co) + (volley ? 100 : 0);
+  const trained = firingDepth(co);
+  if (mounted(co.arm) || battery(co.arm)) return trained;
+  // Depth is measured in hundredths of a rank, independent of training points.
+  if (s.fireMode === 'free') return trained + 200;
+  return c.route && s.fireMode === 'volley' ? trained + 100 : trained;
 }
 
 export function companyFigures(b: Battle, s: Squad) {
@@ -1673,12 +1688,70 @@ export class Battle {
       this.message(ranks[s.id] + ' • Former post unavailable. Holding at camp.');
     } else this.message(ranks[s.id] + ' • Returning to duty.');
   }
+  // Only an actual fallen member of our roster can be recovered. A coat,
+  // a monster's serial number or a shade of a living patient isn't proof.
+  private rescueCandidate(z: Mob, body: Corpse) {
+    const m = body.former;
+    const service = this.hospital;
+    if (!service || !m?.fallen || !this.c.roster.includes(m) || m.struck === 'desertion' ||
+        (z.burning && !z.burning.blue) || water(body.x, body.z, this.map) || service.has(m)) return false;
+    const s = this.squads[m.company];
+    const p = this.men.find(p => p.man === m) ??
+      deployMan(this.c, this.c.companies[m.company], m, { x: body.x, z: body.z }, 0, s.merit);
+    p.hp = 0;
+    body.patient = 'revival';
+    body.transient = true;
+    service.admit(p, body);
+    return true;
+  }
+  roomFor(m: Soldier) {
+    return m.aide
+      ? this.c.roster.filter(q => q.company === m.company && q.aide && !q.fallen).length < 12
+      : strength(this.c, m.company) < capacity(this.c.companies[m.company].arm, this.c);
+  }
+  // The roll changes on physical pickup. An uncollected body still counts
+  // as a loss if the battle ends, or the ground burns before help arrives.
+  recoverFallen(p: Man, body: Corpse) {
+    const m = p.man, c = this.c, s = this.squads[m.company];
+    const casualty = this.lost.indexOf(m.id);
+    if (casualty >= 0) this.lost.splice(casualty, 1);
+    if (m.role === 'officer' && c.roster.some(q => q.company === m.company && q.role === 'officer' && !q.fallen)) {
+      m.role = 'private';
+      p.ranged = !mounted(c.companies[m.company].arm) && !m.aide;
+    }
+    m.fallen = 0;
+    delete m.struck;
+    delete m.curse;
+    m.returnDay = c.night + 1;
+    this.hurt.push(m.id);
+    if (!this.men.includes(p)) {
+      this.men.push(p);
+      s.kit.arrive([p]);
+    }
+    // A carrier can still fall. A second crew should find a normal wounded
+    // soldier there, never a second copy of the same zombie.
+    Object.assign(body, { kind: 'man', ci: m.company, id: m.id, job: m.role, coat: colours[c.livery].coat });
+    delete body.dress;
+    delete body.echo;
+    delete body.former;
+    delete body.remnant;
+    m.deeds.push('Day ' + c.night + ' · Recovered from the risen');
+    this.message(m.name + ' rescued from the risen · Bound for the ward');
+  }
   private readonly rejoin = (p: Man, gate = clinicGate(this.ward, p.man.id)) => {
     const s = this.squads[p.man.company];
     if (s.routing > 0 || p.hp > 0 || p.man.fallen) return false;
     const id = p.man.id,
       index = this.hurt.indexOf(id);
     if (index < 0 || s.men.includes(p)) return false;
+    if (!this.onField(s.id)) {
+      // A veteran from an earlier battle may belong to a reserve company.
+      this.hurt.splice(index, 1);
+      p.man.wounds++;
+      p.man.returnDay = 0;
+      this.men.splice(this.men.indexOf(p), 1);
+      return true;
+    }
     const { entrance, door } = gate;
     const reserved = s.men.map((q) => q.goal);
     // Fill a gap in the current formation. It may have moved or been
@@ -2337,6 +2410,21 @@ export class Battle {
       this.orders.march.deploy();
       return;
     }
+    if (this.plan.limitedReserves && this.wave > 1) {
+      // Each counterattack spends its own fixed reserve, at most 60% of
+      // the standing regiment on the approach and 85% at the crest.
+      const i = this.wave - 1;
+      const standing = this.squads.reduce((n, s) =>
+        n + (s.routing ? 0 : s.men.reduce((k, p) => k + Number(p.hp > 0 && !p.fled), 0)), 0);
+      const limit = Math.ceil(standing * (i === 1 ? 0.6 : 0.85));
+      const size = this.waveSize;
+      if (limit < size) {
+        this.plan.waveCounts[i] = this.plan.regiments[i] = limit;
+        this.plan.total -= size - limit;
+        this.plan.flanks[i] = Math.floor(this.plan.flanks[i] * limit / size);
+        this.plan.guns[i] = Math.floor(this.plan.guns[i] * limit / size);
+      }
+    }
     const front = this.currentFront;
     const day = phase(c);
     let regulars = Math.min(this.waveSize, this.plan.regiments[this.wave - 1] ?? 0);
@@ -2764,8 +2852,7 @@ export class Battle {
         s.marked = undefined;
         s.charge = undefined;
       }
-      s.formation =
-        !to.station && to.files <= Math.max(5, Math.ceil(Math.sqrt(s.men.length))) ? 'square' : 'line';
+      s.formation = formationShape(to, s.men.length);
       this.effects.push({ kind: 'march', ...to, ci: s.id });
     }
     // Place the whole army once in stable roster order, as on a reload.
@@ -3085,7 +3172,10 @@ export class Battle {
     this.killPatient(p, false);
   }
   private killPatient(p: Corpse, fire: boolean) {
-    if (p.patient === 'friendly') {
+    if (p.patient === 'revival') {
+      if (!fire) return;
+      this.hospital?.withdraw(p);
+    } else if (p.patient === 'friendly') {
       const index = this.hurt.indexOf(p.id);
       const soldier = this.men.find((m) => m.man.id === p.id);
       if (index < 0 || !soldier || soldier.hp > 0) return;
@@ -3093,6 +3183,7 @@ export class Battle {
       this.hurt.splice(index, 1);
       this.lost.push(p.id);
       soldier.man.fallen = this.c.night;
+      p.former = soldier.man;
       this.blight?.forget(soldier);
       if (this.blight) p.echo = identity(this.c, soldier.man);
       this.message(soldier.man.name + (fire ? ' died in the fire' : ' succumbed to the rot'), true);
@@ -3105,27 +3196,37 @@ export class Battle {
       if (index >= 0) this.corpses.splice(index, 1);
     } else this.stirFromPile(p);
   }
-  private igniteZombie(m: Mob, owner?: Man) {
+  blueFire(at: Point, radius: number, owner?: Man) {
+    for (const m of this.mobs)
+      if (!m.troop && m.health > 0 && dist2(at, m) <= radius ** 2 && this.nav.clear(at, m))
+        this.igniteZombie(m, owner, true);
+  }
+  private igniteZombie(m: Mob, owner?: Man, blue = false) {
     if (m.troop || m.health <= 0 || water(m.x, m.z, this.map) || this.ice?.open(m.x, m.z)) return;
+    if (blue && m.burning && !m.burning.blue && m.burning.until > this.time) return;
     m.burning ??= { until: 0, next: this.time };
+    m.burning.blue = blue;
     m.burning.until = this.time + (this.plan.weather === 'Rain' ? 1.25 : 4);
     if (owner) m.burning.owner = owner;
   }
   // Resolve each exposure once per pulse, even where multiple fires overlap.
-  scorch(hot: (p: Point) => boolean) {
+  scorch(hot: (p: Point) => boolean | Man) {
     const burn = (p: Man) => {
       if (p.hp > 0 && !p.fled && hot(p)) this.hurtMan(p, p.max / 12, undefined, false, false, true);
     };
     this.men.forEach(burn);
     this.allies.forEach(burn);
     for (const m of this.mobs) {
-      if (m.health <= 0 || !hot(m)) continue;
+      if (m.health <= 0) continue;
+      const heat = hot(m);
+      if (!heat) continue;
+      const owner = heat === true ? undefined : heat;
       if (!m.troop) {
-        this.igniteZombie(m);
+        this.igniteZombie(m, owner);
         continue;
       }
       const stun = m.stun;
-      this.damageMob(m, m.max / 12);
+      this.damageMob(m, m.max / 12, owner);
       m.stun = stun;
     }
     for (let i = this.corpses.length - 1; i >= 0; i--) {
@@ -3196,6 +3297,7 @@ export class Battle {
       amount *
       this.damage *
       protection(c, s) *
+      (p.prize ? carrier.protection : 1) *
       (p.man.trait === 'resolute' ? 0.85 : 1) *
       (scar(man, 'cheek') ? 0.95 : 1);
     const support = p.moving || p.settle > 0 ? 0 : lineSupport(s);
@@ -3256,6 +3358,7 @@ export class Battle {
     if (!alive) {
       // Vacancies open now. The live campaign is a copy of the dusk checkpoint.
       man.fallen = c.night;
+      this.corpses.at(-1)!.former = man;
       if (this.blight) this.corpses.at(-1)!.echo = identity(c, man);
       if (turning) this.stirFromPile(this.corpses.at(-1)!);
       else this.bury(this.corpses[this.corpses.length - 1]);
@@ -3313,7 +3416,7 @@ export class Battle {
         remnant: z.echo?.role,
         dress: z.dress,
         impact,
-        mounted: z.troop?.role === 'horse' || z.echo?.role === 'horse' || !!z.dress?.mounted,
+        mounted: horseBody(z),
         coat:
           z.dress?.coat ??
           z.echo?.coat ??
@@ -3322,9 +3425,12 @@ export class Battle {
       });
       if (!z.troop) {
         const body = this.corpses.at(-1)!;
-        this.surface.deposit(body, strains[z.kind].scale);
-        if (z.burning && this.plan.weather !== 'Rain') this.pyres.ignite(body, 1.25);
-        if (!z.fromPile && !body.burn) this.pyres.deposit(body);
+        body.former = z.former ?? z.echo?.person;
+        if (crossfire || p?.wing || !this.rescueCandidate(z, body)) {
+          this.surface.deposit(body, strains[z.kind].scale);
+          if (z.burning && !z.burning.blue && this.plan.weather !== 'Rain') this.pyres.ignite(body, 1.25, z.burning.owner);
+          if (!z.fromPile && !body.burn) this.pyres.deposit(body);
+        }
       }
     }
     if (z.troop) {
@@ -3687,8 +3793,20 @@ export class Battle {
     this.pyres.deposit(from);
   }
   stirFromPile(from: Corpse) {
+    if (from.horseOnly) return;
     // Claim the actual casualty before any adjacent site can select it.
-    this.surface.unearth(from);
+    if (from.mounted) {
+      // The rider gets up on foot. The horse keeps its mass, cover and fuel
+      // in the original place, but can never be claimed by the rot again.
+      const rider = { ...from, mounted: false, moundCells: undefined };
+      from.horseOnly = from.permanent = true;
+      delete from.transient;
+      delete from.echo;
+      delete from.former;
+      if (!from.moundCells) this.surface.deposit(from, 1);
+      if (this.surface.pending.delete(from)) this.surface.archive(from);
+      from = rider;
+    } else this.surface.unearth(from);
     from.stirring = from.transient = true;
     this.restless.push({ from, due: this.time + riseDuration, pile: true });
   }
@@ -3716,7 +3834,9 @@ export class Battle {
       });
       const zombie = this.mobs.at(-1)!;
       zombie.dress = fallenDress(from);
+      zombie.former = from.former;
       zombie.fromPile = true;
+      zombie.haunt = haunt(zombie, this.c.seed);
       zombie.recycled = !!rising.pile && from.kind !== 'man' && !from.russian;
       this.mixedWave = true;
       this.risen++;
@@ -3779,6 +3899,7 @@ export class Battle {
     cells.fill(0);
     const { leaders, defences, following: next } = this;
     if ((this.clock & 3) === 0) this.horde.update(this.time);
+    if (this.clock % 24 === 0) this.horde.muster(this, this.clock);
     this.livingEnemies.length = 0;
     if (this.undeadTargets.length) {
       for (const m of mobs) if (m.troop) this.livingEnemies.push(m);
@@ -3856,7 +3977,7 @@ export class Battle {
         z.footing = marching
           ? 1
           : Math.min(1, pace(z.x, z.z, this.map)) *
-            (this.duty?.air.stride(z, z.troop?.role === 'horse' || z.echo?.role === 'horse') ?? 1);
+            (this.duty?.air.stride(z, horseBody(z)) ?? 1);
       const v =
         (c.route && !z.fromPile && z.z < -56 && !z.contact
           ? Math.max(z.speed, 5.6 + Math.min(1, (-z.z - 56) / 24) * 1.8)
@@ -3908,13 +4029,14 @@ export class Battle {
         else if (((this.clock + z.id) & 3) === 0) z.call = this.horde.listen(z, this.nav, this.time);
         if (z.call && (z.call.until <= this.time || dist2(z, z.call) < 1.5)) z.call = undefined;
       }
-      // Pile zombies have no fallback march order once a fight goes quiet.
+      // Locally risen dead spread out on foot. Sight and sound immediately
+      // interrupt the walk, without giving them a route to the convoy.
       if (z.fromPile) {
-        z.idle = !target && !z.call;
-        if (z.idle) {
-          z.vx = z.vz = 0;
-          continue;
+        if (z.muster && (target || z.call || z.burning || this.clock >= z.muster.until)) {
+          z.wander = z.muster = undefined;
         }
+        z.wander = target || z.call ? undefined :
+          z.muster ?? wander(z, this.nav, this.clock, this.convoyZ, c.seed);
       }
       const recover = z.fromPile ? undefined : this.duty?.seek(z);
       const drill = z.troop?.unit.drill;
@@ -3938,7 +4060,8 @@ export class Battle {
         !blocked &&
         (z.troop
           ? this.counterfire(z, dt)
-          : z.echo && !target && this.blight!.volley(z, dt, this.clock, this.friends, this.cover));
+          : z.muster ? this.horde.volley(this, z)
+          : z.echo && !target && !z.wander && this.blight!.volley(z, dt, this.clock, this.friends, this.cover));
       if (z.troop) {
         const t = z.troop;
         t.stood = aiming || blocked || rest ? Math.min(2, t.stood + dt) : 0;
@@ -3968,11 +4091,10 @@ export class Battle {
                 0.94 *
                   blow *
                   (!target.wing && meetsCharge(this.squads[target.man.company], target, z, this.time)
-                    ? z.troop?.role === 'horse' || z.echo?.role === 'horse'
+                    ? horseBody(z)
                       ? 0.38
                       : 0.64
                     : 1) *
-                  (z.echo?.role === 'horse' ? 2.3 : 1) *
                   (!z.troop && target.gallop !== undefined ? undeadContact(target) : 1),
                 z.face,
                 !z.troop,
@@ -4000,6 +4122,7 @@ export class Battle {
           const route =
             (!target && rear && !formed && raid(this.base, z)) ||
             (!target && z.call) ||
+            z.wander ||
             (!target && this.skirt(z, place)) ||
             place ||
             (z.troop ? columnPath(z, this.map) : undefined);
@@ -4032,8 +4155,9 @@ export class Battle {
           if (checkGround || !z.gradient)
             z.gradient = c.route && !marching ? this.surface.stride(z, tx - z.x, tz - z.z, z.lift ?? 0) : 1;
           const slope = z.gradient;
-          const stride =
-            place && route === place && !target
+          const stride = z.wander
+            ? Math.min(v, z.wander.speed) * slope * z.footing!
+            : place && route === place && !target
               ? Math.min(v * slope, 1 / (inv * dt))
               : z.troop && !z.troop.unit.cavalry && !formed && !recover && z.z > -43 && !target
                 ? Math.min(v, marchInContact) * slope
@@ -4111,12 +4235,23 @@ export class Battle {
           dx = nextX;
           z.face = Math.atan2(dx, -dz);
         } else if (z.dodge) z.dodge = 0;
-        const x = clamp(z.x + dt * (dx + clamp(sx, -2.5, 2.5)), bounds.left - 1, bounds.right + 1);
-        const nextZ = z.z + dt * (dz + clamp(sz, -v * 0.9, 1.9));
+        dx += clamp(sx, -2.5, 2.5);
+        dz += clamp(sz, -v * 0.9, 1.9);
+        if (z.wander) {
+          // Even a fresh pile of overlapping bodies should shamble apart.
+          const pace = Math.min(1, 0.75 / Math.max(0.01, Math.hypot(dx, dz)));
+          dx *= pace;
+          dz *= pace;
+          if (dx || dz) z.face = Math.atan2(dx, -dz);
+        }
+        const x = clamp(z.x + dt * dx, bounds.left - 1, bounds.right + 1);
+        const nextZ = z.z + dt * dz;
         // A file can move diagonally out of the notch between two holes
         // even when neither axis alone clears both rims.
         const rim = this.ice?.open(x, z.z, iceRim);
-        if (
+        if (z.wander && this.nav.solid({ x, z: nextZ })) {
+          z.wander.until = 0;
+        } else if (
           rim &&
           !this.ice!.open(x, nextZ, iceRim) &&
           !obstruction(x, nextZ, this.map, 0.17, this.ruins) &&
@@ -4141,6 +4276,7 @@ export class Battle {
         }
         if (
           c.route &&
+          !z.wander &&
           !target &&
           !aiming &&
           z.z >= arena(this.map).front + 1 &&
@@ -4193,7 +4329,7 @@ export class Battle {
       }
       z.vx = (z.x - prevX) / dt;
       z.vz = (z.z - prevZ) / dt;
-      const cavalry = z.troop?.role === 'horse' || z.echo?.role === 'horse';
+      const cavalry = horseBody(z);
       if (!aiming && !z.troop?.target) z.face = turnToward(oldFace, z.face, (cavalry ? 5.2 : 9) * dt);
       const travel = Math.hypot(z.x - prevX, z.z - prevZ);
       z.step += travel * (cavalry ? horseCadence(travel > gallopSpeed * dt) : z.troop ? 3.72 : 2.9);
@@ -4699,6 +4835,10 @@ export class Battle {
     // footing when a new break opens directly under it.
     const cuts = [hole, ...(hole.joins ?? [])];
     const inside = (p: Point) => cuts.some(cut => dist2(p, cut) < sq(cut.radius + iceRim));
+    for (const body of this.surface.pending)
+      if (body.patient === 'revival' && inside(body)) this.hospital?.withdraw(body);
+    for (const body of this.corpses)
+      if (body.patient === 'revival' && inside(body)) this.hospital?.withdraw(body);
     for (const cut of cuts) {
       this.surface.submerge(cut, cut.radius + iceRim);
       this.pyres.submerge(cut, cut.radius + iceRim);
@@ -4817,7 +4957,7 @@ export class Battle {
     if (wet) return false;
     if (incendiary) {
       this.combatNoise(shot);
-      this.pyres.ignite(shot, radius);
+      this.pyres.ignite(shot, radius, p);
     } else if (burst) this.clearBlast(shot, radius);
     if (!burst && this.surface.pile(shot.x, shot.z) > 0.32) ball.energy *= 0.47;
     this.bearers.burst(shot, radius, shot.power * ball.energy * 0.43, 0.055 / 0.43);
@@ -5408,7 +5548,7 @@ export class Battle {
       mz += p.z;
       const onMarch = p.moving && mobile;
       if (!p.moving || (foot && p.ranged))
-        p.recovery = Math.max(0, p.recovery - (dt * (p.moving ? march.reload : 1)) / (s.melee && p.ranged ? 1.2 : 1));
+        p.recovery = Math.max(0, p.recovery - (dt * (p.prize ? carrier.reload : 1) * (p.moving ? march.reload : 1)) / (s.melee && p.ranged ? 1.2 : 1));
       if (p.energy <= 0) p.energy += dt;
       if (routing || (fetching && !escort && !party?.drop.colours) || p.torchPost || (p.tossUntil ?? 0) > this.time || p.hp <= 0) {
         p.thrust = undefined;
@@ -5692,6 +5832,7 @@ export class Battle {
       for (const tower of this.towers)
         if (tower.life && this.time >= tower.fire)
           defend(this, tower, this.hostiles.near(tower, towerRange(tower.rank) + 3), this.cover);
+      if (!this.c.route && this.incoming.length) this.friends.update(this.men);
       this.enemyShots(STEP);
       this.advanceShots(STEP);
       for (const s of this.squads)

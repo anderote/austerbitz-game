@@ -83,7 +83,7 @@ describe('Regimental research', () => {
       base = carePlan(c),
       returning = convoyReturn(c),
       issue = issuePlan(c);
-    researchBook(c).points = 540;
+    researchBook(c).points = 545;
     for (const tree of branches)
       for (const node of tree.nodes) expect(conductResearch(c, node.key)).toBe(true);
     expect(researchPoints(c)).toBe(0);
