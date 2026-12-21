@@ -14,21 +14,33 @@ it('joins separate casualties on flat ground, stops on pause and dries to pigmen
   expect(f.advance(0)).toBe(false);
   f.advance(1 / 8);
   expect(sample(f, 0, 0)).toBe(0);
-  run(f, 4);
+  run(f, 12);
   expect(sample(f, 0, 0)).toBeGreaterThan(25);
   const colour = sample(f, 0, 0, 1);
   const snapshot = f.pixels.slice();
-  expect(f.advance(4)).toBe(false);
+  expect(f.advance(12)).toBe(false);
   expect(f.pixels).toEqual(snapshot);
-  for (let t = 5; t < 100; t++) f.advance(t);
+  for (let t = 13; t < 155; t++) f.advance(t);
   expect(f['active']).toHaveLength(0);
   expect(sample(f, 0, 0)).toBe(0);
   expect(sample(f, 0, 0, 1)).toBeGreaterThanOrEqual(colour);
 });
+it('creeps out from one casualty and leaves a wet pool through the next exchanges', () => {
+  const f = new BloodFlow(area, (x, z) => -z * 0.06 + Math.abs(x) * 0.055);
+  f.spill(0, -6, 0.24);
+  run(f, 4);
+  expect(sample(f, 0, -6)).toBeGreaterThan(80);
+  expect(sample(f, 0, -5)).toBeGreaterThan(5);
+  expect(sample(f, 0, -3.5, 1)).toBe(0);
+  for (let t = 5; t <= 32; t++) f.advance(t);
+  expect(sample(f, 0, 0)).toBeGreaterThan(15);
+  expect(sample(f, 0, -6, 1)).toBeGreaterThan(80);
+});
+
 it('runs down a gully, collects in its hollow and cannot climb back up the bank', () => {
   const f = new BloodFlow(area, (x, z) => Math.max(0, -z + 3) * 0.06 + Math.abs(x) * .055 + Math.max(z - 3, 0) * .14);
   f.spill(0, -6, 2.8);
-  run(f, 8);
+  run(f, 50);
   expect(sample(f, 0, -9, 1)).toBe(0);
   expect(sample(f, 0, -2, 1)).toBeGreaterThan(30);
   expect(sample(f, 0, 3)).toBeGreaterThan(190);

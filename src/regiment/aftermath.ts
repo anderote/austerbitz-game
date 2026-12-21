@@ -151,7 +151,7 @@ export class Aftermath {
         size * (1.06 + 0.73 * shape),
         angle,
         at,
-        1.95 + variation * 3.88,
+        14 + variation * 15,
       );
     }
     this.pools.flush(b, gore);

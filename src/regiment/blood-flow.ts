@@ -4,6 +4,11 @@ type Rect = { left: number; right: number; front: number; rear: number };
 const Hz = 8;
 const maxActive = 24576;
 const film = 0.0024;
+// Keep the 8 Hz clock for smooth edges. A cell lets only a small fraction of
+// its free liquid seep out each step, even on the steepest hillside.
+const mobility = 0.018;
+const outflowLimit = 0.094;
+const release = 0.021;
 
 // A shallow layer on the actual relief. Only wet cells and their immediate
 // neighbours do work. Dry pigment lives in the texture until the battle ends.
@@ -107,7 +112,7 @@ export class BloodFlow {
         sum += slopes[d];
       }
       if (!sum) continue;
-      const ratio = Math.min(0.13, (depth - film) * 0.67 / sum);
+      const ratio = Math.min(mobility, (depth - film) * outflowLimit / sum);
       for (let d = 0; d < 8; d++) {
         if (slopes[d] === 0) continue;
         const j = i + steps[d];
@@ -119,11 +124,11 @@ export class BloodFlow {
     }
     let kept = 0;
     for (const i of active) {
-      const bleed = source[i] < 0.0005 ? source[i] : source[i] * 0.122;
+      const bleed = source[i] < 0.0005 ? source[i] : source[i] * release;
       source[i] -= bleed;
       const total = wet[i] + delta[i] + bleed;
       delta[i] = 0;
-      const depth = Math.max(0, total * 0.997 - 0.000122);
+      const depth = Math.max(0, total * 0.99945 - 0.000013);
       const p = i * 4;
       pixels[p] = Math.min(255, depth * 5450);
       pixels[p + 1] = Math.max(pixels[p + 1], Math.min(255, total * 8400));

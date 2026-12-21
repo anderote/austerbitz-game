@@ -278,8 +278,8 @@ void main(){
         float rim=smoothstep(.008+grain*.025,.16,pool.g);
         float wetness=smoothstep(.005,.092,pool.r);
         vec3 stain=mix(albedo*vec3(.81,.47,.48),vec3(.247,.083,.065),.37+.47*pool.g);
-        float ripple=sin(dot(tile,vec2(.54,.23))+grain*1.2-bloodClock*3.2);
-        float glint=smoothstep(.77,1.,ripple)*(.038+.115*pool.b)*smoothstep(.42,.95,grain);
+        float ripple=sin(dot(tile,vec2(.54,.23))+grain*1.2-bloodClock*.76);
+        float glint=wetness*smoothstep(.77,1.,ripple)*(.021+.115*pool.b)*smoothstep(.42,.95,grain);
         vec3 blood=mix(vec3(.51,.085,.075),vec3(.247,.034,.052),sqrt(pool.r));
         blood+=vec3(.84,.64,.57)*glint+grain*vec3(.052,.022,.011);
         albedo=mix(albedo,mix(stain,blood,wetness),rim*(.54+.45*max(wetness,pool.g)));

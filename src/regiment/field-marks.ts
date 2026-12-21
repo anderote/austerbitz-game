@@ -35,8 +35,11 @@ export function marks(light: Light, capacity: number, blood: boolean, ash = fals
       #ifdef BLOOD
         float age=max(0.,stainClock-stainTime.x);
         float spread=clamp(age/stainTime.y,0.,1.);
-        ageing=vec2(smoothstep(.65,13.,age),spread);
-        pos.xz*=vec2(.16,.12)+vec2(.84,.88)*(1.-pow(vec2(1.-spread),vec2(2.6,1.75)));
+        // Impact droplets land immediately. A pool creeps out from the body,
+        // stays fresh through the next exchanges, then slowly darkens.
+        bool pool=stainTime.y>1.;
+        ageing=vec2(pool?smoothstep(24.,105.,age):smoothstep(.65,13.,age),spread);
+        pos.xz*=vec2(.16,.12)+vec2(.84,.88)*(1.-pow(vec2(1.-spread),pool?vec2(1.36,1.18):vec2(2.6,1.75)));
       #endif
       vec4 p=instanceMatrix*vec4(pos,1.);
       seed=fract(dot(instanceMatrix[3].xz,vec2(.81912,.3879)));
