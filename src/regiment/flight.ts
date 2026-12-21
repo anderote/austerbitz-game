@@ -1,5 +1,5 @@
 import { bursts, piecePower, type Shell } from './battery-orders';
-import type { Bearer } from './bearers';
+import { sameArmy, type Bearer } from './bearers';
 import type { Cover } from './cover';
 import type { Man, Mob } from './battle';
 import { dist2, ground, Point, water, pace, arena } from './world';
@@ -27,7 +27,7 @@ export type Flight = Point & {
 };
 
 export type Projectile = Flight & { owner: Man; claim?: Mob; shell?: Shell; group?: { counted: boolean } };
-export type Incoming = Flight & { undead: boolean; cursed?: boolean; picket?: boolean; wing?: number };
+export type Incoming = Flight & { undead: boolean; feral?: boolean; cursed?: boolean; picket?: boolean; wing?: number };
 
 // This is the chance of getting a tight flight, not a guaranteed hit. A
 // loose flight can still be intercepted by another member of the formation.
@@ -204,6 +204,9 @@ export function advance<T extends Mob | Man, Extra extends Bearer = never>(
   const count = crowd.length + (incidental?.length ?? 0);
   for (let k = 0; k < count; k++) {
     const m = k < crowd.length ? crowd[k] : incidental![k - crowd.length];
+    // A friendly litter is transparent to the entire trajectory. Filtering
+    // after collision would still consume the round or detonate it in place.
+    if ('carrier' in m && sameArmy(m, shot)) continue;
     if (shot.ball && 'health' in m && shot.ball.touched.has(m.id)) continue;
     const mx = m.x - x,
       mz = m.z - z;

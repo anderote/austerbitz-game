@@ -11,6 +11,7 @@ import { battlePlan, fieldIndex } from './world';
 import { fieldSupport } from './field-support';
 import { orderBook } from './orders-book';
 import { rivalSite } from './rival-camp';
+import { launch } from './flight';
 import { Navigation } from './navigation';
 
 function jemappes() {
@@ -235,7 +236,7 @@ describe('Exposed stretcher crews', () => {
       expect(hospital.teams[0].casualty.body).toBe(body);
     },
   );
-  it('stops stray shots from both directions on a carrier, with no soldier target or reward', () => {
+  it('passes friendly shots through the litter while enemy fire interrupts it without a reward', () => {
     for (const incoming of [true, false]) {
       const { b, pair, hospital } = ambulance();
       const p = pair[0],
@@ -262,10 +263,44 @@ describe('Exposed stretcher crews', () => {
         b.projectiles.push({ ...shot, owner });
         b['advanceShots'](0.1);
       }
-      expect(p.hp).toBeLessThanOrEqual(0);
-      expect(hospital.teams).toHaveLength(0);
+      expect(p.hp <= 0).toBe(incoming);
+      expect(hospital.teams).toHaveLength(incoming ? 0 : 1);
+      if (!incoming) expect(shot.end.x).toBeCloseTo(b.effects.at(-1)!.x);
       expect(b.kills).toBe(kills);
     }
+  });
+  it.each([false, true])('keeps the same evacuation intact under friendly artillery and wing fire, loaded=%s', loaded => {
+    const { b, team, body, pair, hospital } = ambulance(loaded);
+    const owner = b.squads[0].men[0];
+    for (const shell of ['round', 'explosive', 'incendiary'] as const) {
+      const shot = launch(b.map, owner, team, 200, 1, b.rng, 4, shell);
+      Object.assign(shot, { x: team.x, z: team.z, t: 1 });
+      b['ballContact'](shot, undefined);
+    }
+    const point = { x: pair[0].x, z: pair[0].z };
+    const y = b.surface.level(point.x, point.z) + 1;
+    const volley = { ...point, startY: y, endY: y, y, from: point, end: point, power: 100,
+      t: 0, target: 0, duration: 0.05, picket: true, undead: true };
+    b.incoming.push({ ...volley, wing: 0 }, { ...volley, size: 5 });
+    b['enemyShots'](0.1);
+    expect(pair.map(p => p.hp)).toEqual([1.85, 1.85]);
+    expect(hospital.teams[0]).toBe(team);
+    expect(team.casualty.body).toBe(body);
+    expect(b.bearers.returning).toHaveLength(0);
+    expect(hospital.waiting).toHaveLength(0);
+  });
+  it('excludes rival stretchers from their own bombardment even while firing at undead', () => {
+    const { b, camp, post, clock } = battlefield();
+    b['damageMob'](post(0), 1000);
+    clock(0.5);
+    b.bearers.update(STEP);
+    const t = camp.teams[0];
+    const rival = { ...t, undead: true };
+    b.bearers.burst(rival, 5, 100);
+    expect(camp.teams[0]).toBe(t);
+    const hostile = { ...t, owner: b.men[0] };
+    b.bearers.burst(hostile, 5, 100);
+    expect(camp.teams).toHaveLength(0);
   });
   it('allows a zombie to attack a bearer but a regular infantryman ignores the same target', () => {
     for (const undead of [false, true]) {

@@ -15,6 +15,16 @@ export type Bearer = Point & {
   escape?: Point[];
 };
 
+// Incoming.undead describes the *target*. Allied wings and pickets also use
+// incoming flights. Only the source of the shot decides who can intercept it.
+export function sameArmy(bearer: Bearer, shot: Point) {
+  if ('feral' in shot && shot.feral) return false;
+  const rival = 'soldier' in bearer.carrier;
+  if ('owner' in shot || ('picket' in shot && shot.picket) || 'wing' in shot && shot.wing !== undefined)
+    return !rival;
+  return 'undead' in shot && rival;
+}
+
 // These people are deliberately absent from both armies' target lists.
 // Their positions match the two handles, including on a sloping bank.
 export class Bearers {
@@ -114,7 +124,7 @@ export class Bearers {
   burst(at: Point, radius: number, power: number, base = 0) {
     for (const p of this.positions.near(at, radius)) {
       const d = dist2(p, at);
-      if (p.hp <= 0 || d >= radius * radius || !this.b.cover.clear(at, p)) continue;
+      if (p.hp <= 0 || sameArmy(p, at) || d >= radius * radius || !this.b.cover.clear(at, p)) continue;
       this.hit(p, power * (base + 1 - Math.sqrt(d) / radius), Math.atan2(p.x - at.x, at.z - p.z));
     }
   }

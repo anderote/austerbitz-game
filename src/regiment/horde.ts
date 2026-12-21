@@ -120,6 +120,7 @@ export class Horde {
     if (b.time >= rank.release && b.cover.clear(m, target)) {
       rank.fired = b.time;
       const shot = countershot(b.map, m, target, 0.85, 0.08, b.rng);
+      shot.feral = true;
       b.incoming.push(shot);
       b.returnFire++;
       b.effects.push({ kind: 'shot', actorId: m.id, x: m.x, z: m.z, lift: m.lift, angle: m.face, to: shot.end });

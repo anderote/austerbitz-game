@@ -3212,7 +3212,7 @@ export class Battle {
   // Resolve each exposure once per pulse, even where multiple fires overlap.
   scorch(hot: (p: Point) => boolean | Man) {
     const burn = (p: Man) => {
-      if (p.hp > 0 && !p.fled && hot(p)) this.hurtMan(p, p.max / 12, undefined, false, false, true);
+      if (p.hp > 0 && !p.fled && hot(p) === true) this.hurtMan(p, p.max / 12, undefined, false, false, true);
     };
     this.men.forEach(burn);
     this.allies.forEach(burn);
@@ -3229,15 +3229,16 @@ export class Battle {
       this.damageMob(m, m.max / 12, owner);
       m.stun = stun;
     }
-    for (let i = this.corpses.length - 1; i >= 0; i--) {
-      const body = this.corpses[i];
-      if (body.patient && hot(body)) this.killPatient(body, true);
-    }
-    for (const body of this.surface.pending)
-      if (body.patient && hot(body)) this.killPatient(body, true);
+    const exposed = (body: Corpse) => {
+      if (!body.patient) return;
+      const heat = hot(body);
+      if (heat === true || (heat && body.patient === 'rival')) this.killPatient(body, true);
+    };
+    for (let i = this.corpses.length - 1; i >= 0; i--) exposed(this.corpses[i]);
+    for (const body of this.surface.pending) exposed(body);
     this.duty?.settle();
     for (const s of [...this.squads, ...this.wings]) {
-      if (!s.fallenColours || !hot(s.fallenColours)) continue;
+      if (!s.fallenColours || hot(s.fallenColours) !== true) continue;
       s.fallenColours = undefined;
       this.message('Fallen colours destroyed by fire', true);
     }
@@ -3731,7 +3732,7 @@ export class Battle {
       this.effects.push({ kind: 'miss', x, z, obstacleY: shot.y });
       return;
     }
-    const hole = this.ice?.intact(x, z) ? this.ice.fracture(x, z, size) : undefined;
+    const hole = this.fracture(shot, size, !!shot.picket);
     if (hole) this.splitIce(hole);
     const wet = hole || this.ice?.open(x, z) || water(x, z, this.map);
     this.effects.push({ kind: wet ? 'splash' : 'burst', x, z, size });
@@ -4826,6 +4827,19 @@ export class Battle {
     for (const p of this.surface.pending) if (inside(p)) this.surface.pending.delete(p);
     this.pyres.blast(at, r);
   }
+  private fracture({ x, z }: Point, size: number, friendly: boolean) {
+    if (!this.ice?.intact(x, z)) return;
+    return this.ice.fracture(x, z, size, cut => {
+      const inside = (p: Point) => dist2(p, cut) < sq(cut.radius + iceRim);
+      const live = (p: Man) => p.hp > 0 && !p.fled && inside(p);
+      if (friendly ? this.men.some(live) || this.allies.some(live)
+        : this.mobs.some(m => m.troop && m.health > 0 && inside(m))) return true;
+      if (this.bearers.positions.near(cut, cut.radius + 2).some(p =>
+        p.hp > 0 && ('soldier' in p.carrier) !== friendly && (inside(p) || inside(p.carrier)))) return true;
+      const patient = (p: Corpse) => p.patient && (p.patient !== 'rival') === friendly && inside(p);
+      return this.corpses.some(patient) || [...this.surface.pending].some(patient);
+    });
+  }
   private splitIce(hole: IceHole, owner?: Man) {
     this.nav.cut(hole);
     this.approach?.cut(hole);
@@ -4943,7 +4957,7 @@ export class Battle {
     const burst = bursts(shot.shell);
     const impact = shot.size! * Math.sqrt(ball.energy) * (ball.skips ? 0.45 : 1);
     const radius = impact * (burst ? burstScale(shot.shell) : 0.42);
-    const hole = this.ice?.intact(shot.x, shot.z) ? this.ice.fracture(shot.x, shot.z, impact) : undefined;
+    const hole = this.fracture(shot, impact, true);
     const wet = hole || this.ice?.open(shot.x, shot.z) || water(shot.x, shot.z, this.map);
     if (hole && this.splitIce(hole, p)) mark();
     this.effects.push({

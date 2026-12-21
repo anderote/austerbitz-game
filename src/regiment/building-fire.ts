@@ -1,4 +1,4 @@
-import type { Battle } from './battle';
+import type { Battle, Man } from './battle';
 import { dimensions, local, pointAt, touches } from './engineering';
 import { landmarks, type Feature } from './geography';
 import { damageCamp, siteAt, type CampSite } from './rear';
@@ -51,24 +51,31 @@ export class BuildingFire {
     return clamp('height' in t ? (now - start) / 10 : 1 - t.life / t.max, 0, 1);
   }
   readonly burning = new Map<Structure, number>();
-  ignite(b: Battle, at: Point, radius: number) {
+  private source = new WeakMap<Structure, Man>();
+  light(t: Structure, now: number, owner?: Man) {
+    if (this.burning.has(t)) return;
+    if (owner) this.source.set(t, owner);
+    this.burning.set(t, now);
+  }
+  ignite(b: Battle, at: Point, radius: number, owner?: Man) {
     // Measure against the nearest wall, including the corners of rotated works.
     const light = (t: Structure) => {
       if (this.burning.has(t)) return;
       const { w, d } = size(t);
       const q = local(t, at);
       if (Math.max(0, Math.abs(q.x) - w) ** 2 + Math.max(0, Math.abs(q.z) - d) ** 2 <= radius ** 2)
-        this.burning.set(t, b.time);
+        this.light(t, b.time, owner);
     };
-    for (const w of b.c.works) if (w.life > 0 && w.kind !== 'wire') light(w);
-    for (const c of b.base) if (c.life > 0 && !c.walls) light(c);
+    // A stray incendiary cannot set the firing side's own works alight.
+    if (!owner) for (const w of b.c.works) if (w.life > 0 && w.kind !== 'wire') light(w);
+    if (!owner) for (const c of b.base) if (c.life > 0 && !c.walls) light(c);
     for (const f of landmarks(b.map)) if (flammable(f) && !b.ruins.has(f)) light(f);
   }
   touches(p: Point) {
     for (const t of this.burning.keys()) {
       const { w, d } = size(t);
       const q = local(t, p);
-      if (Math.abs(q.x) <= w + 0.75 && Math.abs(q.z) <= d + 0.75) return true;
+      if (Math.abs(q.x) <= w + 0.75 && Math.abs(q.z) <= d + 0.75) return this.source.get(t) ?? true;
     }
     return false;
   }

@@ -228,7 +228,7 @@ describe('Restless ground', () => {
     expect(wounded.burn).toBeUndefined();
     expect(b.risen).toBe(0);
   });
-  it('burns exposed stores, colours and patients, and gives standing troops time to escape', () => {
+  it('friendly torches burn exposed loot but spare soldiers and the wounded', () => {
     const c = newGrand(41);
     c.stores = 222;
     supply(c, 0, 'torches');
@@ -250,18 +250,19 @@ describe('Restless ground', () => {
     b['hurtMan'](patient, 1e4);
     expect(b.hurt).toContain(patient.man.id);
     advance(b, 1.2);
-    expect(b.hurt).not.toContain(patient.man.id);
-    expect(b.lost).toContain(patient.man.id);
+    expect(b.hurt).toContain(patient.man.id);
+    expect(b.lost).not.toContain(patient.man.id);
     expect(d.drops).not.toContain(supplies);
     expect(d.drops).not.toContain(flag);
     expect(d.drops).toContain(safe);
     expect(escaping.hp).toBeGreaterThan(0);
-    expect(escaping.hp).toBeLessThan(escaping.max);
+    expect(escaping.hp).toBe(escaping.max);
     const hp = escaping.hp;
     escaping.x += 8;
     advance(b, 5);
     expect(escaping.hp).toBe(hp);
-    expect(b.lost).toContain(trapped.man.id);
+    expect(trapped.hp).toBe(trapped.max);
+    expect(b.lost).not.toContain(trapped.man.id);
   });
   it('ignites remains instead of clearing a crater, with a smaller blast than explosive', () => {
     const b = new Battle(newGrand(42));

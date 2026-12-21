@@ -37,7 +37,7 @@ export class Ice {
   intact(x: number, z: number) {
     return lakeDepth(this.sheets, x, z) > 0 && !this.open(x, z);
   }
-  fracture(x: number, z: number, force: number) {
+  fracture(x: number, z: number, force: number, protectedCut?: (cut: IceCut) => boolean) {
     if (force < 1.35 || this.holes.length >= breakLimit || this.open(x, z, 0.18)) return;
     // Clip the opening to solid ice. A glancing blow near shore chips
     // only a small hole and cannot carve into the surrounding fields.
@@ -71,6 +71,8 @@ export class Ice {
       }
       if (safe) (p.joins ??= []).push({ x: u, z: v, radius });
     }
+    // Do not commit even a secondary crack through the firing army.
+    if (protectedCut && (protectedCut(p) || p.joins?.some(protectedCut))) return;
     this.holes.push(p);
     this.index(p);
     for (const link of p.joins ?? []) this.index(link);

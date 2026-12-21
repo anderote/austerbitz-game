@@ -43,6 +43,13 @@ describe('Ice crossings', () => {
     }
     expect(count).toBe(18);
   });
+  it('keeps a shell from breaking ice beneath its own ranks', () => {
+    const { b, ice } = krasny();
+    Object.assign(b.squads[0].men[0], aim);
+    expect(b['fracture'](aim, 4, true)).toBeUndefined();
+    expect(ice.cuts).toHaveLength(0);
+    expect(b['fracture'](aim, 4, false)).toBeDefined();
+  });
   it('rounds a new opening during a 120-man order and reforms on the far shore', () => {
     const { b, gun, ice, c } = krasny();
     const s = b.squads[1];

@@ -227,7 +227,7 @@ export class Pyres {
   ignite({ x, z }: Point, radius: number, owner?: Man) {
     radius = this.ignitionRadius(radius);
     const at = { x, z };
-    this.buildings.ignite(this.b, at, radius);
+    this.buildings.ignite(this.b, at, radius, owner);
     const fire = new PyreFire(this.b, at, radius);
     if (!fire.lit) return;
     const site = this.site(at, true);
@@ -579,7 +579,7 @@ export class Pyres {
         site.expires = now + (b.plan.weather === 'Rain' ? 3.5 : 5);
         return;
       }
-      if (site.building) this.buildings.burning.set(site.building, now);
+      if (site.building) this.buildings.light(site.building, now, site.owner);
       const fire = new PyreFire(b, site.toss.to);
       delete site.toss;
       if (!fire.lit && !site.manual) return;
