@@ -363,7 +363,7 @@ export type CompanyReport = {
 };
 export type AfterAction = {
   fieldSupport?: import('./field-support').FieldSupport;
-  enemyCare?: { returned: number; overrun: boolean };
+  enemyCare?: { returned: number; overrun: boolean; destroyed?: boolean };
   care?: CareReport;
   outcome?: 'held' | 'routed' | 'fallen' | 'withdrew';
   fled?: number;
@@ -1609,7 +1609,8 @@ export function validate(c: Campaign): boolean {
       (r.outcome === undefined || ['held', 'routed', 'fallen', 'withdrew'].includes(r.outcome)) &&
       (r.fieldSupport === undefined || ['camp', 'both', 'detached'].includes(r.fieldSupport)) &&
       (r.enemyCare === undefined ||
-        (!!r.enemyCare && whole(r.enemyCare.returned, 100000) && typeof r.enemyCare.overrun === 'boolean')) &&
+        (!!r.enemyCare && whole(r.enemyCare.returned, 100000) && typeof r.enemyCare.overrun === 'boolean' &&
+          (r.enemyCare.destroyed === undefined || typeof r.enemyCare.destroyed === 'boolean'))) &&
       (r.campLost === undefined || typeof r.campLost === 'boolean') &&
       [r.fled, r.rallies, r.penetrations].every((n) => n === undefined || whole(n)) &&
       [r.bounty, r.spent, r.hired].every((k) => k === undefined || whole(k)) &&

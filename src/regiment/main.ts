@@ -699,7 +699,7 @@ function main() {
       g.toast(
         b.rivalCamp.overrun
           ? 'Evacuation route cut'
-          : 'Hold the flag with four men for 8 seconds · Clear nearby enemies',
+          : 'Hold the flag with four men for 8s or destroy their hospital or both wagons',
       );
       return;
     }

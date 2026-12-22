@@ -65,6 +65,7 @@ import { trained } from './attaches';
 import { setting, studied } from './studies';
 import { RivalCamp } from './rival-camp';
 import type { FieldSupport } from './field-support';
+import { RescueRoutes } from './rescue-routes';
 import { Bearers, type Bearer } from './bearers';
 import { Hospital } from './hospital';
 import {
@@ -1059,6 +1060,7 @@ export class Battle {
   readonly base: CampSite[];
   readonly hospital?: Hospital;
   readonly bearers = new Bearers(this);
+  readonly rescueRoutes = new RescueRoutes(this);
   readonly towers: CampSite[];
   evacuationAt?: number;
   readonly convoyZ: number;
@@ -4025,6 +4027,9 @@ export class Battle {
           }
         }
       }
+      const raidCamp = !target && !blocked && !z.troop
+        ? this.rivalCamp?.raid(this, z, st.power * 9 * this.damage) : undefined;
+      if (raidCamp?.striking) blocked = true;
       if (!z.troop) {
         if (target || blocked || z.passage?.length || z.climbing || rear) z.call = undefined;
         else if (((this.clock + z.id) & 3) === 0) z.call = this.horde.listen(z, this.nav, this.time);
@@ -4122,6 +4127,7 @@ export class Battle {
           if (formed && near > 2.3 ** 2 && formed.motion !== 'close') target = undefined;
           const route =
             (!target && rear && !formed && raid(this.base, z)) ||
+            raidCamp?.site ||
             (!target && z.call) ||
             z.wander ||
             (!target && this.skirt(z, place)) ||
@@ -4969,6 +4975,8 @@ export class Battle {
       size: radius,
     });
     if (wet) return false;
+    if (!shot.deflected || incendiary)
+      this.rivalCamp?.bombard(this, shot, radius, shot.power * ball.energy * (burst ? 7.2 : 5.5));
     if (incendiary) {
       this.combatNoise(shot);
       this.pyres.ignite(shot, radius, p);

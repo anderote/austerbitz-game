@@ -131,10 +131,10 @@ export class Navigation {
   }
   // A temporary route overlay uses exactly the same collision and corner
   // checks as formations. It never alters the field for other units.
-  avoiding(centres: readonly Point[], radius: number, reuse?: Uint8Array) {
+  avoiding(centres: readonly Point[], radius: number, reuse?: Uint8Array, extend = false) {
     const { size, cell } = this.grid;
     const blocked = reuse?.length === size ? reuse : new Uint8Array(size);
-    blocked.set(this.blocked);
+    if (!extend || !reuse) blocked.set(this.blocked);
     const r = Math.ceil(radius * 2);
     for (let j = -r; j <= r; j++) {
       const span = Math.sqrt(r * r - j * j) * 0.5;

@@ -633,8 +633,8 @@ export function tickHUD(g: Session) {
         ' beds occupied · ' +
         h.teams.length +
         '/' +
-        h.plan.bearers +
-        ' teams · ' +
+        h.crews.available(b.time, h.plan.bearers) +
+        ' active crews · ' +
         h.waiting.length +
         ' waiting · ' +
         h.returned +
@@ -671,14 +671,14 @@ export function tickHUD(g: Session) {
   const riders = selected.length > 0 && selected.every((s) => mounted(c.companies[s.id].arm));
   const foe = b.rivalCamp;
   if (foe) {
-    txt('rival-ward', foe.overrun ? 'Taken' : foe.beds.length + '/' + foe.plan.beds);
+    txt('rival-ward', foe.ruined ? 'Lost' : foe.besieged ? 'Halt' : foe.overrun ? 'Taken' : foe.beds.length + '/' + foe.plan.beds);
     el('rival-ward').parentElement!.dataset.tip = foe.overrun
-      ? 'Enemy baggage taken · Evacuation halted'
+      ? (foe.ruined ? 'Enemy hospital or train destroyed' : 'Enemy baggage taken') + ' · Evacuation halted'
       : 'Locate enemy baggage · ' +
         foe.teams.length +
         ' stretchers · ' +
         foe.returned +
-        ' returned · Hold flag with four men for 8s';
+        ' returned · Hold flag with four men for 8s or destroy hospitals or wagons';
   }
   txt('convoy', !b.hasCamp ? 'Fixed' : b.resolve ? b.resolve + '%' : 'Lost');
   el('convoy').parentElement!.dataset.tip = !b.hasCamp

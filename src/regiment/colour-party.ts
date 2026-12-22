@@ -141,7 +141,7 @@ function reachable(b: Battle, s: Squad | Wing, p: Man, flag: FallenColours, rang
   if (role === 'officer' || role === 'bearer') return false;
   // A short excursion may leave a slot, but never cut a corner on the way
   // back to the formation's next waypoint, or walk through a new wall.
-  return b.roads.clear(p, flag) && b.roads.clear(flag, p.path[0] ?? p.goal);
+  return !b.rescueRoutes.exposed(p, flag) && b.roads.clear(p, flag) && b.roads.clear(flag, p.path[0] ?? p.goal);
 }
 
 // Keep one acting bearer and preserve every volunteer’s formation slot.
@@ -149,7 +149,7 @@ export function recoverColours(b: Battle, s: Squad | Wing, dt: number) {
   const flag = s.fallenColours;
   if (!flag) return false;
   const unavailable = 'routing' in s ? s.routing || s.fleeing : s.routingOut;
-  if (unavailable || b.ice?.open(flag.x, flag.z)) {
+  if (unavailable || b.ice?.open(flag.x, flag.z) || b.rescueRoutes.swarmed(flag)) {
     abandonRun(flag);
     return false;
   }

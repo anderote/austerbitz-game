@@ -65,6 +65,20 @@ describe('Safe stretcher runs', () => {
     dispatch();
     expect(h.teams[1]?.casualty.man).toBe(guarded);
   });
+  it('can slip past a straggler but defers a pickup surrounded by a crowd', () => {
+    const { b,h,wound,dispatch } = hospital();
+    const [p,q] = b.squads[0].men.slice(11,13);
+    wound(p, 21, -18); wound(q, 21, 18);
+    for (let i=0; i<8; i++) {
+      const m = b.revenant(p,'lost',0);
+      Object.assign(m,{ x:p.x-5, z:p.z+i*.4, speed:0 });
+    }
+    Object.assign(b.revenant(q,'lost',0),{ x:q.x+6, z:q.z, speed:0 });
+    for (let i=0; i<5; i++) { dispatch(); b.time += .5; }
+    expect(h.teams.length).toBe(1);
+    expect(h.teams[0].casualty.man).toBe(q);
+    expect(h.waiting[0].man).toBe(p);
+  });
   it('takes a fresh look when a horde cuts a route already in use', () => {
     const { b, h, tent, wound, dispatch } = hospital();
     wound(b.squads[0].men[11], 38);

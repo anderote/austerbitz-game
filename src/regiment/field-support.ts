@@ -37,5 +37,5 @@ export const supportNotes = {
   detached:
     'The train stays behind. No replacements, supply wagons or field hospital. Wounded rejoin the train after battle.',
   camp: 'Your hospital, baggage and camp defences deploy behind the line.',
-  both: 'Both armies can bring wounded back into action. Hold the enemy baggage flag with four men for 8 seconds to cut their evacuation route.',
+  both: 'Both armies can bring wounded back into action. Cut enemy evacuation by holding the flag with four men for 8 seconds or destroying all hospital tents or both wagons. Torches, cannon fire and zombies can wreck the camp.',
 };

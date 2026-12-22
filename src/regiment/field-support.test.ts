@@ -12,6 +12,7 @@ import { fieldSupport } from './field-support';
 import { orderBook } from './orders-book';
 import { rivalSite } from './rival-camp';
 import { launch } from './flight';
+import { supply } from './quartermaster';
 import { Navigation } from './navigation';
 
 function jemappes() {
@@ -188,6 +189,87 @@ describe('Support on campaign', () => {
       expect(offLimits(map, true, flag) || nav.solid(flag) || nav.solid(gate), f.name).toBe(false);
     }
     expect(Math.min(...Object.values(totals))).toBeGreaterThan(25);
+  });
+});
+
+describe('The enemy baggage train', () => {
+  it('suspends all dispatches at a swarmed gate and resumes once clear', () => {
+    const { b, camp, clock, post } = battlefield();
+    b['damageMob'](post(0), 1e4);
+    const crowd = Array.from({ length: 80 }, () => b.revenant(camp.site.gate, 'lost', 0));
+    clock(90);
+    expect(camp.besieged).toBe(true);
+    expect(camp.teams).toHaveLength(0);
+    expect(camp['waiting']).toHaveLength(1);
+    for (const m of crowd) m.health = 0;
+    clock(2);
+    expect(camp.teams).toHaveLength(0);
+    clock(4);
+    expect(camp.besieged).toBe(false);
+    expect(camp.teams).toHaveLength(1);
+  });
+  it('uses separate crew slots and mustered replacements, even after repeated losses', () => {
+    const { b, camp, clock, post } = battlefield();
+    camp.plan.bearers = 1;
+    b['damageMob'](post(0), 1e4);
+    clock(.5);
+    for (let i=0; i<4; i++) {
+      expect(camp.teams).toHaveLength(1);
+      camp.interrupted(b, camp.teams[0]);
+      clock(12);
+      expect(camp.teams).toHaveLength(0);
+      clock(7);
+    }
+    expect(camp.teams).toHaveLength(1);
+  });
+  it('has separate destructible stores, wards and billets that share the torch and fire simulation', () => {
+    const c = jemappes();
+    c.stores = 400;
+    supply(c, 0, 'torches');
+    const b = new Battle(c);
+    b.begin();
+    const camp = b.rivalCamp!, s = b.squads[0];
+    for (const tent of camp.buildings.filter(t => t.section === 'ward')) {
+      for (const p of s.men) Object.assign(p, { x: tent.x, z: tent.z + 9, path: [] });
+      expect(b.pyres.orderAt(tent, [s])).toBe('');
+      expect(b.pyres.sites.at(-1)!.building).toBe(tent);
+      for(let i=0; i<145; i++) { b.time += .1; b.pyres.update(); }
+      expect(b.pyres.buildings.ashes.has(tent)).toBe(true);
+      expect(tent.life).toBe(0);
+    }
+    expect(camp.ruined).toBe(true);
+    expect(camp.buildings.filter(t=>t.life)).toHaveLength(4);
+    expect(camp.report.destroyed).toBe(true);
+    expect(b.state).toBe('fight');
+  });
+  it('brings down the wagons by actual cannon impacts, with no reward for hostile patients', () => {
+    const { b, camp, post, clock } = battlefield();
+    b['damageMob'](post(0), 1000);
+    clock(.5);
+    const kills = b.kills, owner = b.squads[0].men[0];
+    const wagons = camp.buildings.filter(t=>t.section === 'wagons');
+    for (const wagon of wagons) {
+      const shot = launch(b.map, owner, wagon, 22, 1, b.rng, 4, 'round');
+      Object.assign(shot, { x: wagon.x, z: wagon.z, t: 1 });
+      b['ballContact'](shot, undefined);
+      expect(wagon.life).toBe(0);
+    }
+    expect(b.kills).toBe(kills);
+    expect(camp.overrun).toBe(true);
+    expect(camp.teams).toHaveLength(0);
+    expect(b.corpses.some(m => m.patient === 'rival')).toBe(false);
+  });
+  it('allows a swarm to tear through the hospital and cuts off the supply of targets', () => {
+    const { b, camp } = battlefield();
+    const ward = camp.buildings[0];
+    for (let n=0;n<24;n++) {
+      const m = b.revenant(ward,'lost',0);
+      Object.assign(m, { x: ward.x+n%4-2, z: ward.z+2, attack: 0 });
+    }
+    for(let j=0;j<72;j++){ b.time += STEP; b['updateMobs'](STEP); camp.update(b,STEP); }
+    expect(ward.life).toBe(0);
+    expect(camp.ruined).toBe(true);
+    expect(camp.teams).toHaveLength(0);
   });
 });
 

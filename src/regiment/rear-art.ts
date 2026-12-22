@@ -115,7 +115,7 @@ function gallery(a: Sculpt) {
   a.box(0, 3.29, -1.81, 1.1, 1.04, 0.05, blue);
   a.box(0, 3.3, -1.85, 0.64, 0.64, 0.05, gold, 0.785);
 }
-function rubble(a: Sculpt, s: CampSite, map: number) {
+function rubble(a: Sculpt, s: Pick<CampSite, 'x' | 'z' | 'w' | 'depth'>, map: number) {
   const n = Math.min(32, Math.ceil(4 * s.w));
   for (let i = 0; i < n; i++) {
     const x = s.x + s.w * Math.cos(i * 4),
@@ -186,7 +186,7 @@ export function campKey(b: Battle) {
         '/' +
         b.support +
         '/' +
-        b.rivalCamp?.overrun
+        b.rivalCamp?.overrun + '/' + (b.rivalCamp?.buildings.map(damageStage).join('') ?? '')
     : '';
 }
 export function drawBase(a: Sculpt, b: Battle, spans?: Map<Structure, [number, number]>) {
@@ -194,7 +194,7 @@ export function drawBase(a: Sculpt, b: Battle, spans?: Map<Structure, [number, n
   if (!t) return;
   const map = b.map,
     r = campRanks(b.c, true);
-  if (b.rivalCamp) drawRivalCamp(a, b);
+  if (b.rivalCamp) drawRivalCamp(a, b, spans);
   for (const s of b.base) {
     const y = ground(s.x, s.z, map),
       d = damageStage(s);
@@ -259,7 +259,7 @@ export function drawBase(a: Sculpt, b: Battle, spans?: Map<Structure, [number, n
   }
 }
 
-function drawRivalCamp(a: Sculpt, b: Battle) {
+function drawRivalCamp(a: Sculpt, b: Battle, spans?: Map<Structure, [number, number]>) {
   const camp = b.rivalCamp!,
     map = b.map;
   const { gate, flag } = camp.site;
@@ -269,14 +269,29 @@ function drawRivalCamp(a: Sculpt, b: Battle) {
       z = gate.z + dz;
     a.local(x, ground(x, z, map), z, angle, draw, scale);
   };
-  for (const side of [-1, 1]) {
-    build(side * 8, -9, side * 0.14, () => barracks(a, 0, [colors.coat, colors.flag, colors.facing]), 0.91);
-    build(side * 9, -2.8, side * 0.23, () => cart(a, 2));
-    build(side * 5.5, 0, side * 0.16, () => crates(a, 6));
-    build(side * 13, -6, side * 0.6, () => crates(a, 5));
+  for (const t of camp.buildings) {
+    if (!t.life) {
+      rubble(a, t, map);
+      continue;
+    }
+    const start = a.vertexCount;
+    const stage = damageStage(t);
+    build(t.x - gate.x, t.z - gate.z, t.angle, () => {
+      if (t.section === 'ward') infirmary(a, stage, map);
+      else if (t.section === 'billets') barracks(a, stage, [colors.coat, colors.flag, colors.facing]);
+      else cart(a, 2 - stage);
+    }, t.scale);
+    spans?.set(t, [start, a.vertexCount]);
+    if (t.section === 'wagons') {
+      const side = Math.sign(t.x - gate.x);
+      build(side * 5.5, 0, side * 0.16, () => crates(a, 6 - 2 * stage));
+      build(side * 13, -6, side * 0.6, () => crates(a, 5 - 2 * stage));
+    }
   }
-  build(0, -3.4, 0, () => infirmary(a, 0, map), 1.35);
-  if (camp.plan.beds > 10) build(0, -9, 0, () => infirmary(a, 0, map), 1.12);
+  if (camp.ruined) {
+    a.box(flag.x, ground(flag.x, flag.z, map) + .15, flag.z, 4.4, .18, .18, timber, 0, 0, .37);
+    return;
+  }
   // The forward post changes colours when the evacuation route is cut.
   a.local(flag.x, ground(flag.x, flag.z, map), flag.z, 0, () => {
     a.box(0, 2.75, 0, 0.16, 5.75, 0.16, timber);

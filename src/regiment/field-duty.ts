@@ -542,6 +542,7 @@ export class FieldDuty {
     return m.troop?.unit.retreat ? undefined : this.seekers.get(m);
   }
   private rivals(p: Point, flag: Silk, escort?: Man) {
+    if (!flag.corrupt && this.b.rescueRoutes.swarmed(p)) return;
     // A small colour guard can break ranks to retrieve a flag. Leave
     // the rest of each formation under its commander's orders.
     let closest: Mob | undefined,
@@ -557,7 +558,8 @@ export class FieldDuty {
       )
         continue;
       const d = dist2(m, p);
-      if (d >= 16 ** 2 || d >= gap || this.seekers.has(m) || !this.b.roads.clear(m, p)) continue;
+      if (d >= 16 ** 2 || d >= gap || this.seekers.has(m) || !this.b.roads.clear(m, p) ||
+          !flag.corrupt && this.b.rescueRoutes.exposed(m, p)) continue;
       gap = d;
       closest = m;
     }
@@ -632,6 +634,7 @@ export class FieldDuty {
         !b.onField(s.id) ||
         battery(b.c.companies[s.id].arm) ||
         (this.search.busy && this.search.company === s.id) ||
+        b.rescueRoutes.exposed(q, drop) ||
         !b.roads.clear(q, drop) ||
         !b.roads.clear(drop, q.path[0] ?? q.goal)
       )
@@ -677,6 +680,7 @@ export class FieldDuty {
           q.prize ||
           !b.onField(s.id) ||
           !this.drops.includes(drop) ||
+          b.rescueRoutes.exposed(q, drop) ||
           !b.roads.clear(q, drop) ||
           !b.roads.clear(drop, q.path[0] ?? q.goal)
         )
@@ -697,6 +701,11 @@ export class FieldDuty {
       if (b.ice?.open(p.x, p.z)) {
         if (party) release(party);
         this.drops.splice(i, 1);
+        continue;
+      }
+      if (b.rescueRoutes.swarmed(p)) {
+        p.contested = true;
+        p.held = p.enemyHeld = 0;
         continue;
       }
       let man: Man | undefined,

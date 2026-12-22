@@ -18,6 +18,25 @@ function field(rain = false) {
   return { b, d, c, s: b.squads[1], air: d.air };
 }
 describe('Field service', () => {
+  it.each(['flag','supplies'])('recalls the %s detail if surrounded and tries again when the crowd thins', item => {
+    const { b,d,s } = field();
+    const at = { x: s.at.x, z: Math.min(...s.men.map(p => p.z)) - 5 };
+    const drop = item === 'flag' ? d.standard(at, 48)! : d.drop(at, 'Supplies', true);
+    for (const q of b.squads) b.setFire(q.id,'hold');
+    b.step(.32);
+    expect(s.parties?.some(q=>q.drop===drop)).toBe(true);
+    const crowd = Array.from({ length: 9 }, (_,i)=>{
+      const m = b.revenant(at,'lost',0);
+      Object.assign(m, {x:at.x+i%4, z:at.z-4, attack:100, speed:0});
+      return m;
+    });
+    b.step(.5);
+    expect(s.parties?.some(q=>q.drop===drop)).toBeFalsy();
+    expect(d.drops).toContain(drop);
+    for (const m of crowd.slice(2)) m.health=0;
+    b.step(.7);
+    expect(s.parties?.some(q=>q.drop===drop)).toBe(true);
+  });
   it('splits five soldiers across a flag and stores and collects the remaining crate once a runner frees up', () => {
     const { b, d, s } = field();
     const z = Math.min(...s.men.map(p => p.z)) - 2;

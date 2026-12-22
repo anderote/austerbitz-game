@@ -23,6 +23,24 @@ function hit(b: Battle, p: Man, wound = false) {
   b['hurtMan'](p, 1e4);
 }
 describe('Retrieving the company standard', () => {
+  it('holds the colour party back from a swarm, then recovers when the way opens', () => {
+    const {b,s,bearer} = field();
+    bearer.x = s.at.x;
+    bearer.z = Math.min(...s.men.map(p=>p.z))-13;
+    hit(b,bearer);
+    const flag = s.fallenColours!;
+    const crowd = Array.from({length:7},(_,i)=>{
+      const m = b.revenant(flag, 'lost', 0);
+      Object.assign(m, { x:flag.x+i-3, z:flag.z-3, speed:0, attack:40 });
+      return m;
+    });
+    for(const q of b.squads) b.setFire(q.id,'hold');
+    b.step(.7);
+    expect(flag.runner).toBeUndefined();
+    for(const m of crowd) m.health=0;
+    b.step(.7);
+    expect(flag.runner).toBeDefined();
+  });
   it('passes recovery to the escort when a runner falls', () => {
     const { b, s, bearer } = field();
     bearer.x = s.at.x;

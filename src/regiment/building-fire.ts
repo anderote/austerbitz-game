@@ -2,16 +2,19 @@ import type { Battle, Man } from './battle';
 import { dimensions, local, pointAt, touches } from './engineering';
 import { landmarks, type Feature } from './geography';
 import { damageCamp, siteAt, type CampSite } from './rear';
+import type { Depot } from './rival-camp';
 import type { Building } from './regiment';
 import { clamp, type Point } from './world';
 
-export type Structure = Feature | Building | CampSite;
+export type Structure = Feature | Building | CampSite | Depot;
 function flammable(f: Feature) {
   return (f.kind === 'house' || f.kind === 'mill') &&
     f.design !== 'grave' && f.design !== 'obelisk' && f.design !== 'balloon';
 }
 
 export function torchTarget(b: Battle, p: Point): Structure | undefined {
+  const target = b.rivalCamp?.at(p);
+  if (target) return target;
   const work = b.c.works.find(w => w.life > 0 && w.kind !== 'wire' && touches(w, p, 0.3));
   if (work) return work;
   const camp = siteAt(b.base, p);
@@ -69,6 +72,7 @@ export class BuildingFire {
     // A stray incendiary cannot set the firing side's own works alight.
     if (!owner) for (const w of b.c.works) if (w.life > 0 && w.kind !== 'wire') light(w);
     if (!owner) for (const c of b.base) if (c.life > 0 && !c.walls) light(c);
+    if (b.rivalCamp) for (const t of b.rivalCamp.buildings) if (t.life > 0) light(t);
     for (const f of landmarks(b.map)) if (flammable(f) && !b.ruins.has(f)) light(f);
   }
   touches(p: Point) {
@@ -86,7 +90,8 @@ export class BuildingFire {
         b.collapseBuilding(target);
       } else if (target.life > 0) {
         const damage = dt * target.max / 10;
-        if ('depth' in target) damageCamp(b, target, damage);
+        if ('section' in target) b.rivalCamp?.damage(b, target, damage);
+        else if ('depth' in target) damageCamp(b, target, damage);
         else {
           target.life = Math.max(0, target.life - damage);
           if (!target.life) b.collapseBuilding(target);

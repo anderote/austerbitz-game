@@ -19,7 +19,7 @@ import { troopName } from './columns';
 import type { EnemyLine } from './enemy-drill';
 
 import { RADIUS, patrolRadius } from './objectives';
-import { seizureRadius, seizureTime } from './rival-camp';
+import { depotName, seizureRadius, seizureTime } from './rival-camp';
 import { Session, el } from './state';
 import { Table } from './view';
 import { clamp, Formation, Point, road, slot } from './world';
@@ -203,7 +203,7 @@ export class Field {
       const { x, z } = b.rivalCamp.site.flag;
       ctx.fillStyle = '#fff0bc';
       ctx.fillRect(x - 6, z - 6, 12, 12);
-      ctx.fillStyle = b.rivalCamp.overrun ? '#214889' : '#a32818';
+      ctx.fillStyle = b.rivalCamp.ruined ? '#4a3936' : b.rivalCamp.overrun ? '#214889' : '#a32818';
       ctx.fillRect(x - 4, z - 4, 8, 8);
     }
     for (const site of b.base) {
@@ -829,12 +829,20 @@ export class Field {
     if (b.rivalCamp) {
       const camp = b.rivalCamp,
         { flag } = camp.site;
+      const hovered = g.pointer && camp.at(g.pointer, 1.5);
+      if (hovered && !g.aimingTorch) {
+        const percent = Math.ceil(100 * hovered.life / hovered.max);
+        const burning = b.pyres.buildings.burning.has(hovered);
+        this.caption(view.screen(hovered.x, hovered.z, 4), depotName[hovered.section] + ' · ' + percent +
+          '% · ' + (burning ? 'Burning' : 'Torch or shell'), burning ? '#ff9773' : '#ffdfbc');
+      }
       const hover = g.pointer && dist2(g.pointer, flag) < 225;
       if (g.tactical || hover || camp.occupied || camp.contested || (g.ping && dist2(g.ping, flag) < 1)) {
-        const color = camp.overrun ? '#99ffce' : '#ffc292';
-        this.circle(flag, seizureRadius, color, [5, 4]);
-        const msg = camp.overrun
+        const color = camp.ruined ? '#fbb892' : camp.overrun ? '#99ffce' : '#ffc292';
+        if (!camp.ruined) this.circle(flag, seizureRadius, color, [5, 4]);
+        const msg = camp.ruined ? 'Baggage destroyed · Evacuation cut' : camp.overrun
           ? 'Baggage taken · Evacuation cut'
+          : camp.besieged ? 'Enemy evacuation suspended'
           : camp.contested
             ? 'Baggage contested'
             : camp.occupied
@@ -842,7 +850,7 @@ export class Field {
               : 'Enemy baggage · Hold 8s';
         if (this.closeLabels(g)) this.caption(view.screen(flag.x, flag.z, 6.5), msg, color);
         else this.symbol(view.screen(flag.x, flag.z, 3), 'wagon', color);
-        if (!camp.overrun && this.closeLabels(g))
+        if (!hovered && !camp.overrun && this.closeLabels(g))
           this.caption(
             view.screen(camp.site.gate.x, camp.site.gate.z - 3, 5),
             '✚ ' +

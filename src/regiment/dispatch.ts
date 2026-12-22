@@ -121,7 +121,7 @@ export function fieldReturns(c: Campaign, r: AfterAction, practice: boolean) {
   if (r.enemyCare)
     camp.push(
       ['Enemy returned', r.enemyCare.returned],
-      ['Enemy baggage', r.enemyCare.overrun ? 'Taken' : 'Held'],
+      ['Enemy baggage', r.enemyCare.destroyed ? 'Destroyed' : r.enemyCare.overrun ? 'Taken' : 'Held'],
     );
   if (supply?.detail && !practice)
     camp.push([

@@ -29,12 +29,27 @@ export type Carry = Point & {
 };
 type Patient = Casualty & { until: number; clinic: Clinic };
 
+// A successful round trip makes the same pair available immediately. Lost
+// pairs take time to replace. A succession of losses cannot be refilled
+// all at once, nor does a long battle permanently exhaust the service.
+export class ReliefCrews {
+  private due: number[] = [];
+  lost(now: number) {
+    this.due.push(Math.max(now + 18, (this.due.at(-1) ?? 0) + 10));
+  }
+  available(now: number, complement: number) {
+    while (this.due.length && this.due[0] <= now) this.due.shift();
+    return Math.max(0, complement - this.due.length);
+  }
+}
+
 // A stretcher is two porters, one patient and one path. The wounded stay
 // on the roll of their own regiment during evacuation and surgery.
 export class Hospital {
   readonly plan: ReturnType<typeof carePlan>;
   readonly waiting: Casualty[] = [];
   readonly teams: Litter[] = [];
+  readonly crews = new ReliefCrews();
   readonly beds: Patient[] = [];
   returned = 0;
   received = 0;
@@ -112,8 +127,10 @@ export class Hospital {
       const { entrance, door } = this.gate(clinic, id, nav);
       if (this.safe && (nav.solid(door, this.safe) || nav.solid(entrance, this.safe) ||
           nav.solid(origin, this.safe) || !nav.clear(door, entrance, this.safe))) continue;
-      const direct = origin.z >= entrance.z && nav.clear(door, origin, this.safe);
-      const via = direct ? [] : nav.via(entrance, origin, this.safe);
+      if (this.safe && b.rescueRoutes.swarmed(entrance)) continue;
+      const safer = b.rescueRoutes.mask(nav);
+      const direct = origin.z >= entrance.z && nav.clear(door, origin, safer);
+      const via = direct ? [] : nav.via(entrance, origin, safer) ?? (this.safe && nav.via(entrance, origin, this.safe));
       if (via) return { clinic, home: door, path: direct ? [origin] : [entrance, ...via, origin] };
     }
   }
@@ -199,13 +216,15 @@ export class Hospital {
     if (i < 0) return;
     this.teams.splice(i, 1);
     if (t.covered) this.covered--;
+    this.crews.lost(b.time);
+    this.next = Math.max(this.next, b.time + 1.5);
     if (t.loaded) dropPatient(b, t, t.casualty.body, 'friendly');
     t.casualty.retry = b.time + 4;
     this.waiting.push(t.casualty);
     b.message('Stretcher bearer lost · Rescue delayed', true);
   }
   private dispatch(b: Battle, nav: Navigation) {
-    if (!this.waiting.length || this.teams.length >= this.plan.bearers || b.time < this.next) return;
+    if (!this.waiting.length || this.teams.length >= this.crews.available(b.time, this.plan.bearers) || b.time < this.next) return;
     // Stagger the route searches even if most of a company falls at once.
     this.next = b.time + 0.12;
     // Use the nearest available clinic, including forward dressing stations.
@@ -220,7 +239,7 @@ export class Hospital {
     for (let j = 0; j < this.waiting.length; j++) {
       const q = this.waiting[j];
       if ((q.retry ?? 0) > b.time) continue;
-      if (this.safe && nav.solid(q.body, this.safe) && !nav.solid(q.body)) continue;
+      if (this.safe && (b.rescueRoutes.swarmed(q.body) || nav.solid(q.body, this.safe) && !nav.solid(q.body))) continue;
       if (q.man.man.fallen && !b.roomFor(q.man.man)) {
         q.retry = b.time + 2;
         continue;
@@ -299,8 +318,7 @@ export class Hospital {
       this.survey = b.time + 0.32;
       this.terrain = nav;
       this.revision = nav.revision;
-      const danger = b.mobs.filter(m => !m.troop && m.health > 0);
-      this.safe = danger.length ? nav.avoiding(danger, 8.5, this.safe) : undefined;
+      this.safe = b.rescueRoutes.mask(nav, true);
       for (const t of this.teams) {
         delete t.escape;
         if (this.safe && (nav.solid(t, this.safe) || (t.path[0] && !nav.clear(t, t.path[0], this.safe))))
@@ -363,7 +381,7 @@ export class Hospital {
           continue;
         }
         const direct = t.loaded && t.z >= goal.z && nav.clear(t, t.home, this.safe);
-        const path = direct ? [] : nav.via(t, goal, this.safe);
+        const path = direct ? [] : nav.via(t, goal, b.rescueRoutes.mask(nav)) ?? (this.safe && nav.via(t, goal, this.safe));
         if (!path) {
           t.pause = b.time + 1.5;
           continue;
