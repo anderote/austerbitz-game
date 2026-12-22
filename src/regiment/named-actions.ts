@@ -1,3 +1,4 @@
+import { Waterloo } from './waterloo';
 import { Pratzen } from './pratzen';
 import type { Feature } from './geography';
 import type { Detachment } from './columns';
@@ -6,6 +7,7 @@ import type { ForwardLines } from './forward-lines';
 import { dist2 } from './world';
 
 export interface FieldAction {
+  assigned?(unit: Detachment): boolean;
   deploy(lines: ForwardLines): void;
   // An army already in motion gets time to respond with its own reserves.
   reply?: number;
@@ -17,6 +19,8 @@ export interface FieldAction {
 
 export function fieldAction(o: FieldOrders): FieldAction | undefined {
   switch (o.script.engagement) {
+    case 'ridge':
+      return new Waterloo(o);
     case 'pratzen':
       return new Pratzen(o);
     case 'siege':

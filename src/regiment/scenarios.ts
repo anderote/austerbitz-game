@@ -49,6 +49,7 @@ export function waterloo(): Campaign {
 export function practiceField(hash: string) {
   const choice = practiceFields.find(([slug]) => hash === '#battle-' + slug);
   if (!choice) return;
+  if (choice[0] === 'waterloo') return waterloo();
   const field = continental.fields.find((f) => f.name === choice[1])!;
   const c = newExpedition(1812 + field.mapId, 'regular', true, 'europe');
   c.night = field.id + 1;

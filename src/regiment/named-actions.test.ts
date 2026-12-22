@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Battle } from './battle';
 import { deployLine } from './deployment';
 import { continental } from './itinerary';
@@ -160,5 +160,41 @@ describe('Austerlitz', () => {
     for (const man of b.squads[0].men) man.z = o.sites.east.z;
     o.update(40.1);
     expect(o.complete).toBe(true);
+  });
+});
+
+describe('Waterloo', () => {
+  it('musters the farm garrisons, a cavalry counterattack and two eastern echelons from the opening rolls', () => {
+    const b = fight('Waterloo'),
+      o = b.orders!;
+    const queue = b['spawns'];
+    expect(b.pending + b.mobs.length).toBe(b.waveSize);
+    expect(o.actionPlan!.houses).toHaveLength(6);
+    expect(queue.filter((a) => a.troop?.loophole).length).toBeGreaterThanOrEqual(36);
+    const eastern = queue.filter((a) => a.troop?.unit.rival === 'Prussian');
+    const horse = eastern.filter((a) => a.troop!.unit.cavalry);
+    const infantry = eastern.filter((a) => !a.troop!.unit.cavalry);
+    expect(horse).toHaveLength(48);
+    expect(infantry.length).toBeGreaterThan(200);
+    expect(eastern.every((a) => a.x > 370 && a.z < -40)).toBe(true);
+    expect(horse.at(-1)!.time).toBeLessThan(infantry[0].time);
+    const british = queue.filter((a) => a.troop?.unit.rival === 'British' && !a.troop.unit.flankGuard && a.troop.unit.cavalry);
+    expect(british).toHaveLength(96);
+    expect(british.every((a) => a.z <= -134 && a.time === 0)).toBe(true);
+    const cavalry = british[0].troop!.unit;
+    const at = { ...cavalry.post! };
+    o.actionPlan!.update();
+    expect(cavalry.post).toEqual(at);
+    const scouts = b.command!.scouts;
+    const report = vi
+      .spyOn(scouts, 'contacts', 'get')
+      .mockReturnValue([{ x: 9, z: -79, routing: false, id: 2, weight: 100, assigned: 0, guns: false }]);
+    o.actionPlan!.update();
+    expect(cavalry.post).toEqual({ x: 9, z: -79 });
+    expect(british[0].z).toBeLessThan(-130);
+    report.mockRestore();
+    expect(b.pending + b.mobs.length).toBe(b.waveSize);
+    expect(o.sites.gate.x).toBeGreaterThan(125);
+    expect(o.sites.road.z).toBeLessThan(-108);
   });
 });

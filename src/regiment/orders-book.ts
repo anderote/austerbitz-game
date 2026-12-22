@@ -867,12 +867,16 @@ const book: DispatchOrders[] = [
       second(carry('Recover the courier', 'far', ['guides'], 'rear', 'span')),
     ),
   ),
-  choose(
-    waterlooPosts,
-    stand('Hold your sector', 'seat', 22),
-    second(relieve('Reinforce the shaken sector')),
-    effect(second(stand('Seal the sunken lane', 'road', 14), 4), 'dusk'),
-  ),
+  {
+    engagement: 'ridge',
+    victory: true,
+    posts: waterlooPosts,
+    path: [
+      {...take('Carry the chosen outpost','seat'), seconds:10, brief:'Take the farm you chose. The other sectors have supporting troops. Cannon fire and torches can clear the windows.'},
+      {...take('Break the centre','road'), labels:['Mont-Saint-Jean'], seconds:12, brief:'Push past the farms and take the crest where the Brussels road cuts the line. The Guard can rally one of your three sectors.'},
+      {...link('Hold the ridge and the eastern road','road','gate',35), labels:['Mont-Saint-Jean','Plancenoit'], brief:'Leave infantry on the ridge. Keep a second force on the road through Plancenoit to stop the Prussians turning your flank.'},
+    ],
+  },
   patrol(
     link('Hold the last ferry roads', 'west', 'east'),
     carry(
@@ -1152,10 +1156,6 @@ export function alternateDuty(c: Campaign) {
 const grandObjectives: Record<string, DispatchOrders> = {
   Jena: sectors('Capture the two forward posts at Jena', 'Cut the Prussian reserve road'),
   Eylau: holdout('Hold the centre at Eylau', 'Cover the road behind the line', 180),
-  Waterloo: operation(
-    'holdout',
-    choose(waterlooPosts, stand('Hold the forward line', 'seat', 180), stand('Secure the ridge', 'road', 195)),
-  ),
 };
 export const orderBook = (c: Campaign) =>
   c.route?.custom

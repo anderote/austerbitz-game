@@ -4,6 +4,7 @@ import { practiceFields, engagements } from './engagements';
 import { practiceField } from './scenarios';
 import { historicalOrders } from './orders-book';
 import { continental } from './itinerary';
+import { stageOf } from './road';
 import { arena, dist2, water } from './world';
 import { obstruction } from './geography';
 import { pitch } from './rear';
@@ -27,7 +28,8 @@ describe('Campaign engagements', () => {
       ).toBe(true);
     const types = practiceFields.map(([slug, name]) => {
       const b = battle(slug);
-      expect(continental.dispatchAt(b.c.night).name).toBe(name);
+      expect(stageOf(b.c)?.name).toBe(name);
+      if(name==='Waterloo')expect(b.orders!.imperial).toBeDefined();
       expect(b.begin()).toBe(true);
       return b.orders!.script.engagement;
     });

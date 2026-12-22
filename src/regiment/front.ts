@@ -67,6 +67,7 @@ export function openTitle(portal = false) {
         [
           link('#tutorial', 'book', 'Tutorial', 'Infantry, artillery, the dead and camp'),
           ...practiceFields.map(([slug, name, mark]) => {
+            if (slug === 'waterloo') return link('#waterloo', mark, name, 'Command as Napoleon · Imperial Guard');
             const field = continental.fields.find((f) => f.name === name)!;
             const type = historicalOrders[field.mapId].engagement!;
             return link('#battle-' + slug, mark, name, engagements[type][0]);
@@ -74,7 +75,6 @@ export function openTitle(portal = false) {
           link('#red-mill', 'camera', 'The Red Mill', 'Watch a battle or take command'),
           link('#borodino', 'flag', 'Borodino', 'The flèches and the Great Redoubt', 'siege'),
           link('#berezina', 'cart', 'Berezina', 'Build two bridges · Save the column'),
-          link('#waterloo', 'crown', 'Waterloo', 'Command as Napoleon · Imperial Guard'),
           link('#siege', 'fort', 'Quick siege', 'Pont des Cendres'),
           link('#orchard', 'camera', 'The orchard', '3D figures, formations and field exercise'),
           link('#drill', 'drum', 'Hold or charge?', 'Nine seconds on the drill field'),

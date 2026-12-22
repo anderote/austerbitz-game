@@ -2615,7 +2615,7 @@ export class Battle {
           const u = s.troop.unit;
           u.rival = this.wave <= 2 || u.approach < 0 ? 'British' : 'Prussian';
         }
-      if (this.wave === 3) this.message('The Prussians have reached the eastern farms', true);
+      if (this.wave === 3) this.message('Fresh Prussian columns are joining the battle', true);
     }
     this.mixedWave = day >= 4 && (regulars > 0 || this.mobs.some((m) => m.troop));
     const custom = scene(this.map)?.design;

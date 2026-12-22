@@ -158,7 +158,7 @@ function main() {
             ? berezina()
             : practiceField(hash);
   const isMarch = (hash: string) => !['#classic', '#camp'].includes(hash);
-  const country = location.hash === '#waterloo' ? 'belgium' : countryRoute(location.hash);
+  const country = location.hash === '#waterloo' || location.hash === '#battle-waterloo' ? 'belgium' : countryRoute(location.hash);
   const g = new Session(
     demo ? new RedMill() : (preview ?? practiceFor(location.hash)),
     isMarch(location.hash),

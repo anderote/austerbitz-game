@@ -237,11 +237,12 @@ export const battlefields: Partial<Record<string, Study>> = {
   Waterloo: {
     note:'Hougoumont guards the left. La Haye Sainte stands by the Brussels road, with Papelotte beyond the right hollow. The ridge hides the second line.',
     tactic:'counter',formation:'arc',pressure:'LCRR',width:68,depth:22,weather:'Morning mist',
+    strength:[.98,.53,.71,.88,1],battery:4,
     route:[[0,56],[2,-1],[5,-67],[5,-129],[14,-219],[21,-372]],
-    lanes:[[[-302,-135],[-107,-115],[5,-113],[95,-119],[190,-142],[320,-149]],[[-88,7],[-76,-32],[-86,-83],[-104,-116],[-199,-252]],[[37,-20],[78,-78],[128,-117],[175,-244]]],
-    places:[['Hougoumont',-68,-35,'post'],['Château wood',-61,-18,'orchard'],['La Haye Sainte',-6,-76,'post'],['Orchard',-10,-60,'orchard'],['Sandpit',21,-79,'rock'],['Papelotte',69,-88,'post'],['Mont-Saint-Jean',-20,-128,'post'],['Plancenoit',135,-30,'hamlet']],
-    relief:[[0,-129,265,59,5.1,-.055,.13],[4,-58,172,46,-1.5,.07],[90,-86,58,44,-1.45],[3,2,170,56,1.7,.04]],
-    orders:{left:[-60,-40],right:[68,-77],line:[-4,-67],road:[7,-108],west:[-60,-40],east:[68,-77]},
+    lanes:[[[-302,-135],[-107,-115],[5,-113],[95,-119],[190,-142],[320,-149]],[[-88,7],[-76,-32],[-86,-83],[-104,-116],[-199,-252]],[[37,-20],[78,-78],[128,-117],[175,-244]],[[62,-62],[108,-31],[155,-31],[204,-42],[279,-65],[400,-60]]],
+    places:[['Hougoumont',-68,-35,'post'],['Château wood',-61,-18,'orchard'],['La Haye Sainte',-6,-76,'post'],['Orchard',-10,-60,'orchard'],['Sandpit',21,-79,'rock'],['Papelotte',69,-88,'post'],['Mont-Saint-Jean',-20,-128,'post'],['Plancenoit',135,-30,'hamlet'],['Village church',132,-46,'church'],['Bois de Paris',261,-87,'wood']],
+    relief:[[0,-129,265,59,5.1,-.055,.13],[4,-58,172,46,-1.5,.07],[90,-86,58,44,-1.45],[3,2,170,56,1.7,.04],[132,-47,21,17,1.5,.09,.28]],
+    orders:{left:[-60,-40],right:[68,-77],line:[-4,-67],road:[7,-115],gate:[132,-31],crest:[-19,-132],west:[-60,-40],east:[68,-77]},
   },
   Valletta: {
     note:'The stone arches carry water towards the city. Pass beneath them and use the straight streets to reach the cisterns.',
