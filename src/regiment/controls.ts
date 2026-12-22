@@ -1,3 +1,4 @@
+import { foot, occupyStreet, strongpoint, wall } from './street-fighting';
 import { cardSpan, commandGroups, timeKey } from './command-keys';
 import { structureHeight, torchTarget } from './building-fire';
 import { armKeys, mounted } from './units';
@@ -112,6 +113,12 @@ export function controls(
       // Pick roofs and walls too, particularly when the camera is near level.
       for (let height = 12; height > 0; height -= 0.5) {
         const at = view.pick(x, y, height);
+        if(g.aimOrder==='ground'){
+          const gate=g.b.engineering.gate;
+          if(gate?.remaining && height<=gate.height && Math.abs(gate.x-at.x)<gate.w+.3 && Math.abs(gate.z-at.z)<1)return {x:gate.x,z:gate.z};
+          const site=strongpoint(g.b,at);
+          if(site && height<=site.height)return {x:site.x,z:site.z};
+        }
         const target = torchTarget(g.b, at);
         if (target && height <= structureHeight(target)) return { x: target.x, z: target.z };
       }
@@ -260,6 +267,25 @@ export function controls(
         g.save();
         render();
         return;
+      }
+      if(g.fighting && !end && !queue && !fort && g.group.length===1 && foot(g.b,g.squad)){
+        let house=strongpoint(g.b,point);
+        if(click?.currentTarget===canvas)for(let h=9;h>.25;h-=.65){
+          const p=view.pick(click.clientX,click.clientY,h);
+          const site=strongpoint(g.b,p);
+          if(site && site.height>=h){house=site;break}
+        }
+        if(house){
+          const message=occupyStreet(g.b,g.squad,house);
+          g.toast(message || (wall(house)?'Raise ladders · Cover the crossing':'Hold the house · Windows give 40% cover'));
+          if(!message) {
+            g.post=undefined;
+            g.camp=false;
+            g.ping={x:house.x,z:house.z,time:performance.now()};
+            render();
+          }
+          return;
+        }
       }
       g.post = undefined;
       const group = marchingGroup(queue);

@@ -117,6 +117,7 @@ export function missionBrief(g: Session) {
  <div class="brief-head"><strong>${icon('flag')} ${safe(stage.name)}</strong><span>${stage.field?.type ?? stage.region} · ${w} × ${h} m · ${plan.weather}</span></div>
  <div class="brief-grid" style="--brief-ratio:${w / h}">${terrain}
  <div class="brief-text"><b>${mission}</b><div>${orders}</div>
+ ${o?.previous ? '<div class="brief-tactic">'+safe(o.previous.text)+'</div>':''}
  ${terrainNote ? '<div class="brief-tactic">'+safe(terrainNote)+'</div>' : ''}
  ${tactic ? '<div class="brief-sites">'+safe(tactic)+'</div>' : ''}
  ${kind ? '<div class="brief-tactic">' + engagements[kind][1] + '</div>' : ''}

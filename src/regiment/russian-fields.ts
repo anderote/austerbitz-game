@@ -6,7 +6,7 @@ import type { Study } from './battlefields';
 // Scale and selected bearings are compressed. See docs/1812.md.
 export const russianFields: Record<string, Study> = {
   Smolensk: {
-    note: 'Three roads converge below the brick ramparts. The cemetery commands the western approach. On the right the river road bypasses the towers.',
+    note: 'Three roads converge below the brick ramparts. The cemetery commands the western approach. On the right the river road bypasses the towers. Right-click a house with one infantry company to hold it, or a rampart to raise ladders.',
     weather: 'Falling ash', tactic: 'barrage', formation: 'wings', pressure: 'LCRL',
     channel: 2.1, wings:[-27,-1,28], width: 16,
     route: [[-17,68],[-5,6],[0,-33],[0,-91],[-12,-119],[-27,-137],[-27,-174],[-51,-223]],

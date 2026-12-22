@@ -1,3 +1,4 @@
+import { foot, strongpoint, wall } from './street-fighting';
 import { gunName, gunArm, crewDuration } from './gun-park';
 import { burstScale } from './battery-orders';
 import { torchTarget } from './building-fire';
@@ -1037,6 +1038,24 @@ export class Field {
       }
     }
     if (g.tool || g.preview.length || g.marquee) return;
+    if(g.fighting && !g.tool&&!g.aimOrder&&!g.watch){
+      const site=g.pointer&&g.group.length===1&&foot(b,g.squad)&&strongpoint(b,g.pointer);
+      if(site&&!g.hoverEnemy){
+        const holder=b.squads.find(s=>s.house===site||s.escalade?.f===site);
+        const name=holder?ranks[holder.id]+' · '+(holder.house?'House held':'Scaling wall'):
+          b.pyres.buildings.burning.has(site)?'Burning roof':wall(site)?'Right-click · Raise ladders':'Right-click · Hold house';
+        this.caption(view.screen(site.x,site.z,site.height+1), name,'#ffe1a5');
+      }
+      for(const s of b.squads){
+        if(s.escalade && (s.escalade.raised||g.selected.includes(s.id))){
+          const q=s.escalade;
+          this.caption(view.screen(q.f.x,q.f.z,q.f.height+1.7),ranks[s.id]+' · '+(q.raised?q.number+' across':'Bring ladders'));
+        }else if(s.house && (g.tactical || g.selected.includes(s.id))){
+          const at=s.men.filter(m=>m.goal.deck&&dist2(m,m.goal)<.52).length;
+          this.caption(view.screen(s.house.x,s.house.z,s.house.height+2),ranks[s.id]+' · '+at+' at windows');
+        }
+      }
+    }
     const pointed = g.hoverGate ?? (g.pointer && closestBuilding(g.c, g.pointer));
     if (pointed && pointed.kind !== 'redoubt' && !g.watch && !g.hoverMan && !g.hoverEnemy) {
       const place = view.screen(pointed.x, pointed.z, pointed.kind === 'gate' ? 4.9 : 2);

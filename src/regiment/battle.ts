@@ -23,6 +23,7 @@ import { towerRange } from './baggage';
 import { Pyres, type Victim } from './pyres';
 import { carrier, trophyCount, trophyDamage, trophySpirit, fieldRole, lowerColours, recoverColours, abandonRun, relieveRunner, assignment, escortPost, type Escort, type FallenColours } from './colour-party';
 import { drawUp } from './battle-tactics';
+import type { Escalade } from './street-fighting';
 import { FieldEngineering } from './field-engineering';
 import { approachRoad, stageWave } from './opening-lines';
 import { rallyPlaces } from './rally';
@@ -452,6 +453,8 @@ export type Squad = {
   reach: number;
   formation: 'line' | 'square' | 'column';
   position?: Post;
+  house?: Feature;
+  escalade?: Escalade;
   support: number;
   highGround?: string;
   sheltered?: boolean;
@@ -1344,7 +1347,9 @@ export class Battle {
   }
   collapseBuilding(target: Feature | Building) {
     if ('height' in target) {
+      if(this.ruins.has(target))return;
       this.ruins.add(target);
+      for(const s of this.squads) if(s.house===target)this.leaveHouse(s);
       this.approach = undefined;
     } else {
       target.life = 0;
@@ -2807,6 +2812,12 @@ export class Battle {
       }
     }
   }
+  private leaveHouse(s:Squad) {
+    if(!s.house)return;
+    s.house=undefined;
+    for(const p of s.men)if(p.goal.deck || p.goal.look!==undefined)p.goal={x:p.goal.x,z:p.goal.z};
+    this.engineering.version++;
+  }
   tenant(w: Post) {
     return this.squads.find(
       (s) => s.men.length && (assigned(s.order, w) || s.queue.some((f) => assigned(f, w))),
@@ -2910,6 +2921,8 @@ export class Battle {
         if (!live) delete this.c.companies[id].reserve;
       }
     for (const [s, to] of pending) {
+      this.leaveHouse(s);
+      s.escalade?.release(false);
       if (!live) this.c.companies[s.id].order = { ...to };
       const way = paths.get(s);
       this.standDown(s);
@@ -3381,6 +3394,8 @@ export class Battle {
     else if (c.works.some((w) => w.life > 0 && w.kind === 'rampart' && touches(w, p, 4)))
       amount *= 0.75 * shelter;
     else if (s.position && touches(s.position, p)) amount *= shelter;
+    else if (s.house && p.goal.deck && dist2(p,p.goal)<.52 && !this.pyres.buildings.burning.has(s.house))
+      amount *= .6 * shelter;
     if (!p.moving && hasPerk(co, 'bastion')) amount *= 1 - (benefit.bastion * intensity(co, 'bastion')) / 100;
     p.hp -= fire ? directDamage :
       amount *
@@ -4691,6 +4706,8 @@ export class Battle {
     return true;
   }
   private stopLine(s: Squad) {
+    this.leaveHouse(s);
+    s.escalade?.release(false);
     const haltedAngle = s.wheel?.angle ?? s.order.angle;
     s.wheel = undefined;
     if (s.order.station && s.men.every((p) => dist2(p, p.goal) < 0.1)) return true;
@@ -4711,7 +4728,7 @@ export class Battle {
     const limit = nearOnly ? close : p.reach * p.reach;
     const chosen = s.marked;
     const preferFile = !nearOnly && !mounted(arm) && !battery(arm);
-    const wall = preferFile && s.order.station && p.goal.deck ? p.goal.look : undefined;
+    const wall = preferFile && (s.order.station || s.house) && p.goal.deck ? p.goal.look : undefined;
     const outwardX = wall === undefined ? 0 : Math.sin(wall);
     const outwardZ = wall === undefined ? 0 : -Math.cos(wall);
     const attention = (Math.imul(p.man.id, 0x85ebca6b) ^ Math.imul(p.attacks + 1, 0x9e3779b9)) >>> 0;
@@ -4727,7 +4744,7 @@ export class Battle {
       if (m.health <= 0) continue;
       const d = dist2(p, m);
       if (d > limit) continue;
-      if (preferFile && !s.order.station && d > close && !((p.fireEdges ?? 1) & edgeOf(s, m))) continue;
+      if (preferFile && !s.order.station && !s.house && d > close && !((p.fireEdges ?? 1) & edgeOf(s, m))) continue;
       // Immediate contact always takes precedence. Share the remaining targets
       // across the line while respecting explicit priority orders.
       const preferred =
@@ -4851,7 +4868,7 @@ export class Battle {
       }
       return;
     }
-    const front = s.order.station ? p.goal.look ?? s.order.angle : s.order.angle;
+    const front = s.order.station || s.house ? p.goal.look ?? s.order.angle : s.order.angle;
     const facing = (z.x - p.x) * Math.sin(front) - (z.z - p.z) * Math.cos(front);
     const massed = s.fireMode === 'volley';
     const size = impactRadius(p.gun ?? co.arm);
@@ -5323,6 +5340,11 @@ export class Battle {
     let kept = 0;
     for (const p of s.men) if (p.hp > 0) s.men[kept++] = p;
     s.men.length = kept;
+    if(s.house && (s.routing || !s.men.length || this.pyres.buildings.burning.has(s.house))){
+      if(s.men.length && !s.routing)this.message(ranks[s.id]+' Company · Get out of the burning house!',true);
+      this.leaveHouse(s);
+    }
+    s.escalade?.run();
     if (s.order.station) {
       if (s.men.length < prior) this.fillPosts(s);
       this.relieve(s);
@@ -5393,7 +5415,7 @@ export class Battle {
       mz = 0,
       pressure = 0;
     let fusiliers = 0;
-    const ranked = !s.order.station && !battery(co.arm) && !mounted(co.arm);
+    const ranked = !s.order.station && !s.house && !battery(co.arm) && !mounted(co.arm);
     if (ranked) {
       const cycle =
         s.fireMode === 'volley' ? (s.volleyCount ?? 0) : Math.floor(this.time / Math.max(1, s.cycle));
@@ -5529,6 +5551,13 @@ export class Battle {
           p.max,
           p.hp + dt * (0.16 + (standing(c, 'ward') ? 0.045 * wardPower(c) : 0) + 0.035 * s.medics),
         );
+      if (s.escalade?.advance(p,dt)){
+        this.release(p);
+        mx+=p.x;
+        mz+=p.z;
+        s.marching++;
+        continue;
+      }
       const party = assignment(s, p);
       const escort = escortPost(s.fallenColours, p) ?? escortPost(party, p);
       const inStep = wheel && !escort && !p.awayFromFile && !party && s.fallenColours?.runner !== p;
@@ -5664,7 +5693,7 @@ export class Battle {
           );
       }
       const level = Math.max(
-        !routing && s.order.station ? stepHeight(p, p.goal) : 0,
+        !routing && (s.order.station || s.house) ? stepHeight(p, p.goal) : 0,
         this.surface.pile(p.x, p.z),
       );
       p.lift = (p.lift ?? 0) + clamp(level - (p.lift ?? 0), -dt * 6, dt * 4.7);

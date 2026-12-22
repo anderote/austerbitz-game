@@ -1,5 +1,6 @@
 import { companies } from './campaign';
 import { newMarch, addMan, nextDay, recruit, type Campaign } from '../regiment/regiment';
+import { foot, occupyStreet, strongpoint } from '../regiment/street-fighting';
 import { Battle, fireModes, type FireMode } from '../regiment/battle';
 import { deployLine } from '../regiment/deployment';
 import { levelForPower } from '../regiment/baggage';
@@ -150,6 +151,10 @@ export function command(b: Battle, seat: number, a: Action) {
     [x, z, ...(end ? [end.x, end.z] : [])].every((n) => Number.isFinite(n) && Math.abs(n) < 1000)
   ) {
     const squads = group.map((i) => b.squads[i]).filter((s) => s.men.length);
+    if(b.state==='fight' && !a.queue && !end && squads.length===1 && foot(b,squads[0])){
+      const f=strongpoint(b,{x,z});
+      if(f)return !occupyStreet(b,squads[0],f);
+    }
     return b.moveGroup(orders(squads, { x, z }, end, b.map), !!a.queue) > 0;
   }
   if (kind === 'shell' && isShell(key)) return group.map(i => b.setShell(i, key)).some(Boolean);

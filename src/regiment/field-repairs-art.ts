@@ -1,3 +1,4 @@
+import { streetArt } from './street-fighting';
 import type { Battle } from './battle';
 import type { Sculpt } from './mesh';
 import { ground, bankWidth } from './world';
@@ -5,6 +6,7 @@ import { ground, bankWidth } from './world';
 // Independent, infrequently updated mesh. Restoring a plank does not
 // invalidate the shadow bake for the whole city.
 export function drawRepairs(a: Sculpt, b: Battle) {
+  streetArt(a,b);
   const timber = 0x553629,
     fresh = 0xc18d52,
     plank = 0x8e5b38,
