@@ -52,7 +52,10 @@ export function coordinate(b: Battle, lines: EnemyLine[], contacts: Contact[]) {
   const front = [...vanguard].sort((a, b) => b.at.z - a.at.z);
   // The second foremost company sets the pace. An isolated objective
   // party far ahead cannot pull the entire army out of formation.
-  const lead = front[1] ?? front[0];
+  // A marching column with a fixed destination also needs a screen. Leave
+  // deployed garrisons in place and under their own local orders.
+  const lead = front[1] ?? front[0] ?? lines.find(f => f.unit.post && !f.reserve &&
+    !f.unit.cavalry && !f.battery && !f.unit.flankGuard && dist2(f.at, f.unit.post) > 12 ** 2);
   const { right, front: edge } = arena(b.map);
   for (const f of free) {
     f.position = undefined;

@@ -34,6 +34,7 @@ export const engagements = {
     'Protect the hospital and wagons through the last wave for the mission bonus. The depot provides basic walls and a guardhouse where your own are missing.',
   ],
   defence: ['Fortress defence', 'Defend the outer works. Expect a second attack from the flank.'],
+  pratzen: ['The empty centre', 'Draw their columns down to Sokolnitz or Telnitz. Strike the heights as they leave and hold both the plateau and your chosen crossing against the Guard.'],
   siege: ['House to house', 'Open a breach by cannon or by hand. Mine the block or cut off the convent. Drive the defenders from the windows and take the Coso.'],
   enfilade: ['Under the guns', 'The battery fires down the wooden bridge. Take the upstream ford to draw it off, or send a column straight through. Secure the guns and the road beyond.'],
   pursuit: ['Pursuit', 'Get eyes on the retreat before the last files leave. Horsemen can scout twice as fast. Cut the road to win.'],
@@ -51,6 +52,7 @@ export type Engagement = keyof typeof engagements;
 
 // Stable dispatch names, independent of the date a field appears on an itinerary.
 export const practiceFields = [
+  ['austerlitz','Austerlitz','flag'],
   ['zaragoza','Zaragoza','fort'],
   ['lodi', 'Lodi', 'shako'],
   ['rivoli', 'Rivoli', 'fort'],

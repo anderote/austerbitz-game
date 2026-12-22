@@ -880,6 +880,8 @@ export class FieldOrders {
                 : { x: p.x, z: p.z };
           if (this.script.engagement === 'breakout') break;
           this.b.effects.push({ kind: 'rally', x: p.x, z: p.z, ci: p.guard });
+          // A single decision must have one result even when both rings fill in the same tick.
+          if (s.choice && this.arrive >= this.required) break;
         }
       }
     }

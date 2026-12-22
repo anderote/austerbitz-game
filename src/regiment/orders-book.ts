@@ -410,14 +410,18 @@ const book: DispatchOrders[] = [
       carry('Reunite at the crossroads', ['west', 'east'], ['foot', 'foot'], 'road'),
     ),
   ),
-  choose(
-    [
-      ['crest', 'Pratzen heights'],
-      ['east', 'Lake village'],
+  {
+    engagement: 'pratzen',victory:true,
+    path:[
+      {...take('Draw the columns off the heights','east','gate'), choice:true, seconds:7,
+        labels:['Sokolnitz','Telnitz'],
+        brief:'Hold either Goldbach crossing. An early defence will draw reserves from the heights. Keep fresh infantry in the mist.'},
+      {...take('Storm the Pratzen Heights','upper'),labels:['Pratzen Heights'],seconds:8,
+        brief:'Send fresh companies up the middle. Expect the Russian Guard to march as the mist clears.'},
+      {...link('Hold both ends of the line','crest','seat',40),labels:['Pratzen','Goldbach crossing'],
+        brief:'Keep the heights and your original crossing at the same time. Cut the road behind the columns in the hollow.'},
     ],
-    effect(stand('Hold through the fog', 'seat', 20), 'fog'),
-    second(relieve('Stop the flank collapsing')),
-  ),
+  },
   // Prussia
   patrol(
     take('Find the forest guides', 'orchard'),
@@ -1146,7 +1150,6 @@ export function alternateDuty(c: Campaign) {
   return secondDuty[docket(c)];
 }
 const grandObjectives: Record<string, DispatchOrders> = {
-  Austerlitz: sectors('Capture the forward approaches', 'Secure the plateau'),
   Jena: sectors('Capture the two forward posts at Jena', 'Cut the Prussian reserve road'),
   Eylau: holdout('Hold the centre at Eylau', 'Cover the road behind the line', 180),
   Waterloo: operation(

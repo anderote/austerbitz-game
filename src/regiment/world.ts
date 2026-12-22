@@ -834,11 +834,8 @@ function basePlan(c: Campaign) {
   const forces = opposition(c);
   // Sustain the middle of the battle. Preserve the opening, rising of the
   // dead and final assault. Alternate the approach between successive waves.
-  // The Austrian army is already on the march. Only the covering force
-  // and one counterattack fight at the bridge.
-  const rearguard = !endless && stage.name === 'Lodi';
-  const citySiege = !endless && stage.name === 'Zaragoza';
-  const columns = rearguard ? original.slice(0, 2) : citySiege ? original.slice(0, 3) : original.slice();
+  const deployment = endless ? undefined : survey;
+  const columns = original.slice(0, deployment?.waves);
   const field = fieldSupport(
     orderBook(c),
     original.some(([, , men]) => men > 0),
@@ -854,7 +851,7 @@ function basePlan(c: Campaign) {
   // The ridge has one garrison and just the two scripted counterattacks.
   // Keep this on the historical field, including practice and chapter play.
   const ridge = !endless && stage.field?.name === 'Jemappes';
-  const extraWaves = endless || ridge || rearguard || citySiege ? 0 : Math.min((grand ? 18 : 12) - original.length,
+  const extraWaves = endless || ridge || deployment?.waves ? 0 : Math.min((grand ? 18 : 12) - original.length,
     depth + forces.extraWaves + (grand ? 6 : 0));
   if (extraWaves > 0) {
     const middle = original[Math.floor((original.length - 1) / 2)];
@@ -946,8 +943,8 @@ function basePlan(c: Campaign) {
     // Expand the historical grand battles while retaining the endless-mode
     // wave limit and leaving the supporting wings on their own budget.
     const extra = mode === 'both' && c.difficulty !== 'story' ? Math.max(0, men * factor - 650) * 0.12 : 0;
-    const scale = force1812?.strength;
-    const front = citySiege ? i===0 ? .37 : .17 : rearguard ? i === 0 ? 0.6 : 0.28 : scale ? scale[Math.min(scale.length - 1, i)] : 1;
+    const scale = force1812?.strength ?? deployment?.strength;
+    const front = scale ? scale[Math.min(scale.length - 1, i)] : 1;
     return Math.min(waveLimit, Math.round((size * factor + extra) * (expanded ? 1.25 : 1) * reserveShare(i) * front)) +
       wings.length * flanks[i];
   });
@@ -967,9 +964,9 @@ function basePlan(c: Campaign) {
       mode === 'both' && (day > 1 || c.route?.grand)
         ? Math.min(8, 2 * Math.floor(line / (c.difficulty === 'story' ? 650 : 450)))
         : 0;
-    const bridgeGuns = stage.name === 'Lodi' && !i && line >= 88 ? c.difficulty === 'story' ? 2 : 4 : 0;
+    const opening = !i && line >= 88 ? deployment?.battery ?? 0 : 0;
     const battery = day > 1 && line >= 88 && c.difficulty !== 'story' ? force1812?.guns?.[i] ?? 0 : 0;
-    return Math.max(bridgeGuns, battery, sections, n >= 2 ? n : 0);
+    return Math.max(c.difficulty === 'story' ? Math.ceil(opening / 2) : opening, battery, sections, n >= 2 ? n : 0);
   });
   const share = hollowGuardShare(c, forces.strength, stage.field?.type ?? '');
   const hollow = counts.map((count, i) => {

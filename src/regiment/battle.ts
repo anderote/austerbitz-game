@@ -6008,6 +6008,7 @@ export class Battle {
     if (!o || !trigger || this.countdown || this.c.route?.custom) return false;
     // Handle both the overlap and the empty-field paths. Give time to
     // manoeuvre, but never make an optional or stalled order mandatory.
+    if (this.wave === 1 && this.mobs.length && this.waveTime < (o.actionPlan?.reply ?? 0)) return true;
     const captured = o.index >= this.wave;
     // If a siege force has already broken, let its relief column march
     // while the last files retreat instead of leaving an empty approach.

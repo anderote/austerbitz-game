@@ -32,6 +32,11 @@ export type Study = {
   tactic: Tactic;
   formation: Disposition;
   pressure: string; // L, C, R as seen by the player
+  // Fractions of each wave's main force, excluding the supporting wings.
+  // Keep the mobilisation budget and the actual soldiers in the itinerary.
+  strength?: number[];
+  waves?: number;
+  battery?: number;
   aqueduct?: [x: number, z: number, span: number, arches: number, height: number];
 };
 
@@ -87,6 +92,7 @@ export const battlefields: Partial<Record<string, Study>> = {
   Lodi: {
     note:'The straight timber bridge carries the Adda road. An upstream ford gives room for a turning movement.',
     tactic:'barrage',formation:'bridgehead',pressure:'CCLC',weather:'Clear skies',wings:[-62,0,48],channel:13.8,riverZ:-32.5,
+    waves:2,strength:[.6,.28],battery:4,
     route:[[0,58],[0,-65],[12,-89],[11,-135],[44,-230]],
     lanes:[[[-142,-90],[-62,-68],[8,-82],[49,-68],[143,-61]]],
     branches:[[[-62,-51],[-62,-68],[-32,-119],[11,-135],[46,-230]],[[48,-51],[49,-68],[26,-109],[11,-135],[46,-230]]],
@@ -132,12 +138,13 @@ export const battlefields: Partial<Record<string, Study>> = {
   Austerlitz: {
     note:'The fog lifts off the Goldbach. The road on the left skirts the Santon, while the right narrows between Sokolnitz and the ice.',
     tactic:'overlap',formation:'left',pressure:'RRCCL',weather:'Freezing fog',width:60,depth:18,
+    strength:[.71,.32,.46,.66,.88,1],
     route:[[-44,61],[-47,-7],[-69,-53],[-104,-99],[-126,-174],[-119,-319]],
     lanes:[[[-221,-64],[-103,-99],[1,-114],[64,-117],[160,-141]],[[11,22],[22,-55],[72,-66],[111,-63],[196,-98]]],
     streams:[[[-184,-86],[-76,-77],[-47,-55],[-8,-53],[49,-45],[103,-53],[146,-41],[194,-50]]],
     places:[['Santon',-87,-58,'post'],['Pratzen Heights',5,-121,'post'],['Pratzen',29,-144,'hamlet'],['Sokolnitz',72,-77,'hamlet'],['Telnitz',126,-58,'church'],['Satschan ponds',185,-48,'post']],
     relief:[[-87,-58,31,33,3.1],[1,-130,108,94,5,-.13,.48],[-20,-55,184,29,-1,.07],[114,-135,44,97,-1.6]],
-    orders:{left:[-76,-54],right:[76,-55],east:[76,-55],west:[-76,-54],line:[-2,-98],crest:[5,-121],upper:[5,-121]},
+    orders:{left:[-76,-54],right:[76,-55],east:[69,-59],gate:[118,-55],west:[-76,-54],line:[-2,-98],crest:[5,-121],upper:[5,-121]},
   },
   Jena: {
     note:'The road climbs out of mist onto the Dornberg. Vierzehnheiligen screens the reserve road beyond the summit.',
@@ -178,6 +185,7 @@ export const battlefields: Partial<Record<string, Study>> = {
   Zaragoza: {
     note:'Barricades close the ruined blocks. Follow the Coso across the city or take a narrower lane past La Magdalena.',
     tactic:'ambush',formation:'column',pressure:'CLRC',
+    waves:3,strength:[.37,.17],
     route:[[6,52],[9,-26],[-13,-73],[-13,-116],[5,-144],[5,-265]],
     lanes:[[[-166,-146],[-72,-120],[-13,-116],[69,-125],[167,-166]],[[63,-24],[65,-88],[69,-125],[87,-198]]],
     places:[['Santa Engracia',-31,-43,'ruin'],['El Coso',-11,-117,'post'],['La Magdalena',83,-119,'church'],['San Agustín',67,-64,'ruin']],

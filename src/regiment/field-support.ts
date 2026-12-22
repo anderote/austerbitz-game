@@ -28,7 +28,7 @@ export function fieldSupport(
   if (detachedOrders(script)) return 'detached';
   if (!living || !script) return 'camp';
   // Keep the dedicated defence scenarios and the introductory field intact.
-  if (script.engagement) return ['heights', 'wings', 'assault', 'sectors'].includes(script.engagement) ? 'both' : 'camp';
+  if (script.engagement) return ['heights', 'wings', 'assault', 'sectors', 'pratzen'].includes(script.engagement) ? 'both' : 'camp';
   return name !== 'Valmy' && ['stand', 'take'].includes(script.path[0].action) ? 'both' : 'camp';
 }
 

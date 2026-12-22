@@ -583,7 +583,7 @@ export class EnemyArmy {
       f.engaged = b.time;
       f.until =
         b.time +
-        (pitched
+        (u.volleyTime ?? (pitched
           ? this.command.method === 'rush'
             ? 24
             : 35
@@ -591,7 +591,7 @@ export class EnemyArmy {
             ? 4.1
             : u.salvos === 3
               ? 23.7
-              : 13.6);
+              : 13.6));
       f.nextVolley = b.time + 1.25;
       guide.x = at.x;
       guide.z = at.z;

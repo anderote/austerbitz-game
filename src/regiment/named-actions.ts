@@ -1,3 +1,4 @@
+import { Pratzen } from './pratzen';
 import type { Feature } from './geography';
 import type { Detachment } from './columns';
 import type { FieldOrders, OrderMark } from './field-orders';
@@ -6,6 +7,8 @@ import { dist2 } from './world';
 
 export interface FieldAction {
   deploy(lines: ForwardLines): void;
+  // An army already in motion gets time to respond with its own reserves.
+  reply?: number;
   contact?: string;
   houses?: Feature[];
   taken?(mark: OrderMark): void;
@@ -14,6 +17,8 @@ export interface FieldAction {
 
 export function fieldAction(o: FieldOrders): FieldAction | undefined {
   switch (o.script.engagement) {
+    case 'pratzen':
+      return new Pratzen(o);
     case 'siege':
       return new Zaragoza(o);
     case 'enfilade':

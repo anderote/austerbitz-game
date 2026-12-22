@@ -109,3 +109,56 @@ describe('Zaragoza', () => {
     expect(b.ruins.size).toBe(east ? 0 : 1);
   });
 });
+
+describe('Austerlitz', () => {
+  it('moves the Allied columns in the mist and keeps the Russian Guard on the reverse slope until called', () => {
+    const b = fight('Austerlitz'),
+      o = b.orders!;
+    const lines = Array.from(new Set(b['spawns'].map((a) => a.troop?.unit))).filter((u) => u?.post);
+    const foot = lines.find((u) => u!.post!.x === 18)!;
+    const guard = lines.find((u) => u!.post!.z === -172)!;
+    expect(lines.find((u) => u!.post === o.sites.gate)?.rival).toBe('Austrian');
+    expect(guard.guard).toBe(true);
+    expect(guard.rival).toBe('Russian');
+    b.step(1);
+    expect(foot.drill!.at.z).toBeLessThan(-116);
+    expect(guard.drill!.at.z).toBeLessThan(-166);
+    b.time = 27;
+    o.actionPlan!.update();
+    expect(foot.post!.x).toBeGreaterThan(95);
+    expect(guard.post!.z).toBe(-172);
+    b.step(1.7);
+    expect(foot.drill!.at.x).toBeGreaterThan(20);
+    expect(guard.drill!.at.z).toBeLessThan(-166);
+    b.time = 61;
+    b.weather.mist = 0.32;
+    o.actionPlan!.update();
+    expect(guard.post).toBe(o.sites.upper);
+    expect(guard.drill!.at.z).toBeLessThan(-166);
+    b.step(2.6);
+    expect(guard.drill!.at.z).toBeGreaterThan(-168);
+    expect(b.wave).toBe(1);
+  });
+  it('only commits to one crossing, even when two detachments arrive together', () => {
+    const b = fight('Austerlitz'),
+      o = b.orders!;
+    for (const [i, site] of [o.sites.east, o.sites.gate, o.sites.upper].entries()) {
+      const s = b.squads[i];
+      Object.assign(s.at, site);
+      Object.assign(s.order, site);
+      for (const man of s.men) Object.assign(man, { ...site, moving: false });
+    }
+    o.update(7.2);
+    expect(o.sites.seat).toEqual(o.sites.east);
+    expect(o.index).toBe(1);
+    o.update(8.1);
+    expect(o.index).toBe(2);
+    expect(o.marks.map((p) => p.x)).toEqual([o.sites.crest.x, o.sites.east.x]);
+    for (const man of b.squads[0].men) man.z = 4;
+    o.update(44);
+    expect(o.complete).toBe(false);
+    for (const man of b.squads[0].men) man.z = o.sites.east.z;
+    o.update(40.1);
+    expect(o.complete).toBe(true);
+  });
+});

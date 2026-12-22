@@ -27,6 +27,8 @@ export type Detachment = {
   rival?: Rival;
   flankGuard?: boolean;
   salvos?: number;
+  // Assault detachments fire a short volley before closing with bayonets.
+  volleyTime?: number;
   number: number;
   center: number;
   approach: number;
