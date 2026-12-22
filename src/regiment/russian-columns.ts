@@ -9,7 +9,9 @@ type Contact = {
   mounted?: number[];
 };
 const forces: Record<string, Contact> = {
-  Smolensk: { guns: [2, 2, 0] },
+  // The relieving forces enter on short roads as soon as the suburbs and
+  // gate fall. The third column still outnumbers a typical assault group.
+  Smolensk: { strength: [0.54, 0.42, 0.51], guns: [2, 2, 0] },
   Dorogobuzh: { strength: [0.58, 0.72, 0.84], mounted: [1, 2] },
   Vyazma: { strength: [0.58, 0.78, 0.91], guns: [0, 2] },
   Borodino: { mounted: [2, 1], guns: [4, 2] },
