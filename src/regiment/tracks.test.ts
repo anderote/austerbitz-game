@@ -37,6 +37,6 @@ it('bounds footprint uploads after a mass advance fills the ring several times i
   step(9400, [[0, 4096]]);
   expect(geometry.instanceCount).toBe(4096);
   step(11, [[1812, 11]]);
-  tracks.update({ ...b, time: 0 });
+  tracks.update({ ...b, time: 0 } as Battle);
   expect(geometry.instanceCount).toBe(0);
 });
