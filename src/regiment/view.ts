@@ -463,7 +463,7 @@ export class Table {
       this.repairs.geometry.dispose();
       this.repairs=undefined;
     }
-    if(!e.gate&&!e.closed&&!e.hits.size&&!b.squads.some(s=>s.house||s.escalade?.raised))return;
+    if(!e.gate&&!e.closed&&!e.hits.size&&!b.pyres.woods.stumps.length&&!b.squads.some(s=>s.house||s.escalade?.raised))return;
     const a=new Sculpt();
     drawRepairs(a,b);
     if(!a.vertexCount)return;
@@ -476,6 +476,10 @@ export class Table {
     for(const f of b.pyres.buildings.cooled) {
       const span=this.set.structures.get(f);
       if(span) this.charring.update(f,this.set.geometry,span,.16,ground(f.x,f.z,b.map));
+    }
+    for (const t of b.pyres.woods.flames) {
+      const span=this.set.trunks.get(t.trunk);
+      if(span)this.charring.update(t,this.set.geometry,span,clamp((b.time-t.since)/(t.until-t.since),0,1),ground(t.x,t.z,b.map));
     }
     for (const t of b.pyres.buildings.burning.keys()) {
       const site = 'height' in t;

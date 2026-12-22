@@ -33,6 +33,7 @@ export class RescueRoutes {
     this.undead.length = 0;
     for (const m of mobs) if (!m.troop && m.health > 0) this.undead.push(m);
     this.flames.length = 0;
+    for (const t of this.b.pyres.woods.flames) this.flames.push(t);
     for (const site of this.b.pyres.sites)
       if (site.fire) for (const h of site.fire.cells.values()) if (h.until > time) this.flames.push(h);
     this.grid.update(this.undead);

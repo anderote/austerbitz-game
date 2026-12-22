@@ -7,6 +7,14 @@ import { ground, bankWidth } from './world';
 // invalidate the shadow bake for the whole city.
 export function drawRepairs(a: Sculpt, b: Battle) {
   streetArt(a,b);
+  for (const {x,z,h,j} of b.pyres.woods.stumps) {
+    const y=ground(x,z,b.map);
+    const dx=.6*Math.sin(j),dz=.6*Math.cos(j);
+    a.box(x,y+.31,z,.29,.77,.31,0x291c17,j*.47);
+    a.beam(x,y+.35,z,x+dx*.71,y+h*.19,z+dz*.71,.17,0x332528);
+    a.beam(x+dx*.5,y+.12,z+dz*.5,x+dx*2.3,y+.12,z+dz*2.3,.18,0x281e1a);
+    a.box(x-dz*.5,y+.1,z+dx*.5,.28,.14,.28,0x473631);
+  }
   const timber = 0x553629,
     fresh = 0xc18d52,
     plank = 0x8e5b38,

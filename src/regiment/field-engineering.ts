@@ -240,11 +240,14 @@ export class FieldEngineering {
   }
   // Only keep a bounded set of distinct strikes that can fell timber. This
   // is also the sparse lookup for removing individual scenery instances.
-  private cut(at: Point, r: number) {
-    if (this.cuts.length >= 320 || this.b.time < this.treeTime || (this.felled(at) && this.b.time > 0))
+  burnTree(at:Point) {
+    this.cut(at,1.15,true);
+  }
+  private cut(at: Point, r: number, scorched=false) {
+    if (this.cuts.length >= 320 || (!scorched && this.b.time < this.treeTime) || (this.felled(at) && this.b.time > 0))
       return;
     const q = { x: at.x, z: at.z, radius: r };
-    this.treeTime = this.b.time + 0.36;
+    if (!scorched) this.treeTime = this.b.time + 0.36;
     this.cuts.push(q);
     for (let i = Math.floor((q.x - r) / 12); i <= Math.floor((q.x + r) / 12); i++) {
       for (let j = Math.floor((q.z - r) / 12); j <= Math.floor((q.z + r) / 12); j++) {

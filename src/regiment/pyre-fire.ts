@@ -48,7 +48,7 @@ for (let z = -steps; z <= steps; z++)
     const gap = Math.hypot(Math.max(0, Math.abs(x) - 1), Math.max(0, Math.abs(z) - 1));
     if ((x || z) && gap * scale <= spread) adjacent.push(x + z * 4096);
   }
-type Hearth = Point & { fuel: Corpse[]; next: number; hot: number; since: number; until: number; layers: number; load: number; bed?: Ash; ash?: Ash };
+type Hearth = Point & { sparked?: boolean; fuel: Corpse[]; next: number; hot: number; since: number; until: number; layers: number; load: number; bed?: Ash; ash?: Ash };
 
 // Heat passes between occupied neighbouring cells. A packed cell feeds
 // its own flame one casualty at a time. No all-pairs comparisons.

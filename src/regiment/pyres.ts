@@ -1,3 +1,4 @@
+import { WoodFire } from './wood-fire';
 import { assignment, escortPost } from './colour-party';
 import { torchTip, throwWindup } from './orchard/sockets';
 import { BuildingFire, nearWall, torchTarget, type Structure } from './building-fire';
@@ -71,6 +72,7 @@ export class Pyres {
   private readonly heaps = new Map<number, Heap[]>();
   readonly sites: Site[] = [];
   readonly buildings = new BuildingFire();
+  readonly woods = new WoodFire();
   readonly ash: Ash[] = [];
   private last = 0;
   private nextHeat = 0;
@@ -657,7 +659,8 @@ export class Pyres {
     const dt = Math.min(0.25, now - this.last);
     this.last = now;
     this.buildings.update(b, dt);
-    if (!this.sites.length && !this.buildings.burning.size) return;
+    if (!this.sites.length && !this.buildings.burning.size && !this.woods.flames.length) return;
+    this.woods.update(b);
     for (let i = this.sites.length - 1; i >= 0; i--) {
       const site = this.sites[i];
       if (site.manual) {
@@ -687,9 +690,9 @@ export class Pyres {
     if (now >= this.nextHeat) {
       this.nextHeat = now + 0.25 - 1e-8;
       const fires = this.sites.filter(s => s.fire);
-      if (fires.length || this.buildings.burning.size) b.scorch(p => {
+      if (fires.length || this.buildings.burning.size || this.woods.flames.length) b.scorch(p => {
         for (const site of fires) if (site.fire!.touches(p, now)) return site.heat ?? site.owner ?? true;
-        return this.buildings.touches(p);
+        return this.buildings.touches(p) || this.woods.touches(p);
       });
     }
     // Never prolong the last wave with a self-sustaining loop.

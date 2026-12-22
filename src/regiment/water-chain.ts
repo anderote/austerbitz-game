@@ -50,6 +50,9 @@ export class WaterChain {
     this.caught.add(best);
     fires.light(best, b.time, undefined, undefined, seconds);
   }
+  ember(f: Feature) {
+    if (this.district.includes(f)) this.caught.add(f);
+  }
   private reach(q: Feature) {
     return dist2(q, this.depot) < 42 ** 2;
   }

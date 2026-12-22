@@ -1,3 +1,4 @@
+import { groveTrees } from './groves';
 import { verges } from './verges';
 import { aqueduct, casilino, localHouse } from './regional-art';
 import { Surface } from './district';
@@ -1073,6 +1074,7 @@ export function village(map: number, hasCamp = true) {
     }
   }
   const structures = new Map<Feature, [number, number]>();
+  const trunks = new Map<number, [number, number]>();
   const site = millSite(map);
   if (site && !place?.features.some((f) => f.kind === 'mill' && f.x === site.x && f.z === site.z))
     mill(site.x, site.z);
@@ -1147,32 +1149,10 @@ export function village(map: number, hasCamp = true) {
       }
       if (f.kind === 'grove') {
         land.ao(x, z, w * 1.33, d * 1.38, 0.32);
-        // Extend the canopy across the same footprint that slows the column.
-        const cols = place.march || local ? Math.max(2, Math.ceil(w / 2.44)) : 5;
-        const rows = place.march || local ? Math.max(2, Math.ceil(d / 2.65)) : 2;
-        for (let j = 0; j < cols * rows; j++) {
-          const u =
-              x +
-              (place.march || local
-                ? ((((j % cols) + 0.5) / cols) * 2 - 1) * w +
-                  (rng() - 0.5) * (f.finish === 'orchard' ? 0.3 : 2.4)
-                : ((j % 5) - 2) * w * 0.43 + rng() - 0.5),
-            v =
-              z +
-              (place.march || local
-                ? (((Math.floor(j / cols) + 0.5) / rows) * 2 - 1) * d +
-                  (rng() - 0.5) * (f.finish === 'orchard' ? 0.3 : 2.4)
-                : ((j < 5 ? -1 : 1) * 0.53 + rng() * 0.22) * d);
-          if (
-            local &&
-            (Math.abs(u - road(v, map)) < 2.6 ||
-              Math.abs(u - fork(v, map, u < 0 ? -1 : 1)) < 1.85 ||
-              local.surfaceAt(u, v) >= Surface.Lane)
-          )
-            continue;
+        for (const {x:u,z:v,h,j,trunk} of groveTrees(f,map)) {
+          const branchStart = art.vertexCount;
           const orchard = f.finish === 'orchard';
-          const h = orchard ? 2.95 + 1.52 * rng() : 3.5 + 3.5 * rng(),
-            base = floor(u, v);
+          const base = floor(u,v);
           const tree = { x: u, z: v, start: art.indexCount, end: 0 };
           trees.push(tree);
           if (
@@ -1182,6 +1162,7 @@ export function village(map: number, hasCamp = true) {
             (winter && place.name !== 'Birch glades' && j % 2 === 0)
           ) {
             pine(u, v, h);
+            trunks.set(trunk,[branchStart,art.vertexCount]);
             tree.end = art.indexCount;
             continue;
           }
@@ -1228,6 +1209,7 @@ export function village(map: number, hasCamp = true) {
               art.beam(u + dx, high, v + dz, u + dx * 0.88, high + h * 0.27, v + dz * 0.91, 0.08, 0x7e6959);
             }
           }
+          trunks.set(trunk,[branchStart,art.vertexCount]);
           tree.end = art.indexCount;
         }
         continue;
@@ -1417,5 +1399,5 @@ export function village(map: number, hasCamp = true) {
     geometry.setDrawRange(0, dest + original.length - source);
     index.needsUpdate = true;
   }
-  return { land, geometry, windows, smoke, clearSites, mills, structures };
+  return { land, geometry, windows, smoke, clearSites, mills, structures, trunks };
 }

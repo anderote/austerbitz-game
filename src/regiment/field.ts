@@ -207,6 +207,10 @@ export class Field {
       ctx.fillStyle='#55483b';
       ctx.fillRect(f.x-f.w,f.z-f.d,f.w*2,f.d*2);
     }
+    if (b.pyres.woods.flames.length){
+      ctx.fillStyle='#f47a31';
+      for(const t of b.pyres.woods.flames)ctx.fillRect(t.x-1.8,t.z-1.8,3.6,3.6);
+    }
     for(const t of b.pyres.buildings.burning.keys()){
       ctx.fillStyle='#ff6826';
       ctx.fillRect(t.x-2,t.z-2,4,4);

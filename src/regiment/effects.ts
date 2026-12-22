@@ -988,6 +988,17 @@ export class Effects {
       this.glow.put(tip.x, y, tip.z, 1.16 * flicker, 1.28 * flicker, blue ? 0x159aff : 0xff7111, 0.49);
       this.glow.put(tip.x, y + 0.07, tip.z, 0.25, 0.46 * flicker, blue ? 0x90fdff : 0xffd84c, 0.84, 3);
     }
+    for (const t of b.pyres.woods.flames) {
+      const strength = Math.min(1,(now-t.since)*.55+.08,(t.until-now)*.5);
+      if(strength<=0)continue;
+      const y=ground(t.x,t.z,b.map);
+      const tilt=(t.j%2===1?-1:1)*clamp(((now-t.since)/(t.until-t.since)-.72)/.26,0,1)**2*1.4;
+      for(let k=0;k<6;k++){
+        const a=t.j+k*2.4, lift=t.h*k*.21;
+        this.fire(t.x+Math.cos(a)*.84+lift*Math.sin(tilt),y+lift*Math.cos(tilt)+.3,t.z+Math.sin(a)*.84,
+          k>1?3.85:2.6,clock+a,night,strength);
+      }
+    }
     for (const [t, start] of b.pyres.buildings.burning) {
       const y = ground(t.x, t.z, b.map);
       const progress = b.pyres.buildings.progress(t, now);
