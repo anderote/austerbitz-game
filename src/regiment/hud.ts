@@ -283,6 +283,13 @@ function tabletOrders(aiming: Session['aimOrder']) {
   if (charge) charge.outerHTML = icon('next');
   const shell = bar.querySelector('.ammo-order .icon');
   if (shell) shell.outerHTML = icon('wheel');
+  const ground = bar.querySelector<HTMLButtonElement>('[data-action="ground"]');
+  if (ground) {
+    ground.setAttribute('aria-label', 'Attack ground');
+    ground.setAttribute('aria-pressed', String(aiming === 'ground'));
+    ground.dataset.tip = 'Tap the ground to bombard · Halt stops fire';
+    ground.querySelector('span')!.textContent = aiming === 'ground' ? 'Cancel' : 'Bombard';
+  }
   const torch = bar.querySelector<HTMLButtonElement>('[data-action="torch"]');
   if (torch) {
     torch.querySelector('span')!.textContent = aiming === 'torch' ? 'Cancel' : 'Torch';
@@ -292,8 +299,8 @@ function tabletOrders(aiming: Session['aimOrder']) {
   // Keep the same order within each group as the available commands change.
   const groups = [
     ['Formation', ['touch-group', 'touch-front', 'pace', 'halt', 'line', 'column', 'square']],
-    ['Combat', ['fire', 'priority', 'shell', 'ground', 'spike', 'melee', 'bayonet', 'brace']],
-    ['Abilities', ['torch', 'blue-torch', 'focus', 'refit', 'aid-post', 'command', 'duty']],
+    ['Combat', ['fire', 'priority', 'bayonet', 'brace', 'melee', 'shell', 'ground']],
+    ['Abilities', ['torch', 'blue-torch', 'focus', 'refit', 'aid-post', 'command', 'duty', 'spike']],
   ] as const;
   const items = Array.from(bar.querySelectorAll<HTMLButtonElement>('button[data-action]'))
     .filter(item => !item.closest('#kit-readout'));

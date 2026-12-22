@@ -148,3 +148,52 @@
     font-size: 12px;
   }
 }
+
+/* Mixed groups add battery commands alongside infantry orders. Keep the
+   tablet tray two rows high and leave the last row wide enough for shell names. */
+#hud #orders .order-group:has(> button:nth-child(8)) button {
+  flex-basis: calc((100% - 9px) / 4);
+}
+@media (max-width: 960px) {
+  #hud #orders .order-group button,
+  #hud #orders .order-group .ammo-order {
+    font-size: 13px;
+    gap: 1px;
+  }
+  #hud #orders .order-group button span {
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+#hud #orders:has([data-action="ground"]):not(:has(.order-group)) {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  justify-content: flex-start;
+  scrollbar-width: thin;
+}
+#hud #orders:has([data-action="ground"]):not(:has(.order-group)) > * {
+  flex-shrink: 0;
+}
+@media (max-width: 1280px) {
+  #hud #orders:has([data-action="ground"]) > .steel-order span {
+    display: none;
+  }
+  #hud #orders:has([data-action="ground"]) > button {
+    gap: 3px;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 1060px) {
+  #hud #orders:has([data-action="ground"]) > button {
+    gap: 2px;
+    padding-inline: 4px;
+  }
+  #hud #orders:has([data-action="ground"]) > .unit-title {
+    max-width: 100px;
+  }
+}
+@media (max-width: 930px) {
+  #hud #orders:has([data-action="ground"]):has(.steel-order):not(:has(.order-group)) > .unit-title {
+    display: none;
+  }
+}

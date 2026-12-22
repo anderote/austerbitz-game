@@ -588,7 +588,7 @@ try {
     await click('menu');
     await click('new');
     await click('newgame:regular');
-    await fullMarch({ p, click, key, action, snap, save, close });
+    await fullMarch({ p, click, key, action, snap, save, close, drag });
     assert.deepEqual(errors, []);
   }
   // Load each mode from disk. Storage stays in this browser's throwaway profile.
@@ -789,6 +789,33 @@ try {
   await key('Shift+Tab');
   await p.waitForSelector('#hud.tactical');
   await snap('valmy-overview');
+  await key('Shift+Tab');
+  await p.locator('#cards [data-action="select:8"]').click();
+  await key('c');
+  await p.waitForTimeout(700);
+  await key('Shift+B');
+  assert.equal(await action('ground').getAttribute('aria-pressed'), 'true');
+  await p.touchscreen.tap(638, 260);
+  await p.waitForFunction(() => document.querySelector('#notice')?.textContent.includes('Backspace to stop'));
+  await key('Backspace');
+  await click('spike');
+  assert.match(await action('spike').innerText(), /Cancel/i);
+  await click('spike');
+  assert.match(await p.locator('#notice').innerText(), /Spiking cancelled/i);
+  await key('Control+a');
+  for (const width of [1120, 844]) {
+    await p.setViewportSize({ width, height: width === 844 ? 390 : 695 });
+    await p.waitForTimeout(200);
+    const bar = await p.locator('#orders').evaluate(e => ({
+      width: e.scrollWidth - e.clientWidth, height: e.scrollHeight,
+      clipped: [...e.querySelectorAll('.order-group button')].filter(x => x.scrollWidth > x.clientWidth + 1).map(x => x.textContent),
+    }));
+    assert.equal(bar.width, 0);
+    assert.ok(bar.height <= 122, JSON.stringify(bar));
+    assert.deepEqual(bar.clipped, []);
+  }
+  await snap('mixed-battery');
+  await p.setViewportSize({ width: 1440, height: 900 });
   assert.deepEqual(
     Object.keys(await snapshot()).filter((k) => k.includes('dusk')),
     [],
@@ -1265,7 +1292,10 @@ try {
   await close();
   assert.equal(await route.count(), 0);
   await click('camp-deploy');
-  assert.match(await p.locator('.brief-support').innerText(), /enemy baggage/i);
+  const target = await p.locator('.brief-support').innerText();
+  assert.match(target, /holding the flag with four men/i);
+  assert.match(target, /hospital tents or both wagons/i);
+  assert.match(target, /torches, cannon fire and zombies/i);
   await click('pick-apply');
   await click('begin');
   await p.waitForSelector('#beds');
@@ -1279,7 +1309,7 @@ try {
 
 // Optional long test. Play entirely through the packaged controls with a fresh
 // Line campaign, keep its real casualties and confirm the transition to endless.
-async function fullMarch({ p, click, key, action, snap, save, close }) {
+async function fullMarch({ p, click, key, action, snap, save, close, drag }) {
   const optional = async (name) => {
     const item = action(name);
     if ((await item.count()) && (await item.isEnabled())) await item.click();
@@ -1365,6 +1395,10 @@ async function fullMarch({ p, click, key, action, snap, save, close }) {
     const stop = Date.now() + 180000;
     while (Date.now() < stop) {
       if (await p.locator('.folio.report').count()) break;
+      if (await p.locator('#victory:not([hidden])').count()) {
+        await p.locator('#victory [data-action="end-field"]').click();
+        break;
+      }
       const currentWave = await p.evaluate(() => document.querySelector('#wave')?.textContent || '');
       if (currentWave !== wave) {
         wave = currentWave;
