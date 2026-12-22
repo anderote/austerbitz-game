@@ -468,7 +468,7 @@ export class Table {
       this.repairs.geometry.dispose();
       this.repairs=undefined;
     }
-    if(!e.gate&&!e.closed&&!e.hits.size&&!b.pyres.woods.stumps.length&&!b.squads.some(s=>s.house||s.escalade?.raised))return;
+    if(!e.gate&&!e.closed&&!e.hits.size&&!e.shutters.size&&!b.pyres.woods.stumps.length&&!b.squads.some(s=>s.house||s.escalade?.raised))return;
     const a=new Sculpt();
     drawRepairs(a,b);
     if(!a.vertexCount)return;

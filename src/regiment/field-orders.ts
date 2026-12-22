@@ -350,7 +350,7 @@ export class FieldOrders {
     if (s.action === 'bucket' && this.chain)
       return this.chain.alight+' burning · '+this.chain.standing+' saved · '+Math.floor(this.time)+'/'+s.seconds+' s';
     if (s.action === 'breach' && this.b.engineering.gate)
-      return 'Gate '+Math.ceil(this.b.engineering.gate.remaining*100)+'% · Pioneers '+Math.floor(this.time)+'/'+s.seconds+' s';
+      return (this.b.engineering.gate.masonry?'Wall ':'Gate ')+Math.ceil(this.b.engineering.gate.remaining*100)+'% · Pioneers '+Math.floor(this.time)+'/'+s.seconds+' s';
     if (s.action === 'evacuate') return this.survivors + '/' + this.escapeTarget + ' in position · ' + Math.floor(this.time) + '/' + s.seconds + ' s';
     if (this.decision && this.options) return 'Issue one order';
     if (this.decision) return s.action === 'bell' ? 'Ring the bell' : 'Answer the envoy';
@@ -646,6 +646,10 @@ export class FieldOrders {
         Math.abs(s.at.z - at.z) > radius + 50
       )
         continue;
+      // Only a company actually ordered to a demolition site can set
+      // charges. Stray files from a formation passing through cannot pick
+      // the route for the player.
+      if (this.step?.commit && dist2(s.order,at)>r2) continue;
       if (this.step?.special === 'square' && s.formation !== 'square') continue;
       if (this.step?.special === 'reserve' && s.firing) continue;
       if (!this.eligible(s)) continue;
@@ -824,7 +828,7 @@ export class FieldOrders {
   }
   private hold(dt: number) {
     const s = this.step!,
-      stop = ['pull', 'supply', 'retire', 'bucket', 'breach'].includes(s.action);
+      stop = !!s.commit || ['pull', 'supply', 'retire', 'bucket', 'breach'].includes(s.action);
     let held = true,
       boost = 1;
     for (const p of this.marks) {

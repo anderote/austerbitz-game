@@ -1,7 +1,9 @@
 import type { Appearance, Battle } from './battle';
 import type { Detachment } from './columns';
+import { windows } from './street-fighting';
+import { landmarks, type Feature } from './geography';
 import { approachRoad } from './opening-lines';
-import { arena, clamp, crossing, river, type Point } from './world';
+import { arena, clamp, crossing, dist2, river, type Point } from './world';
 
 // Draw from the published strength of the first wave. Keep the formation
 // IDs, officers, colours, ammunition and the commander's uncommitted reserve.
@@ -46,6 +48,35 @@ export class ForwardLines {
       a.time = 0;
     }
     return u;
+  }
+  // Use the same physical windows as a player garrison. The main body
+  // forms in the street, with a few files behind each accessible facade.
+  house(u: Detachment | undefined, at: Point, held: Feature[], limit = 16) {
+    if (!u) return;
+    const f = landmarks(this.b.map)
+      .filter((f) => f.kind === 'house' && !held.includes(f) && dist2(at, f) < 11 ** 2)
+      .sort((a, b) => dist2(a, at) - dist2(b, at))[0];
+    if (!f) return;
+    const men = this.ranks
+      .get(u)!
+      .filter((a) => !a.troop!.loophole && (a.troop!.role === 'line' || a.troop!.role === 'guard'));
+    const shutters = [];
+    let count = 0;
+    for (const p of windows(f)) {
+      if (!p.deck || count >= limit || count >= men.length) break;
+      if (this.b.roads.solid(p) || p.look === 0) continue;
+      shutters.push(p);
+      const a = men[count++];
+      a.x = p.x;
+      a.z = p.z;
+      a.troop!.loophole = { house: f, at: { x: p.x, z: p.z }, lift: p.deck, look: p.look! };
+    }
+    if (count) {
+      held.push(f);
+      this.b.engineering.shutters.set(f, shutters);
+      this.b.engineering.version++;
+    }
+    return f;
   }
   enter(u: Detachment | undefined, destination: Point, side: number, delay: number) {
     if (!u) return;

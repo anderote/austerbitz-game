@@ -837,7 +837,8 @@ function basePlan(c: Campaign) {
   // The Austrian army is already on the march. Only the covering force
   // and one counterattack fight at the bridge.
   const rearguard = !endless && stage.name === 'Lodi';
-  const columns = rearguard ? original.slice(0, 2) : original.slice();
+  const citySiege = !endless && stage.name === 'Zaragoza';
+  const columns = rearguard ? original.slice(0, 2) : citySiege ? original.slice(0, 3) : original.slice();
   const field = fieldSupport(
     orderBook(c),
     original.some(([, , men]) => men > 0),
@@ -853,7 +854,7 @@ function basePlan(c: Campaign) {
   // The ridge has one garrison and just the two scripted counterattacks.
   // Keep this on the historical field, including practice and chapter play.
   const ridge = !endless && stage.field?.name === 'Jemappes';
-  const extraWaves = endless || ridge || rearguard ? 0 : Math.min((grand ? 18 : 12) - original.length,
+  const extraWaves = endless || ridge || rearguard || citySiege ? 0 : Math.min((grand ? 18 : 12) - original.length,
     depth + forces.extraWaves + (grand ? 6 : 0));
   if (extraWaves > 0) {
     const middle = original[Math.floor((original.length - 1) / 2)];
@@ -946,7 +947,7 @@ function basePlan(c: Campaign) {
     // wave limit and leaving the supporting wings on their own budget.
     const extra = mode === 'both' && c.difficulty !== 'story' ? Math.max(0, men * factor - 650) * 0.12 : 0;
     const scale = force1812?.strength;
-    const front = rearguard ? i === 0 ? 0.6 : 0.28 : scale ? scale[Math.min(scale.length - 1, i)] : 1;
+    const front = citySiege ? i===0 ? .37 : .17 : rearguard ? i === 0 ? 0.6 : 0.28 : scale ? scale[Math.min(scale.length - 1, i)] : 1;
     return Math.min(waveLimit, Math.round((size * factor + extra) * (expanded ? 1.25 : 1) * reserveShare(i) * front)) +
       wings.length * flanks[i];
   });

@@ -31,7 +31,15 @@ export const foot = (b: Battle, s: Squad) => {
   return !mounted(arm) && !battery(arm);
 };
 
-function windows(f: Feature) {
+export function defenders(b: Battle, f: Feature) {
+  if (!b.orders?.actionPlan?.houses?.includes(f)) return 0;
+  let count = 0;
+  for (const m of b.mobs)
+    if (m.health > 0 && m.troop?.loophole?.house === f && !m.troop.unit.retreat) count++;
+  return count;
+}
+
+export function windows(f: Feature) {
   const line: Place[] = [];
   const high = f.height >= 7.5 ? 2.8 : Math.min(0.84, Math.max(0.32, f.height * 0.58 - 2.54));
   // The building remains solid. Files march around real corners and
@@ -259,6 +267,7 @@ export function occupyStreet(b: Battle, s: Squad, f: Feature) {
   )
     return 'Select infantry on the field';
   if (b.pyres.buildings.burning.has(f)) return 'The roof is burning';
+  if (defenders(b, f)) return 'Enemy at the windows · Clear the house first';
   const other = b.squads.find((q) => q !== s && (q.house === f || q.escalade?.f === f));
   if (other) return 'Another company is here';
   if (wall(f)) {
@@ -297,25 +306,37 @@ export function streetArt(a: Sculpt, b: Battle) {
           a.beam(x - side, y + j, z - depth, x + side, y + j, z + depth, 0.094, 0x794c30);
         }
       }
-    if (s.house)
-      for (const m of s.men) {
-        const { x, z, deck, look } = m.goal;
-        if (!deck) continue;
-        const y = ground(x, z, b.map) + deck;
-        a.local(x, y, z, -(look ?? 0), () => {
-          const wood = 0x64452f,
-            cream = 0xceb085;
-          a.box(0, -0.12, 0.24, 1.5, 0.25, 1.64, wood);
-          if (deck > 1) a.beam(0, -0.12, -0.26, 0, -1.14, 0.95, 0.18, 0x4d3223);
-          a.box(0, (0.79 - deck) * 0.5, -0.53, 1.56, 0.82 + deck, 0.15, wood);
-          a.box(0, 0.84, -0.56, 1.52, 0.16, 0.33, cream);
-          for (const side of [-1, 1]) {
-            a.box(side * 0.63, 1.49, -0.49, 0.19, 1.66, 0.23, wood);
-            a.box(side * 0.63, 1.49, 0.24, 0.12, 1.7, 1.3, 0x523525);
-          }
-          a.box(0, 2.23, 0.19, 1.58, 0.18, 1.77, 0x432f26, 0.0, 0.095);
-          a.box(0, 2.09, -0.59, 1.58, 0.21, 0.17, wood);
-        });
+    if (s.house) for (const m of s.men) embrasure(m.goal);
+  }
+  // The garrison built the firing platforms before the assault. They stay
+  // in place when it falls back, until the house itself comes down.
+  for (const [f, slots] of b.engineering.shutters) {
+    if (b.ruins.has(f) || b.squads.some((s) => s.house === f)) continue;
+    for (const slot of slots) embrasure(slot);
+  }
+  function embrasure({ x, z, deck, look }: Place) {
+    if (!deck) return;
+    const y = ground(x, z, b.map) + deck;
+    a.local(x, y, z, -(look ?? 0), () => {
+      const wood = 0x64452f,
+        cream = 0xceb085;
+      a.box(0, -0.12, 0.24, 1.5, 0.25, 1.64, wood);
+      if (deck > 1) {
+        a.beam(0, -0.12, -0.26, 0, -1.14, 0.95, 0.18, 0x4d3223);
+        a.box(0, 0.24, -0.53, 1.52, 0.52, 0.17, 0x855530);
+        a.box(-0.64, 0.33, -0.53, 0.13, 0.98, 0.22, wood);
+        a.box(0, 0.53, -0.53, 1.59, 0.12, 0.21, 0x452b1d);
+        a.box(0.12, 0.68, -0.52, 1.36, 0.22, 0.48, 0xb3996d, 0, 0, 0.04);
+        return;
       }
+      a.box(0, (0.79 - deck) * 0.5, -0.53, 1.56, 0.82 + deck, 0.15, wood);
+      a.box(0, 0.84, -0.56, 1.52, 0.16, 0.33, cream);
+      for (const side of [-1, 1]) {
+        a.box(side * 0.63, 1.49, -0.49, 0.19, 1.66, 0.23, wood);
+        a.box(side * 0.63, 1.49, 0.24, 0.12, 1.7, 1.3, 0x523525);
+      }
+      a.box(0, 2.23, 0.19, 1.58, 0.18, 1.77, 0x432f26, 0.0, 0.095);
+      a.box(0, 2.09, -0.59, 1.58, 0.21, 0.17, wood);
+    });
   }
 }

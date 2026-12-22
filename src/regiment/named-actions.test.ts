@@ -56,3 +56,56 @@ describe('The Adda', () => {
     expect(relief.drill!.at.z).toBeGreaterThan(-80);
   });
 });
+
+describe('Zaragoza', () => {
+  it('uses real defenders from the garrison and lets bombardment clear the wall and the windows', () => {
+    const b = fight('Zaragoza');
+    const gate = b.engineering.gate!;
+    expect(b.roads.solid(gate)).toBe(true);
+    b.step(0.75);
+    const houses = b.orders!.actionPlan!.houses!;
+    expect(houses).toHaveLength(6);
+    const screens = b.mobs.filter((m) => m.troop?.loophole);
+    expect(screens.length).toBeGreaterThan(60);
+    expect(b.mobs.length + b.pending).toBe(b.waveSize);
+    const m = screens.find((m) => m.troop!.loophole!.lift > 1)!;
+    const f = m.troop!.loophole!.house;
+    expect(m.lift).toBeGreaterThan(1);
+    expect(b.roads.solid(f)).toBe(true);
+    b.engineering.bombard(f, 1.25, 200);
+    b.engineering.bombard(f, 1.25, 200);
+    expect(b.ruins.has(f)).toBe(true);
+    b.step(0.15);
+    expect(b.roads.solid(f)).toBe(false);
+    expect(m.troop!.loophole).toBeUndefined();
+    expect(m.lift).toBe(0);
+    expect(b.orders!.index).toBe(0);
+    b.engineering.bombard(gate, 1.5, 64);
+    b.engineering.bombard(gate, 1.5, 64);
+    b.step(0.25);
+    expect(b.orders!.index).toBe(1);
+    expect(b.roads.solid(gate)).toBe(false);
+  });
+  it.each([0, 1])('requires a halt on the chosen route (%i) and moves the front along the Coso', (east) => {
+    const b = fight('Zaragoza'),
+      o = b.orders!;
+    b.step(0.5);
+    const garrison = b.mobs.find((m) => m.troop?.unit.post?.x === 62)!.troop!.unit;
+    b.mobs.length = 0;
+    b.wave = b.plan.waveCounts.length;
+    b.engineering.breach();
+    o.update(0.25);
+    const s = b.squads[0];
+    const m = o.marks[east];
+    s.at = { x: m.x, z: m.z };
+    for (const man of s.men) Object.assign(man, { x: m.x, z: m.z, moving: false });
+    o.update(10);
+    expect(o.index).toBe(1);
+    Object.assign(s.order, s.at);
+    o.update(8.1);
+    expect(o.index).toBe(2);
+    expect(o.marks[0].x).toBe(east ? 68 : -11);
+    expect(garrison.retreat).toBe(!!east);
+    expect(b.ruins.size).toBe(east ? 0 : 1);
+  });
+});

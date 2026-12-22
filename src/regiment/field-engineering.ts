@@ -23,7 +23,7 @@ export type Span = Point & {
   ready: number;
 };
 export type Impact = Point & { radius: number };
-export type Barricade = Feature & { remaining: number };
+export type Barricade = Feature & { remaining: number; masonry?: boolean };
 
 // Static country data are shared by previews, saves and other battles.
 // All damage, temporary obstacles and engineering belong to this battle.
@@ -31,6 +31,7 @@ export class FieldEngineering {
   readonly spans = new Map<number, Span>();
   readonly hits = new Map<Feature, number>();
   readonly banks: Feature[] = [];
+  readonly shutters = new Map<Feature, import('./gallery').Place[]>();
   readonly cuts: Impact[] = [];
   private readonly cells = new Map<number, Impact[]>();
   private readonly decks: number[];
@@ -50,7 +51,8 @@ export class FieldEngineering {
     this.name = scene(b.map)?.field?.name;
     if (this.name === 'Smolensk') {
       this.gate = { kind: 'wall', x: 0, z: -87, w: 6.15, d: 0.78, height: 3.25, remaining: 1 };
-      this.banks.push(this.gate);
+    } else if (this.name==='Zaragoza') {
+      this.gate = {kind:'wall', x:-19, z:-43, w:6.15,d:1.08,height:3.5,remaining:1,masonry:true};
     }
     for (const x of this.decks) {
       if (bridgeKind(b.map, x) !== 'timber') continue;
@@ -137,7 +139,7 @@ export class FieldEngineering {
     this.gate.remaining = 0;
     this.effect(this.gate);
     this.changed();
-    this.b.message('Mstislavl Gate is open', true);
+    this.b.message(this.gate.masonry ? 'The wall at Santa Engracia has fallen' : 'Mstislavl Gate is open', true);
   }
   // A collapse closes the central deck to both armies. Landing parties cut
   // off on the far side can still use another crossing or help with repairs.

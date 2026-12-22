@@ -172,6 +172,7 @@ export class GunPark {
       m.health > 0 &&
       !t.unit.retreat &&
       !t.guidon &&
+      !t.loophole &&
       (t.role === 'line' || t.role === 'guard')
     );
   }

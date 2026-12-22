@@ -1,6 +1,6 @@
 import { fieldNames } from './place-labels';
 import { hearing, halfAngle, sight } from './night-watch';
-import { foot, strongpoint, wall } from './street-fighting';
+import { defenders, foot, strongpoint, wall } from './street-fighting';
 import { gunName, gunArm, crewDuration } from './gun-park';
 import { burstScale } from './battery-orders';
 import { torchTarget } from './building-fire';
@@ -1049,8 +1049,15 @@ export class Field {
       if(site&&!g.hoverEnemy){
         const holder=b.squads.find(s=>s.house===site||s.escalade?.f===site);
         const name=holder?ranks[holder.id]+' · '+(holder.house?'House held':'Scaling wall'):
-          b.pyres.buildings.burning.has(site)?'Burning roof':wall(site)?'Right-click · Raise ladders':'Right-click · Hold house';
+          b.pyres.buildings.burning.has(site)?'Burning roof':defenders(b,site)?'Enemy at the windows':wall(site)?'Right-click · Raise ladders':'Right-click · Hold house';
         this.caption(view.screen(site.x,site.z,site.height+1), name,'#ffe1a5');
+      }
+      if (b.orders?.actionPlan?.houses && (g.tactical || g.pointer)) {
+        for (const f of b.orders.actionPlan.houses) {
+          if (!g.tactical && (!g.pointer || Math.hypot(g.pointer.x-f.x,g.pointer.z-f.z)>14)) continue;
+          const n=defenders(b,f);
+          if (n) this.caption(view.screen(f.x,f.z,f.height+2),n+' at windows','#ffe5c0','#5d221be8');
+        }
       }
       for(const s of b.squads){
         if(s.escalade && (s.escalade.raised||g.selected.includes(s.id))){

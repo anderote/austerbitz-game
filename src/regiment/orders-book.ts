@@ -73,6 +73,7 @@ export type Instruction = {
   to?: Station;
   via?: Station;
   choice?: boolean;
+  commit?: boolean; // requires an order into the ring and a halt
   special?:
     | 'balloon'
     | 'square'
@@ -544,19 +545,17 @@ const book: DispatchOrders[] = [
       stand('Protect the delegation', 'upper', 13),
     ),
   ),
-  patrol(
-    pull('Open the ruined courtyard', 'orchard'),
-    effect(
-      carry(
-        'Lead out civilians and wounded',
-        'orchard',
-        ['civilians', 'wounded', 'civilians', 'wounded'],
-        'rear',
-        'gate',
-      ),
-      'debris',
-    ),
-  ),
+  {
+    engagement:'siege',victory:true,
+    path:[
+      {action:'breach', name:'Breach Santa Engracia',at:['line'],labels:['Santa Engracia'],seconds:10,
+        brief:'Halt the pioneers outside the wall or order guns to fire at the masonry. Roofs can be set alight.'},
+      {...take('Choose a way through the blocks','orchard','gate'),labels:['Mine the block','Cut off San Agustín'],seconds:8,choice:true,commit:true,
+        brief:'Halt a company in one ring. The left sets a mine through the block. The right cuts off the convent and turns its defenders.'},
+      {...stand('Establish a post on the Coso','upper',16),labels:['El Coso'],
+        brief:'Hold the cross street beyond the breach. Entrench in neighbouring houses or bombard them to clear the defenders.'},
+    ],
+  },
   operation(
     'march',
     patrol(stand('Secure Olive court', 'orchard', 9), stand('Follow the dispatch', 'gate', 12)),

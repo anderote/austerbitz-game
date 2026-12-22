@@ -171,6 +171,7 @@ export class EnemyLine {
 
 export function placeInLine(z: Mob, line: EnemyLine) {
   const t = z.troop!;
+  if (t.loophole) return t.station = t.loophole.at;
   const p = (t.station ??= { x: z.x, z: z.z });
   const span = line.passage;
   if (span) {

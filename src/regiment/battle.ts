@@ -881,7 +881,9 @@ export const marchExposure = 1.25;
 // formation remains vulnerable to artillery, ice and close combat.
 export const smallArmsExposure = (m: Mob) =>
   m.troop
-    ? m.troop.stood
+    ? m.troop.loophole && dist2(m,m.troop.loophole.at)<1
+      ? 0.6
+    : m.troop.stood
       ? 1
       : marchExposure
     : m.kind === 'hollow' && m.frenzy
@@ -3773,7 +3775,7 @@ export class Battle {
     if (z.gunPost) return false;
     const crew = t.role === 'crew' || !!z.gun;
     const line = z.gun ? undefined : t.unit.drill;
-    if (line && !this.ceasefire && (!line.halted || !t.station || dist2(z, t.station) > 1.25 ** 2)) {
+    if (line && !this.ceasefire && ((!line.halted && !t.loophole) || !t.station || dist2(z, t.station) > 1.25 ** 2)) {
       t.aim = 0;
       t.target = undefined;
       return t.shot > 0;
@@ -3808,6 +3810,7 @@ export class Battle {
         // A section sighted down the bridge keeps its field of fire until
         // the detachment turns, unless an immediate threat closes on it.
         if (avenue && (p.z < z.z || Math.abs(p.x - avenue.x) > 4 + (p.z - z.z) * .24) && dist2(z,p)>14**2) continue;
+        if (t.loophole && (p.x-z.x)*Math.sin(t.loophole.look)-(p.z-z.z)*Math.cos(t.loophole.look)<0) continue;
         const d = dist2(z, p);
         if (d < closest && this.cover.clear(z, p, crew)) {
           closest = d;
@@ -4151,6 +4154,12 @@ export class Battle {
         continue;
       }
       const st = strains[z.kind];
+      const post = z.troop?.loophole;
+      if (post && z.troop && (z.troop.unit.retreat || this.ruins.has(post.house) ||
+          this.pyres.buildings.burning.has(post.house) || !z.troop.unit.post)) {
+        z.troop.loophole = z.troop.station = undefined;
+        z.lift = 0;
+      }
       if (z.troop?.unit.retreat) {
         this.escape(z, dt);
         crowd.moved(z);
@@ -4163,6 +4172,8 @@ export class Battle {
           z.climbing ? (z.climbing.kind === 'rampart' ? 2.25 : z.climbing.kind === 'wire' ? 0.72 : 1.32) : 0,
         );
       }
+      const embrasure = z.troop?.loophole;
+      if (embrasure && dist2(z,embrasure.at)<1) z.lift = Math.max(z.lift??0,embrasure.lift);
       const neutral = z.troop && ceasefire;
       const rear = !neutral && !z.fromPile && c.route && this.hasCamp && z.z >= bounds.rear - 11;
       const nearby = !neutral && !z.fromPile && defences.at(z);
@@ -4268,7 +4279,7 @@ export class Battle {
       const place = recover ?? (formed ? placeInLine(z, formed) : undefined);
       const inRank = !!place && dist2(place, z) < 0.32 ** 2;
       const rest = neutral ? !target && z.z > bounds.front + 6 :
-        !!(formed?.halted && inRank && (!target || near > 1.6 ** 2));
+        !!((formed?.halted || embrasure) && inRank && (!target || near > 1.6 ** 2));
       let dx = 0,
         dz = 0;
       // A file being overrun must answer the immediate threat, even
@@ -4297,7 +4308,7 @@ export class Battle {
         }
       }
       if (rest && !aiming && !blocked) {
-        z.face = Math.PI - formed!.facing;
+        z.face = embrasure?.look ?? Math.PI - formed!.facing;
         z.slow = 0;
       }
       if (!blocked && !aiming && !rest) {

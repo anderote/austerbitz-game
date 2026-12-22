@@ -14,7 +14,12 @@ const paint: Record<Region, [walls: number[], roof: number[], wood: number, shut
   irish: [[0xeaddc3, 0xa0987f, 0xd5bd93], [0x9d773e, 0xb38542], 0x523725, 0x20604b],
   russian: [[0x916143, 0x754634, 0xaf7a49], [0x574634, 0x58625b], 0x4d3026, 0x385a72],
   italian: [[0xeeb76d, 0xd5774a, 0xf1c590], [0xb5502f, 0x9b4128], 0x624235, 0x355841],
-  iberian: [[0xf3dfba, 0xe6c396, 0xd5a069], [0xb85a38, 0x994328], 0x593528, 0x284952],
+  iberian: [
+    [0xf3dfba, 0xe6c396, 0xd5a069, 0xd98a61, 0xf2d899, 0xd6ccaf],
+    [0xb85a38, 0x994328, 0xb37345, 0x884036, 0x915342],
+    0x593528,
+    0x284952,
+  ],
   adriatic: [[0xe4cbab, 0xe1bb7a, 0xc19368], [0xac472a, 0xb85a31], 0x5c4035, 0x315f72],
   maltese: [[0xeccd92, 0xd6ad72, 0xe1bb86], [0xb38355, 0xc29369], 0x684535, 0x145e53],
   egyptian: [[0xc58f57, 0xecbd76, 0xd4ad79], [0xb88151, 0x95643d], 0x503620, 0x33645a],
@@ -251,13 +256,19 @@ export function localHouse(a: Sculpt, f: Feature, plan: District) {
     }
     return;
   }
+  if (finish === 'cloister') return cloister(a, v);
   if (finish === 'market') return stall(a, w, d, H, v);
   if (region === 'egyptian') return desertHouse(a, w, d, H, v);
   // Plastered merchants’ houses and coloured metal roofs on the main
   // streets. The nearby suburbs and country isbas still show their logs.
   const merchant = region === 'russian' && (finish === 'store' || finish === 'tenement') && v % 4 !== 0;
   const [walls, tiles, timber, shutter] = merchant
-    ? [[0xeec779,0xb0c5b1,0xeadab7,0xcc8465,0x99b1bf],[0x456763,0x46576c,0x763f36,0x314f45],0x63382c,0x365256] as const
+    ? ([
+        [0xeec779, 0xb0c5b1, 0xeadab7, 0xcc8465, 0x99b1bf],
+        [0x456763, 0x46576c, 0x763f36, 0x314f45],
+        0x63382c,
+        0x365256,
+      ] as const)
     : paint[region];
   const store = finish === 'store',
     shed = finish === 'shed',
@@ -292,8 +303,8 @@ export function localHouse(a: Sculpt, f: Feature, plan: District) {
   a.box(0, -0.66, 0, w * 2 + 0.21, 2.17, d * 2 + 0.18, stone);
   a.tag = 0;
   if (merchant) {
-    for(const x of [-1,1]) a.box(x*(w-.25),h/2,0,.51,h,2*d+.18,trim);
-    a.box(0,h-.32,0,w*2+.28,.31,d*2+.37,trim);
+    for (const x of [-1, 1]) a.box(x * (w - 0.25), h / 2, 0, 0.51, h, 2 * d + 0.18, trim);
+    a.box(0, h - 0.32, 0, w * 2 + 0.28, 0.31, d * 2 + 0.37, trim);
   }
   if (log || chalet || shed)
     for (let k = 0.54; k < h; k += 0.49)
@@ -577,4 +588,64 @@ function streetDetails(
     for (const side of [-1, 1]) a.box(side * 0.76, 1.43, d + 0.1, 0.19, 2.56, 0.29, trim);
     a.cone(0, 2.64, d + 0.08, 0.97, 0.82, 0.22, 8, trim);
   }
+}
+
+// Broken cloister at Santa Engracia, shorter surviving bell wall at San
+// Agustín. Two arcades enclose the rubble instead of a solid roof.
+function cloister(a: Sculpt, east: number) {
+  const brick = east ? 0xb05b3c : 0xab7655,
+    coping = 0xf0c593,
+    dark = 0x4e302b;
+  a.box(0, -0.39, 0, 9.42, 1.34, 7.8, 0x8a7058);
+  for (const side of [-1, 1]) {
+    for (let i = -1; i <= 1; i++) {
+      const x = i * 2.93,
+        z = side * 3.25;
+      for (const s of [-1, 1]) {
+        const h = side === 1 && i === 1 && s === 1 ? 1.4 : 2.98;
+        a.box(x + s * 1.24, h * 0.5, z, 0.44, h, 0.7, brick);
+        a.box(x + s * 1.24, h, z, 0.51, 0.22, 0.88, coping);
+      }
+      if ((side === 1 && i === 1) || (side === -1 && i === 0 && east)) continue;
+      a.local(x, 3.07, z, 0, () => masonryArch(a, 1.04, 1.17, 0.36, 0.195, brick, 1.84, 9));
+      a.box(x, 4.93, z, 2.91, 0.19, 0.9, coping);
+      if (i < 0 || side < 0) {
+        a.box(x, 5.85, z, 2.91, 1.68, 0.74, brick);
+        for (const u of [-0.74, 0, 0.74]) a.box(x + u, 5.9, z + side * 0.38, 0.32, 1.09, 0.06, dark);
+        a.box(x, 6.74, z, 3, 0.22, 1, 0x783c2d);
+      }
+    }
+  }
+  for (let i = 0; i < 7; i++) {
+    a.box(-4.27, 2.89, i - 3, 0.72, 5.9, 1, brick);
+    const h = 1.76 + (i % 4) * 0.32;
+    a.box(4.23, h / 2, i - 3, 0.63, h, 1, brick);
+    a.beam(-4.1, 5.5, i - 3, i % 3 === 0 ? 3.8 : -0.77, 4.42 - (i % 3), i - 2.9, 0.3, dark);
+  }
+  for (let i = 0; i < 32; i++)
+    a.box(
+      Math.sin(i * 2) * 3.6,
+      0.36 + 0.38 * (i % 4),
+      2.7 * Math.cos(i * 7),
+      0.92,
+      0.64,
+      0.82,
+      i % 3 === 0 ? coping : brick,
+      i * 0.73,
+      0,
+      i * 0.6,
+    );
+  const top = east ? 5.61 : 8.12;
+  a.local(east ? 2.91 : -2.91, 0, -2.65, 0, () => {
+    a.box(0, top / 2, 0, 2.86, top, 2.61, brick);
+    a.box(0, top, 0, 3.23, 0.31, 2.91, coping);
+    for (const k of [-1, 1]) a.box(k * 1.09, top + 1, 0, 0.62, 1.93, 2.53, brick);
+    a.local(0, top + 1.86, 0, 0, () => masonryArch(a, 0.78, 0.75, 1.27, 0.23, brick, 1.12, 8));
+    a.cone(0, top + 0.72, 0, 0.6, 0.21, 1.24, 8, 0x806239);
+    a.box(0, top + 1.98, 0, 0.18, 1.49, 0.18, dark);
+    a.box(0, top + 3, 0, 3.11, 0.29, 3.04, coping);
+    a.cone(0, top + 3.1, 0, 2.06, 0.07, 1, 4, east ? 0x36505a : 0x973f28, Math.PI * 0.25);
+    a.box(0, top + 4.52, 0, 0.11, 1.32, 0.11, iron);
+    a.box(0, top + 4.71, 0, 0.83, 0.11, 0.11, iron);
+  });
 }

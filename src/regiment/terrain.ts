@@ -284,6 +284,22 @@ export function surface(map: number) {
     }
     // Paired wagon ruts follow each secondary road, including cross streets.
     ctx.lineJoin = 'round';
+    if(local.blocks){
+      // Set the roadbed into the paving. A pale kerb either side and
+      // paired gutters help read the continuous streets through a square.
+      ctx.save();
+      ctx.beginPath();
+      for(const line of local.lanes) {
+        ctx.moveTo(...line[0]);
+        for(let i=1;i<line.length;i++)ctx.lineTo(...line[i]);
+      }
+      for (const [size,color] of [[8.78,'#38242866'],[8.39,'#e5c9a591'],[7.48,'#291d1b83'],[7.08,'#797169aa']] as const){
+        ctx.lineWidth=size;
+        ctx.strokeStyle=color;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     for (const line of local.lanes) {
       ctx.beginPath();
       for (const [x, z] of line) ctx.lineTo(x, z);

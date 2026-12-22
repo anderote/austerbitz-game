@@ -41,6 +41,7 @@ export type Detachment = {
 export type Trooper = {
   watch?: import('./night-watch').Watch;
   station?: Point;
+  loophole?: { house: import('./geography').Feature; at: Point; lift: number; look: number };
   guidon?: boolean;
   unit: Detachment;
   role: 'line' | 'officer' | 'standard' | 'horse' | 'guard' | 'crew';

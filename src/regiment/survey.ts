@@ -243,6 +243,7 @@ export function surveyPoint(s: Survey, p: Point) {
   const finish = feature?.finish;
   const description = finish
     ? {
+        cloister: 'Ruined convent',
         cathedral: 'Cathedral',
         rampart: 'Brick curtain wall',
         watchtower: 'Watchtower',

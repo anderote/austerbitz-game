@@ -1,3 +1,4 @@
+import type { Feature } from './geography';
 import type { Detachment } from './columns';
 import type { FieldOrders, OrderMark } from './field-orders';
 import type { ForwardLines } from './forward-lines';
@@ -6,12 +7,15 @@ import { dist2 } from './world';
 export interface FieldAction {
   deploy(lines: ForwardLines): void;
   contact?: string;
+  houses?: Feature[];
   taken?(mark: OrderMark): void;
   update(): void;
 }
 
 export function fieldAction(o: FieldOrders): FieldAction | undefined {
   switch (o.script.engagement) {
+    case 'siege':
+      return new Zaragoza(o);
     case 'enfilade':
       return new Adda(o);
   }
@@ -88,5 +92,58 @@ class Adda implements FieldAction {
     if (this.contact && this.battery.length && this.battery.every((u) => u.retreat || u.lost >= u.size))
       this.contact = undefined;
     if (this.o.index >= 2 && this.screen) this.screen.post = undefined;
+  }
+}
+
+class Zaragoza implements FieldAction {
+  readonly houses: Feature[] = [];
+  private convent?: Detachment;
+  private relief?: Detachment;
+  private mine?: Feature;
+  private advance = false;
+  contact?: string;
+  constructor(private o: FieldOrders) {}
+  deploy(lines: ForwardLines) {
+    const west = lines.post(lines.foot[0], { x: -20, z: -58 });
+    this.convent = lines.post(lines.foot[1], { x: 62, z: -78 });
+    const centre = lines.post(lines.foot[2], { x: -10, z: -100 });
+    this.relief = lines.post(lines.foot[3], { x: 37, z: -147 });
+    for (const u of [west, centre, this.convent]) if (u) u.salvos = 5;
+    lines.house(west, { x: -46, z: -45 }, this.houses);
+    lines.house(west, { x: 16, z: -45 }, this.houses);
+    this.mine = lines.house(centre, { x: 3, z: -72 }, this.houses);
+    lines.house(centre, { x: -29, z: -96 }, this.houses);
+    lines.house(this.convent, { x: 48, z: -45 }, this.houses);
+    lines.house(this.convent, { x: 78, z: -85 }, this.houses);
+    this.contact = 'Infantry in the houses';
+  }
+  taken(m: OrderMark) {
+    if (this.o.index !== 1) return;
+    const { b, sites: p } = this.o;
+    if (!m.index) {
+      if (this.mine && !b.ruins.has(this.mine)) {
+        b.collapseBuilding(this.mine);
+        b.effects.push({ kind: 'rush', x: this.mine.x, z: this.mine.z });
+        b.duty?.air.cloud(this.mine, true);
+        b.message('The mine has opened the block · Through to the Coso', true);
+      }
+      this.contact = 'A breach in the houses';
+    } else {
+      // Cut off the convent. Its surviving garrison tries to fall back
+      // through the cross street while the French press the east end.
+      if (this.convent) this.convent.retreat = true;
+      p.upper = p.crest;
+      this.contact = 'San Agustín cut off';
+    }
+    if (this.relief) this.relief.post = p.upper;
+  }
+  update() {
+    const { b, index, sites: p } = this.o;
+    if (index === 1 && !this.advance && this.relief) {
+      this.advance = true;
+      this.relief.post = { x: 34, z: -123 };
+    }
+    if (index >= 2 && this.relief && this.relief.post !== p.upper) this.relief.post = p.upper;
+    if (b.time > 170) this.contact = undefined;
   }
 }

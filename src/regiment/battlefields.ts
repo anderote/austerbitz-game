@@ -181,6 +181,7 @@ export const battlefields: Partial<Record<string, Study>> = {
     route:[[6,52],[9,-26],[-13,-73],[-13,-116],[5,-144],[5,-265]],
     lanes:[[[-166,-146],[-72,-120],[-13,-116],[69,-125],[167,-166]],[[63,-24],[65,-88],[69,-125],[87,-198]]],
     places:[['Santa Engracia',-31,-43,'ruin'],['El Coso',-11,-117,'post'],['La Magdalena',83,-119,'church'],['San Agustín',67,-64,'ruin']],
+    orders:{line:[-19,-36],orchard:[1,-62],gate:[62,-62],upper:[-11,-116],crest:[68,-124]},
   },
   'Aspern-Essling': {
     note:'Aspern church and the Essling granary guard either end of the line. The open interval is cavalry ground.',
