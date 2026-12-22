@@ -457,6 +457,7 @@ export const trials = {
 };
 export type Route = {
   survival?: true;
+  armies?: boolean;
   custom?: string;
   posting?: number;
   alternate?: number;
@@ -548,6 +549,7 @@ export function recordHonours(
 }
 export function validRoute(c: Campaign) {
   if (c.route === undefined) return true;
+  if (c.route.armies !== undefined && typeof c.route.armies !== 'boolean') return false;
   if (c.route.survival !== undefined) return false; // Standalone exercise only.
   if (
     c.route.itinerary !== undefined &&

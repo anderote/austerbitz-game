@@ -840,7 +840,7 @@ export class Field {
         marker.y = Math.min(marker.y, view.screen(w.at.x, w.at.z).y - 26);
         if (marker.x < 0 || marker.x > view.w || marker.y < 55 || marker.y > view.h - 76) continue;
         if (over) continue;
-        if (g.tactical && pixels < 1.45) {
+        if ((g.tactical && pixels < 1.45) || (w.formation && pixels < 5.5)) {
           a.fillStyle = '#103634';
           a.fillRect(marker.x - 7, marker.y - 4, 14, 8);
           a.fillStyle = w.state === 'Routing' ? '#ffa371' : '#74f3d8';
@@ -850,6 +850,7 @@ export class Field {
         const wide = pixels >= 6.8,
           short = pixels < 2;
         const half = short ? 20 : wide ? 79 : 39;
+        if (w.formation && badges.some((q) => Math.abs(q.x - marker.x) < q.half + half && Math.abs(q.y - marker.y) < 25)) continue;
         if (short && badges.some((q) => Math.abs(q.x - marker.x) < 42 && Math.abs(q.y - marker.y) < 26))
           marker.y -= 26;
         badges.push({ ...marker, half });

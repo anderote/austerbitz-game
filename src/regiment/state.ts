@@ -1,4 +1,5 @@
 import {lanCamp} from './lan-camp';
+import { withArmies } from './army-strength';
 import { carrying } from './baggage';
 import { splitRanks } from './growth';
 import { isCountry, itinerary } from './itinerary';
@@ -519,7 +520,7 @@ export class Session {
       : custom
         ? customArmy()
         : march
-          ? newExpedition(undefined, 'regular', grand, grand ? (country ?? 'europe') : undefined)
+          ? withArmies(newExpedition(undefined, 'regular', grand, grand ? (country ?? 'europe') : undefined))
           : newCampaign();
     if (this.c.route) {
       this.pointTo(this.c.night);

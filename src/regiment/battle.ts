@@ -120,6 +120,7 @@ import { Ice, type IceHole } from './ice';
 import { colours, occupiedBy, underCanvas, strength, freePlaces, markPrice, mobilise } from './regiment';
 import {
   columnPath,
+  mainBodyColumns,
   flankColumn,
   footColumn,
   enemySkill,
@@ -1333,6 +1334,24 @@ export class Battle {
     this.wings = this.plan.wings.map(
       (x, id) => new Wing(id, x, this, this.nav, (m, at) => deployMan(c, c.companies[0], m, at, 0)),
     );
+    if (this.plan.army) {
+      for (const w of this.wings) for (const p of w.men) occupied.push(p);
+      const square = scene(this.map)?.name === 'The Pyramids';
+      for (const station of this.plan.army.positions) {
+        this.wings.push(
+          new Wing(
+            this.wings.length,
+            station.x,
+            this,
+            this.nav,
+            (m, at) => deployMan(c, c.companies[0], m, at, 0),
+            undefined,
+            undefined,
+            { station, occupied, square },
+          ),
+        );
+      }
+    }
     this.allies = this.wings.flatMap((w) => w.men);
     this.damage = levels[c.difficulty].damage * (1 + Math.min(14, phase(c) - 1) * 0.018);
     this.resolve = c.refugees;
@@ -2026,7 +2045,7 @@ export class Battle {
     this.men.push(...arrivals);
     if (this.state === 'deploy' && c.route) {
       this.issue = issuePlan(c, this.party?.cost);
-      Object.assign(this.plan, battlePlan(c));
+      Object.assign(this.plan, battlePlan(c, this.plan.army));
       const forces = opposition(c);
       if (c.route.custom) this.enemyDrill = forces.experience;
       this.pressure = forces.pressure;
@@ -2591,17 +2610,20 @@ export class Battle {
     let n = this.waveSize - regulars;
     const perSide = this.plan.flanks[this.wave - 1] ?? 0;
     const extras = perSide * this.plan.wings.length;
+    const body = this.wave === 1 ? this.plan.army : undefined;
+    if (body?.living) regulars -= body.attackers;
+    else if (body) n -= body.attackers;
     if (extras && (regulars >= extras || n >= extras)) {
       if (regulars >= extras) {
         regulars -= extras;
         for (const w of this.wings)
-          if (!w.truce)
+          if (!w.truce && w.id < this.plan.wings.length)
             for (const group of flankColumn(this.map, this.wave, day, w.id, this.plan.wings[w.id], perSide))
               this.spawns.push({ ...group, kind: 'lost' });
       } else {
         n -= extras;
         for (const w of this.wings) {
-          if (w.truce) continue;
+          if (w.truce || w.id >= this.plan.wings.length) continue;
           for (let i = 0; i < perSide; i++) {
             const x = this.plan.wings[w.id] + ((i % 18) - 8.5) * 1.16;
             const kind = i % 31 === 4 ? 'brute' : i % 6 === 2 ? 'runner' : 'lost';
@@ -2639,6 +2661,26 @@ export class Battle {
       ))
         this.spawns.push({ ...group, kind: group.troop.role === 'horse' ? 'runner' : 'lost' });
     }
+    if (body && !body.living) {
+      // Preserve a night attack's original composition and the vanguard's
+      // scripted officers. The extra dead enter by file from the far edge.
+      const frontZ = arena(this.map).front;
+      const lanes = body.approaches;
+      for (let i = 0; i < body.attackers; i++) {
+        const file = Math.floor(i / lanes.length);
+        const lane = i % lanes.length;
+        const x = lanes[lane] + ((file % 18) - 8.5) * 1.18;
+        this.spawns.push({
+          x,
+          z: frontZ - 6 - 1.33 * (Math.floor(file / 18) % 7),
+          goal: x,
+          kind: i % 31 === 4 ? 'brute' : i % 6 === 2 ? 'runner' : 'lost',
+          time: 0.35 + lane * 0.21 + Math.floor(file / 126) * 5 + (file % 29) * 0.073,
+        });
+      }
+    } else if (body)
+      for (const group of mainBodyColumns(this.map, this.wave, day, body))
+        this.spawns.push({ ...group, kind: group.troop.role === 'horse' ? 'runner' : 'lost' });
     if (c.route?.itinerary && this.orders?.number === 143) {
       for (const s of this.spawns)
         if (s.troop) {
@@ -6407,7 +6449,9 @@ export class Battle {
       seals,
       support: this.wings.length
         ? {
-            fielded: this.plan.wings.length * wingSize + this.joined + this.recalled,
+            fielded:
+              (this.plan.wings.length + (this.plan.army?.positions.length ?? 0)) * wingSize +
+              this.joined + this.recalled,
             lost: this.wings.reduce((n, w) => n + w.losses, 0),
             kills: this.wings.reduce((n, w) => n + w.kills, 0),
           }

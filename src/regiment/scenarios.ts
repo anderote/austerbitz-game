@@ -1,3 +1,5 @@
+import { pitched, withArmies } from './army-strength';
+import { historicalOrders } from './orders-book';
 import { survivalArmy } from './endless';
 import { continental } from './itinerary';
 import { majorFields } from './field-party';
@@ -51,7 +53,9 @@ export function waterloo(): Campaign {
 
 // Reuse the real campaign field, force limits and orders in an isolated drill.
 export function practiceField(hash: string) {
-  if(hash==='#endless')return survivalArmy();
+  if (hash === '#endless') return survivalArmy();
+  const small = hash.endsWith('-regiment');
+  if (small) hash = hash.slice(0, -9);
   // Fieldbooks predating the transliteration split the letter ł.
   if (hash === '#battle-pu-tusk') hash = '#battle-pultusk';
   const army = hash.match(/^(#battle-.+)-(army|imperial)$/);
@@ -63,20 +67,26 @@ export function practiceField(hash: string) {
   const choice = practicePage.get(hash);
   if (!choice) return;
   const { field, slug } = choice;
-  if (slug === 'waterloo') return waterloo();
-  if (slug === 'borodino') return borodino();
+  const large = !small && pitched(field.mapId, historicalOrders[field.mapId]);
+  if (slug === 'waterloo') return large ? withArmies(waterloo()) : waterloo();
+  if (slug === 'borodino') return large ? withArmies(borodino()) : borodino();
   if (slug === 'berezina') return berezina();
   // Late campaigns assume years of recruitment. Give drilled armies the
   // same opening strength and Guard as their standalone campaign.
   const russia = field.chapter === 'russia';
-  const detached = field.id + 1 >= continental.firstRussian || majorFields.has(field.name) ||
-    field.chapter === 'prussia' || field.chapter === 'poland';
+  const detached =
+    field.id + 1 >= continental.firstRussian ||
+    majorFields.has(field.name) ||
+    field.chapter === 'prussia' ||
+    field.chapter === 'poland';
   const c = newExpedition(
     1812 + field.mapId,
     'regular',
     !russia,
     detached ? (russia ? undefined : field.chapter) : 'europe',
+    large,
   );
+  if (large) withArmies(c);
   c.night = (detached ? field.index : field.id) + 1;
   // Loan two sets for practice. The drill has no camp or prior purchases.
   for (const i of [0, 2]) if (fits(c.companies[i], 'torches')) c.companies[i].gear.torches = 1;

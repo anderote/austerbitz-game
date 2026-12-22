@@ -1,5 +1,6 @@
-import { fullArmy } from './army-exercise';
-import { majorFields } from './field-party';
+import { practiceField } from './scenarios';
+import { pitched, battalion } from './army-strength';
+import { armyFields, fieldParty } from './field-party';
 import { battlePlan } from './world';
 import { continental } from './itinerary';
 import { studyOf } from './battlefields';
@@ -9,11 +10,13 @@ import { foldTitle, practiceRoll } from './practice-roll';
 import { icon } from './insignia';
 import { safe } from './escape';
 import { letter } from './regimental-post';
-import { atlasSurvey } from './survey';
+import { atlasSurvey, surveyOf } from './survey';
 import { mountSurvey } from './survey-view';
 import './field-select.css';
 
 const highlights = [
+  'the-pyramids',
+  'wagram',
   'smolensk',
   'yelnya',
   'borodino',
@@ -66,7 +69,7 @@ function indexOfBattles() {
     const terms = foldTitle(
       [
         field.name,
-        majorFields.has(field.name) ? 'grand battle full army 50 companies imperial' : '',
+        armyFields.has(field.name) ? 'grand battle full army 50 companies imperial' : '',
         slug,
         field.type,
         field.date,
@@ -113,7 +116,7 @@ export function selectBattle(host: HTMLElement, foot: HTMLElement, path: string)
     .join('');
   host.innerHTML = `<div class="practice-filter">
    <div>${tabs.map(([k, label]) => `<button type="button" data-section="${k}">${label}</button>`).join('')}</div>
-   <select aria-label="Filter by campaign"><option value="picks">Featured battles</option><option value="army">Grand battles · full armies</option><option value="all">All campaigns</option>${select}</select>
+   <select aria-label="Filter by campaign"><option value="picks">Featured battles</option><option value="field">Field armies</option><option value="army">Grand battles</option><option value="all">All campaigns</option>${select}</select>
    <input type="search" aria-label="Search all battles" placeholder="Search by name, year or terrain" maxlength="90" autocomplete="off">
  </div>
  <div class="practice-leaf">
@@ -121,7 +124,7 @@ export function selectBattle(host: HTMLElement, foot: HTMLElement, path: string)
   <div class="practice-page">
     <div class="practice-head"><div></div><div>${sheets.map((t, i) => `<button data-sheet="${i}">${t}</button>`).join('')}</div></div>
     <div class="practice-matter"><div class="practice-plan"></div><div class="practice-reading" tabindex="0" hidden></div></div>
-    <div class="practice-launch"><div></div><select id="exercise-force" aria-label="Practice army size and difficulty" hidden><option value="">Standard force</option><option value="-army">Full army · Regular</option><option value="-imperial">Full army · Imperial</option></select><a id="enter-field"></a></div>
+    <div class="practice-launch"><div></div><select id="exercise-force" aria-label="Practice army size and difficulty" hidden><option value="">Field armies</option><option value="-regiment">Regiment</option><option value="-army">50 co. · Regular</option><option value="-imperial">50 co. · Imperial</option></select><a id="enter-field"></a></div>
   </div>
  </div>`;
   foot.innerHTML = extra
@@ -136,7 +139,16 @@ export function selectBattle(host: HTMLElement, foot: HTMLElement, path: string)
     reading = get('.practice-reading');
   const enter = get<HTMLAnchorElement>('#enter-field');
   const force = get<HTMLSelectElement>('#exercise-force');
-  const sizes = new Map<string, string>();
+  // Retain just the selected muster. The force count and the chart use
+  // the same deployment, including attachments and relief companies.
+  let muster:
+    | {
+        address: string;
+        c: NonNullable<ReturnType<typeof practiceField>>;
+        battle: ReturnType<typeof battlePlan>;
+        note: string;
+      }
+    | undefined;
   force.onchange = () => display();
   const head = get('.practice-head > div'),
     note = get('.practice-launch > div');
@@ -148,7 +160,7 @@ export function selectBattle(host: HTMLElement, foot: HTMLElement, path: string)
   let visible: Page[] = [],
     chosen: Page | undefined,
     sheet = 0,
-    rendered: Page | undefined,
+    rendered: string | undefined,
     pending = 0;
   const save = () => {
     try {
@@ -178,29 +190,51 @@ export function selectBattle(host: HTMLElement, foot: HTMLElement, path: string)
       '<strong>' +
       safe((operation === field.type ? theatre.name : operation) + ' · ' + script.path[0].name) +
       '</strong><small>Practice leaves your campaign untouched.</small>';
-    force.hidden = !majorFields.has(field.name);
-    const size = force.hidden ? '' : force.value;
-    if (size) {
-      const key = page.hash + size;
-      if (!sizes.has(key)) {
-        const c = fullArmy(field.id + 1, size === '-army' ? 'regular' : 'imperial')!;
-        const plan = battlePlan(c);
-        sizes.set(
-          key,
-          c.roster.length.toLocaleString('en') +
-            ' vs ' +
-            plan.total.toLocaleString('en') +
-            ' · ' +
-            plan.waveCounts.length +
-            ' waves',
-        );
-      }
-      note.innerHTML =
-        '<strong>' +
-        sizes.get(key) +
-        '</strong><small>50 companies · 24 at the start · Separate practice</small>';
+    const big = pitched(field.mapId, script);
+    const grand = armyFields.has(field.name);
+    force.hidden = !big && !grand;
+    force.options[0].text = big ? 'Field armies' : 'Regiment';
+    for (const option of force.options) {
+      const hide = option.value === '-regiment' ? !big : !!option.value && !grand;
+      if (hide && option.selected) force.value = '';
+      option.disabled = option.hidden = hide;
     }
-    enter.href = path + page.hash + size;
+    const size = force.hidden ? '' : force.value;
+    const address = page.hash + size;
+    if (big || grand) {
+      if (muster?.address !== address) {
+        const c = practiceField(address)!;
+        const battle = battlePlan(c);
+        const party = fieldParty(c);
+        const own =
+          battle.army?.opening ??
+          (party
+            ? party.ids.reduce((n, i) => n + party.fit[i], 0)
+            : c.roster.filter((m) => !m.aide && !m.fallen && m.returnDay <= c.night).length);
+        const allies = (battle.wings.length + (battle.army?.positions.length ?? 0)) * battalion;
+        const count = (n: number) => n.toLocaleString('en');
+        const reserves = party?.extended ? party.rest.reduce((n, i) => n + party.fit[i], 0) : 0;
+        muster = {
+          address,
+          c,
+          battle,
+          note:
+            '<strong>' +
+            count(own + allies) +
+            ' vs ' +
+            count(battle.waveCounts[0]) +
+            ' · Wave 1</strong>' +
+            '<small>' +
+            count(own) +
+            ' yours' +
+            (allies ? ' · ' + count(allies) + ' allied' : '') +
+            (reserves ? ' · ' + count(reserves) + ' reserve' : ' · ' + battle.waveCounts.length + ' waves') +
+            '</small>',
+        };
+      }
+      note.innerHTML = muster.note;
+    } else muster = undefined;
+    enter.href = path + address;
     enter.innerHTML = icon('flag') + ' Play ' + safe(field.name) + ' ›';
     for (const button of pages)
       button.setAttribute('aria-pressed', String(Number(button.dataset.sheet) === sheet));
@@ -208,7 +242,7 @@ export function selectBattle(host: HTMLElement, foot: HTMLElement, path: string)
     reading.hidden = !plan.hidden;
     // Only one chart exists, even when scrubbing over many rows. Keep
     // its zoom and pin when looking up orders for the same field.
-    if (rendered !== page) {
+    if (rendered !== address) {
       plan.replaceChildren();
       rendered = undefined;
     }
@@ -217,8 +251,11 @@ export function selectBattle(host: HTMLElement, foot: HTMLElement, path: string)
       reading.scrollTop = 0;
     } else if (!rendered) {
       pending = requestAnimationFrame(() => {
-        mountSurvey(plan, atlasSurvey(field.id + 1));
-        rendered = page;
+        mountSurvey(
+          plan,
+          muster ? surveyOf(muster.c, muster.c.night, muster.battle) : atlasSurvey(field.id + 1),
+        );
+        rendered = address;
       });
     }
   }
@@ -240,7 +277,7 @@ export function selectBattle(host: HTMLElement, foot: HTMLElement, path: string)
       if (focus) button.focus({ preventScroll: true });
       reveal(button);
     }
-    if (chosen !== page || !page) {
+    if (chosen !== page || !page || !focus) {
       chosen = page;
       display();
     }
@@ -252,12 +289,14 @@ export function selectBattle(host: HTMLElement, foot: HTMLElement, path: string)
     const tokens = foldTitle(search.value).split(' ');
     const pool =
       section === 'army'
-        ? rows.filter((r) => majorFields.has(r.field.name))
-        : section === 'picks'
-          ? featured
-          : section === 'all'
-            ? rows
-            : rows.filter((r) => r.field.chapter === section);
+        ? rows.filter((r) => armyFields.has(r.field.name))
+        : section === 'field'
+          ? rows.filter((r) => pitched(r.field.mapId, r.script))
+          : section === 'picks'
+            ? featured
+            : section === 'all'
+              ? rows
+              : rows.filter((r) => r.field.chapter === section);
     visible = pool.filter((r) => tokens.every((token) => r.terms.includes(token)));
     for (const button of filters)
       button.setAttribute('aria-pressed', String(button.dataset.section === section));

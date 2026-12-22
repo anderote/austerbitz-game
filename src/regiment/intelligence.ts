@@ -19,6 +19,7 @@ export function intelligence(c: Campaign, plan: ReturnType<typeof battlePlan>, d
     const men = plan.regiments[i] ?? 0;
     const flanks = (plan.flanks[i] ?? 0) * plan.wings.length;
     const guns = plan.guns[i] ?? 0;
+    const body = !i && plan.army?.living ? plan.army : undefined;
     return {
       strength: exact
         ? total.toLocaleString()
@@ -34,7 +35,7 @@ export function intelligence(c: Campaign, plan: ReturnType<typeof battlePlan>, d
             dead: total - men,
             guns,
             horses:
-              horseCompanies(phase(c, day), i + 1, men - flanks - guns, plan.support === 'both', fieldIndex(c, day)) *
+              (horseCompanies(phase(c, day), i + 1, men - flanks - guns - (body?.attackers ?? 0), plan.support === 'both', fieldIndex(c, day)) + (body?.mounted ?? 0)) *
               horseStrength,
             guard: plan.hollow[i] ?? 0,
             flanks,

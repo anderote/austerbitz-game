@@ -30,7 +30,9 @@ export class Embabeh implements FieldAction {
     }
   }
   assigned(u: Detachment) {
-    return this.centre.includes(u);
+    // The reserve is chosen before deploy() can split the screen. Keep
+    // the horsemen available for the flanking wheels and the central charge.
+    return u.cavalry && !u.flankGuard;
   }
   update() {
     const { b, sites } = this.o;

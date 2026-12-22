@@ -90,6 +90,13 @@ assign(
 );
 export const attachmentPrice = 4;
 export const majorFields = new Set(['Austerlitz', 'Jena', 'Eylau', 'Borodino', 'Waterloo']);
+// These wider engagements have space for the rest of the regiment to
+// arrive by stages. Existing saves keep their previous assignment limits.
+export const armyFields = new Set([
+  ...majorFields, 'Valmy', 'Fleurus', 'Rivoli', 'The Pyramids', 'Marengo', 'Friedland',
+  'Eckmühl', 'Aspern-Essling', 'Wagram', 'Buçaco', 'Smolensk', 'Dresden', 'Leipzig south',
+  'Nivelle', 'Laon', 'Paris',
+]);
 assign('Elchingen|Lützen', posting('Sector command', 0, 0, 0, 7, 1,
   'Seven companies fight in the centre with one optional attachment. Allied regiments cover the wings.'));
 const grandBattle = posting(
@@ -118,7 +125,8 @@ export function postingAt(c: Campaign, day = stageDay(c)) {
   if (Object.hasOwn(orders, name)) return orders[name];
   if (c.companies.length <= 24 + (c.guard?.returnDay ? c.guard.groups.length : 0)) return;
   const script = orderBook(c);
-  return majorFields.has(name) && script && !detachedOrders(script) ? grandBattle : fieldArmy;
+  const fields = c.route.armies && !c.route.replay ? armyFields : majorFields;
+  return fields.has(name) && script && !detachedOrders(script) ? grandBattle : fieldArmy;
 }
 
 // Group the actual fit companies, including their veterans, by arrival wave.

@@ -343,7 +343,10 @@ export function orderRibbon(g: Session) {
           (lines ? '<small>' + safe(lines) + '</small>' : '') +
           (column ? '<small>' + safe(column) + '</small>' : '') +
           (g.b.wings.length
-            ? '<small>' + g.b.wings.map((w) => safe(w.rank + 'e ' + w.assignment)).join(' · ') + '</small>'
+            ? '<small>' + [
+                ...g.b.wings.filter((w) => !w.formation).map((w) => safe(w.rank + 'e ' + w.assignment)),
+                ...(g.b.plan.army?.positions.length ? [g.b.plan.army.positions.length + ' supporting battalions'] : []),
+              ].join(' · ') + '</small>'
             : '') +
           '</div>'
         : '';

@@ -1,3 +1,4 @@
+import type { MainBody } from './army-strength';
 import { studyOf } from './battlefields';
 import { mountedScreen } from './russian-columns';
 import type { Axis } from './battle-tactics';
@@ -335,4 +336,36 @@ export function hollowColumns(map: number, front: Sector, total: number, frontag
     });
   }
   return result;
+}
+
+// The neighbouring army arrives in complete squadrons and battalions.
+// Each element has its own leader, morale and orders. It never consumes
+// the men earmarked for the centre's scripted objectives.
+export function mainBodyColumns(map: number, wave: number, day: number, body: MainBody) {
+  const groups: Deployment[] = [];
+  const { approaches, mounted } = body;
+  const feet = body.attackers - mounted * horseStrength;
+  const count = Math.ceil(feet / 140);
+  const span = approaches.length;
+  for (let i = 0; i < count + mounted; i++) {
+    const cavalry = i >= count;
+    const group = cavalry ? i - count : i;
+    const lane = group % span;
+    const rank = Math.floor(group / span);
+    const x = approaches[cavalry ? span - 1 - lane : lane];
+    const size = cavalry ? horseStrength : Math.floor(feet / count) + Number(i < feet % count);
+    const rows = ranksOf(map, wave, day, 1, size, Number(cavalry), Math.abs(x));
+    for (const d of rows) {
+      const t = d.troop;
+      t.unit.number = 1000 + i;
+      t.unit.flankGuard = true;
+      t.unit.center = river(map) ? crossing(x, map) : x;
+      t.unit.approach = x;
+      d.x = x + t.flank;
+      d.goal = x + t.flank * 0.88;
+      d.time = 0.35 + rank * 5 + lane * 0.21 + (cavalry ? 2.1 : 0);
+      groups.push(d);
+    }
+  }
+  return groups;
 }

@@ -105,11 +105,27 @@ try {
   await p.locator('[data-screen="battles"]').click();
   const expectedBattles = practiceRoll.map(p=>p.slug);
   assert.equal(new Set(expectedBattles).size, 180);
-  const extra=['#tutorial','#red-mill','#siege','#orchard','#drill'];
+  const extra=['#endless','#tutorial','#red-mill','#siege','#orchard','#drill'];
   assert.deepEqual(await p.locator('#front-note a').evaluateAll(links=>links.map(a=>a.hash)),extra);
   const launchField = p.locator('#enter-field');
-  assert.equal(await launchField.getAttribute('href'),'#battle-smolensk');
+  assert.equal(await launchField.getAttribute('href'),'#battle-the-pyramids');
+  const size = p.locator('#exercise-force');
+  const totals = p.locator('.practice-launch > div');
   await p.locator('.practice-plan canvas').waitFor();
+  assert.match(await totals.innerText(), /3,470 vs 4,221/);
+  await size.selectOption('-regiment');
+  assert.equal(await launchField.getAttribute('href'),'#battle-the-pyramids-regiment');
+  assert.match(await totals.innerText(), /783 vs 675/);
+  const selectTheatre = p.locator('.practice-filter select');
+  await selectTheatre.selectOption('field');
+  assert.equal(await p.locator('[data-plan]').count(), 76);
+  await selectTheatre.selectOption('army');
+  assert.equal(await p.locator('[data-plan]').count(), 21);
+  await p.locator('[data-plan="wagram"]').click();
+  assert.equal(await launchField.getAttribute('href'),'#battle-wagram-army');
+  assert.match(await totals.innerText(), /3,120 reserve/);
+  await size.selectOption('-imperial');
+  assert.equal(await launchField.getAttribute('href'),'#battle-wagram-imperial');
   await p.locator('[data-section="russia"]').click();
   assert.equal(await p.locator('[data-plan]').count(),12);
   await p.locator('[data-plan="yelnya"]').click();
@@ -1363,6 +1379,42 @@ try {
   await snap('rival-camp');
   assert.deepEqual(errors, []);
   console.log('March from Valmy to Jemappes, alternate orders, camp return and reload passed.');
+
+  // Keep the actual campaign saves in place for the isolated survival run.
+  const campaignFiles = () => p.evaluate(() =>
+    Object.fromEntries(Object.keys(localStorage).filter(k => k.startsWith('austerblitz.regiment.')).map(k => [k, localStorage[k]])));
+  const filesBefore = await campaignFiles();
+  assert.ok(Object.keys(filesBefore).length > 0);
+  await visit('endless');
+  await click('camp');
+  assert.equal(await p.locator('.field-camp [data-action^="raise-camp:"]').count(), 4);
+  await click('raise-camp:0');
+  await click('raise-camp:2');
+  assert.match(await p.locator('#paper').innerText(), /88,000/);
+  await click('close');
+  await click('begin');
+  await p.waitForFunction(() => /[1-9][\d,]* foes/.test(document.querySelector('#wave')?.textContent));
+  await click('camp');
+  await click('raise-camp:1');
+  await click('raise-camp:3');
+  assert.match(await p.locator('#paper').innerText(), /76,000/);
+  const stopped = await p.locator('#wave').innerText();
+  await p.waitForTimeout(600);
+  assert.equal(await p.locator('#wave').innerText(), stopped);
+  await click('close');
+  await p.waitForFunction(old => document.querySelector('#wave')?.innerText !== old, stopped);
+  await click('menu');
+  await click('withdraw');
+  await click('retire-army');
+  await p.waitForSelector('[data-action="retry"]');
+  assert.match(await p.locator('#shade').innerText(), /Best · Wave 1/);
+  await click('retry');
+  await action('begin').waitFor();
+  await click('campaign');
+  assert.match(await p.locator('#paper').innerText(), /100,000 crowns/);
+  assert.deepEqual(await campaignFiles(), filesBefore);
+  assert.deepEqual(errors, []);
+  console.log('Endless passed. Checked camp upgrades, pause, resuming, retirement, high score and a fresh army.');
 } finally {
   await browser.close();
 }

@@ -128,7 +128,7 @@ export function missionBrief(g: Session) {
  ${sites ? '<div class="brief-sites">' + sites + (range !== undefined ? ' &nbsp; · &nbsp; Nearest post ' + range + ' m' : '') + '</div>' : ''}
  ${frozen ? '<div class="brief-tactic">Ice-blue rings mark frozen dead. Burn them from 12 m away. Coming within 9 m wakes them in 4 seconds.</div>' : ''}
  <div class="brief-support">${icon(b.hasCamp ? 'tent' : 'people')} <b>${supportNames[b.support]}</b> · ${supportNotes[b.support]}</div>
- ${o?.ceremonial ? '<div class="brief-enemy">' + icon('flag') + ' <b>Open city</b> · Hold fire</div>' : `<div class="brief-enemy">${icon(troops ? 'people' : 'skull')} <b>${army}${troops && !g.c.route?.custom ? ' · ' + enemyGrade(b.enemyLevel) : ''} · ${o?.march && !intel ? 'Scout for strength' : fmt(plan.total)}</b> · ${plan.waveCounts.length} waves${guns ? ' · ' + guns + ' guns' : ''}${plan.wings.length ? ' · ' + plan.wings.length + ' allied regiments' : ''}</div>
+ ${o?.ceremonial ? '<div class="brief-enemy">' + icon('flag') + ' <b>Open city</b> · Hold fire</div>' : `<div class="brief-enemy">${icon(troops ? 'people' : 'skull')} <b>${army}${troops && !g.c.route?.custom ? ' · ' + enemyGrade(b.enemyLevel) : ''} · ${o?.march && !intel ? 'Scout for strength' : fmt(plan.total)}</b> · ${plan.waveCounts.length} waves${guns ? ' · ' + guns + ' guns' : ''}${b.wings.length ? ' · ' + fmt(b.allies.length) + ' allies' : ''}</div>
  ${intel ? dispatch(intel) : '<div class="spy-hint">' + icon('scout') + ' Appoint a spy in Review army → Attachés for a closer count.</div>'}${commander}`}
  </div></div></section>`;
 }

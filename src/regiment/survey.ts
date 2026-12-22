@@ -153,6 +153,9 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
     name: postedWing(map,i)?.name ?? wingRank(map, i) + 'e de ligne',
     count: wingSize,
   }));
+  for (const at of plan?.army?.positions ?? []) {
+    wings.push({ ...at, name: wingRank(map, wings.length) + 'e de ligne', count: wingSize });
+  }
   const party = current ? fieldParty(c) : undefined;
   const companies = current
     ? c.companies.flatMap((co, i) => {

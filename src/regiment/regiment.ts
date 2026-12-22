@@ -637,11 +637,12 @@ export function newExpedition(
   difficulty: Difficulty = 'regular',
   grand = false,
   calendar?: string,
+  mobilized = false,
 ) {
   const c = newMarch(seed, difficulty, grand, calendar);
   // A detached army joining the late war has missed the years of recruiting.
   // Give it its own full muster. Nobody is added to an ongoing Grand Campaign.
-  if (!grand || itinerary(c).late) {
+  if (!grand || itinerary(c).late || mobilized) {
     const baggage = c.baggage!;
     Object.assign(baggage.rank, {
       billets: levelForPower('billets', 6),
@@ -1609,7 +1610,7 @@ export function validate(c: Campaign): boolean {
             (a) => Array.isArray(a) && a.length <= 7 && a.every((k) => own(stations, k)),
           ))) &&
       (!r.support ||
-        (whole(r.support.fielded, 960) &&
+        (whole(r.support.fielded, c.route?.armies ? 8000 : 960) &&
           whole(r.support.lost, r.support.fielded) &&
           whole(r.support.kills))) &&
       [r.routed, r.risen].every((n) => n === undefined || whole(n)) &&

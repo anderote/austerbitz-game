@@ -426,6 +426,11 @@
   #front .practice-launch:has(#exercise-force:not([hidden])) > div {
     grid-column: 1 / -1;
   }
+  #front #front-links .practice-launch:has(#exercise-force:not([hidden])) small {
+    display: block;
+    font-size: 14px;
+    line-height: 1.1;
+  }
   #front .practice-launch:has(#exercise-force:not([hidden])) :is(#exercise-force, #enter-field) {
     max-width: 100%;
     font-size: 15px;

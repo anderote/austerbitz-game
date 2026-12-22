@@ -578,7 +578,9 @@ export function hud(g: Session) {
         )
       : '<button class="forecast" data-action="campaign">' +
         icon(b.orders?.ceremonial ? 'flag' : 'skull') +
-        (c.route?.survival ? 'First wave · 4,200</button>' : b.orders?.ceremonial ? 'Open city · Hold fire</button>' : b.orders?.march
+        (c.route?.survival ? 'First wave · 4,200</button>' : b.plan.army
+          ? 'Wave 1 · ' + (b.fit + b.allies.length).toLocaleString() + ' vs ' + b.plan.waveCounts[0].toLocaleString() + '</button>'
+          : b.orders?.ceremonial ? 'Open city · Hold fire</button>' : b.orders?.march
           ? 'Two posts · Scout ahead</button>'
           : b.plan.total.toLocaleString() +
             ' ' +
@@ -726,7 +728,15 @@ export function tickHUD(g: Session) {
       }
     }
     el('wave').title = b.orders?.ceremonial ? 'No hostile force' : b.outlook;
-    txt('wave', c.route?.survival ? 'Wave ' + b.wave + ' · ' + b.mobs.length.toLocaleString() + ' foes' : b.orders?.ceremonial ? 'Open city' : (b.orders?.march ? 'March ' : 'Wave ') + b.wave + ' / ' + b.plan.waveCounts.length);
+    const waveText = (b.orders?.march ? 'March ' : 'Wave ') + b.wave + '/' + b.plan.waveCounts.length;
+    if (b.plan.army) {
+      const allies = b.wings.reduce((n, w) => n + w.men.length, 0);
+      el('wave').title += ' · ' + b.fit + ' yours · ' + allies + ' allied · ' + b.mobs.length + ' enemies in the field';
+      txt('wave', waveText + ' · ' + (b.fit + allies).toLocaleString() + ' vs ' + b.mobs.length.toLocaleString());
+    } else {
+      txt('wave', c.route?.survival ? 'Wave ' + b.wave + ' · ' + b.mobs.length.toLocaleString() + ' foes'
+        : b.orders?.ceremonial ? 'Open city' : waveText);
+    }
 
     if (inTrial(c, 'blackout')) {
       for (const k of ['rally', 'focus'])

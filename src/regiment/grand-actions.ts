@@ -16,7 +16,8 @@ export abstract class GrandAction extends Screen {
     const { b } = this.o;
     return b.wings
       .filter((w) => w.independent && !w.truce && w.men.length >= 8)
-      .sort((a, c) => dist2(a.at, where) - dist2(c.at, where))[0];
+      // Commit the designated wing before calling a battalion out of line.
+      .sort((a, c) => Number(a.formation) - Number(c.formation) || dist2(a.at, where) - dist2(c.at, where))[0];
   }
   protected dispatch(index: number, target: Point) {
     if (!this.available(index)) return;

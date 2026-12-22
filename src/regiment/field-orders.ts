@@ -588,6 +588,38 @@ export class FieldOrders {
     this.started = b.time;
     this.flash = b.time + 4;
     if (this.index > 0 && !this.march) b.message('Headquarters · ' + s.name);
+    // Follow a successful assault in bounds. Only the additional line
+    // battalions move up. The player's detachments still have to take the
+    // gate and hold the ground, and any named diversion keeps its orders.
+    if (
+      b.plan.army &&
+      this.index > 0 &&
+      this.marks.length === 1 &&
+      ((this.script.engagement === 'assault' && (s.action === 'breach' || s.action === 'stand')) ||
+        (this.script.engagement === 'sectors' && s.action === 'take'))
+    ) {
+      const mark = this.marks[0];
+      const flanks =
+        s.action === 'breach'
+          ? [
+              [-23, 11],
+              [23, 11],
+              [-42, 21],
+              [42, 21],
+            ]
+          : [
+              [-12, 9],
+              [12, 9],
+              [-30, 17],
+              [30, 17],
+              [-44, 28],
+              [44, 28],
+            ];
+      const line = b.wings.filter((w) => w.formation);
+      for (const [i, [dx, dz]] of flanks.entries()) {
+        line[i]?.assign({ x: mark.x + dx, z: mark.z + dz }, b.roads);
+      }
+    }
     if (s.action === 'bucket') this.chain?.begin();
     if (s.action === 'intercept') this.marks[0].name = 'Lead wagon';
     if (s.action === 'escort' || s.action === 'intercept') this.parties=this.convoys.activate(s);

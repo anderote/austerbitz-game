@@ -1,10 +1,11 @@
+import { battalion } from './army-strength';
 import { fieldRole, recoverColours, type FallenColours } from './colour-party';
 import { impactRadius, specialistArms, paceOf } from './units';
 import { rangeAccuracy } from './exchange';
 import { escapeRoute, march, spreadStep } from './maneuver';
 import type { Battle, Man, Mob } from './battle';
 import type { Soldier } from './regiment';
-import type { Navigation } from './navigation';
+import type { Navigation, Reservations } from './navigation';
 import type { Cover } from './cover';
 import type { Spatial } from './spatial';
 import { wingCode } from './conditions';
@@ -13,7 +14,7 @@ import { clamp, dist2, pace, postedWing, sq, type Point } from './world';
 
 // Adjacent regiments are field units, never entries on the player's rolls.
 // They guard their own stretch of the line and watch for a change of flank.
-export const wingSize = 120;
+export const wingSize = battalion;
 export const wingStation = (x: number, z = -5.1) => ({ x, z });
 export const wingRank = (map: number, id: number) => 13 + ((map * 17 + id * 11) % 81);
 export const wingBlue = 0x15518b;
@@ -29,6 +30,7 @@ export class Wing {
   readonly station: Point;
   readonly truce: boolean;
   private posted = false;
+  readonly formation: boolean;
   readonly square: boolean;
   private readonly originalZ: number;
   private objective = 0;
@@ -49,7 +51,7 @@ export class Wing {
     return !this.withdrawing && !this.posted && !!this.men.length;
   }
   get assignment() {
-    return this.withdrawing ? 'Withdraw' : this.posted ? 'Detached' : this.truce ? 'Escort' : this.doctrine;
+    return this.withdrawing ? 'Withdraw' : this.posted ? 'Detached' : this.formation ? 'Line' : this.truce ? 'Escort' : this.doctrine;
   }
   relieve() {
     this.shook = Math.max(0, this.shook - 34);
@@ -76,19 +78,21 @@ export class Wing {
     make: (m: Soldier, at: Point) => Man,
     joined?: Mob[],
     patrol?: { gate: Point; size: number; relief?:boolean },
+    formation?: { station: Point; occupied: Reservations; square: boolean },
   ) {
     this.truce = !!joined || (!!patrol&&!patrol.relief);
     this.rank = wingRank(b.map, id);
     this.doctrine = (['Hold', 'Screen', 'Liaison'] as const)[this.rank % 3];
     const detail = patrol || joined ? undefined : postedWing(b.map,id);
-    this.square = !!detail?.square;
+    this.formation = !!formation;
+    this.square = formation?.square ?? !!detail?.square;
     this.posted = !!detail;
     this.name = detail ? detail.name : patrol?.relief?'Corps reserve':patrol ? 'Lost patrol' : joined ? 'Truce guard ' + this.rank : this.rank + 'e de ligne';
     this.anchor = this.objective = x;
-    this.station = patrol?.gate ?? wingStation(x,detail?.z);
+    this.station = formation ? { ...formation.station } : (patrol?.gate ?? wingStation(x, detail?.z));
     this.originalZ = this.station.z;
     this.at = { ...this.station };
-    const occupied: Point[] = [];
+    const occupied: Point[] | Reservations = formation?.occupied ?? [];
     for (let i = 0; i < (patrol?.size ?? joined?.length ?? wingSize); i++) {
       const old = joined?.[i];
       const point = old ? { x: old.x, z: old.z } : nav.space(this.slot(i, x), occupied);
@@ -206,7 +210,9 @@ export class Wing {
       b.message(this.name + ' broke on the ' + (this.station.x < 0 ? 'west' : 'east') + ' flank!', true);
       return;
     }
-    if (this.posted || this.decision > b.time || this.moving || this.engaged > 0) return;
+    // Keep shoulder-to-shoulder battalions dressed on their own frontage
+    // until called on by a field order. They can still send aid or break.
+    if (this.formation || this.posted || this.decision > b.time || this.moving || this.engaged > 0) return;
     this.decision = b.time + 2.4;
     if (!this.men.some((p) => p.man.role === 'officer' && p.hp > 0)) return;
     // Watch a bounded sector, re-dress before contact, then hold through

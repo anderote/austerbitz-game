@@ -6,9 +6,14 @@ import { strict as assert } from 'node:assert';
 import { corps } from '../src/regiment/units.ts';
 import { newExpedition, nextDay, validate, available } from '../src/regiment/regiment.ts';
 import { scene } from '../src/regiment/road.ts';
+import { withArmies } from '../src/regiment/army-strength.ts';
 import { Battle } from '../src/regiment/battle.ts';
 
 let c = newExpedition(177, 'regular');
+// Exercise the same twelve objectives on an existing save and, with
+// --armies, on a new campaign with neighbouring regiments in the line.
+const armies = process.argv.includes('--armies');
+if (armies) withArmies(c);
 for (let day = 1; day <= 12; day++) {
   assert.equal(c.night, day);
   const b = new Battle(c),
@@ -202,8 +207,10 @@ for (let day = 1; day <= 12; day++) {
         break;
       case 11:
         if (!i) {
-          wing([0, 1, 2], 'west', 11);
-          wing([3, 4, 5], 'east', 11);
+          // Keep a large company on each bridge. The wider engagements
+          // leave a different mix of survivors on the two approaches.
+          wing(armies ? [0, 3, 4] : [0, 1, 2], 'west', armies ? 7 : 11);
+          wing(armies ? [1, 2, 5] : [3, 4, 5], 'east', armies ? 7 : 11);
           moves({ 8: [-26, -14], 9: [28, -14], 10: [-8, -72] });
         }
         if (i === 1) {

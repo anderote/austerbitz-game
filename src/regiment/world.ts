@@ -1,9 +1,11 @@
+import { bodyFor, pitched, type MainBody } from './army-strength';
+import { fieldParty } from './field-party';
 import { endlessPlan } from './endless-waves';
 import { expeditionForce } from './russian-columns';
 import { along, Surface } from './district';
 import { pressure, studyOf } from './battlefields';
 import { fieldSupport } from './field-support';
-import { orderBook } from './orders-book';
+import { orderBook, docket } from './orders-book';
 import { marches } from './march-routes';
 import { landscapeSampler, farmland, freezeLakes } from './landforms';
 import { itinerary } from './itinerary';
@@ -771,8 +773,37 @@ export function wingPosts(map: number) {
   }
   return result;
 }
-export function battlePlan(c: Campaign) {
-  const plan = basePlan(c);
+export function battlePlan(c: Campaign, deployed?: MainBody) {
+  const plan: ReturnType<typeof basePlan> & { army?: MainBody } = basePlan(c);
+  if (
+    c.route?.armies &&
+    !c.route.survival &&
+    !c.route.custom &&
+    !c.route.replay &&
+    !c.coop &&
+    !c.wing &&
+    c.route.alternate !== c.night &&
+    c.night <= campaignLength(c)
+  ) {
+    const id = docket(c),
+      script = orderBook(c);
+    if (script && pitched(id, script)) {
+      const party = fieldParty(c);
+      const opening = party
+        ? party.ids.reduce((n, i) => n + party.fit[i], 0)
+        : c.roster.reduce((n, p) => n + Number(!p.fallen && p.returnDay <= c.night && !p.aide), 0);
+      const map = fieldIndex(c);
+      plan.army = bodyFor(
+        plan,
+        id,
+        arena(map).right,
+        opening,
+        c.difficulty === 'story',
+        coasts[map - mapOffset],
+        deployed,
+      );
+    }
+  }
   if (c.wing) {
     const extra=plan.waveCounts.map(n=>Math.ceil(n*0.35));
     plan.waveCounts=plan.waveCounts.map((n,i)=>n+extra[i]);

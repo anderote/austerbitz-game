@@ -1,3 +1,4 @@
+import { withArmies } from './army-strength';
 import { keepScore } from './endless-score';
 import {buyCamp} from './endless-camp';
 import {lanCamp} from './lan-camp';
@@ -151,11 +152,11 @@ function main() {
   fieldWindows();
   const practiceFor = (hash: string) =>
     hash === '#waterloo'
-      ? waterloo()
+      ? withArmies(waterloo())
       : hash === '#siege'
         ? lastCrossing()
         : hash === '#borodino'
-          ? borodino()
+          ? withArmies(borodino())
           : hash === '#berezina'
             ? berezina()
             : practiceField(hash);
@@ -1344,12 +1345,12 @@ function main() {
         g.c = custom
           ? customArmy(value as Difficulty)
           : c.route
-            ? newExpedition(
+            ? withArmies(newExpedition(
                 undefined,
                 value as Difficulty,
                 !!c.route.grand,
                 c.route.grand ? (country ?? 'europe') : undefined,
-              )
+              ))
             : newCampaign(undefined, value as Difficulty);
         g.checkpoint = undefined;
         reset();

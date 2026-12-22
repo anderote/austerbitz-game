@@ -1,14 +1,15 @@
+import { withArmies } from './army-strength';
 import { continental } from './itinerary';
 import { deployLine } from './deployment';
-import { majorFields } from './field-party';
+import { armyFields } from './field-party';
 import { enlist, newMarch, oldForts, recruit } from './regiment';
 import { fieldIndex } from './world';
 
 // A fresh practice roster, with the same billet limit, field selection,
 // wave scaling and actual relief companies as the Grand Campaign.
 export function fullArmy(day: number, difficulty: 'regular' | 'imperial') {
-  if (!majorFields.has(continental.fields[day - 1]?.name)) return;
-  const c = newMarch(44, difficulty, true, 'europe');
+  if (!armyFields.has(continental.fields[day - 1]?.name)) return;
+  const c = withArmies(newMarch(44, difficulty, true, 'europe'));
   c.baggage!.rank.billets = 50;
   const purse = c.stores;
   c.stores = 90000;
