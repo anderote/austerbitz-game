@@ -76,6 +76,7 @@ export function pitch(c: Campaign, map: number, defence = false) {
     } else if (t.towers && t.condition.guard > 0) post.life = Math.ceil((post.max * (t.towers[i] ?? 100)) / 100);
   }
   add('ward', 8 * side, 3.75, 2.48, 2.13, r.ward, shelter + 195 + r.ward * 65 + r.beds * 12);
+  if(c.route?.survival) return sites;
   add('wagons', -8 * side, 3.83, 3.2, 1.73, r.wagons, shelter + 220 + 65 * r.wagons);
   add('billets', -16.5 * side, 3.83, 3.4, 2.13, r.billets, timber + 215 + 35 * r.billets + 18 * r.reserve);
   if (r.forge) add('forge', -24 * side, 3.78, 2.71, 1.85, r.forge, 195 + r.forge * 70);

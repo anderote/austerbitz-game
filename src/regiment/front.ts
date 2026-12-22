@@ -1,4 +1,5 @@
 import {lanCamp} from './lan-camp';
+import { bestLabel } from './endless-score';
 import { selectBattle } from './field-select';
 import { Table } from './view';
 import { RedMill, MillCommand } from './red-mill';
@@ -51,6 +52,7 @@ export function openTitle(portal = false) {
         [
           link('#grand', 'shako', 'Grand Campaign', saved(grandName, '1792–1815 · Four chapters'), 'play'),
           lanCamp ? '' : link('#tutorial', 'book', 'Tutorial', 'Field school · Learn by playing'),
+          lanCamp ? '' : link('#endless', 'skull', 'Endless', bestLabel()),
           link('#russia', 'wagon', 'Russia · 1812', saved(marchName, '12 battles · No replacements')),
           showCoop ? link('#two-regiments', 'people', 'Two Regiments', 'LAN co-op · Two commanders') : '',
           link('#classic', 'fort', 'Seven Nights', saved(saveName, 'Survive the siege')),

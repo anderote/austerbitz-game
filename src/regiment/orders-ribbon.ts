@@ -26,7 +26,7 @@ let last = '',
 export function orderRibbon(g: Session) {
   const h = el('dispatch-orders');
   const o = g.b.orders;
-  h.hidden = !o || g.cinematic || !!g.tool || !!g.panel || g.c.status !== 'camp' || g.tactical;
+  h.hidden = !!g.c.route?.survival || !o || g.cinematic || !!g.tool || !!g.panel || g.c.status !== 'camp' || g.tactical;
   if (!o || h.hidden) return;
   const engagement = o.script.engagement && engagements[o.script.engagement];
   const relief = o.relief;

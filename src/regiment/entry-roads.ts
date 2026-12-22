@@ -39,7 +39,7 @@ export function entryRoads(o: Plan) {
       break;
   }
   if (o.script.engagement === 'sectors') add('west', -1, 'Cavalry approach');
-  if (o.script.path[0].action === 'cross') {
+  if (o.script.path[0]?.action === 'cross') {
     add('ford', -1);
     add('bridge', 1);
   }

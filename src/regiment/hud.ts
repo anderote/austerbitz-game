@@ -342,19 +342,19 @@ export function hud(g: Session) {
     (g.routeAvailable ? 'Campaign map' : 'Field orders') +
     '" class="place">' +
     '<b>' +
-    maps[b.map].name +
+    (c.route?.survival ? 'The Marchfeld' : maps[b.map].name) +
     '</b><span class="date">' +
     (g.replay
       ? trials[g.replay.trial].name + ' · ' + stageDay(c)
       : g.practice
-        ? c.route
+        ? c.route?.survival ? 'Endless' : c.route
           ? 'Quick battle'
           : 'Quick siege'
         : c.route
           ? 'Battle ' + c.night + ' / ' + (c.night <= campaignLength(c) ? campaignLength(c) : '∞')
           : (fighting ? 'Night ' : 'Day ') + c.night + ' / ' + (c.night <= 7 ? '7' : '∞')) +
     ' · ' +
-    (fighting ? '<span id="wave"></span>' : b.outlook) +
+    (fighting ? '<span id="wave"></span>' : c.route?.survival ? 'Hold the plain' : b.outlook) +
     '</span></button>';
   el('supplies').innerHTML =
     '<div class="stock">' +
@@ -387,7 +387,7 @@ export function hud(g: Session) {
     (g.routeAvailable
       ? button('road', 'scout', label('Map'), c.route?.grand ? 'Grand Campaign' : 'Russian campaign')
       : '') +
-    (fighting
+    (c.route?.survival ? button('camp','tent',label('Camp'),'Upgrade medicine and fortifications · Pauses battle','primary') : fighting
       ? ''
       : button(
           'camp',
@@ -432,7 +432,7 @@ export function hud(g: Session) {
       'Draw barriers or place upgradeable garrisons · Y',
       g.tool && g.defences ? 'active' : '',
     ) +
-    (fighting
+    (c.route?.survival ? button('campaign','flag',label('Endless'),'Survival rules and score') : fighting
       ? button(
           'mission',
           'flag',
@@ -578,7 +578,7 @@ export function hud(g: Session) {
         )
       : '<button class="forecast" data-action="campaign">' +
         icon(b.orders?.ceremonial ? 'flag' : 'skull') +
-        (b.orders?.ceremonial ? 'Open city · Hold fire</button>' : b.orders?.march
+        (c.route?.survival ? 'First wave · 4,200</button>' : b.orders?.ceremonial ? 'Open city · Hold fire</button>' : b.orders?.march
           ? 'Two posts · Scout ahead</button>'
           : b.plan.total.toLocaleString() +
             ' ' +
@@ -670,7 +670,7 @@ export function tickHUD(g: Session) {
     }
   }
   txt('stores', c.stores);
-  el('stores').parentElement!.dataset.tip =
+  el('stores').parentElement!.dataset.tip = c.route?.survival ? 'Spend crowns at Camp · +' + b.bounty.toLocaleString() + ' earned from kills' :
     'Crowns · ' +
     (c.marks ?? 0) +
     '/' +
@@ -726,7 +726,7 @@ export function tickHUD(g: Session) {
       }
     }
     el('wave').title = b.orders?.ceremonial ? 'No hostile force' : b.outlook;
-    txt('wave', b.orders?.ceremonial ? 'Open city' : (b.orders?.march ? 'March ' : 'Wave ') + b.wave + ' / ' + b.plan.waveCounts.length);
+    txt('wave', c.route?.survival ? 'Wave ' + b.wave + ' · ' + b.mobs.length.toLocaleString() + ' foes' : b.orders?.ceremonial ? 'Open city' : (b.orders?.march ? 'March ' : 'Wave ') + b.wave + ' / ' + b.plan.waveCounts.length);
 
     if (inTrial(c, 'blackout')) {
       for (const k of ['rally', 'focus'])
@@ -1039,7 +1039,7 @@ export function tickHUD(g: Session) {
                 ? g.replay
                   ? 'Replay · Only new honours return to camp'
                   : g.c.route
-                    ? maps[b.map].name + ' · ' + (b.orders?.objective ?? 'Defend the convoy')
+                    ? c.route?.survival ? 'Endless · Spend kill bounties at Camp' : maps[b.map].name + ' · ' + (b.orders?.objective ?? 'Defend the convoy')
                     : 'Hold the crossing · Your campaign is safe'
                 : touch
                   ? 'Tap a company, then tap to move · Drag to pan · Pinch to zoom'

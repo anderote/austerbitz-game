@@ -70,6 +70,8 @@ import {
 } from './distinctions';
 import { FieldKit, FieldDuty, type Recovery } from './field-duty';
 import { FieldOrders } from './field-orders';
+import { killCoins } from './endless-camp';
+import { addAssault, invasion, marchOnPlain, assaultLimit } from './endless-waves';
 import { Wing, wingBlue, wingSize } from './wings';
 import { trained } from './attaches';
 import { setting, studied } from './studies';
@@ -1097,7 +1099,7 @@ export class Battle {
   readonly rescueRoutes = new RescueRoutes(this);
   readonly towers: CampSite[];
   evacuationAt?: number;
-  readonly convoyZ: number;
+  convoyZ: number;
   issue: ReturnType<typeof issuePlan>;
   private column?: ReturnType<typeof openReturn>;
   readonly mobs: Mob[] = [];
@@ -1180,7 +1182,7 @@ export class Battle {
   private readonly defences = new Vicinity<Building>();
   private readonly spawns: Appearance[] = [];
   readonly men: Man[];
-  private readonly damage: number;
+  private damage: number;
   private readonly byMan = new Map<number, number>();
   private elapsed = 0;
   private spawnIndex = 0;
@@ -2481,6 +2483,12 @@ export class Battle {
   }
   protected startWave() {
     this.wave++;
+    if (this.c.route?.survival) {
+      if (this.wave > 1) addAssault(this.plan);
+      // A late army can still break fully equipped veterans. Keep numbers
+      // bounded and increase pressure instead of filling the board forever.
+      this.damage = levels[this.c.difficulty].damage * (1 + (this.wave - 1) * 0.5);
+    }
     if (this.reinforcements[0]?.wave <= this.wave) this.bringUpColumn();
     this.counterDue = 0;
     this.countdown = 0;
@@ -2628,6 +2636,7 @@ export class Battle {
         regulars - guns,
         frontage,
         !!this.rivalCamp,
+        c.route?.survival ? invasion(this.wave).riders : undefined,
       ))
         this.spawns.push({ ...group, kind: group.troop.role === 'horse' ? 'runner' : 'lost' });
     }
@@ -2649,13 +2658,14 @@ export class Battle {
     this.message(
       'Wave ' +
         this.wave +
+        (c.route?.survival ? ' · ' + invasion(this.wave).name : '') +
         '  ·  ' +
         fronts[front] +
         ' approach' +
         (guns ? '  ·  ' + guns + ' field guns' : '') +
         (hollow ? '  ·  ' + hollow + ' Hollow Guard' : ''),
     );
-    if (this.wave === 1) this.objective = 'open';
+    if (this.wave === 1 && !this.c.route?.survival) this.objective = 'open';
     if (this.wave === 3 && this.objective === 'open' && this.sortie.timed) this.objective = 'closed';
     if ((custom || this.wave === this.plan.waveCounts.length) && marshalNight)
       this.message('The Marshal approaches', true);
@@ -2722,11 +2732,12 @@ export class Battle {
       });
     }
     if (this.waveSize) {
+      if (c.route?.survival) marchOnPlain(this.spawns, this.wave, front);
       this.command?.muster(this.spawns);
       this.blight?.muster(this.spawns);
       if (this.orders) stageWave(this.orders, this.spawns);
       const held = this.command?.heldBack;
-      drawUp(this, this.spawns, held);
+      if (!c.route?.survival) drawUp(this, this.spawns, held);
       this.orders?.movements?.deploy(this.spawns,held);
       const action = this.orders?.actionPlan;
       if (action && this.wave === 1) action.deploy(new ForwardLines(this, this.spawns, held));
@@ -2755,6 +2766,7 @@ export class Battle {
       if (c.route && !c.route.custom) unit.level ??= this.enemyLevel;
       hp *= 1 + this.enemyDrill * 0.6 + enemySkill(unit.level) * 19 * 0.015;
     }
+    if (c.route?.survival) hp *= 1 + Math.min(2.5, (this.wave - 1) * 0.14);
     const speed = a.troop
       ? (a.troop.unit.cavalry ? enemyHorsePace : 2.92) * (c.blessing ? 0.86 : 1)
       : (a.guard ? strains.hollow.speed : st.speed) *
@@ -3668,8 +3680,8 @@ export class Battle {
     }
     this.kills++;
     const marks = (this.c.marks ?? 0) + bountyMarks[z.kind];
-    const earned = Math.floor(marks / markPrice(this.c));
-    this.c.marks = marks % markPrice(this.c);
+    const earned = this.c.route?.survival ? killCoins : Math.floor(marks / markPrice(this.c));
+    if(!this.c.route?.survival) this.c.marks = marks % markPrice(this.c);
     this.bounty += earned;
     this.c.stores += earned;
     if (p) {
@@ -6078,6 +6090,9 @@ export class Battle {
   }
   // A long approach can overlap the withdrawal of a defeated column.
   protected readyForReserves(age: number) {
+    if (this.c.route?.survival)
+      return !this.pending && !this.countdown && age >= Math.max(18, 40 - this.wave * 2)
+        && this.mobs.length + this.plan.waveCounts[this.wave] <= assaultLimit;
     return (
       !!this.c.route &&
       !this.c.route.custom &&
@@ -6205,7 +6220,7 @@ export class Battle {
       this.orders?.update(STEP);
       this.sectorAttack();
       this.duty?.update(STEP);
-      this.sortie.update(STEP);
+      if(!this.c.route?.survival) this.sortie.update(STEP);
       // A breach or missed order costs the train and its rewards. Decide
       // ownership of the field by the regiment that can still contest it.
       // A large assault can last several minutes. Let the rear column

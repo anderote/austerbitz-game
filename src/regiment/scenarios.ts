@@ -1,3 +1,4 @@
+import { survivalArmy } from './endless';
 import { continental } from './itinerary';
 import { majorFields } from './field-party';
 import { fullArmy } from './army-exercise';
@@ -50,6 +51,7 @@ export function waterloo(): Campaign {
 
 // Reuse the real campaign field, force limits and orders in an isolated drill.
 export function practiceField(hash: string) {
+  if(hash==='#endless')return survivalArmy();
   // Fieldbooks predating the transliteration split the letter ł.
   if (hash === '#battle-pu-tusk') hash = '#battle-pultusk';
   const army = hash.match(/^(#battle-.+)-(army|imperial)$/);

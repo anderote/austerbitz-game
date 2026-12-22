@@ -456,6 +456,7 @@ export const trials = {
   blackout: { name: 'Long night', desc: 'Guard difficulty. Freezing fog, no Surge and no Rally.' },
 };
 export type Route = {
+  survival?: true;
   custom?: string;
   posting?: number;
   alternate?: number;
@@ -547,6 +548,7 @@ export function recordHonours(
 }
 export function validRoute(c: Campaign) {
   if (c.route === undefined) return true;
+  if (c.route.survival !== undefined) return false; // Standalone exercise only.
   if (
     c.route.itinerary !== undefined &&
     (!c.route.grand ||

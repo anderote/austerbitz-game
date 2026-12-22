@@ -1,3 +1,5 @@
+import { keepScore } from './endless-score';
+import {buyCamp} from './endless-camp';
 import {lanCamp} from './lan-camp';
 import { barrier, endpoint, snapPost } from './engineering';
 import { aidLocked } from './regiment';
@@ -548,7 +550,9 @@ function main() {
       },
     };
   }
+  if (g.c.route?.survival) window.addEventListener('pagehide', () => keepScore(g.b));
   function reportResult() {
+    keepScore(g.b);
     if (g.watch) detach(true);
     show?.update();
     g.paused = false;
@@ -688,6 +692,7 @@ function main() {
       return g.toast('Long night · No Surge or Rally');
     if (
       g.fighting &&
+      !(key === 'camp' && c.route?.survival) &&
       [
         'camp',
         'camp-tab',
@@ -1310,6 +1315,7 @@ function main() {
         if (!g.fighting && !g.practice && c.status === 'camp') location.hash = key;
         return;
       case 'leave-siege':
+        if (c.route?.survival) { location.hash='battles'; return; }
         if (g.replay) {
           const day = g.replay.day;
           if (g.leaveSiege()) {
@@ -1478,7 +1484,7 @@ function main() {
         return;
       case 'refit-retry':
       case 'retry':
-        if (demo) {
+        if (demo || c.route?.survival) {
           location.reload();
           return;
         }
@@ -1772,6 +1778,7 @@ function main() {
         return;
       case 'retire-army':
         if (b.withdraw()) {
+          keepScore(b);
           g.paused = false;
           g.cinematic = false;
           g.save();
@@ -2415,7 +2422,11 @@ function main() {
         if (key === 'camp-view') view.focus({ x: 0, z: b.ward.z - 3 }, 1.04);
         else home();
         return;
+      case 'raise-camp':
+        if (g.panel === 'field-camp' && buyCamp(b,n)) render(true);
+        return;
       case 'camp':
+        if (c.route?.survival) return open('field-camp');
         if (g.routeAvailable) {
           if (g.panel === 'road' && g.roadDay === g.c.night && g.c.difficulty !== g.roadDifficulty)
             g.deployStage();
@@ -2859,7 +2870,7 @@ function main() {
     campIdle = 0;
     if (!g.fromCamp) village.hide(g.b.state === 'deploy' && g.routeAvailable ? g.b : undefined);
     // Keep the 3D view still behind open books. Repaint on a change or resize.
-    if (g.panel && (!g.fighting || g.paused) && !dirty && shaking <= 0) {
+    if (g.panel && (!g.fighting || g.frozen) && !dirty && shaking <= 0) {
       requestAnimationFrame(frame);
       return;
     }

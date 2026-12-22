@@ -125,8 +125,9 @@ export function formColumns(
   total: number,
   frontage = 43,
   pitched = false,
+  riders = horseCompanies(day,wave,total,pitched,map),
 ) {
-  return ranksOf(map,wave,day,front,total,horseCompanies(day,wave,total,pitched,map),frontage);
+  return ranksOf(map,wave,day,front,total,Math.min(riders,Math.max(0,Math.floor((total - 30) / horseStrength))),frontage);
 }
 // The horse screen belongs to the main wave. Each supporting regiment
 // used to request the whole screen again, multiplying the advertised

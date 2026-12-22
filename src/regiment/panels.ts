@@ -1,3 +1,6 @@
+import { bestLabel, timeHeld } from './endless-score';
+import { invasion } from './endless-waves';
+import { defences, killCoins, offerCamp } from './endless-camp';
 import { fieldNotes, memorial,servicePath } from './war-records';
 import { prizeBook } from './prize-book';
 import { wardPower } from './baggage';
@@ -508,6 +511,7 @@ function person(g: Session) {
 }
 function aftermathActions(g: Session) {
   const { c } = g;
+  if(c.route?.survival)return '<div class="ribbon center">'+button('leave-siege','back','Battles')+button('retry','flag','Play again','','primary')+'</div>';
   const ending = c.status === 'victory',
     defeated = c.status === 'defeat';
   if (ending && c.route?.custom && !g.practice)
@@ -790,6 +794,21 @@ function page(g: Session): [string, string, string, Panel?] {
   const co = c.companies[id];
   const t = g.panel!;
   switch (t) {
+    case 'field-camp': {
+      const shop = defences.map((_,i)=>{
+        const o=offerCamp(b,i);
+        if(!o)return '';
+        return row(o.icon,o.name+' · '+o.tier+'/'+(o.next?8:o.tier),
+          o.now+(o.after && o.standing ? '<br><strong>Next · '+o.after+'</strong>':''),
+          'raise-camp:'+i,!o.standing?'Destroyed':o.cost ? icon('coin')+' '+count(o.cost):'Maxed',
+          !o.standing||!o.cost||o.cost>c.stores,
+          o.cost&&o.cost>c.stores?'Need '+count(o.cost-c.stores)+' more crowns':'Upgrade '+o.name);
+      });
+      return ['Field camp',g.fighting?'Endless · Battle paused':'Endless · Deployment',
+        '<p class="bounty">'+badge('coin',count(c.stores)+' crowns')+badge('skull','+'+count(b.bounty)+' earned · '+killCoins+' per kill')+'</p>'+
+        '<h3>Medical</h3>'+shop.slice(0,2).join('')+'<h3>Defence</h3>'+shop.slice(2).join('')+
+        '<div class="actions">'+button('close','flag',g.fighting?'Back to battle':'Back to deployment','','primary')+'</div>'];
+    }
     case 'posting':
       return ['Mission briefing', b.party!.order.name, postingPanel(g)];
     case 'deployment':
@@ -919,6 +938,13 @@ function page(g: Session): [string, string, string, Panel?] {
       ];
     }
     case 'campaign':
+      if(c.route?.survival)return [
+        'Endless · The Marchfeld',g.fighting?'Wave '+b.wave+' · '+count(b.kills)+' kills':'Survival challenge',
+        '<p class="lead">'+b.plan.report+'</p>'+
+        row('award',bestLabel(),g.fighting?timeHeld(b.time)+' · Next attack · '+invasion(b.wave+1).name:'Advance as far as you can. Every new army hits harder.')+
+        row('people',count(b.fit)+' troops · '+b.squads.length+' companies','All companies start at maximum level with fully upgraded weapons.')+
+        row('flag',g.fighting?count(b.mobs.length)+' enemies on the field':'First attack · '+count(b.plan.waveCounts[0]),'Armies arrive from the centre and both flanks. Later waves mix regulars, cavalry, artillery and the dead.')+
+        row('coin',count(c.stores)+' crowns',killCoins+' crowns per kill. Camp upgrades take effect immediately and last until defeat. Your campaign is safe.','camp','Field camp')];
       return [
         c.route ? maps[b.map].name : 'The western road',
         c.route
@@ -1032,6 +1058,18 @@ function page(g: Session): [string, string, string, Panel?] {
         g.plateFrom,
       ];
     case 'report':
+      if(c.route?.survival){
+        const r=b.report!;
+        const best=r.companies?.slice().sort((a,b)=>b.slain-a.slain)[0];
+        return [
+          'Endless · Wave '+b.wave, 'The Marchfeld · '+timeHeld(b.time),
+          '<p class="lead">'+(r.outcome==='withdrew'?'You withdrew from the field.':r.outcome==='routed'?'The line broke.':'The last company fell.')+'</p>'+
+          '<p class="bounty">'+badge('skull',count(b.kills)+' kills')+badge('coin',count(b.bounty)+' crowns earned')+'</p>'+
+          row('flag',invasion(b.wave).name,'Held for '+timeHeld(b.time)+' · '+bestLabel())+
+          row('medic',count(r.lost.length)+' lost · '+count(r.hurt.length)+' wounded',count(b.hospital?.returned??0)+' returned to duty during the battle.')+
+          (best?.slain?row('award','Leading company',safe(c.companies[r.companies!.indexOf(best)].name)+' · '+count(best.slain)+' kills'):'')+
+          '<p class="caption">A fresh army and treasury await. Your campaign is unchanged.</p>'];
+      }
       return [
         'After action',
         (c.route ? 'Battle ' : 'Night ') + stageDay(c) + ' · ' + maps[b.map].name,
@@ -1050,6 +1088,8 @@ function page(g: Session): [string, string, string, Panel?] {
         c.status === 'camp' ? 'menu' : 'report',
       ];
     case 'withdraw':
+      if(c.route?.survival)return ['End this stand?', 'Wave '+b.wave+' · '+count(b.kills)+' kills',
+        '<p class="lead">Withdraw and record your score, or keep fighting.</p><div class="ribbon center">'+button('close','back','Keep fighting','','minor')+button('retire-army','flag','End run','','primary')+'</div>'];
       return [
         'Withdraw?',
         'Return to dusk',
@@ -1127,19 +1167,19 @@ function page(g: Session): [string, string, string, Panel?] {
           ? g.replay
             ? 'Replay · ' + trials[g.replay.trial].name
             : c.route
-              ? maps[g.b.map].name + ' · Practice battle'
+              ? c.route.survival ? 'Endless · The Marchfeld' : maps[g.b.map].name + ' · Practice battle'
               : 'Quick siege · Campaign save untouched'
           : levels[c.difficulty].name + ' • ' + safe(c.motto),
         `<div class="menu-list">
-      ${button('close', 'play', g.fighting ? 'Back to battle' : 'Return to camp', '', 'primary')}
+      ${button('close', 'play', g.fighting ? 'Back to battle' : c.route?.survival ? 'Deployment' : 'Return to camp', '', 'primary')}
       ${button(g.routeAvailable ? 'road' : 'campaign', 'flag', g.routeAvailable ? 'Campaign map' : 'Field orders')}${button('manual', 'book', 'Field guide')}${button('settings', 'gear', 'Settings')}
-      ${!g.fighting ? button('identity', 'flag', 'Regimental colours') : button('withdraw', 'back', 'Withdraw to dusk')}
+      ${!g.fighting ? button('identity', 'flag', 'Regimental colours') : button('withdraw', 'back', c.route?.survival ? 'End run' : 'Withdraw to dusk')}
       ${
         g.practice
           ? button(
               'leave-siege',
               'back',
-              g.b instanceof RedMill
+              c.route?.survival ? 'Battles' : g.b instanceof RedMill
                 ? 'Main menu'
                 : c.route?.custom && !g.replay
                   ? 'Return to editor'
@@ -1203,6 +1243,7 @@ function page(g: Session): [string, string, string, Panel?] {
   }
 }
 const windowMarks: Record<Panel, string> = {
+  'field-camp':'tent',
   road: 'scout',
   march: 'wagon',
   trace: 'people',

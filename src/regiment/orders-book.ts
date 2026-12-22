@@ -1259,8 +1259,9 @@ export function alternateDuty(c: Campaign) {
   if (!c.route || c.route.replay || c.route.custom || c.night > campaignLength(c)) return;
   return secondDuty[docket(c)];
 }
+const lastStand:DispatchOrders={path:[]};
 export const orderBook = (c: Campaign) =>
-  c.route?.custom
+  c.route?.survival ? lastStand : c.route?.custom
     ? stageOf(c)?.orders
     : c.route && stageDay(c) <= campaignLength(c)
       ? (c.route.alternate === c.night && alternateDuty(c)) || book[docket(c)]

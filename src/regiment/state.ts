@@ -21,6 +21,7 @@ import type { Move } from './formation';
 import type { Point } from './world';
 
 export type Panel =
+  | 'field-camp'
   | 'road'
   | 'march'
   | 'trace'
@@ -592,7 +593,7 @@ export class Session {
     return this.b.state === 'fight';
   }
   get frozen() {
-    return this.paused;
+    return this.paused || (!!this.c.route?.survival && (this.panel === 'field-camp' || this.panel === 'withdraw' || this.panel === 'menu' || this.panel === 'campaign'));
   }
   fitSelection() {
     if (!this.b.party && !this.b.orders?.relief) return;

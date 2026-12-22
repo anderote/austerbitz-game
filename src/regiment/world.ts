@@ -1,3 +1,4 @@
+import { endlessPlan } from './endless-waves';
 import { expeditionForce } from './russian-columns';
 import { along, Surface } from './district';
 import { pressure, studyOf } from './battlefields';
@@ -781,6 +782,7 @@ export function battlePlan(c: Campaign) {
   return plan;
 }
 function basePlan(c: Campaign) {
+  if (c.route?.survival) return endlessPlan();
   const stage = stageOf(c);
   const day = stageDay(c);
   const endless = day > campaignLength(c);
