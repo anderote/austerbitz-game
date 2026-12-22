@@ -6,7 +6,7 @@ import type { FieldCommand } from './field-command';
 import type { OrderMark } from './field-orders';
 import type { Party } from './procession';
 import { battery, enemyHorsePace } from './units';
-import { arena, bankWidth, bridgeWidth, brook, clamp, crossing, dist2, river, type Point } from './world';
+import { arena, bankWidth, bridgeWidth, brook, clamp, dist2, river, type Point } from './world';
 
 // All movement remains in Battle. The guide is a moving place on the ground,
 // never a substitute for a soldier. A file separated by a wall, ice, losses
@@ -473,6 +473,7 @@ export class EnemyArmy {
     const bank = bankWidth[b.map] + 1.35;
     const from = at.z - brook(at.x, b.map),
       to = goal.z - brook(goal.x, b.map);
+    if (f.passage && !b.engineering.open(f.passage.x)) f.passage = undefined;
     if (f.passage) {
       if (f.across >= f.alive * 0.72 || to * f.passage.direction < -bank) {
         f.passage = undefined;
@@ -481,7 +482,7 @@ export class EnemyArmy {
     } else {
       if (Math.abs(to) < bank || Math.sign(to) === Math.sign(from) || Math.abs(from) < bank) return false;
       const direction = Math.sign(to);
-      const mid = crossing(at.x * 0.67 + goal.x * 0.33, b.map);
+      const mid = b.engineering.crossing(at.x * 0.67 + goal.x * 0.33);
       const z = brook(mid, b.map);
       if (Math.abs(at.z - z) > 22) {
         goal.x = mid;

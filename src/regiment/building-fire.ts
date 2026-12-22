@@ -8,7 +8,7 @@ import type { Building } from './regiment';
 import { clamp, type Point } from './world';
 
 export type Structure = Feature | Building | CampSite | Depot;
-function flammable(f: Feature) {
+export function flammable(f: Feature) {
   return (f.kind === 'house' || f.kind === 'mill') &&
     f.design !== 'grave' && f.design !== 'obelisk' && f.design !== 'balloon';
 }
@@ -48,17 +48,29 @@ export function nearWall(t: Structure, from: Point) {
 }
 
 export class BuildingFire {
+  private duration = new WeakMap<Structure,number>();
+  readonly cooled = new Set<Feature>();
   readonly ashes = new Map<Structure, number>();
   progress(t: Structure, now: number) {
     const start = this.burning.get(t);
     if (start === undefined) return this.ashes.has(t) ? 1 : 0;
-    return clamp('height' in t ? (now - start) * (this.torch.get(t)?.power ?? 1) / 10 : 1 - t.life / t.max, 0, 1);
+    return clamp('height' in t ? (now - start) * (this.torch.get(t)?.power ?? 1) / (this.duration.get(t) ?? 10) : 1 - t.life / t.max, 0, 1);
   }
   readonly burning = new Map<Structure, number>();
   private source = new WeakMap<Structure, Man>();
   private torch = new WeakMap<Structure, {owner: Man; power: number; wet: number}>();
-  light(t: Structure, now: number, owner?: Man, kit?: TorchKit) {
-    if (this.burning.has(t)) return;
+  extinguish(t:Feature) {
+    if(!this.burning.delete(t))return false;
+    this.cooled.add(t);
+    this.source.delete(t);
+    this.torch.delete(t);
+    this.duration.delete(t);
+    return true;
+  }
+  light(t: Structure, now: number, owner?: Man, kit?: TorchKit, seconds=10) {
+    if (this.burning.has(t) || this.ashes.has(t)) return;
+    if ('height' in t)this.cooled.delete(t);
+    if (seconds!==10) this.duration.set(t,seconds);
     if (owner && kit) this.torch.set(t, {owner, power:kit.power, wet:kit.wet});
     else if (owner) this.source.set(t, owner);
     this.burning.set(t, now);
@@ -89,8 +101,10 @@ export class BuildingFire {
   update(b: Battle, dt: number) {
     for (const [target, start] of this.burning) {
       if ('height' in target) {
-        if ((b.time - start) * (this.torch.get(target)?.power ?? 1) < 10) continue;
-        b.collapseBuilding(target);
+        if (!b.ruins.has(target)) {
+          if ((b.time - start) * (this.torch.get(target)?.power ?? 1) < (this.duration.get(target) ?? 10)) continue;
+          b.collapseBuilding(target);
+        }
       } else if (target.life > 0) {
         const damage = dt * (this.torch.get(target)?.power ?? 1) * target.max / 10;
         if ('section' in target) b.rivalCamp?.damage(b, target, damage);

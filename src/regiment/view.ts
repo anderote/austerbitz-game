@@ -1,3 +1,4 @@
+import { drawRepairs } from './field-repairs-art';
 import { Charring } from './charring';
 import { roofScale, type Structure } from './building-fire';
 import { fieldLitters } from './litter';
@@ -65,6 +66,10 @@ export class Table {
   private gates = new Map<Building, T.Mesh>();
   private works!: T.Mesh;
   private worksKey = '';
+  private repairs?: T.Mesh;
+  private repairKey = '';
+  private repairStamp = -1;
+  private strikes = -1;
   private spans = new Map<Structure, [number, number]>();
   private charring = new Charring();
   private postFlag?: T.Mesh;
@@ -346,6 +351,8 @@ export class Table {
     }
     if (this.gateBattle !== b) {
       this.charring.reset();
+      this.repairKey = '';
+      this.repairStamp = this.strikes = -1;
       this.worksKey = '';
     }
     const signal = b.sortie.marked;
@@ -379,7 +386,7 @@ export class Table {
         this.scene.add(mesh);
       }
     this.worksKey = key;
-    this.set.clearSites(b.c.works, b.ruins);
+    this.set.clearSites(b.c.works, b.ruins, b.engineering);
     this.mills.forEach((wheel, i) => {
       const pos = this.set.mills[i];
       wheel.visible = ![...b.ruins].some(f => f.x === pos.x && f.z === pos.z);
@@ -441,8 +448,35 @@ export class Table {
     this.scene.add(this.works);
     this.light.bake(this.render, [this.props, this.works]);
   }
+  private changes(b:Battle) {
+    const e=b.engineering;
+    const key=e.version+'|'+e.deckKey;
+    if(this.repairKey===key || this.repairStamp>b.time) return;
+    this.repairKey=key;
+    this.repairStamp=b.time+.35;
+    if(this.strikes!==e.version){
+      this.set.clearSites(b.c.works,b.ruins,e);
+      this.strikes=e.version;
+    }
+    if(this.repairs){
+      this.repairs.removeFromParent();
+      this.repairs.geometry.dispose();
+      this.repairs=undefined;
+    }
+    if(!e.gate&&!e.closed&&!e.hits.size)return;
+    const a=new Sculpt();
+    drawRepairs(a,b);
+    if(!a.vertexCount)return;
+    this.repairs=new T.Mesh(a.geometry(),this.light.village);
+    this.scene.add(this.repairs);
+  }
   draw(b: Battle, dt: number, selection?: Highlight) {
     this.change(b);
+    this.changes(b);
+    for(const f of b.pyres.buildings.cooled) {
+      const span=this.set.structures.get(f);
+      if(span) this.charring.update(f,this.set.geometry,span,.16,ground(f.x,f.z,b.map));
+    }
     for (const t of b.pyres.buildings.burning.keys()) {
       const site = 'height' in t;
       const span = site ? this.set.structures.get(t) : this.spans.get(t);

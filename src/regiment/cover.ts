@@ -30,8 +30,9 @@ export class Cover {
     gates: Map<Building, GateState>,
     readonly surface?: Surface,
     ruins?: ReadonlySet<Feature>,
+    gate?: Feature,
   ) {
-    for (const f of landmarks(map))
+    for (const f of gate ? [...landmarks(map), gate] : landmarks(map))
       if (!ruins?.has(f)) this.blocks.push({
         x: f.x,
         z: f.z,

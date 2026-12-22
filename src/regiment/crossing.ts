@@ -72,6 +72,9 @@ export class Crossing {
         (broken.bank ? 'Far' : 'Near') +
         ' bank'
       );
+    const foot = this.b.engineering.trestle(0), train = this.b.engineering.trestle(1);
+    if (foot?.building || train?.building)
+      return 'Foot ' + Math.floor((foot?.completion ?? 1)*100) + '% · Train ' + Math.floor((train?.completion ?? 1)*100) + '%';
     return Math.floor(this.clock) + '/' + passage.seconds + ' s · ' + this.patients + ' wounded safe';
   }
   update(o: FieldOrders, dt: number) {
@@ -92,7 +95,7 @@ export class Crossing {
       this.lit = this.crews.every((p) => p.guard >= 0);
       if (!this.lit) return;
       this.start = b.time;
-      b.message('The engineers have opened both bridges', true);
+      b.message('Both engineer parties are laying trestles', true);
     }
     if (this.both) this.clock = Math.min(passage.seconds, this.clock + dt);
     const t = b.time - this.start;
@@ -116,6 +119,10 @@ export class Crossing {
     }
     const traffic = [true, true];
     for (const p of this.crews) if (!p.health) traffic[p.lane] = false;
+    for (const lane of [0,1]) {
+      if(traffic[lane]) b.engineering.work(lane, dt, this.tools);
+      if(b.engineering.trestle(lane)?.building) traffic[lane] = false;
+    }
     for (const p of this.parties) {
       if (p.settled) continue;
       p.waiting = t < p.delay;

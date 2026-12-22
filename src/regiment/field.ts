@@ -202,6 +202,21 @@ export class Field {
     ctx.save();
     ctx.translate(atlas.cx, atlas.cz);
     ctx.scale(atlas.scale, atlas.scale);
+    for(const f of b.ruins){
+      ctx.fillStyle='#55483b';
+      ctx.fillRect(f.x-f.w,f.z-f.d,f.w*2,f.d*2);
+    }
+    for(const t of b.pyres.buildings.burning.keys()){
+      ctx.fillStyle='#ff6826';
+      ctx.fillRect(t.x-2,t.z-2,4,4);
+    }
+    for(const f of b.engineering.banks){
+      ctx.fillStyle=f.height?'#b65329':'#6e9aad';
+      ctx.fillRect(f.x-f.w,f.z-f.d,f.w*2,f.d*2);
+      ctx.strokeStyle='#fbba63';ctx.lineWidth=1.1;
+      ctx.beginPath();ctx.moveTo(f.x-2,f.z-2);ctx.lineTo(f.x+2,f.z+2);
+      ctx.moveTo(f.x-2,f.z+2);ctx.lineTo(f.x+2,f.z-2);ctx.stroke();
+    }
     if (land) {
       ctx.fillStyle = '#ac342e88';
       ctx.fillRect(-range, front, range * 2, lineLimit(b.map, true) - front);
@@ -993,6 +1008,11 @@ export class Field {
         for (const x of decks[b.map]) {
           const z = brook(x, b.map),
             p = view.screen(x, z, 1.02);
+          const span = b.engineering.spans.get(x);
+          if(span?.building){
+            this.caption({x:p.x,y:p.y-24}, 'Repair · '+Math.floor(span.completion*100)+'%', '#ffc877');
+            continue;
+          }
           if (!g.pointer || Math.hypot(g.pointer.x - x, g.pointer.z - z) > Math.max(5, 8 / pixels)) {
             this.symbol(p, 'bridge', '#f3d9a1');
             continue;
@@ -1007,7 +1027,8 @@ export class Field {
                 : x > 6
                   ? 'East'
                   : 'Centre';
-          this.caption({ x: p.x, y: p.y - 26 }, name + ' bridge  ·  ' + bridgeWidth(x) + ' m');
+          const wear=span&&span.life<1?' · '+Math.max(1,Math.round(span.life*100))+'%':'';
+          this.caption({ x: p.x, y: p.y - 26 }, name + ' bridge  ·  ' + bridgeWidth(x) + ' m' + wear);
         }
         for (const w of g.c.works) {
           if (w.kind === 'aid' && w.life > 0) this.circle(w, 8, '#72eabbcc', [4, 6]);

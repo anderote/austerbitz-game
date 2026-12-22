@@ -6,6 +6,7 @@ import { lakeDepth } from './ice';
 import type { Building } from './regiment';
 import { touches } from './engineering';
 import { bivouac, fires, millSite } from './camp';
+import type { FieldEngineering } from './field-engineering';
 import { country, type Feature } from './geography';
 import { drawSite } from './field-sites';
 import { citadel, curtainWall, desertHouse, palm, pyramid, townhouse, outcrop } from './landmark-art';
@@ -393,7 +394,13 @@ export function surface(map: number) {
     const x = pos.getX(i),
       z = pos.getZ(i),
       run = Math.abs(z - span);
-    pos.setY(i, Math.abs(x) < 4.6 && run < 11.6 ? -0.47 * clamp((6.1 - run) / 1.4, 0, 1) : ground(x, z, map));
+    let y = Math.abs(x) < 4.6 && run < 11.6 ? -0.47 * clamp((6.1 - run) / 1.4, 0, 1) : ground(x, z, map);
+    if (river(map) && z > -33 && z < -13) {
+      const q = Math.abs(z-brook(x,map));
+      if(q < bankWidth[map] && decks[map].some(v=>Math.abs(v-x)<bridgeWidth(v)*.5+.7 && bridgeKind(map,v)==='timber'))
+        y -= .51*clamp((bankWidth[map]-q)/1.1,0,1);
+    }
+    pos.setY(i,y);
   }
   geo.computeVertexNormals();
   const tex = new T.CanvasTexture(texture);
@@ -416,6 +423,7 @@ export function village(map: number, hasCamp = true) {
   const fringe = place ? bounds.right + 6 : 68,
     beyond = place ? arena(map).front - 41 : -68;
   const art = new Sculpt();
+  const trees: { building?: Feature; deck?: boolean; x: number; z: number; start: number; end: number; hidden?: boolean }[] = [];
   const rng = randomStream(1037 + map * 813);
   const floor = (x: number, z: number) => ground(x, z, map);
   const variants = randomStream(4471 + map * 53);
@@ -599,7 +607,7 @@ export function village(map: number, hasCamp = true) {
     for (let i = 0; i <= segments; i++) {
       const a = x + (i * (x2 - x)) / segments,
         b = z + (i * (z2 - z)) / segments;
-      const y = floor(a, b);
+      const y = floor(a, b), start = art.indexCount;
       art.box(a, y + 0.64, b, 0.24, 1.96, 0.25, timber, 0, 0, yaw);
       art.box(a, y + 1.65, b, 0.27, 0.16, 0.27, snow, 0, 0, yaw);
       if (i < segments) {
@@ -608,6 +616,7 @@ export function village(map: number, hasCamp = true) {
         for (const h of [0.53, 1.2, 1.31])
           art.beam(a, y + h, b, c, floor(c, d) + h, d, h > 1.2 ? 0.12 : 0.18, h > 1.2 ? snow : planks);
       }
+      trees.push({x:a,z:b,start,end:art.indexCount});
     }
   }
   function cart(x: number, z: number, angle: number) {
@@ -755,6 +764,7 @@ export function village(map: number, hasCamp = true) {
       continue;
     }
     const stone = style === 'stone';
+    const start = art.indexCount;
     const n = Math.ceil(span / (stone ? 0.73 : 0.42));
     for (let j = 0; j < n; j++) {
       const u = z - span / 2 + ((j + 0.5) * span) / n;
@@ -797,6 +807,7 @@ export function village(map: number, hasCamp = true) {
         if (j % 4 === 0) art.box(v - side * 0.35, y + 0.106, u, 0.55, 0.08, span / n, snow);
       }
     }
+    if (!stone) trees.push({deck:true,x,z,start,end:art.indexCount});
     land.ao(x, z, w * 0.78, span * 0.76, 0.45);
   }
   if (river(map))
@@ -1062,7 +1073,6 @@ export function village(map: number, hasCamp = true) {
     }
   }
   const structures = new Map<Feature, [number, number]>();
-  const trees: { building?: Feature; x: number; z: number; start: number; end: number }[] = [];
   const site = millSite(map);
   if (site && !place?.features.some((f) => f.kind === 'mill' && f.x === site.x && f.z === site.z))
     mill(site.x, site.z);
@@ -1386,12 +1396,19 @@ export function village(map: number, hasCamp = true) {
   const geometry = art.geometry(),
     index = geometry.index!,
     original = trees.length ? index.array.slice() : null;
-  function clearSites(works: Building[], ruins?: ReadonlySet<Feature>) {
+  function clearSites(works: Building[], ruins?: ReadonlySet<Feature>, engineering?:FieldEngineering) {
     if (!original) return;
+    let dirty = false;
+    for(const t of trees) {
+      const hidden = t.deck ? engineering?.open(t.x) === false : t.building ? !!ruins?.has(t.building) :
+        !!engineering?.felled(t) || works.some(w=>touches(w,t,1.55));
+      if(!!t.hidden!==hidden){ t.hidden=hidden; dirty=true; }
+    }
+    if (!dirty) return;
     let source = 0,
       dest = 0;
     for (const t of trees) {
-      if (t.building ? !ruins?.has(t.building) : !works.some((w) => touches(w, t, 1.55))) continue;
+      if (!t.hidden) continue;
       index.array.set(original.subarray(source, t.start), dest);
       dest += t.start - source;
       source = t.end;

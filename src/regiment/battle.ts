@@ -23,6 +23,7 @@ import { towerRange } from './baggage';
 import { Pyres, type Victim } from './pyres';
 import { carrier, trophyCount, trophyDamage, trophySpirit, fieldRole, lowerColours, recoverColours, abandonRun, relieveRunner, assignment, escortPost, type Escort, type FallenColours } from './colour-party';
 import { drawUp } from './battle-tactics';
+import { FieldEngineering } from './field-engineering';
 import { approachRoad, stageWave } from './opening-lines';
 import { rallyPlaces } from './rally';
 import { edgeOf, firingRanks, threatenedEdges } from './firing-ranks';
@@ -1291,9 +1292,10 @@ export class Battle {
       const outside = c.companies.flatMap((co, i) => (offLimits(this.map, false, co.order) ? [i] : []));
       if (outside.length) deployLine(c, outside);
     }
-    this.nav = new Navigation(c.works, this.map);
+    this.engineering = new FieldEngineering(this,!!orderBook(c) && !c.route?.custom);
+    this.nav = new Navigation(c.works, this.map, undefined, this.ruins, this.engineering.banks);
     for (const w of c.works) if (w.kind === 'gate' && w.life > 0) this.gates.set(w, { lift: 0, linger: 0 });
-    this.cover = new Cover(this.map, c.works, this.gates, this.c.route ? this.surface : undefined, this.ruins);
+    this.cover = new Cover(this.map, c.works, this.gates, this.c.route ? this.surface : undefined, this.ruins, this.engineering.gate?.remaining ? this.engineering.gate : undefined);
     const occupied = new Reservations();
     this.squads = c.companies.map((_, i) => setup(c, i, this.nav, occupied, !this.onField(i)));
     this.matchArmy();
@@ -1318,6 +1320,28 @@ export class Battle {
   readonly blight?: Blight;
   duty?: FieldDuty;
   readonly ruins = new Set<Feature>();
+  readonly engineering: FieldEngineering;
+  changePassage() {
+    this.approach = undefined;
+    this.updateWorks();
+    for (const m of this.mobs) {
+      if (m.bridge !== undefined && !this.engineering.open(m.bridge)) {
+        m.bridge = this.engineering.crossing(m.x);
+        if (m.troop) m.troop.unit.center = m.bridge;
+      }
+      if (this.engineering.blocked(m.x,m.z)) {
+        const bank = this.nav.space(m);
+        m.x = bank.x;
+        m.z = bank.z;
+      }
+    }
+    for (const p of [...this.men, ...this.allies]) {
+      if (p.hp <= 0 || p.fled || !this.engineering.blocked(p.x,p.z)) continue;
+      const bank = this.nav.space(p);
+      p.x = bank.x;
+      p.z = bank.z;
+    }
+  }
   collapseBuilding(target: Feature | Building) {
     if ('height' in target) {
       this.ruins.add(target);
@@ -2175,8 +2199,8 @@ export class Battle {
     for (const w of this.gates.keys()) if (w.life <= 0 || !works.includes(w)) this.gates.delete(w);
     for (const w of works)
       if (w.kind === 'gate' && w.life > 0 && !this.gates.has(w)) this.gates.set(w, { lift: 0, linger: 0 });
-    this.cover = new Cover(this.map, works, this.gates, this.c.route ? this.surface : undefined, this.ruins);
-    this.nav = new Navigation(works, this.map, this.ice?.holes, this.ruins);
+    this.cover = new Cover(this.map, works, this.gates, this.c.route ? this.surface : undefined, this.ruins, this.engineering.gate?.remaining ? this.engineering.gate : undefined);
+    this.nav = new Navigation(works, this.map, this.ice?.holes, this.ruins, this.engineering.banks);
     if (sites) this.makeRoom(sites, previous);
     for (const w of this.wings) w.reroute(this.nav, !!sites);
     for (const s of this.squads) {
@@ -2687,6 +2711,10 @@ export class Battle {
       vz: 0,
       claims: 0,
     };
+    if (enemy.bridge !== undefined && !this.engineering.open(enemy.bridge)) {
+      enemy.bridge = this.engineering.crossing(start.x);
+      if (a.troop) a.troop.unit.center = enemy.bridge;
+    }
     if (a.troop && this.orders?.pact) a.troop.unit.retreat = true;
     if (a.echo && this.blight) {
       enemy.echo = a.echo;
@@ -2808,7 +2836,7 @@ export class Battle {
       const s = this.tenant(w);
       if (s && assigned(s.order, w)) this.fillPosts(s);
     }
-    this.cover = new Cover(this.map, this.c.works, this.gates, this.c.route ? this.surface : undefined, this.ruins);
+    this.cover = new Cover(this.map, this.c.works, this.gates, this.c.route ? this.surface : undefined, this.ruins, this.engineering.gate?.remaining ? this.engineering.gate : undefined);
     if (this.state === 'fight') this.spent += funds - this.c.stores;
     for (const s of this.squads) squadStats(this.c, s, this.plan.weather, this.squads);
     return true;
@@ -3645,7 +3673,7 @@ export class Battle {
       w.life = 0;
       if (isPost(w)) this.vacate(w);
       this.gates.delete(w);
-      this.nav = new Navigation(this.c.works, this.map, this.ice?.holes, this.ruins);
+      this.nav = new Navigation(this.c.works, this.map, this.ice?.holes, this.ruins, this.engineering.banks);
       if (!z.troop && w.kind !== 'wire') this.horde.signal(w, this.time, true);
       this.effects.push({ kind: 'break', x: w.x, z: w.z });
       if (w.kind !== 'wire')
@@ -3795,6 +3823,7 @@ export class Battle {
   private incomingBurst(shot: Incoming) {
     const { x, z, size } = shot;
     if (!size) return;
+    this.engineering.bombard(shot,size,shot.power);
     if (shot.deflected) {
       this.effects.push({ kind: 'miss', x, z, obstacleY: shot.y });
       return;
@@ -3940,7 +3969,7 @@ export class Battle {
       (z.slow ?? 0) < 0.85
     )
       return;
-    this.approach ??= new Navigation([], this.map, this.ice?.holes, this.ruins);
+    this.approach ??= new Navigation([], this.map, this.ice?.holes, this.ruins, this.engineering.banks);
     const track = this.approach.flee(z, !!slot && slot.z < z.z - 0.6);
     z.slow = 0;
     if (!track?.length) {
@@ -4296,7 +4325,7 @@ export class Battle {
           rim &&
           !this.ice!.open(x, nextZ, iceRim) &&
           !obstruction(x, nextZ, this.map, 0.17, this.ruins) &&
-          !water(x, nextZ, this.map, 0.2)
+          !this.engineering.blocked(x,nextZ,.2) && !water(x, nextZ, this.map, 0.2)
         ) {
           z.x = x;
           z.z = nextZ;
@@ -4307,9 +4336,9 @@ export class Battle {
           continue;
         } else {
           // Resolve crowd pressure against the bank as well as forward motion.
-          if (!water(x, z.z, this.map, 0.2) && !rim && !obstruction(x, z.z, this.map, 0.17, this.ruins)) z.x = x;
+          if (!this.engineering.blocked(x,z.z,.2) && !water(x, z.z, this.map, 0.2) && !rim && !obstruction(x, z.z, this.map, 0.17, this.ruins)) z.x = x;
           if (
-            !water(z.x, nextZ, this.map, 0.2) &&
+            !this.engineering.blocked(z.x,nextZ,.2) && !water(z.x, nextZ, this.map, 0.2) &&
             !this.ice?.open(z.x, nextZ, iceRim) &&
             !obstruction(z.x, nextZ, this.map, 0.17, this.ruins)
           )
@@ -4336,7 +4365,7 @@ export class Battle {
                     tz = prevZ + Math.cos(a) * v * dt;
                   if (
                     this.ice.open(tx, tz, iceRim) ||
-                    water(tx, tz, this.map, 0.2) ||
+                    this.engineering.blocked(tx,tz,.2) || water(tx, tz, this.map, 0.2) ||
                     obstruction(tx, tz, this.map, 0.17, this.ruins)
                   )
                     continue;
@@ -5027,6 +5056,7 @@ export class Battle {
     }
     if (shot.t < 1) return true;
     const incendiary = shot.shell === 'incendiary';
+    this.engineering.bombard(shot,shot.size! * (bursts(shot.shell) ? .95 : .38),shot.power * ball.energy);
     if (shot.deflected && !incendiary) {
       this.effects.push({ kind: 'miss', x: shot.x, z: shot.z, obstacleY: shot.y });
       return false;

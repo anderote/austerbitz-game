@@ -18,6 +18,7 @@ import {
   type Station,
   type DispatchOrders,
 } from './orders-book';
+import { WaterChain } from './water-chain';
 import { RussianMovements } from './russian-movements';
 import { fieldDecisions, carriedOrder, type FieldDecision } from './russian-orders';
 import { battery, mounted } from './units';
@@ -29,6 +30,7 @@ import { orderSites, applyPosting } from './order-sites';
 export type OrdersReport = {
   imperial?: Commitment;
   choice?: FieldDecision;
+  homes?: number;
   survivors?: { mustered: number; started: number };
   crossing?: Evacuation;
   given: number;
@@ -151,6 +153,7 @@ export class FieldOrders {
   elapsed = 0;
   pension = 0;
   cargo = 0;
+  chain?: WaterChain;
   choice?: OrdersReport['choice'];
   private brought = 0;
   private survivors = 0;
@@ -330,6 +333,10 @@ export class FieldOrders {
     if (this.script.engagement === 'colours' && this.parties[0]?.released && this.parties[0].guard < 0)
       return 'Bearer halted · Escort within 15 m';
     if (this.waiting) return 'Next · ' + s.name;
+    if (s.action === 'bucket' && this.chain)
+      return this.chain.alight+' burning · '+this.chain.standing+' saved · '+Math.floor(this.time)+'/'+s.seconds+' s';
+    if (s.action === 'breach' && this.b.engineering.gate)
+      return 'Gate '+Math.ceil(this.b.engineering.gate.remaining*100)+'% · Pioneers '+Math.floor(this.time)+'/'+s.seconds+' s';
     if (s.action === 'evacuate') return this.survivors + '/' + this.escapeTarget + ' in position · ' + Math.floor(this.time) + '/' + s.seconds + ' s';
     if (this.decision && this.options) return 'Issue one order';
     if (this.decision) return s.action === 'bell' ? 'Ring the bell' : 'Answer the envoy';
@@ -437,6 +444,7 @@ export class FieldOrders {
     this.brought = this.b.squads.reduce((n, s) => n + s.men.length, 0);
     this.relief?.begin();
     if (this.previous) this.b.message(this.previous.text, true);
+    if(this.script.path.some(s=>s.action==='bucket'))this.chain=new WaterChain(this);
     const posts = this.script.posts;
     if (posts && [49, 84, 143].includes(this.number)) {
       const others = posts.filter((_, i) => i !== this.posting).map(([s]) => this.sites[s]);
@@ -500,6 +508,7 @@ export class FieldOrders {
     this.started = b.time;
     this.flash = b.time + 4;
     if (this.index > 0 && !this.march) b.message('Headquarters · ' + s.name);
+    if (s.action === 'bucket') this.chain?.begin();
     if (s.action === 'intercept') this.marks[0].name = 'Lead wagon';
     if (s.action === 'escort' || s.action === 'intercept') this.parties=this.convoys.activate(s);
     else if (s.action === 'cross') this.parties=this.crossing!.parties;
@@ -860,6 +869,7 @@ export class FieldOrders {
       else if (this.script.engagement !== 'holdout' && this.marks.some((m) => m.contested)) this.time = Math.max(0, this.time - dt * 0.5);
       for (const p of this.marks) p.progress = this.time / s.seconds;
     }
+    if (s.action==='bucket')this.chain?.pour(this.time/s.seconds);
     if (this.time >= s.seconds && !this.decision) this.finishStep();
   }
   respond(agree: boolean) {
@@ -891,6 +901,11 @@ export class FieldOrders {
       for (const m of this.marks) if (m.guard >= 0 && !m.goal && !m.waypost) this.contributors.add(m.guard);
     if (this.march && !this.index) this.march.dispatch(this.marks[0].guard);
     this.orders.push(this.march ? this.objective : s.name);
+    if(s.action==='bucket'&&this.chain){
+      this.chain.pour(1);
+      this.pension+=this.chain.standing*2;
+    }
+    if (s.action === 'breach') this.b.engineering.breach();
     if (s.action === 'relieve') this.b.returnRelief();
     if (s.special === 'balloon' || s.action === 'scout') this.revealed = true;
     if (s.action === 'supply') this.b.resolve = Math.min(100, this.b.resolve + 4);
@@ -908,6 +923,8 @@ export class FieldOrders {
   update(dt: number) {
     if (this.enabled) {
       this.movements?.update();
+      if(this.chain && (this.index===0||this.step?.action==='bucket'))this.chain.update();
+      this.b.engineering.update(dt);
       this.convoys.step(dt,this.b.roads);
       this.imperial?.update();
       this.relief?.update();
@@ -923,6 +940,10 @@ export class FieldOrders {
     }
     if (!this.enabled || !this.step || this.failed || this.waiting) return;
     if (!this.live) this.activate();
+    if (this.step.action === 'breach' && this.b.engineering.gate?.remaining === 0) {
+      this.finishStep();
+      return;
+    }
     this.elapsed += dt;
     const b = this.b,
       s = this.step;
@@ -983,6 +1004,7 @@ export class FieldOrders {
     return {
       imperial: this.imperial?.report,
       choice: this.choice,
+      homes: this.chain?.standing,
       survivors: this.script.engagement === 'escape' ? { mustered: this.survivors, started: this.brought } : undefined,
       given: this.count,
       met: this.failed ? Math.min(this.index, this.count - 1) : this.index,

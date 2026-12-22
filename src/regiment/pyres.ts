@@ -8,7 +8,7 @@ import { fits } from './quartermaster';
 import { torchKit, type TorchKit } from './studies';
 import { offLimits } from './deployment';
 import { PyreFire, visitDead, type Ash, type Toss } from './pyre-fire';
-import { dist2, ground, water, type Point } from './world';
+import { brook, dist2, ground, water, type Point } from './world';
 
 export const radius = 5;
 const maxBatch = 8,
@@ -92,7 +92,13 @@ export class Pyres {
     const b = this.b;
     if (!b.orders || b.c.route?.custom) return [];
     const posts = b.orders.sites;
-    return (retreat[scene(b.map).name] ?? []).map((key) => posts[key]);
+    const name = scene(b.map).name;
+    return (retreat[name] ?? []).map((key) => {
+      const p = posts[key];
+      if (name !== 'Berezina' || key === 'road') return p;
+      const x=p.x+Math.sign(p.x)*13;
+      return b.roads.space({x,z:brook(x,b.map)-11});
+    });
   }
 
   seedRetreat() {

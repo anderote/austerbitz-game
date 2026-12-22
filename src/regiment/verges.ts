@@ -88,6 +88,7 @@ export function verges(a: Sculpt, map: number, plan: District, ao: Shade, trees:
     ao(x, z, h * 0.44, h * 0.34, 0.47);
   }
   function hedge(x: number, z: number, h: number) {
+    const start = a.indexCount;
     const y = floor(x, z),
       colour = cold ? 0x8e7c64 : plan.leaves[rng() < 0.5 ? 0 : 1];
     const r = h * (0.83 + rng() * 0.36);
@@ -105,6 +106,7 @@ export function verges(a: Sculpt, map: number, plan: District, ao: Shade, trees:
       0.4,
     );
     a.tag = 0;
+    trees.push({x,z,start,end:a.indexCount});
     ao(x, z, r * 1.6, r * 1.2, 0.45);
   }
   function reeds(x: number, z: number, n: number) {
@@ -155,10 +157,12 @@ export function verges(a: Sculpt, map: number, plan: District, ao: Shade, trees:
           ao(x, z, 1.87, 1.46);
         }
       } else if (x % 2 === 0 && rng() > 0.13 && clear(x + 2, z + edges.tilt * 2)) {
+        const start = a.indexCount;
         a.box(x, y + 0.38, z, 0.168, 1.32, 0.162, 0x64492f);
         const v = z + edges.tilt * 2;
         for (const h of [0.43, 0.87])
           a.beam(x, y + h, z, x + 2, floor(x + 2, v) + h, v, 0.106, h > 0.7 && winter ? 0xd6e0dc : 0x806044);
+        trees.push({x:x+1,z:(z+v)*.5,start,end:a.indexCount});
       }
     });
   for (const line of plan.streams)

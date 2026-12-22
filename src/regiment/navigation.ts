@@ -60,7 +60,8 @@ export class Navigation {
   private heap: number[] = [];
   private rank: number[] = [];
   readonly bounds: ReturnType<typeof arena>;
-  constructor(works: Building[], readonly map?: number, holes?: IceHole[], ruins?: ReadonlySet<Feature>) {
+  constructor(works: Building[], readonly map?: number, holes?: IceHole[], ruins?: ReadonlySet<Feature>,
+    barriers: readonly Feature[] = []) {
     const bounds = (this.bounds = arena(map ?? 0));
     const { cols, size, cell } = (this.grid = gridFor(bounds));
     this.blocked = new Uint8Array(size);
@@ -68,7 +69,7 @@ export class Navigation {
     this.cost = new Float32Array(size);
     this.prev = new Int32Array(size);
     this.seen = new Uint8Array(size);
-    for (const f of landmarks(map ?? 0)) {
+    for (const f of barriers.length ? [...landmarks(map ?? 0), ...barriers] : landmarks(map ?? 0)) {
       if (ruins?.has(f)) continue;
       for (let x = Math.ceil((f.x - f.w - 0.59) * 2) / 2; x <= f.x + f.w + 0.59; x += 0.5) {
         for (let z = Math.ceil((f.z - f.d - 0.59) * 2) / 2; z <= f.z + f.d + 0.59; z += 0.5)
@@ -339,12 +340,14 @@ export class Navigation {
       best = Infinity;
     for (const x of decks[map]) {
       const z = brook(x, map);
+      if (this.solid({x,z})) continue;
       const cost = Math.hypot(x - from.x, z - from.z) + Math.hypot(x - to.x, z - to.z);
       if (cost < best) {
         best = cost;
         centre = x;
       }
     }
+    if (!Number.isFinite(best)) return;
     const width = bridgeWidth(centre) - 1.9;
     const count = 1 + Math.floor(width / (riding ? 1.22 : 0.83));
     const lanes: Point[][] = [];
