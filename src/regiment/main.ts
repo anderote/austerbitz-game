@@ -1701,7 +1701,7 @@ function main() {
         if (key === 'detail-order') {
           const s = b.squads[Number(raw.split(':')[2])] ?? g.squad;
           if (!o.eligible(s)) {
-            g.toast(o.march?.instruction ?? 'This duty needs a captain or a flag bearer');
+            g.toast(o.march?.instruction ?? o.rearGuard?.instruction ?? 'This duty needs a captain or a flag bearer');
             return;
           }
           const id = s.id;

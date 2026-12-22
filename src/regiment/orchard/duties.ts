@@ -1,3 +1,4 @@
+import { bedroll, bedMotion } from './bedroll';
 import { Matrix4 } from 'three';
 import { at, bend, link, pivot, v } from './bones';
 import { Joint, infantry } from './figures';
@@ -16,7 +17,9 @@ export const duties = {
 export type Duty = keyof typeof duties;
 export const dutyFrames = 24;
 
-export function dutyFigure(job: Duty) {
+export type Activity = Duty | 'sleep';
+export function dutyFigure(job: Activity) {
+  if (job === 'sleep') return bedroll();
   const cook = job === 'cook',
     smith = job === 'smith' || job === 'groom' || job === 'burial',
     veteran = job === 'veteran' || job === 'cards';
@@ -170,7 +173,8 @@ export function dutyFigure(job: Duty) {
 }
 
 // Bake the complete work stroke once. The fire, hammer and sparks share the camp clock.
-export function dutyTable(job: Duty) {
+export function dutyTable(job: Activity) {
+  if (job === 'sleep') return bedMotion();
   const count = dutyFrames + 1,
     data = new Float32Array(count * Joint.Count * 16);
   const seat = job === 'veteran' || job === 'cards',

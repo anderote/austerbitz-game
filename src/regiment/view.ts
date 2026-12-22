@@ -1,3 +1,4 @@
+import { paintKits } from './night-watch';
 import { drawRepairs } from './field-repairs-art';
 import { Charring } from './charring';
 import { roofScale, type Structure } from './building-fire';
@@ -356,6 +357,8 @@ export class Table {
       this.worksKey = '';
     }
     const signal = b.sortie.marked;
+    const camp = b.orders?.movements?.bedding;
+    const empty = camp && b.time >= camp.after;
     const key =
       b.c.works
         .map((w) =>
@@ -368,7 +371,7 @@ export class Table {
       b.c.hospital +
       '/' +
       b.c.night +
-      '/' +
+      (empty ? '/kits/' : '/') +
       (signal ? (b.sortie.second ? 'next' : 'post') : 'none');
     if (key === this.worksKey && ((!this.gates.size && !b.ruins.size) || b === this.gateBattle)) return;
     for (const mesh of this.gates.values()) {
@@ -397,6 +400,7 @@ export class Table {
     }
     const a = new Sculpt();
     this.spans.clear();
+    if (camp && empty) paintKits(a, camp, b);
     for (const f of b.ruins) {
       if (b.pyres.buildings.ashes.has(f)) continue;
       const y = ground(f.x, f.z, b.map);

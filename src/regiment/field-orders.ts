@@ -1,3 +1,4 @@
+import { RearGuard } from './rear-guard';
 import { fieldRole } from './colour-party';
 import { marches } from './march-routes';
 import { FieldMarch } from './field-march';
@@ -136,6 +137,8 @@ export class FieldOrders {
   started = 0;
   time = 0;
   // Only the companies doing the work earn service, once per successful battle.
+  rearGuard?: RearGuard;
+  private detachment = new Set<number>();
   private readonly assembled = new Set<number>();
   readonly contributors = new Set<number>();
   get orderAward() {
@@ -272,6 +275,9 @@ export class FieldOrders {
       return this.canExtract
         ? 'The column can leave safely. End battle to take the win or stay and fight.'
         : 'Orders fulfilled. Defeat or rout the remaining enemy force.';
+    if (this.rearGuard) return this.rearGuard.recovering
+      ? 'Halt a surviving company at the dropped papers for three seconds. Bring that same company back to the mill road.'
+      : this.rearGuard.instruction + ' and halt in the marked ring.';
     if (this.rallying)
       return (
         'Gather ' +
@@ -300,6 +306,7 @@ export class FieldOrders {
   }
   get objective() {
     if (this.failed) return this.failed;
+    if (this.rearGuard?.recovering) return this.rearGuard.instruction;
     if (this.sustained && this.complete) return 'Objectives secured';
     if (this.script.engagement === 'camp' && (this.waiting || this.complete))
       return 'Protect hospital and wagons';
@@ -334,6 +341,8 @@ export class FieldOrders {
     if (this.script.engagement === 'colours' && this.parties[0]?.released && this.parties[0].guard < 0)
       return 'Bearer halted · Escort within 15 m';
     if (this.waiting) return 'Next · ' + s.name;
+    if (this.rearGuard?.recovering) return this.marks[0]?.contested ? 'Contested' : 'Halt · '+Math.floor(this.time)+'/3 s';
+    if (this.rearGuard && this.marks[0]?.guard < 0 && !this.marks[0]?.contested) return this.rearGuard.instruction;
     if (s.action === 'bucket' && this.chain)
       return this.chain.alight+' burning · '+this.chain.standing+' saved · '+Math.floor(this.time)+'/'+s.seconds+' s';
     if (s.action === 'breach' && this.b.engineering.gate)
@@ -416,6 +425,7 @@ export class FieldOrders {
         this.parties.reduce((n, p) => n + (p.settled ? 1 : p.released ? 0.4 : 0), 0) /
         Math.max(1, this.parties.length)
       );
+    if (this.rearGuard?.recovering) return this.marks[0].progress;
     if (this.partial) return Math.min(1, this.marks.reduce((n, p) => n + p.progress, 0) / this.required);
     return Math.min(1, this.time / s.seconds);
   }
@@ -465,6 +475,7 @@ export class FieldOrders {
     this.time = this.elapsed = this.arrive = this.action = this.until = 0;
     this.live = false;
     this.guided.clear();
+    this.detachment.clear();
     this.started = this.b.time;
     this.parties = [];
     this.marks = [];
@@ -529,6 +540,7 @@ export class FieldOrders {
   }
   eligible(s: Squad) {
     if (this.march) return this.march.eligible(s);
+    if (this.rearGuard && !this.rearGuard.accepts(s)) return false;
     return (
       this.step?.special !== 'colours' ||
       s.officer ||
@@ -737,6 +749,7 @@ export class FieldOrders {
       const marker = this.marks[i];
       if (!this.guided.has(i) && this.inspect(marker, false, dt)) {
         this.guided.add(i);
+        this.detachment.add(marker.guard);
         this.contributors.add(marker.guard);
         marker.progress = 1;
       }
@@ -849,6 +862,7 @@ export class FieldOrders {
         if (p.progress >= 1) {
           this.arrive++;
           if (this.script.engagement === 'sectors') this.b.message(p.name + ' captured · Reinforcements cut off', true);
+          this.detachment.add(p.guard);
           this.contributors.add(p.guard);
           if (s.choice)
             this.sites.seat =
@@ -870,6 +884,7 @@ export class FieldOrders {
       else if (this.script.engagement !== 'holdout' && this.marks.some((m) => m.contested)) this.time = Math.max(0, this.time - dt * 0.5);
       for (const p of this.marks) p.progress = this.time / s.seconds;
     }
+    if (s.prompt === 'signal' && held && this.decision && !this.detachment.size) this.detachment.add(this.marks[0].guard);
     if (s.action==='bucket')this.chain?.pour(this.time/s.seconds);
     if (this.time >= s.seconds && !this.decision) this.finishStep();
   }
@@ -900,6 +915,11 @@ export class FieldOrders {
     if (this.rallying) for (const id of this.assembled) this.contributors.add(id);
     else if (!this.partial && s.action !== 'escort')
       for (const m of this.marks) if (m.guard >= 0 && !m.goal && !m.waypost) this.contributors.add(m.guard);
+    if (this.script.path[this.index+1]?.action === 'retire') {
+      if (!this.detachment.size) for (const m of this.marks)
+        if (m.guard >= 0 && !m.goal && !m.waypost) this.detachment.add(m.guard);
+      this.rearGuard = new RearGuard(this, s.prompt === 'signal', this.detachment);
+    } else this.rearGuard = undefined;
     if (this.march && !this.index) this.march.dispatch(this.marks[0].guard);
     this.orders.push(this.march ? this.objective : s.name);
     if(s.action==='bucket'&&this.chain){
@@ -963,6 +983,13 @@ export class FieldOrders {
     if (this.action <= 0) {
       this.sentry.update(b.mobs);
       this.action = 0.16;
+    }
+    if (this.rearGuard) {
+      this.rearGuard.update();
+      if(this.rearGuard.recovering) {
+        this.rearGuard.retrieve(dt,this.inspect(this.marks[0],true,dt));
+        return;
+      }
     }
     if (s.action === 'cross') {
       const c = this.crossing!;

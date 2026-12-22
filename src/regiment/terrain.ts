@@ -1114,6 +1114,10 @@ export function village(map: number, hasCamp = true) {
       if (f.design) {
         land.ao(x, z, w * 1.85, d * 1.86, 0.69);
         art.local(x, y, z, 0, () => drawSite(art, f, winter));
+        if (f.design === 'bivouac') {
+          glow(x - 1.02, y + .54, z + 2.48, 1.64, true);
+          glow(x - .32, y + .42, z + 1.55, .75);
+        }
         if (f.design === 'ward' || f.design === 'manor' || f.design === 'house') {
           for (const k of [-1, 1]) glow(x + w * 0.65 * k, y + 1.76, z + d + 0.04, 1.12);
         }

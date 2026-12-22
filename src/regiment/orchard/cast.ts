@@ -91,6 +91,12 @@ export class CompanyCast {
       this.shadow.setMatrixAt(this.shadow.count++, this.transform);
     }
   }
+  bed(x: number, y: number, z: number, angle: number, frame: number, size: number, uniform: Uniform) {
+    let g = this.groups.get('bivouac');
+    if (!g) this.groups.set('bivouac', (g = new Cast(this.paint, 'russian', 256, 'near', 'sleep')));
+    this.visible++;
+    g.add(x,y,z,angle,frame,size,0,1,uniform);
+  }
   flush() {
     this.shadow.visible = this.shadow.count > 0;
     if (this.shadow.visible) {

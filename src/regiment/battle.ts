@@ -1,3 +1,4 @@
+import { onWatch } from './night-watch';
 import { Crowd } from './crowd';
 import { WeatherPattern } from './weather-pattern';
 import { baggageOf,distributePrizes,prizeReturn } from './field-prizes';
@@ -2692,7 +2693,7 @@ export class Battle {
       this.orders?.movements?.deploy(this.spawns,held);
     }
     this.spawns.sort((a, b) => a.time - b.time);
-    this.effects.push({ kind: 'rush', x: (front - 1) * 23, z: -41 });
+    if (!this.orders?.movements?.sleeping) this.effects.push({ kind: 'rush', x: (front - 1) * 23, z: -41 });
   }
   protected spawn(a: Appearance) {
     const { rng, c } = this;
@@ -4126,6 +4127,10 @@ export class Battle {
       z.stun -= dt;
       z.contact = false;
       if (z.health <= 0) continue;
+      if (z.troop?.watch && onWatch(z, z.troop, this.time, dt)) {
+        crowd.moved(z);
+        continue;
+      }
       const st = strains[z.kind];
       if (z.troop?.unit.retreat) {
         this.escape(z, dt);

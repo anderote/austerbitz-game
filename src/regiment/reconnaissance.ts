@@ -83,7 +83,7 @@ export class Reconnaissance {
     }
   }
   observe(b: Battle, lines: EnemyLine[]) {
-    if (b.time < this.next) return;
+    if (b.time < this.next || b.orders?.movements?.sleeping) return;
     this.next = b.time + (b.duty?.air.fog ? 1.35 : 0.67);
     const live = lines.filter((f) => f.alive && !f.unit.retreat);
     for (const p of formations(b)) {

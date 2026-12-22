@@ -222,6 +222,10 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
   } else if (f.name === 'Yelnya') {
     curtain(0,-43,6,0);
     curtain(-2,-111,5,0);
+    for (const [x,z] of [[30,-63],[36,-66],[31,-80],[37,-82],[-34,-87],[-40,-90],[-25,-104]]) {
+      const q = siteFeature('bivouac', x, z);
+      if (!street(q)) place(q,.4);
+    }
   }
   const plots = study?.places?.slice() ?? [];
   const priority = (kind: string) =>

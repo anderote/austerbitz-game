@@ -553,7 +553,7 @@ export class Blight {
     this.watchWard();
     this.unrest.update();
     for (const s of this.sources) {
-      if (s.phase === 'quiet' && b.wave >= s.wave && b.time >= this.round && !this.signal && this.unrest.disturbed(s)) {
+      if (s.phase === 'quiet' && !b.orders?.movements?.sleeping && b.wave >= s.wave && b.time >= this.round && !this.signal && this.unrest.disturbed(s)) {
         this.stir(s);
         this.round = b.time + 42;
       }

@@ -1,3 +1,4 @@
+import { hearing, halfAngle, sight } from './night-watch';
 import { foot, strongpoint, wall } from './street-fighting';
 import { gunName, gunArm, crewDuration } from './gun-park';
 import { burstScale } from './battery-orders';
@@ -1692,6 +1693,37 @@ export class Field {
     }
     const dispatch = b.orders;
     if (dispatch && !dispatch.waiting && !g.tool) {
+      const rolls=dispatch.rearGuard?.party;
+      if (rolls) this.caption(this.view.screen(rolls.at.x,rolls.at.z,3.2), 'Burial rolls', '#ffe8aa','#433121eb');
+      if (dispatch.movements?.sleeping) {
+        // Show the sentry's line of sight, including shadows behind houses.
+        for (const m of b.mobs) {
+          if (m.troop?.watch?.berth !== -1 || m.health <= 0) continue;
+          const q = this.view.screen(m.x, m.z, .08);
+          const points = [q];
+          for (let i = -9; i <= 9; i++) {
+            const a = m.face + halfAngle * i / 9;
+            const dx = Math.sin(a), dz = -Math.cos(a);
+            const p = {x:m.x+dx*sight,z:m.z+dz*sight};
+            if (!b.cover.clear(m,p,false)) {
+              let lo = 0, hi = sight;
+              for (let n=0;n<4;n++) {
+                const r = (hi + lo)*.5;
+                p.x = m.x+dx*r;
+                p.z = m.z+dz*r;
+                if (b.cover.clear(m,p,false)) lo = r;
+                else hi = r;
+              }
+              p.x=m.x+dx*lo;
+              p.z=m.z+dz*lo;
+            }
+            points.push(this.view.screen(p.x,p.z,.08));
+          }
+          points.push(q);
+          this.stroke(points, g.tactical ? '#ffcb86d9' : '#ffce8659', 1, [], g.tactical ? '#ffac5033' : '#ffac5016');
+          if (g.tactical) this.circle(m, hearing, '#ffb08e82', [3,5]);
+        }
+      }
       const march = dispatch.march;
       if (march?.response && g.tactical) {
         const p = march.route.junction;

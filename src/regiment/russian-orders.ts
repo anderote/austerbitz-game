@@ -227,7 +227,7 @@ export const russianOrders: DispatchOrders[] = [
         labels: ['West mill', 'East mill'],
         seconds: 6,
         choice: true,
-        brief: 'Keep the guns silent and use Hold Fire. The alarm sounds if a sentry spots your column.',
+        brief: 'Hold Fire. Stay out of the sentries’ light and at least 5 m away. Gunfire wakes the whole camp.',
       },
       {
         action: 'choose',

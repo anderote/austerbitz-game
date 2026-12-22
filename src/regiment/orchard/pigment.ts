@@ -1,4 +1,4 @@
-import { dutyFigure, dutyTable, type Duty } from './duties';
+import { dutyFigure, dutyTable, type Activity } from './duties';
 import { illumination } from '../battle-light';
 import * as T from 'three';
 import { Joint, mounted, infantryman, makeFigure, attendant, saddleStaff, type Figure } from './figures';
@@ -436,8 +436,8 @@ export class Paint {
   private objects: T.Mesh<T.BufferGeometry, T.ShaderMaterial>[] = [];
   private depthMaterial = new Map<T.Material, T.ShaderMaterial>();
   private field?: Light;
-  private rigs = new Map<Figure | Duty, T.DataTexture>();
-  rig(f: Figure, duty?: Duty) {
+  private rigs = new Map<Figure | Activity, T.DataTexture>();
+  rig(f: Figure, duty?: Activity) {
     let tex = this.rigs.get(duty ?? f);
     if (!tex) {
       const table = duty ? dutyTable(duty) : poseTable(f);
@@ -622,7 +622,7 @@ export class Cast {
   private mesh: T.Mesh;
   private count = 0;
   private infantry: boolean;
-  constructor(paint: Paint, f: Figure, capacity = 256, detail: Detail = 'near', duty?: Duty) {
+  constructor(paint: Paint, f: Figure, capacity = 256, detail: Detail = 'near', duty?: Activity) {
     this.infantry = !duty && infantryman(f);
     const source = duty
       ? dutyFigure(duty)

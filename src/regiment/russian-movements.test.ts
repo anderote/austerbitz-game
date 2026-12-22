@@ -6,6 +6,9 @@ import { deployLine } from './deployment';
 import { russianOrders } from './russian-orders';
 import { horseStrength } from './columns';
 import { mounted } from './units';
+import { landmarks, obstruction } from './geography';
+import { detects } from './night-watch';
+import { bedMotion, bedroll } from './orchard/bedroll';
 
 function field(day: number, grand = false) {
   const c = grand ? newMarch(912, 'regular', true, 'europe') : newMarch(912);
@@ -88,6 +91,121 @@ describe('The Russian column', () => {
     const first = b.allies[0].x;
     b.step(1);
     expect(b.allies[0].x).toBeLessThan(first);
+  });
+  it('pitches seven flammable tents, posts ten guards and stirs the same men in stages', () => {
+    const b = field(9);
+    const tents = landmarks(b.map).filter((f) => f.design === 'bivouac');
+    expect(tents).toHaveLength(7);
+    b.step(1);
+    const sentries = b.mobs.filter((m) => m.troop?.watch?.berth === -1);
+    expect(sentries).toHaveLength(10);
+    const x = sentries[0].x;
+    const m = sentries[0];
+    const ahead = (n: number) => ({ x: m.x + n * Math.sin(m.face), z: m.z - n * Math.cos(m.face) });
+    expect(detects(b, m, ahead(7))).toBe(true);
+    expect(detects(b, m, ahead(-7))).toBe(false);
+    expect(detects(b, m, ahead(-2))).toBe(true);
+    const rest = b.mobs.filter((m) => m.troop?.watch && m.troop.watch.berth >= 0);
+    const beds = rest.map((m) => [m.x, m.z]);
+    for (let i = 0; i < 10; i++) {
+      b.step(4.5);
+      expect(b.mobs.every((m) => !obstruction(m.x, m.z, b.map, 0.31))).toBe(true);
+    }
+    expect(sentries[0].x).not.toBe(x);
+    expect(rest.map((m) => [m.x, m.z])).toEqual(beds);
+    expect(b.mobs).toHaveLength(b.plan.regiments[0]);
+    b.pyres.buildings.light(tents[0], b.time);
+    b.step(2.6);
+    expect(b.orders!.movements!.alarm).toBe(true);
+    expect(rest.some((m) => m.troop?.watch)).toBe(true);
+    expect(rest.some((m) => !m.troop?.watch)).toBe(true);
+    b.step(2.1);
+    expect(rest.every((m) => !m.troop?.watch)).toBe(true);
+    expect(b.orders!.movements!.bedding?.kits).toHaveLength(rest.length);
+    const mesh = bedroll();
+    expect(mesh.getAttribute('position').array.every(Number.isFinite)).toBe(true);
+    expect(bedMotion().data.every(Number.isFinite)).toBe(true);
+    mesh.dispose();
+  });
+  it.each([6, 7])(
+    'lets company %i slip past a mill, collect the rolls and ride home without firing',
+    (id) => {
+      const b = field(9, true);
+      const o = b.orders!;
+      b.step(0.5);
+      const go = (route: number[][]) =>
+        route.forEach(([x, z], i) => expect(b.move(id, { x, z, angle: 0, files: 5 }, i > 0)).toBe(true));
+      go(
+        id === 6
+          ? [
+              [-47, -62],
+              [-42, -67],
+            ]
+          : [
+              [51, -48],
+              [44, -65],
+            ],
+      );
+      while (!o.index && b.time < 45) b.step(1);
+      expect(o.index).toBe(1);
+      go(
+        id === 6
+          ? [
+              [-53, -102],
+              [-15, -108],
+            ]
+          : [
+              [56, -100],
+              [48, -121],
+              [-18, -119],
+              [-15, -108],
+            ],
+      );
+      while (!o.decision && b.time < 85) b.step(1);
+      expect(o.respond(false)).toBe(true);
+      b.step(8);
+      expect(o.rearGuard?.party?.id).toBe(id);
+      expect(o.time).toBe(0);
+      expect(o.eligible(b.squads[2])).toBe(false);
+      go([
+        [-54, -98],
+        [-51, -44],
+        [-15, -16],
+      ]);
+      while (!o.complete && b.time < 115) b.step(1);
+      expect(o.complete).toBe(true);
+      expect(o.movements?.sleeping).toBe(true);
+      expect(b.mobs).toHaveLength(b.plan.regiments[0]);
+      expect(b.squads.every((s) => !s.shots)).toBe(true);
+    },
+    15000,
+  );
+  it('drops the rolls where the last party broke and permits a second company to carry them', () => {
+    const b = field(9);
+    const o = b.orders!;
+    o['finishStep']();
+    o.marks[0].guard = 1;
+    b.squads[1].at = { ...o.sites.upper };
+    o.time = o.step!.seconds;
+    o.respond(false);
+    const party = b.squads[1];
+    party.at = { x: -40, z: -95 };
+    o.update(0.125);
+    party.fleeing = true;
+    o.update(0.125);
+    expect(o.rearGuard!.recovering).toBe(true);
+    expect(o.marks[0].name).toBe('Burial rolls');
+    const relief = b.squads[0];
+    relief.at = { x: o.marks[0].x, z: o.marks[0].z };
+    for (const p of relief.men) {
+      p.x = relief.at.x;
+      p.z = relief.at.z;
+      p.moving = false;
+    }
+    for (let i = 0; i < 25; i++) o.update(0.125);
+    expect(o.rearGuard!.party).toBe(relief);
+    expect(o.marks[0].name).toBe('Mill road');
+    expect(o.complete).toBe(false);
   });
   it('requires two living men in five for the escape, including companies beyond the lead', () => {
     const b = field(10),

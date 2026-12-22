@@ -10,6 +10,7 @@ export type Silhouette =
   | 'manor'
   | 'brick'
   | 'ward'
+  | 'bivouac'
   | 'grave'
   | 'obelisk'
   | 'oven';
@@ -19,6 +20,7 @@ const measurements: Record<Silhouette, [number, number, number]> = {
   barn: [4.55, 2.75, 5.1],
   chapel: [3.48, 2.64, 10.8],
   brick: [0.63, 5.8, 2.65],
+  bivouac: [2.36, 3.25, 2.27],
   ward: [4.32, 2.53, 4.69],
   balloon: [2.48, 2.48, 1.35],
   grave: [4.4, 2.86, 1.7],
@@ -199,6 +201,44 @@ function bell(s: Sculpt, x: number, z: number, y: number) {
 }
 export function drawSite(a: Sculpt, f: Feature, winter: boolean) {
   const { design, w, d, height } = f;
+  if (design === 'bivouac') {
+    // Low linen wedge with laced seams, half-open flap and stacked muskets.
+    const canvas = winter ? 0xdacdbc : 0xbaa07e;
+    a.box(0, -0.49, -0.66, 4.14, 1.23, 4.97, 0x614033);
+    for (const k of [-1, 1]) {
+      a.box(1.04 * k, 1.17, -0.65, 3.1, 0.105, 5.03, canvas, -k * 0.805);
+      for (let i = 0; i < 4; i++)
+        a.box(1.05 * k, 1.221, -3.08 + i * 1.61, 3.1, 0.044, 0.09, 0x977b5c, -k * 0.805);
+      for (const z of [-3, 1.72]) {
+        a.beam(0, 2.3, z, 2.32 * k, -0.16, z + 0.58, 0.035, plaster);
+        a.box(2.28 * k, 0.02, z + 0.54, 0.107, 0.52, 0.108, timber);
+      }
+      a.box(0.1 * k, 0.9, -2.91, 0.15, 2.76, 0.15, timber);
+      a.box(k * 1.19, 1.02, 1.76, 0.74, 2.78, 0.115, canvas, k * 0.55);
+    }
+    a.box(0, 2.28, -0.66, 0.134, 0.12, 5.35, oak);
+    for (let i = 0; i < 9; i++) {
+      a.box(0, 0.21 + i * 0.23, -3.07, 4.02 - 0.44 * i, 0.26, 0.126, canvas);
+      a.box(0, 0.21 + i * 0.23, -2.97, 4 - 0.44 * i, 0.24, 0.09, dark);
+    }
+    a.box(0.38, 0.28, 1.33, 1, 0.31, 0.79, 0x683e2c);
+    a.box(-0.32, 0.42, 1.55, 0.33, 0.51, 0.26, 0xffc46c);
+    a.box(-0.32, 0.69, 1.55, 0.36, 0.081, 0.33, dark);
+    for (let i = 0; i < 3; i++) {
+      const angle = (Math.PI * 2 * i) / 3,
+        u = Math.cos(angle),
+        v = Math.sin(angle);
+      a.beam(1.52 + 0.41 * u, -0.02, 2.41 + 0.41 * v, 1.52 - 0.07 * u, 1.74, 2.41 - 0.07 * v, 0.108, timber);
+      a.beam(1.52 + 0.09 * u, 1.15, 2.41 + 0.09 * v, 1.52 - 0.15 * u, 2.17, 2.41 - 0.15 * v, 0.063, 0xa5a9b9);
+    }
+    for (let j = 0; j < 7; j++) {
+      const a1 = (2 * Math.PI * j) / 7;
+      a.box(-1.02 + 0.55 * Math.cos(a1), 0.15, 2.48 + 0.52 * Math.sin(a1), 0.36, 0.32, 0.38, slate, 0, 0, a1);
+    }
+    a.box(-1.02, 0.18, 2.48, 0.84, 0.2, 0.77, 0xe64d1a);
+    a.box(-1.02, 0.34, 2.48, 0.89, 0.16, 0.21, timber, 0, 0, 0.42);
+    return;
+  }
   if (design === 'balloon') {
     balloon(a);
     return;

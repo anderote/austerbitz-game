@@ -37,6 +37,7 @@ export type Detachment = {
   guard: boolean;
 };
 export type Trooper = {
+  watch?: import('./night-watch').Watch;
   station?: Point;
   guidon?: boolean;
   unit: Detachment;

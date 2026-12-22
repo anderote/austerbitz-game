@@ -1,3 +1,4 @@
+import { type Abandoned, billets, alarmReason, relieve } from './night-watch';
 import type { Appearance } from './battle';
 import type { Detachment } from './columns';
 import type { FieldOrders } from './field-orders';
@@ -29,6 +30,7 @@ export class RussianMovements {
   private withdrawn = false;
   private stage = 0;
   alarm = false;
+  bedding?: Abandoned;
   get ambush() {
     return this.held.length > 0 && this.field === 7;
   }
@@ -36,7 +38,8 @@ export class RussianMovements {
     return this.held.length > 0 && this.field === 8;
   }
   get contact() {
-    if (this.sleeping) return 'Sentries · Camp asleep';
+    if (this.sleeping)
+      return 'Camp asleep · Watch changes in ' + Math.max(0, Math.ceil(119 - this.o.b.time)) + 's';
     if (this.ambush && this.scouts) return 'Horse on both flanks';
     if (this.field === 3 && this.o.previous?.scouts && !this.fired) return 'Raid delayed · Watch the left';
   }
@@ -130,6 +133,7 @@ export class RussianMovements {
       for (const a of dead) a.time += 22;
     } else if (this.field === 8) {
       post((this.sentries = foot[0]), p.line, 11);
+      if (this.sentries) billets(groups.get(this.sentries)!);
       for (const [u, rank] of groups) {
         if (u === this.sentries) continue;
         this.held.push(...rank);
@@ -152,6 +156,8 @@ export class RussianMovements {
     const { b } = this.o;
     if (!this.sleeping) return;
     this.alarm = true;
+    this.bedding = relieve(b);
+    b.effects.push({ kind: 'rush', ...this.o.sites.upper });
     b.message(reason + ' · The camp is stirring', true);
     b.callUp(this.held, 2.5);
     this.held = [];
@@ -216,20 +222,8 @@ export class RussianMovements {
       }
     }
     if (this.sleeping) {
-      if (b.squads.some((s) => s.shots > 0)) this.wake('Gunfire');
-      else if (b.time >= 119) this.wake('The watch has changed');
-      else if (
-        this.sentries?.lost ||
-        b.mobs.some(
-          (m) =>
-            m.troop?.unit === this.sentries &&
-            m.health > 0 &&
-            b.friends
-              .near(m, 16)
-              .some((p) => p.hp > 0 && !p.fled && dist2(m, p) < 16 ** 2 && b.cover.clear(m, p, false)),
-        )
-      )
-        this.wake('A sentry has sounded the alarm');
+      const alert = this.sentries?.lost ? 'The guard is under attack' : alarmReason(b);
+      if (alert) this.wake(alert);
     }
   }
 }

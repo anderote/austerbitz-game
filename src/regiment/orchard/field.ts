@@ -1,3 +1,4 @@
+import { breathing, waking } from './bedroll';
 import { gallopSpeed } from '../riding';
 import { strokeTime } from '../close-order';
 import { fieldRole } from '../colour-party';
@@ -43,7 +44,7 @@ import { colours, type Arm, type Company, type Job } from '../regiment';
 import { mounted as riding, battery } from '../units';
 import { fallStyle } from '../falls';
 
-export type Stage = Pick<CompanyCast, 'inside' | 'begin' | 'put' | 'flush' | 'detail'> & { ink?: number };
+export type Stage = Pick<CompanyCast, 'inside' | 'begin' | 'put' | 'flush' | 'detail'> & { ink?: number; bed?: CompanyCast['bed'] };
 const TAU = Math.PI * 2;
 const cycleFrame = (a: number) => ((Math.abs(a) * footfall) / TAU) % footfall;
 const stepFrame = (a: number) => Math.min(footfall - 1, cycleFrame(a));
@@ -514,6 +515,13 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
             ? 'fusilier'
             : enemyModel(t.role, t.unit.cavalry ? t.unit.number % 2 === 0 : t.unit.guard, t.unit.flankGuard);
       const uniform = foreign(t.unit.rival);
+      if (c.bed && t.watch && t.watch.berth >= 0) {
+        const remaining = (t.watch.rise ?? Infinity) - now;
+        const frame = remaining > 1.21 ? ((now * 1.89 + id * 3.119) % breathing)
+          : breathing + waking * clamp(1 - remaining / 1.21, 0, 1);
+        c.bed(x, y, z, face, frame, sizeOf(id), uniform);
+        continue;
+      }
 
       if (gun(f)) {
         companyPiece(
