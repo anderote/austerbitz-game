@@ -1504,12 +1504,20 @@ export class Field {
     for (const gun of b.guns.pieces) {
       const hover = g.pointer && dist2(g.pointer, gun) < 2.35 ** 2;
       if (gun.spiked && !hover && !g.reviewing) continue;
-      const tint = gun.spiked ? '#c7bbaa' : gun.crew ? 'man' in gun.crew ? '#a9ffbd' : '#ffa694' : '#ffdc85';
+      const detail = gun.detail;
+      const tint = gun.spiked ? '#c7bbaa' : gun.crew ? 'man' in gun.crew ? '#a9ffbd' : '#ffa694' : detail ? '#a9ffbd' : '#ffdc85';
+      if (detail && !gun.working && (hover || g.tactical || g.selected.includes(detail.runner.man.company))) {
+        this.stroke([detail.runner, ...detail.path, detail.destination].map(p => this.view.screen(p.x, p.z, 0.6)), '#9affc5db', 1.5, [5, 4]);
+        a.setLineDash([]);
+      }
       const point = this.view.screen(gun.x, gun.z, 2.25 + b.surface.pile(gun.x, gun.z));
       if (hover || gun.working > 0) {
-        const order = gun.spiked ? 'Spiked' : gun.crew
-          ? ('man' in gun.crew ? 'Crewing' : 'Enemy crewing') + ' · ' + Math.floor(100 * gun.working / crewDuration) + '%'
-          : 'Right-click with infantry';
+        const order = gun.spiked ? 'Spiked'
+          : detail && !gun.working && (!gun.crew || 'man' in gun.crew)
+            ? ranks[detail.runner.man.company] + (dist2(detail.runner,gun)>1.3**2 ? ' · Crew en route' : ' · Contested')
+            : gun.crew
+              ? ('man' in gun.crew ? 'Crewing' : 'Enemy crewing') + ' · ' + Math.floor(100 * gun.working / crewDuration) + '%'
+              : 'Right-click with infantry';
         this.caption(point, gunName(gun.arm) + ' · ' + order, tint);
       } else this.symbol(point, 'guns', tint);
     }

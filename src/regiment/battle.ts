@@ -415,7 +415,6 @@ export type Squad = {
   charge?: Charge;
   steel?: CloseOrder;
   chargeReady?: number;
-  gunOrder?: Piece;
   spikeUntil?: number;
   bombard?: Point & { incendiary: boolean };
   capturedShell?: Shell;
@@ -4853,6 +4852,7 @@ export class Battle {
     s.charge = undefined;
     this.standDown(s);
     s.kit.reserve = false;
+    const crews = s.men.filter(p => p.gunPost?.detail?.runner === p).map(p => ({ p, post: p.goal }));
     this.guns.cancel(s);
     this.cancelGroundTarget(s);
     delete s.refit;
@@ -4865,6 +4865,20 @@ export class Battle {
     this.pyres.cancel(s.id, false);
     delete s.parties;
     this.stopLine(s);
+    // Halt stops the main line in place. Recall the men still marching
+    // out to carriages, including those across a river or in the entry zone.
+    if (crews.length) {
+      const occupied: Point[] = [...s.men];
+      for (const {p, post} of crews) {
+        const goal = this.nav.space(dist2(post,s.at) < 26 ** 2 ? post : s.at, occupied);
+        const route = this.nav.via(p,goal);
+        if (route) {
+          p.goal = goal;
+          p.path = route;
+          occupied.push(goal);
+        }
+      }
+    }
     return true;
   }
   private stopLine(s: Squad) {
@@ -5735,11 +5749,11 @@ export class Battle {
             ? party.drop
             : !routing ? escort : undefined;
       const next =
-        p.gunPost ?? fetching ??
+        (p.gunPost ? this.guns.destination(p) : undefined) ?? fetching ??
         (rider ? this.ride(p, s, s.reach + (s.surge ? 3 : 0)) : (p.path[0] ?? p.torchPost ?? p.goal));
       // Detached runners stay detached on the way home, even after
       // their objective disappears or another company picks it up.
-      if (fetching || p.torchPost || p.pursuit) p.awayFromFile = true;
+      if (fetching || p.gunPost || p.torchPost || p.pursuit) p.awayFromFile = true;
       else if (p.awayFromFile && dist2(p, p.goal) < 0.36) delete p.awayFromFile;
       const wasMoving = p.moving;
       p.pinned = false;

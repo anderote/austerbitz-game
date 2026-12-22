@@ -3,7 +3,8 @@ import { Battle } from './battle';
 import { gunSections, formColumns } from './columns';
 import { newMarch } from './regiment';
 import { command, createArmy, muster } from '../coop/army';
-import { dist2 } from './world';
+import { arena, dist2, water } from './world';
+import { lineLimit, offLimits } from './deployment';
 
 function encounter() {
   const c = newMarch(73);
@@ -21,6 +22,76 @@ function encounter() {
   return { b, battery, foot, gun: battery.men[0] };
 }
 describe('Field guns', () => {
+  it('sends different infantrymen through the crossings to three guns inside the arrival strip', () => {
+    const { b, foot, battery } = encounter();
+    const initial = { ...foot.order };
+    const before = b.c.roster.length;
+    const guns = battery.men.map((p, i) => {
+      Object.assign(p, { x: (i - 1) * 31 + 12, z: arena(b.map).front + 5 });
+      b.guns.drop(p);
+      return b.guns.at(p)!;
+    });
+    const men = guns.map((g) => {
+      expect(offLimits(b.map, true, g)).toBe(true);
+      expect(b.guns.order(foot, g)).toBe(true);
+      expect(g.detail!.path.length).toBeGreaterThan(0);
+      return g.detail!.runner;
+    });
+    expect(b.guns.order(foot, guns[0])).toBe(true);
+    expect(new Set(men).size).toBe(3);
+    expect(guns[0].detail!.runner).toBe(men[0]);
+    expect(foot.order).toEqual(initial);
+    const rest = foot.men.filter((p) => !men.includes(p)).map((p) => ({ p, x: p.x, z: p.z }));
+    for (let i = 0; i < 48; i++) {
+      b.step(1);
+      for (const p of men) expect(water(p.x, p.z, b.map)).toBe(false);
+    }
+    expect(b.guns.pieces).toHaveLength(0);
+    expect(b.c.roster).toHaveLength(before);
+    expect(rest.every((at) => dist2(at.p, at) < 0.01)).toBe(true);
+    expect(foot.men.filter((p) => p.gun)).toHaveLength(3);
+    for (const [i, p] of men.entries()) {
+      expect(p.gun).toBe('twelve');
+      expect(p.gunPost).toBeUndefined();
+      expect(dist2(p, guns[i])).toBeLessThan(0.01);
+      expect(p.z).toBeLessThan(lineLimit(b.map, true));
+    }
+    expect(b.attackGround(foot.id, { x: 10, z: arena(b.map).front + 35 })).toBe(true);
+    b.step(5);
+    expect(men.every((p) => p.attacks > 0)).toBe(true);
+    expect(b.move(foot.id, { ...initial, z: arena(b.map).front })).toBe(true);
+    expect(foot.order.z).toBeGreaterThanOrEqual(lineLimit(b.map, true));
+    b.step(16);
+    expect(men.every((p) => !offLimits(b.map, true, p) && dist2(p, p.goal) < 0.01)).toBe(true);
+  });
+  it('keeps parallel orders independent across a casualty, failed order and halt', () => {
+    const { b, foot, battery } = encounter();
+    const pieces = battery.men.map((p, i) => {
+      Object.assign(p, { x: -27 + 26 * i, z: -74 });
+      b.guns.drop(p, i === 2);
+      return b.guns.at(p)!;
+    });
+    expect(b.guns.order(foot, pieces[0])).toBe(true);
+    expect(b.guns.order(foot, pieces[1])).toBe(true);
+    const first = pieces[0].detail!.runner,
+      second = pieces[1].detail!.runner;
+    expect(b.guns.order(foot, pieces[2])).toBe(false);
+    b.step(1);
+    b['hurtMan'](first, 1e4);
+    expect(pieces[0].detail).toBeUndefined();
+    expect(pieces[1].detail!.runner).toBe(second);
+    expect(b.guns.order(foot, pieces[0])).toBe(true);
+    expect(pieces[0].detail!.runner).not.toBe(first);
+    b.step(8);
+    const travelled = dist2(second, foot.at);
+    expect(travelled).toBeGreaterThan(30 ** 2);
+    b.halt(foot.id);
+    expect(pieces.every((g) => !g.crew && !g.detail)).toBe(true);
+    expect(foot.men.every((p) => !p.gunPost)).toBe(true);
+    b.step(20);
+    expect(dist2(second, foot.at)).toBeLessThan(14 ** 2);
+    expect(foot.men.some((p) => p.gun)).toBe(false);
+  });
   it('recovers a fallen gun with an existing volunteer, fires, limbers and loses the same carriage', () => {
     const { b, gun, foot } = encounter();
     const before = b.c.roster.length;

@@ -182,15 +182,27 @@ export function controls(
     const prior = lastMarch;
     lastMarch = undefined;
     if (!g.group.length) return g.toast('Select a company first');
-    if (g.fighting && !end && !queue) {
-      const pyres = g.b.pyres;
-      const gun = !mob && g.b.guns.at(point);
-      if (gun && !gun.spiked && g.group.some(s => g.b.guns.order(s, gun))) {
-        g.toast('Recover gun · Keep the carriage clear for 2½ seconds');
+    if (g.fighting && !end && (!mob || queue)) {
+      // A missed or duplicate pickup must never turn into a move for the
+      // entire formation. Shift also targets a carriage under an enemy.
+      const guns = g.b.guns;
+      const gun = guns.at(point) ?? (click && guns.at(view.pick(click.clientX, click.clientY, 2.25)));
+      if (gun && g.group.some(s => foot(g.b, s))) {
+        if (gun.spiked) return g.toast('Spiked gun · No longer serviceable');
+        if (!g.group.some(s => guns.order(s, gun)))
+          return g.toast(gun.detail || gun.crew && 'man' in gun.crew
+            ? 'Infantry already assigned' : 'No free infantry with a clear route');
+        const count = guns.pieces.filter(p => p.detail && g.selected.includes(p.detail.runner.man.company)).length;
+        g.toast(count > 1 ? count + ' crews sent · Right-click another gun to add it'
+          : 'Recover gun · 2½ seconds at the carriage · Right-click more guns to add crews');
         g.ping = { x: gun.x, z: gun.z, time: performance.now() };
+        g.preview = [];
         render();
         return;
       }
+    }
+    if (g.fighting && !end && !queue) {
+      const pyres = g.b.pyres;
       const camp = !mob && g.b.rivalCamp?.at(point);
       if (camp && g.group.every(s => g.b.guns.calibre(s))) return bombard(camp);
       if (g.group.every(s => g.b.shell(s) === 'incendiary') && pyres.incendiaryTarget(point)) {

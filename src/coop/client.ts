@@ -513,8 +513,13 @@ field.onpointerup = (e) => {
     drawOrders();
     return;
   }
-  if (!drag && !e.shiftKey && battle.state === 'fight' && battle.guns.at(picked) && !battle.guns.at(picked)!.spiked)
-    return send('recover-gun', '', picked);
+  if (!drag && battle.state === 'fight' && (button === 2 || !e.shiftKey)) {
+    const gun = battle.guns.at(picked) ?? battle.guns.at(table.pick(x, y, 2.25));
+    if (gun) {
+      if (!gun.spiked) send('recover-gun', '', { x: gun.x, z: gun.z });
+      return;
+    }
+  }
   if (button === 0) {
     const flag = mine().find((i) => {
       const at = battle!.squads[i].at,
