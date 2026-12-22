@@ -185,7 +185,8 @@ export function orderRibbon(g: Session) {
       : '';
     const response = decision
       ? '<div class="reply">' +
-        (duty?.action === 'bell'
+        (o.options ? o.options.map(([text,tip],i) => cmd(i ? 'decline' : 'agree',safe(text),tip,i ? '' : 'chosen')).join('') :
+         duty?.action === 'bell'
           ? cmd('agree', 'Ring the bell', 'Sound the final signal', 'chosen')
           : cmd('agree', 'Accept truce', 'Surviving opponents can join your allies.', 'chosen') +
             cmd('decline', 'Refuse · +8%', 'Keep the escorts with the convoy. Recover up to 8% integrity.')) +
@@ -369,7 +370,7 @@ export function orderRibbon(g: Session) {
               ? 'Hold the field'
               : march
                 ? 'Take both posts'
-                : o.extraction
+                : o.script.victory ? 'Win on orders' : o.extraction
                   ? 'Open an exit'
                   : 'Repel every wave') +
           '</span></div>'

@@ -72,8 +72,8 @@ export function openTitle(portal = false) {
             return link('#battle-' + slug, mark, name, engagements[type][0]);
           }),
           link('#red-mill', 'camera', 'The Red Mill', 'Watch a battle or take command'),
-          link('#borodino', 'flag', 'Borodino', 'The redoubt · A fragile truce', 'siege'),
-          link('#berezina', 'cart', 'Berezina', 'Evacuate the column'),
+          link('#borodino', 'flag', 'Borodino', 'The flèches and the Great Redoubt', 'siege'),
+          link('#berezina', 'cart', 'Berezina', 'Build two bridges · Save the column'),
           link('#waterloo', 'crown', 'Waterloo', 'Command as Napoleon · Imperial Guard'),
           link('#siege', 'fort', 'Quick siege', 'Pont des Cendres'),
           link('#orchard', 'camera', 'The orchard', '3D figures, formations and field exercise'),

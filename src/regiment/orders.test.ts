@@ -15,7 +15,7 @@ describe('Headquarters', () => {
   it('has a complete set of orders for every posting, with reachable escorted routes on both maps of Russia', () => {
     expect(historicalOrders).toHaveLength(allFields.length);
     const distances: number[] = [];
-    let verified = 0,
+    let expected = 0, completed = 0, verified = 0,
       choices = 0;
     for (let n = 1; n <= 192; n++) {
       const c = n > 180 ? newMarch(19) : newMarch(12, 'regular', true, 'europe');
@@ -43,6 +43,7 @@ describe('Headquarters', () => {
         b.state = 'fight';
         b.wave = b.plan.waveCounts.length;
         o.begin();
+        expected += o.script.path.reduce((n,s)=>n+(s.loads?.length??0)+(s.action==='cross'?o.crossing!.parties.length:0),0);
         let ticks = 0,
           stage = -1;
         const sent = new Set<number>();
@@ -63,6 +64,12 @@ describe('Headquarters', () => {
                 'Day ' + c.night + ' · ' + p.name,
               ).toBe(true);
               sent.add(p.index);
+              if (o.step?.action === 'evacuate') {
+                for (const [i, dx] of [[1, -15], [2, 15], [3, 0]]) {
+                  expect(b.move(i,{x:p.x+dx,z:p.z+(dx?10:-14),angle:0,files:12})).toBe(true);
+                  sent.add(i);
+                }
+              }
               if (o.rallying)
                 for (let i = 1; i < o.musterSize; i++) {
                   expect(b.move(i, { ...o.destination(p), angle: 0, files: 16 })).toBe(true);
@@ -85,12 +92,14 @@ describe('Headquarters', () => {
         }
         expect(o.complete, 'Day ' + n + ' ' + o.objective).toBe(true);
         verified += o.escorts;
+        completed += o.index;
       }
     }
     // Some close defences are intentional. Most fields should ask for a march.
     expect(distances.filter((n) => n < 25).length).toBeLessThan(12);
     expect(distances.sort((a, b) => a - b)[90]).toBeGreaterThan(70);
-    expect(verified).toBeGreaterThan(520);
+    expect(verified).toBe(expected);
+    expect(completed).toBeGreaterThanOrEqual(choices * 2);
     expect(choices).toBeGreaterThan(210);
   }, 60000);
   it('treats a defended objective and convoy survival separately, leaves seven nights alone', () => {
@@ -192,7 +201,15 @@ describe('Headquarters', () => {
     expect(b.withdraw()).toBe(false);
   });
   it('turns living opponents into actual allied soldiers and preserves headcount at the armistice', () => {
-    const b = new Battle(borodino());
+    // Use the actual armistice field. Borodino has a standing redoubt
+    // garrison of its own as soon as the first wave starts.
+    const c = borodino();
+    c.night = 5;
+    c.history.push({ ...c.history[2], night: 4 });
+    c.works = oldForts(fieldIndex(c));
+    deployLine(c);
+    const b = new Battle(c);
+    expect(b.orders?.script.engagement).toBe('armistice');
     b.begin();
     for (const enemy of formColumns(b.map, 1, 4, 1, 120)) b['spawn']({ ...enemy, z: -26, kind: 'lost' });
     const k = b.allies.length;

@@ -1,5 +1,5 @@
+import { russianOrders } from './russian-orders';
 import { engagements, type Engagement } from './engagements';
-import { passage } from './passage';
 import { itinerary } from './itinerary';
 import { allFields, russianStart } from './career';
 import { campaignLength, stageDay, stageOf } from './road';
@@ -43,6 +43,11 @@ export const loads = {
 };
 export type Load = keyof typeof loads;
 export type Action =
+  | 'scout'
+  | 'bucket'
+  | 'breach'
+  | 'evacuate'
+  | 'choose'
   | 'intercept'
   | 'stand'
   | 'take'
@@ -57,6 +62,9 @@ export type Action =
   | 'bell';
 export type Instruction = {
   action: Action;
+  labels?: string[];
+  prompt?: 'market' | 'horses' | 'signal';
+  brief?: string;
   name: string;
   at: Station[];
   seconds: number;
@@ -78,7 +86,7 @@ export type Instruction = {
     | 'reserve';
 };
 export type Posting = [Station, string];
-export type DispatchOrders = { engagement?: Engagement; path: Instruction[]; posts?: Posting[] };
+export type DispatchOrders = { victory?: boolean; engagement?: Engagement; path: Instruction[]; posts?: Posting[] };
 const stand = (name: string, post: Station, seconds = 13): Instruction => ({
   action: 'stand',
   name,
@@ -679,80 +687,8 @@ const book: DispatchOrders[] = [
       carry('Escort them out of the train', 'line', ['relic', ...rescue], 'rear', 'west'),
     ),
   ),
-  // The Russian campaign shares these orders on its smaller fields.
-  patrol(
-    stand('Open the cathedral road', 'line'),
-    carts('Cover the wagon descent', 'far', 4, 'rear', 'span'),
-  ),
-  patrol(
-    pull('Free the sunken flour carts', 'orchard', 'gate'),
-    carts('Return them to the mill', ['orchard', 'gate'], 4, 'line'),
-  ),
-  operation(
-    'withdrawal',
-    choose(
-      [
-        ['west', 'West post'],
-        ['line', 'Post road'],
-        ['east', 'East post'],
-      ],
-      stand('Open the road to the rear guard', 'seat', 14),
-      carry('Bring the rear guard back', 'seat', detachment, 'rear'),
-    ),
-  ),
-  patrol(
-    { ...take('Protect a forward work', 'west', 'east'), choice: true },
-    second(carry('Recover the drummer', 'drum', ['drummer'], 'line')),
-    { action: 'accord', name: 'Decide the Russian truce', at: ['line'], seconds: 5 },
-  ),
-  patrol(
-    { action: 'accord', name: 'Open the truce post', at: ['line'], seconds: 6 },
-    carry('Cover the common lane', 'upper', [...rescue, 'foot'], 'rear', 'line'),
-  ),
-  choose(
-    [
-      ['orchard', 'West depot'],
-      ['gate', 'East depot'],
-    ],
-    effect(carts('Empty the chosen depot', 'seat', 4, 'rear', 'crest'), 'fire'),
-    second(back('Abandon the burning square', 'line')),
-  ),
-  operation(
-    'withdrawal',
-    patrol(
-      relieve('Find the lost company', 'upper'),
-      carry('Escort it down the terraces', 'upper', ['flag', 'foot'], 'rear', 'gate'),
-    ),
-  ),
-  patrol(
-    take('Mark the frozen trail', 'orchard', 'crest'),
-    carry('Guard the hospital column', 'orchard', ['train', ...rescue], 'rear', 'crest'),
-  ),
-  patrol(
-    effect(stand('Form square in the hollow', 'crest', 9), 'square'),
-    carry('Lead out the detached column', 'crest', ['foot', 'wounded', 'foot'], 'rear', 'east'),
-  ),
-  operation(
-    'withdrawal',
-    patrol(
-      take('Locate the ice patrols', 'orchard', 'upper', 'gate'),
-      carry('Skirt the frozen lake', ['orchard', 'upper', 'gate'], ['guides', 'foot', 'wounded']),
-    ),
-  ),
-  operation(
-    'defence',
-    patrol(
-      stock('Resupply the two bastions', 'west', 'east'),
-      effect(
-        second(carry('Evacuate the armourers', 'far', ['sappers', 'train', 'sappers'], 'rear', 'span')),
-        'dusk',
-      ),
-    ),
-  ),
-  patrol(
-    { action: 'cross', name: 'Keep both crossings open', at: ['ford', 'bridge'], seconds: passage.seconds },
-    second(back('Withdraw the rear guard', 'road', 9), 3),
-  ),
+  // The same operational orders follow the regiment on both 1812 routes.
+  ...russianOrders,
   // Saxony
   operation(
     'wings',
@@ -1207,7 +1143,6 @@ const grandObjectives: Record<string, DispatchOrders> = {
   Austerlitz: sectors('Capture the forward approaches', 'Secure the plateau'),
   Jena: sectors('Capture the two forward posts at Jena', 'Cut the Prussian reserve road'),
   Eylau: holdout('Hold the centre at Eylau', 'Cover the road behind the line', 180),
-  Borodino: sectors('Capture the outer defences', 'Secure the main redoubt'),
   Waterloo: operation(
     'holdout',
     choose(waterlooPosts, stand('Hold the forward line', 'seat', 180), stand('Secure the ridge', 'road', 195)),

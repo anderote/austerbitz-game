@@ -206,6 +206,8 @@ describe('The opposing order of battle', () => {
     b.begin();
     b['spawns'].length = 0;
     b.countdown = 200;
+    // Exclude the three standing garrisons to isolate target selection.
+    b.mobs.length = 0;
     // The French line now reaches this fight. Keep both participants
     // alive long enough to observe their independent target selection.
     for (const squad of b.squads) b.setFire(squad.id, 'hold');

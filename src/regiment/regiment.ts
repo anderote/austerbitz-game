@@ -1576,6 +1576,10 @@ export function validate(c: Campaign): boolean {
               r.orders.carts <= passage.carts &&
               r.orders.saved + r.orders.lost + r.orders.crossing.patients <=
                 passage.people + passage.patients)) &&
+          (r.orders.choice === undefined || (!!r.orders.choice &&
+            ['market','signal','horses'].includes(r.orders.choice.prompt) && typeof r.orders.choice.first === 'boolean')) &&
+          (r.orders.survivors === undefined || (!!r.orders.survivors &&
+            whole(r.orders.survivors.started) && whole(r.orders.survivors.mustered))) &&
           text(r.orders.note, 100) &&
           (r.orders.post === undefined || text(r.orders.post, 45)) &&
           [r.orders.pact, r.orders.withdrawal, r.orders.decisive].every(
@@ -1589,6 +1593,7 @@ export function validate(c: Campaign): boolean {
       (r.supply === undefined ||
         (r.supply &&
           (r.supply.detail === undefined || isDetail(r.supply.detail)) &&
+          (r.supply.surplus === undefined || whole(r.supply.surplus,36)) &&
           (r.supply.research === undefined || whole(r.supply.research)) &&
           [r.supply.issued, r.supply.earned, r.supply.returned].every((n) => whole(n)) &&
           [r.supply.destroyed, r.supply.damaged].every(

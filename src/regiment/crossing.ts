@@ -21,7 +21,7 @@ export class Crossing {
   private bell = 0;
   private crack = 0;
   private next = 0;
-  constructor(private readonly b: Battle) {
+  constructor(private readonly b: Battle, readonly tools = false) {
     // Engineers man the near and far approaches to both crossings. Drawing
     // and movement share these points with the tactical overlay.
     for (const lane of [0, 1]) {
@@ -86,7 +86,7 @@ export class Crossing {
           0,
           p.health - dt * Math.min(p.guard >= 0 ? 4 : 15, p.attack * (p.guard >= 0 ? 0.37 : 2.1)),
         );
-      else if (p.guard >= 0) p.health = Math.min(100, p.health + dt * 9);
+      else if (p.guard >= 0) p.health = Math.min(100, p.health + dt * (this.tools ? 15 : 9));
     }
     if (!this.lit) {
       this.lit = this.crews.every((p) => p.guard >= 0);

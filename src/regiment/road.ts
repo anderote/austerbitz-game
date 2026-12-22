@@ -1,7 +1,7 @@
 import { itinerary, isCountry } from './itinerary';
 import type { Album, CanvasField } from './workshop-data';
 import type { DispatchOrders } from './orders-book';
-import { assembleStages, outbreak, russianStart, type Dispatch, type Rival } from './career';
+import { assembleStages, dispatches, outbreak, russianStart, type Dispatch, type Rival } from './career';
 import type { Difficulty, Sector, Weather } from './world';
 import type { Campaign } from './regiment';
 
@@ -31,11 +31,11 @@ export type MarchStage = {
 const russianStages: MarchStage[] = [
   {
     name: 'Smolensk',
-    title: 'The green coats',
+    title: 'The southern gate',
     chapter: 'Advance',
     region: 'Upper Dnieper',
     xy: [275, 207],
-    text: 'The baggage train has stopped below the cathedral. Russian infantry are forming on the far bank. Keep the road open until the wagons move.',
+    text: dispatches[russianStart + 0].mission,
     columns: [
       [96, 1, 96],
       [112, 0, 112],
@@ -62,11 +62,11 @@ const russianStages: MarchStage[] = [
   },
   {
     name: 'Dorogobuzh',
-    title: 'Flour and powder',
+    title: 'The disappearing column',
     chapter: 'Advance',
     region: 'The mill road',
     xy: [386, 292],
-    text: 'The flour carts have sunk to their axles. The green standards on the ridge belong to a fresh division. Their horsemen are already moving.',
+    text: dispatches[russianStart + 1].mission,
     columns: [
       [120, 2, 120],
       [144, 0, 144],
@@ -88,11 +88,11 @@ const russianStages: MarchStage[] = [
   },
   {
     name: 'Vyazma',
-    title: 'The long front',
+    title: 'The market well',
     chapter: 'Advance',
     region: 'The east road',
     xy: [511, 194],
-    text: 'The Russian guard has joined the pursuit. In the abandoned village the bell is ringing, although the tower is empty.',
+    text: dispatches[russianStart + 2].mission,
     columns: [
       [144, 0, 144],
       [168, 2, 168],
@@ -123,7 +123,7 @@ const russianStages: MarchStage[] = [
     chapter: 'The rising',
     region: 'The Great Redoubt',
     xy: [620, 263],
-    text: 'Two armies meet in the stubble. After the first volleys a second drum answers from under the earth. Watch the places where men fall.',
+    text: dispatches[russianStart + 3].mission,
     columns: [
       [204, 1, 204],
       [228, 2, 160],
@@ -151,11 +151,11 @@ const russianStages: MarchStage[] = [
   },
   {
     name: 'Mozhaisk',
-    title: 'The last truce',
+    title: 'The hospital gardens',
     chapter: 'The rising',
     region: 'The old post road',
     xy: [739, 185],
-    text: 'A Russian column comes out of the mist. The soldiers are firing into their own ranks. Something in the fog is following both armies.',
+    text: dispatches[russianStart + 4].mission,
     columns: [
       [170, 0, 96],
       [200, 1, 64],
@@ -187,7 +187,7 @@ const russianStages: MarchStage[] = [
     chapter: 'The rising',
     region: 'Western gate',
     xy: [863, 105],
-    text: 'The sky has turned copper. The streets are empty and the dead are pouring out of the suburbs. Take the last civilian wagons west.',
+    text: dispatches[russianStart + 5].mission,
     columns: [
       [180, 1, 0],
       [226, 0, 0],
@@ -219,7 +219,7 @@ const russianStages: MarchStage[] = [
     chapter: 'Retreat',
     region: 'The southern road',
     xy: [810, 327],
-    text: 'The southern route has disappeared under a sea of coats. The enemy standard still flies above them. Its bearer no longer breathes.',
+    text: dispatches[russianStart + 6].mission,
     columns: [
       [204, 2, 0],
       [228, 0, 0],
@@ -247,11 +247,11 @@ const russianStages: MarchStage[] = [
   },
   {
     name: 'Medyn',
-    title: 'Harvest of frost',
+    title: 'The Cossack screen',
     chapter: 'Retreat',
     region: 'The back country',
     xy: [696, 444],
-    text: 'The grain is frozen to the stalks. More men have fallen behind the wagons. If the lantern goes out, they will never find the road.',
+    text: dispatches[russianStart + 7].mission,
     columns: [
       [210, 0, 0],
       [244, 0, 0],
@@ -279,11 +279,11 @@ const russianStages: MarchStage[] = [
   },
   {
     name: 'Yelnya',
-    title: 'The hollow square',
+    title: 'The sleeping camp',
     chapter: 'Retreat',
     region: 'Birch country',
     xy: [559, 381],
-    text: 'Green and blue coats march together through the birches, silent except for a rake of nails on the frozen earth. A tall figure follows.',
+    text: dispatches[russianStart + 8].mission,
     columns: [
       [220, 1, 0],
       [254, 2, 0],
@@ -307,11 +307,11 @@ const russianStages: MarchStage[] = [
   },
   {
     name: 'Krasny',
-    title: 'A road of ice',
+    title: 'The river bend',
     chapter: 'Retreat',
     region: 'The frozen highway',
     xy: [393, 444],
-    text: 'There are no more horses to spare for the supply carts. Every wagon left on the road is a night of warmth lost to the column.',
+    text: dispatches[russianStart + 9].mission,
     columns: [
       [248, 0, 0],
       [268, 1, 0],
@@ -340,11 +340,11 @@ const russianStages: MarchStage[] = [
   },
   {
     name: 'Orsha',
-    title: 'No bells left',
+    title: 'The last horses',
     chapter: 'Retreat',
     region: 'Dnieper crossing',
     xy: [247, 365],
-    text: 'The last stone bridges stand between the regiment and the river road. A company sent ahead at dawn has returned without its colours.',
+    text: dispatches[russianStart + 10].mission,
     columns: [
       [256, 2, 0],
       [292, 1, 0],
@@ -373,11 +373,11 @@ const russianStages: MarchStage[] = [
   },
   {
     name: 'Berezina',
-    title: 'The last bridge',
+    title: 'Two bridges',
     chapter: 'Retreat',
     region: 'The far bank',
     xy: [102, 270],
-    text: 'A single bridge remains open to wagon traffic. The crossing must remain secure until the last lamp reaches the far bank.',
+    text: dispatches[russianStart + 11].mission,
     columns: [
       [276, 1, 0],
       [324, 0, 0],

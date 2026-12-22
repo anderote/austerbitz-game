@@ -365,6 +365,7 @@ export type Baggage = {
   towers?: number[];
 };
 export type SupplyReport = {
+  surplus?: number;
   research?: number;
   detail?: Detail;
   issued: number;
@@ -909,6 +910,7 @@ export function settleTrain(
   returned: number,
   relief = 0,
   ordersMet = false,
+  cargo = 0,
 ): SupplyReport | undefined {
   const t = c.baggage;
   if (!t) return;
@@ -921,12 +923,15 @@ export function settleTrain(
   const earned = won
     ? Math.max(0, Math.min(carrying(c) - t.supplies, convoyReturn(c, true) + relief + (held ? 8 : 0)))
     : 0;
-  t.supplies += earned;
+  const stores = won && ordersMet && !c.route?.replay ? cargo : 0;
+  const stowed = Math.max(0,Math.min(stores,carrying(c) - t.supplies - earned));
+  t.supplies += earned + stowed;
   return {
+    surplus: stores - stowed || undefined,
     research,
     detail,
     issued,
-    earned,
+    earned: earned + stowed,
     returned,
     destroyed: depots.filter((k) => t.condition[k] === 0),
     damaged: depots.filter((k) => t.condition[k] > 0 && t.condition[k] < 100),

@@ -237,6 +237,8 @@ export class FieldCommand {
   get sign() {
     if (this.b.state === 'deploy') return this.plan.name;
     if (this.b.orders?.pact) return 'Truce in effect';
+    const contact = this.b.orders?.movements?.contact;
+    if (contact) return contact;
     if (this.waiting) {
       if (this.b.orders?.revealed) return this.waiting + ' in reserve · ' + direction(this.aim());
       return 'Reserve gathering';
@@ -259,7 +261,7 @@ export class FieldCommand {
     const formations = new Map<Detachment, Appearance[]>(),
       dead: Appearance[] = [];
     for (const a of entries) {
-      if (a.emerge || a.guard || a.kind === 'marshal') continue;
+      if (a.emerge || a.guard || a.kind === 'marshal' || b.orders?.movements?.assigned(a.troop?.unit)) continue;
       const t = a.troop;
       if (!t) {
         if (a.kind !== 'captain' && Math.abs(a.goal) <= b.plan.frontage) dead.push(a);

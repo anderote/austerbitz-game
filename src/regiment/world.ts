@@ -1,3 +1,4 @@
+import { expeditionForce } from './russian-columns';
 import { along, Surface } from './district';
 import { pressure, studyOf } from './battlefields';
 import { fieldSupport } from './field-support';
@@ -808,7 +809,11 @@ function basePlan(c: Campaign) {
   // campaign's order of battle and its repeatable endless mode.
   const hundred = !endless && stage.field?.chapter === 'belgium' && !!c.route?.itinerary;
   const survey = studyOf(stage.field);
-  const original = hundred
+  const force1812 = !endless && stage.field?.chapter === 'russia' ? expeditionForce(stage.name) : undefined;
+  const original = force1812?.living
+    ? baseColumns.map(([size, sector], i): Column =>
+        [size, sector, Math.round(size * (force1812.living![i] ?? 0))])
+    : hundred
     ? baseColumns.map(([size, sector], i): Column => {
         const living =
           stage.name === 'Waterloo'
@@ -905,7 +910,9 @@ function basePlan(c: Campaign) {
       hollow: [0, 0],
     };
   }
-  const wings = inTrial(c, 'isolated') ? [] : wingPosts(fieldIndex(c));
+  // A night raid belongs to the player's own column. Autonomous wings
+  // would fire at the sentries before the player could issue a quiet order.
+  const wings = inTrial(c, 'isolated') || orderBook(c)?.engagement === 'raid' ? [] : wingPosts(fieldIndex(c));
   const reserveShare = (i: number) => ridge && i > 0 ? 0.5 : 1;
   // Distribute the extra flank columns over alternating waves. The enemy
   // strength in the player's sector remains independent of these supports.
@@ -928,7 +935,9 @@ function basePlan(c: Campaign) {
     // Expand the historical grand battles while retaining the endless-mode
     // wave limit and leaving the supporting wings on their own budget.
     const extra = mode === 'both' && c.difficulty !== 'story' ? Math.max(0, men * factor - 650) * 0.12 : 0;
-    return Math.min(waveLimit, Math.round((size * factor + extra) * (expanded ? 1.25 : 1) * reserveShare(i))) +
+    const scale = force1812?.strength;
+    const front = scale ? scale[Math.min(scale.length - 1, i)] : 1;
+    return Math.min(waveLimit, Math.round((size * factor + extra) * (expanded ? 1.25 : 1) * reserveShare(i) * front)) +
       wings.length * flanks[i];
   });
   const regiments = columns.map(([size, , men], i) => {
@@ -947,7 +956,8 @@ function basePlan(c: Campaign) {
       mode === 'both' && (day > 1 || c.route?.grand)
         ? Math.min(8, 2 * Math.floor(line / (c.difficulty === 'story' ? 650 : 450)))
         : 0;
-    return Math.max(sections, n >= 2 ? n : 0);
+    const battery = day > 1 && line >= 88 && c.difficulty !== 'story' ? force1812?.guns?.[i] ?? 0 : 0;
+    return Math.max(battery, sections, n >= 2 ? n : 0);
   });
   const share = hollowGuardShare(c, forces.strength, stage.field?.type ?? '');
   const hollow = counts.map((count, i) => {

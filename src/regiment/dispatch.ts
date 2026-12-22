@@ -1,3 +1,4 @@
+import { fieldDecisions } from './russian-orders';
 import { rollWithGuard } from './guard';
 import { reward, flagXP } from './spoils';
 import { icon } from './insignia';
@@ -75,12 +76,14 @@ export function fieldReturns(c: Campaign, r: AfterAction, practice: boolean) {
   if (o?.carts || o?.crossing) orders.push(['Wagons', o.carts]);
   if (o?.crossing)
     orders.push(['Crossing held', o.crossing.seconds + ' s'], ['Patients', o.crossing.patients]);
+  if (o?.survivors) orders.push(['Mustered', o.survivors.mustered + ' / ' + o.survivors.started]);
   if (o?.lost) orders.push(['Escort losses', o.lost]);
   const credited = r.companies?.flatMap((co, i) => (co.orderXP ? [ranks[i]] : [])) ?? [];
   const award = r.companies?.find((co) => co.orderXP)?.orderXP;
   const orderNote = [
     award && !practice ? '+' + award + ' company XP · ' + credited.join(', ') : '',
     o?.note,
+    o?.choice && fieldDecisions[o.choice.prompt][o.choice.first ? 0 : 1][0],
     o?.post,
     o?.pact ? 'Truce accepted' : '',
     r.detachment != null && r.detachment >= 0
@@ -129,6 +132,7 @@ export function fieldReturns(c: Campaign, r: AfterAction, practice: boolean) {
       r.won ? (marksEarned(r) === 2 ? '+2 marks' : '+1 mark') : 'Served',
     ]);
   if (supply && !practice) camp.push(['Supplies issued', supply.issued], ['Recovered', supply.earned]);
+  if (supply?.surplus && !practice) camp.push(['Surplus sold', supply.surplus + ' crowns']);
   if (supply?.research && !practice) camp.push(['Research', '+' + supply.research + ' RP']);
   const care = r.care;
   const rescued = care?.names.length

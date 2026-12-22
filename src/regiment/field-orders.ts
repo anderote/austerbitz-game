@@ -18,7 +18,9 @@ import {
   type Station,
   type DispatchOrders,
 } from './orders-book';
-import { battery } from './units';
+import { RussianMovements } from './russian-movements';
+import { fieldDecisions, carriedOrder, type FieldDecision } from './russian-orders';
+import { battery, mounted } from './units';
 import { dist2, order, type Point } from './world';
 import { Spatial } from './spatial';
 import type { Mob } from './battle';
@@ -26,6 +28,8 @@ import { orderSites, applyPosting } from './order-sites';
 
 export type OrdersReport = {
   imperial?: Commitment;
+  choice?: FieldDecision;
+  survivors?: { mustered: number; started: number };
   crossing?: Evacuation;
   given: number;
   met: number;
@@ -53,6 +57,11 @@ export type OrderMark = Point & {
 };
 export const dutyRadius = 9;
 export const orderText: Record<Instruction['action'], string> = {
+  scout: 'Send a company to the lookout. Mounted scouts report twice as fast.',
+  bucket: 'Halt men at the well to fight the fire. Each additional company inside the ring helps.',
+  breach: 'Bombard the obstruction or halt a company at the gate and let its pioneers open the way.',
+  evacuate: 'Move several companies into the wide ring together. Hold the centre clear for five seconds.',
+  choose: 'Secure the post, then choose what to send down the road.',
   intercept: 'Block the lead wagon inside its moving ring. Keep it clear of enemy troops until you take it.',
   stand: 'Hold the gold ring. Enemy occupation stops the clock.',
   take: 'Visit each gold ring in any order. Each flag stays up once secured.',
@@ -91,7 +100,7 @@ export function describeOrder(s: Instruction) {
     s.action === 'take' && s.choice
       ? 'Occupy ' + (s.at.length - 1) + ' of the marked sites.'
       : orderText[s.action];
-  return text + (s.special && extra[s.special] ? ' ' + extra[s.special] : '');
+  return (s.brief ?? text) + (s.special && extra[s.special] ? ' ' + extra[s.special] : '');
 }
 export class FieldOrders {
   readonly number: number;
@@ -141,6 +150,12 @@ export class FieldOrders {
   }
   elapsed = 0;
   pension = 0;
+  cargo = 0;
+  choice?: OrdersReport['choice'];
+  private brought = 0;
+  private survivors = 0;
+  get escapeTarget() { return Math.ceil(this.brought * .4); }
+  get options() { return this.step?.prompt ? fieldDecisions[this.step.prompt] : undefined; }
   escorts = 0;
   saved = 0;
   lost = 0;
@@ -153,18 +168,23 @@ export class FieldOrders {
   flash = 0;
   relieved = 0;
   revealed = false;
+  readonly movements?: RussianMovements;
+  readonly previous: ReturnType<typeof carriedOrder>;
   constructor(
     readonly b: Battle,
     script: DispatchOrders,
   ) {
     this.script = script;
+    this.movements = RussianMovements.create(this);
+    this.previous = carriedOrder(b.c, script);
+    this.revealed = !!this.previous?.scouts;
     this.number = docket(b.c) + 1;
     this.sites = orderSites(b.map, this.number, b.roads, script);
     if (script.engagement === 'march') {
       this.march = new FieldMarch(b, marches[scene(b.map).name]!);
       this.sites.gate = b.roads.space(this.march.second);
     }
-    if (this.step?.action === 'cross') this.crossing = new Crossing(b);
+    if (this.step?.action === 'cross') this.crossing = new Crossing(b, !!this.previous?.tools);
     if (!this.pick(b.c.route?.posting ?? 0)) this.pick(0);
     this.imperial = ImperialReserve.create(b, this);
     if (script.engagement === 'relief') this.relief = new FieldRelief(b);
@@ -193,7 +213,7 @@ export class FieldOrders {
   }
   get extraction() {
     const kind = this.script.engagement;
-    return this.sustained || kind === 'withdrawal' || kind === 'breakout' || kind === 'colours' || kind === 'ambush';
+    return !!this.script.victory || this.sustained || kind === 'withdrawal' || kind === 'breakout' || kind === 'colours' || kind === 'ambush';
   }
   // A completed extraction offers the player a choice. It never clears the field by itself.
   get canExtract() {
@@ -232,12 +252,12 @@ export class FieldOrders {
   get decision() {
     return (
       !!this.step &&
-      (this.step.action === 'accord' || this.step.action === 'bell') &&
+      (this.step.action === 'accord' || this.step.action === 'bell' || this.step.action === 'choose') &&
       this.time >= this.step.seconds
     );
   }
   get detail() {
-    if (this.sustained && this.complete) return 'Orders fulfilled. End battle for victory or continue fighting.';
+    if ((this.sustained || this.script.victory) && this.complete) return 'Orders fulfilled. End battle for victory or continue fighting.';
     if (this.script.engagement === 'sectors')
       return 'Keep five soldiers in a ring with fewer than five enemies. Captured posts stay secure and stop receiving reinforcements.';
     if (this.script.engagement === 'holdout')
@@ -310,6 +330,8 @@ export class FieldOrders {
     if (this.script.engagement === 'colours' && this.parties[0]?.released && this.parties[0].guard < 0)
       return 'Bearer halted · Escort within 15 m';
     if (this.waiting) return 'Next · ' + s.name;
+    if (s.action === 'evacuate') return this.survivors + '/' + this.escapeTarget + ' in position · ' + Math.floor(this.time) + '/' + s.seconds + ' s';
+    if (this.decision && this.options) return 'Issue one order';
     if (this.decision) return s.action === 'bell' ? 'Ring the bell' : 'Answer the envoy';
     if (s.action === 'cross') return this.crossing!.status;
     if (this.march && this.index === 1 && this.marks[0]?.guard < 0) return this.march.instruction;
@@ -412,7 +434,9 @@ export class FieldOrders {
   begin() {
     if (!this.b.waveSize) return;
     this.enabled = true;
+    this.brought = this.b.squads.reduce((n, s) => n + s.men.length, 0);
     this.relief?.begin();
+    if (this.previous) this.b.message(this.previous.text, true);
     const posts = this.script.posts;
     if (posts && [49, 84, 143].includes(this.number)) {
       const others = posts.filter((_, i) => i !== this.posting).map(([s]) => this.sites[s]);
@@ -439,7 +463,7 @@ export class FieldOrders {
     this.wave = Math.min(s?.wave ?? 1, this.b.plan.waveCounts.length);
     if (!s) return;
     this.marks = s.at.map((k, i) => {
-      let name = k === 'seat' && this.post ? this.post : stationNames[k];
+      let name = s.labels?.[i] ?? (k === 'seat' && this.post ? this.post : stationNames[k]);
       if (this.script.engagement === 'breakout') {
         if (this.rallying) name = this.sites.seat.x < 0 ? 'West exit' : 'East exit';
         else name = i ? 'East road' : 'West road';
@@ -449,7 +473,7 @@ export class FieldOrders {
         name,
         this.sites[k],
         i,
-        this.rallying ? 24 : s.action === 'cross' ? 11.4 : dutyRadius,
+        s.action === 'evacuate' ? 31 : this.rallying ? 24 : s.action === 'cross' ? 11.4 : dutyRadius,
       );
     });
     if ((s.action === 'escort' || s.action === 'intercept') && s.to) {
@@ -529,7 +553,7 @@ export class FieldOrders {
       this.b.state !== 'fight' ||
       this.waiting ||
       this.marks.length !== 2 ||
-      (this.step?.action !== 'link' && this.step?.action !== 'cross')
+      (this.step?.action !== 'link' && this.step?.action !== 'cross' && this.step?.action !== 'bucket')
     )
       return;
     const explicit = selected.length >= 2;
@@ -773,7 +797,7 @@ export class FieldOrders {
   }
   private hold(dt: number) {
     const s = this.step!,
-      stop = ['pull', 'supply', 'retire'].includes(s.action);
+      stop = ['pull', 'supply', 'retire', 'bucket', 'breach'].includes(s.action);
     let held = true,
       boost = 1;
     for (const p of this.marks) {
@@ -784,6 +808,32 @@ export class FieldOrders {
       if (!manned || (this.rallying && this.assembled.size < this.musterSize)) held = false;
       const co = this.b.squads[p.guard];
       if (s.special === 'musician' && (co?.drums || co?.fifes)) boost = 1.6;
+      if (s.action === 'scout' && co && mounted(this.b.c.companies[co.id].arm)) boost = 2;
+      if (s.action === 'bucket' && manned) {
+        let hands = 0;
+        for (const unit of this.b.squads) if (!unit.routing && dist2(unit.at, p) < p.radius ** 2) hands++;
+        boost = Math.max(boost, 1 + Math.min(2, Math.max(0, hands - 1)) * .45);
+      }
+      if (s.action === 'evacuate') {
+        let count = 0, ready = 0;
+        for (const unit of this.b.squads) {
+          if (unit.routing || unit.fleeing) continue;
+          let inRange = 0;
+          for (const soldier of unit.men) if (soldier.hp > 0 && !soldier.fled) {
+            ready++;
+            if (dist2(soldier,p) <= p.radius ** 2) inRange++;
+          }
+          if (inRange >= 5) this.contributors.add(unit.id);
+          count += inRange;
+        }
+        this.survivors = count;
+        if (ready < this.escapeTarget && this.b.squads.reduce((n,s) => n+s.men.length,0) < this.escapeTarget && !this.b.hospital?.teams.length && !this.b.hospital?.beds.length) {
+          this.failed = 'Too few survivors · Fight through the encirclement';
+          this.b.message(this.failed, true);
+          return;
+        }
+        if (count < this.escapeTarget) held = false;
+      }
       if (this.partial && manned) {
         p.progress = Math.min(1, p.progress + (dt * boost) / s.seconds);
         if (p.progress >= 1) {
@@ -806,7 +856,7 @@ export class FieldOrders {
     }
     if (!this.decision) {
       if (held) this.time = Math.min(s.seconds, this.time + dt * boost);
-      else if (this.rallying) this.time = 0;
+      else if (this.rallying || s.action === 'evacuate') this.time = 0;
       else if (this.script.engagement !== 'holdout' && this.marks.some((m) => m.contested)) this.time = Math.max(0, this.time - dt * 0.5);
       for (const p of this.marks) p.progress = this.time / s.seconds;
     }
@@ -814,7 +864,14 @@ export class FieldOrders {
   }
   respond(agree: boolean) {
     if (!this.enabled || this.b.state !== 'fight' || !this.decision) return false;
-    if (this.step!.action === 'accord') {
+    if (this.step!.prompt) {
+      const prompt = this.step!.prompt;
+      this.choice = { prompt, first: agree };
+      this.b.message(fieldDecisions[prompt][agree ? 0 : 1][0], true);
+      if (prompt === 'market' && agree) this.cargo = 24;
+      if (prompt === 'signal' && agree) this.movements?.beacon();
+      if (prompt === 'horses' && !agree) this.cargo = 36;
+    } else if (this.step!.action === 'accord') {
       this.pact = agree;
       this.b.answerTruce(agree);
       if (agree) this.pension += 3;
@@ -835,7 +892,7 @@ export class FieldOrders {
     if (this.march && !this.index) this.march.dispatch(this.marks[0].guard);
     this.orders.push(this.march ? this.objective : s.name);
     if (s.action === 'relieve') this.b.returnRelief();
-    if (s.special === 'balloon') this.revealed = true;
+    if (s.special === 'balloon' || s.action === 'scout') this.revealed = true;
     if (s.action === 'supply') this.b.resolve = Math.min(100, this.b.resolve + 4);
     this.pension += s.action === 'escort' ? 5 : 3;
     this.index++;
@@ -850,6 +907,7 @@ export class FieldOrders {
   }
   update(dt: number) {
     if (this.enabled) {
+      this.movements?.update();
       this.convoys.step(dt,this.b.roads);
       this.imperial?.update();
       this.relief?.update();
@@ -924,6 +982,8 @@ export class FieldOrders {
     if (!this.enabled) return;
     return {
       imperial: this.imperial?.report,
+      choice: this.choice,
+      survivors: this.script.engagement === 'escape' ? { mustered: this.survivors, started: this.brought } : undefined,
       given: this.count,
       met: this.failed ? Math.min(this.index, this.count - 1) : this.index,
       post: this.post,

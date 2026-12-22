@@ -1306,6 +1306,9 @@ export class Battle {
     this.resolve = c.refugees;
     if (this.support === 'both') this.rivalCamp = new RivalCamp(this);
     this.orders = FieldOrders.create(this);
+    if (this.orders?.script.engagement === 'raid') {
+      for (const s of this.squads) if (!c.companies[s.id].fireMode) s.fireMode='hold';
+    }
     if (this.orders) this.command = new FieldCommand(this);
     if (this.orders && phase(c) >= 4) this.blight = new Blight(this);
     for (const s of this.squads) squadStats(c, s, this.plan.weather, this.squads);
@@ -1329,6 +1332,7 @@ export class Battle {
   private rubble = new Set<Building>();
   private detachment?: Wing;
   joined = 0;
+  private recalled = 0;
   get roads() {
     return this.nav;
   }
@@ -1378,6 +1382,26 @@ export class Battle {
   returnRelief() {
     this.detachment?.resume(this.nav);
     this.detachment = undefined;
+  }
+  recallPatrol(post: Point) {
+    const gate = approachRoad(this, post, 1)(0, 2);
+    gate.x -= 12;
+    const w = new Wing(this.wings.length,gate.x,this,this.nav,
+      (m,at)=>deployMan(this.c,this.c.companies[0],m,at,0),undefined,{gate,size:36});
+    this.wings.push(w);
+    this.allies.push(...w.men);
+    this.recalled += w.men.length;
+    w.assign(post,this.nav);
+    this.message('36 men answered the beacon on the eastern road', true);
+  }
+  // Advance only entries still in the queue. The original headcount and
+  // any other impending attacks survive an early alarm unchanged.
+  callUp(held: Appearance[], delay: number) {
+    const pending = this.spawns.splice(this.spawnIndex);
+    const remaining = new Set(pending);
+    for (const [i,a] of held.entries())
+      if (remaining.has(a)) a.time = Math.min(a.time, this.waveTime + delay + i * .012);
+    this.spawns.push(...pending.sort((a,b) => a.time - b.time));
   }
   answerTruce(accept: boolean) {
     if (!accept) {
@@ -2600,7 +2624,9 @@ export class Battle {
       this.command?.muster(this.spawns);
       this.blight?.muster(this.spawns);
       if (this.orders) stageWave(this.orders, this.spawns);
-      drawUp(this, this.spawns, this.command?.heldBack);
+      const held = this.command?.heldBack;
+      drawUp(this, this.spawns, held);
+      this.orders?.movements?.deploy(this.spawns,held);
     }
     this.spawns.sort((a, b) => a.time - b.time);
     this.effects.push({ kind: 'rush', x: (front - 1) * 23, z: -41 });
@@ -3632,6 +3658,7 @@ export class Battle {
   private counterfire(z: Mob, dt: number) {
     const t = z.troop!;
     t.shot = Math.max(0, t.shot - dt);
+    if (this.orders?.movements?.isSentry(t.unit)) return false;
     if (t.unit.retreat || t.role === 'horse' || t.role === 'standard' || t.role === 'officer') return false;
     if (z.gunPost) return false;
     const crew = t.role === 'crew' || !!z.gun;
@@ -5802,6 +5829,10 @@ export class Battle {
     // Handle both the overlap and the empty-field paths. Give time to
     // manoeuvre, but never make an optional or stalled order mandatory.
     const captured = o.index >= this.wave;
+    // If a siege force has already broken, let its relief column march
+    // while the last files retreat instead of leaving an empty approach.
+    if (o.script.engagement === 'assault' && !captured && !this.counterDue &&
+        this.mobs.length <= 12 && this.readyForReserves(this.waveTime)) return false;
     const limit = trigger.action === 'escort' || trigger.action === 'cross' ? 105 : 85;
     const nextWave = this.plan.waveCounts[this.wave];
     const roomForWave = this.mobs.length + nextWave <= Math.max(5800, nextWave);
@@ -6100,11 +6131,12 @@ export class Battle {
           4 * (this.blight?.report.sealed ?? 0) +
           (this.command ? 6 * (this.command.report.allied - this.command.report.paid) : 0),
         !!this.orders?.complete,
+        this.orders?.cargo,
       ),
       seals,
       support: this.wings.length
         ? {
-            fielded: this.plan.wings.length * wingSize + this.joined,
+            fielded: this.plan.wings.length * wingSize + this.joined + this.recalled,
             lost: this.wings.reduce((n, w) => n + w.losses, 0),
             kills: this.wings.reduce((n, w) => n + w.kills, 0),
           }
@@ -6233,7 +6265,8 @@ export class Battle {
       }
     }
     if (won && result.citations) for (const p of this.men) decorate(c, p, result.citations, star);
-    c.stores += stores;
+    result.stores += result.supply?.surplus ?? 0;
+    c.stores += result.stores;
     c.glory += glory;
     c.refugees = this.resolve;
     closeReturn(c, result);

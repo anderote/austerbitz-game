@@ -187,7 +187,7 @@ function orders(g: Session) {
     const name = orderName(order);
     const support = fieldSupport(order, g.b.plan.regiments.some(Boolean), stageAt(c.night, c).name);
     const sustained = order.engagement === 'holdout' || order.engagement === 'sectors';
-    const extract = ['colours', 'ambush', 'breakout', 'withdrawal'].includes(order.engagement ?? '');
+    const extract = order.victory || ['colours', 'ambush', 'breakout', 'withdrawal'].includes(order.engagement ?? '');
     const inside = `<b>${icon(alt ? 'scout' : 'flag')}${name}</b><span>${words}</span>`;
     if (!other)
       return `<div class="fixed-duty" data-tip="${supportNotes[support]}">${inside}<small>${supportNames[support]} · ${sustained ? engagements[order.engagement!][1] : supportNotes[support]}</small></div>`;
@@ -234,7 +234,7 @@ export function showLeg(g: Session, holder: HTMLElement, reading = 0, expanded =
     <div class="leg-route"><span>${safe(prev.name)}</span><i>${km ? '~' + km + ' km' : ''} →</i><strong>${safe(here.name)}</strong><small>${safe(dispatch.date)} · ${c.night} / ${campaignLength(c)}</small></div>
     <div class="leg-spread"><div class="leg-paper ${russian >= 0 ? 'russian-scroll' : ''}">${russian >= 0 ? russianChart(c, c.night, false) : '<canvas></canvas>' + pin}</div>
     ${letter(dispatch.id)}</div>
-    <div class="leg-roll"><b>${icon('people')}${ready.toLocaleString()} fit</b><span>${icon('medic')}${survivors - ready} in care</span><span>${icon('wagon')}${c.baggage?.supplies ?? 0} supplies</span><small>${safe(detail)}</small></div>
+    <div class="leg-roll"><b>${icon('people')}${ready.toLocaleString()} fit</b><span>${icon('medic')}${survivors - ready} in care</span><span>${icon('wagon')}${c.baggage?.supplies ?? 0} supplies</span><small>${safe([detail,g.b.orders?.previous?.text].filter(Boolean).join(' · '))}</small></div>
     ${orders(g)}
     <div class="leg-actions">${button('leg-atlas', 'scout', 'Campaign map', 'Inspect all campaigns')}${button('camp-deploy', 'flag', g.b.party ? 'Mission briefing' : 'Deploy', 'Review the next battle')}${button('leg-close', 'tent', 'Enter camp', '', 'enter-leg')}</div>
   </section></div>`,

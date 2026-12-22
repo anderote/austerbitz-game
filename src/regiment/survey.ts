@@ -84,11 +84,11 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
     posts.push({
       ...site[key],
       kind: 'orders',
-      name: march
+      name: first.labels?.[first.at.indexOf(key)] ?? (march
         ? march.first.name
         : key === 'seat' && script.posts
           ? script.posts[posting][1]
-          : stationNames[key],
+          : stationNames[key]),
       detail: first.name,
     });
   }

@@ -2,7 +2,7 @@ import { horseCompanies, horseStrength } from './columns';
 import { phase } from './road';
 import { trained } from './attaches';
 import type { Campaign } from './regiment';
-import { fronts, type battlePlan } from './world';
+import { fieldIndex, fronts, type battlePlan } from './world';
 
 // Read the same plan as the battle. Never roll a fresh estimate when the
 // player changes their picks. The estimates bracket the true strength.
@@ -34,7 +34,7 @@ export function intelligence(c: Campaign, plan: ReturnType<typeof battlePlan>, d
             dead: total - men,
             guns,
             horses:
-              horseCompanies(phase(c, day), i + 1, men - flanks - guns, plan.support === 'both') *
+              horseCompanies(phase(c, day), i + 1, men - flanks - guns, plan.support === 'both', fieldIndex(c, day)) *
               horseStrength,
             guard: plan.hollow[i] ?? 0,
             flanks,

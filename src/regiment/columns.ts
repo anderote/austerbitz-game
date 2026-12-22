@@ -1,3 +1,4 @@
+import { mountedScreen } from './russian-columns';
 import type { Axis } from './battle-tactics';
 import { scene } from './road';
 import type { EnemyLine } from './enemy-drill';
@@ -96,10 +97,14 @@ export const troopName = (p: Trooper) =>
       '/' +
       p.unit.size);
 // Count mounted companies without allocating the full formation for a report.
-export const horseCompanies = (day: number, wave: number, total: number, pitched = false) =>
-  (pitched && total >= 720) || (day >= 2 && wave > 1 && total >= 300)
-    ? Math.min(3, Math.ceil(total / 1200))
-    : 0;
+export function horseCompanies(day: number, wave: number, total: number, pitched = false, map?: number) {
+  const field = map == null ? undefined : scene(map);
+  const screen = field?.field?.chapter === 'russia' ? mountedScreen(field.name, wave) : 0;
+  const line = (pitched && total >= 720) || (day >= 2 && wave > 1 && total >= 300)
+    ? Math.min(3, Math.ceil(total / 1200)) : 0;
+  // Leave enough foot soldiers for an officer, a flag and a file escort.
+  return Math.max(line, Math.min(screen, Math.max(0, Math.floor((total - 30) / horseStrength))));
+}
 export const horseStrength = 48;
 // Companies assemble in staggered echelons, concertina through the three
 // openings in the river and spread back into files on the opposite bank.
@@ -117,7 +122,7 @@ export function formColumns(
   const width = arena(map).right;
   // The vanguard deploys as a continuous front. Smaller fast cavalry
   // formations take an outer lane. The next line follows behind the first.
-  const horse = horseCompanies(day, wave, total, pitched);
+  const horse = horseCompanies(day, wave, total, pitched, map);
   const infantry = total - horse * horseStrength;
   const foot = Math.max(1, Math.ceil(infantry / 144)),
     count = foot + horse;
