@@ -234,7 +234,7 @@ export class FieldOrders {
   // Marching engagements and breakouts have their own reserve logic.
   get counterOrder() {
     const { wave, plan } = this.b;
-    if (!this.enabled || this.failed || !wave || wave >= plan.waveCounts.length) return;
+    if (!this.enabled || this.failed || !wave || wave >= plan.waveCounts.length || this.movements?.sleeping) return;
     switch (this.script.engagement) {
       case 'holdout':
       case 'sectors':

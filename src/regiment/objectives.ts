@@ -1,8 +1,10 @@
+import { Stragglers } from './stragglers';
+import { outpostSite } from './outpost-sites';
 import { marches } from './march-routes';
 import type { Campaign } from './regiment';
 import { campaignLength, stageAt } from './road';
 import type { Battle } from './battle';
-import { dist2, ranks, signalHills, type Point } from './world';
+import { fieldIndex, dist2, ranks, signalHills, type Point } from './world';
 import type { Dispatch } from './career';
 
 const calls = [
@@ -126,8 +128,10 @@ export function request(day: number, march: boolean | Campaign = false): Mission
   const stage = stageAt(day, typeof march === 'object' ? march : undefined);
   const [x, z, name, text] = stage.dispatch;
   const mission = { ...base, x, z, name, text };
+  if (typeof march === 'object' && march.route && !march.route.custom)
+    Object.assign(mission, outpostSite(fieldIndex(march,day)));
   const f = stage.field;
-  if (!f || typeof march !== 'object' || !march.route?.grand || march.route.custom) return mission;
+  if (!f || typeof march !== 'object' || !march.route || march.route.custom || (!march.route.grand && day>campaignLength(march))) return mission;
   const route = day <= campaignLength(march) && marches[f.name];
   if (route)
     return {
@@ -167,7 +171,7 @@ export function request(day: number, march: boolean | Campaign = false): Mission
         kind,
         prop: 'courier',
         text:
-          'Bring the stranded party from ' +
+          f.chapter === 'russia' ? text : 'Bring the stranded party from ' +
           name +
           ' to the rear. Keep the same company with them until they arrive.',
       };
@@ -199,7 +203,7 @@ export const reward = (mission: Mission) =>
 export function instructions(m: Mission) {
   switch (m.kind) {
     case 'escort':
-      return 'Keep 3 men at each star for 3s. Press Shift+O to send the escort back. If they break, start again.';
+      return 'Keep 3 men at the star for 3s. Press Shift+O for home and wait there with all 3 stragglers. A rescue party can take over if the escort breaks.';
     case 'signal':
       return 'Keep 3 men at each star for 2s before wave 3.';
     case 'hold':
@@ -213,6 +217,7 @@ export class Sortie {
   private holding = -1;
   private next?: Point;
   private cleared = 0;
+  readonly rescue?: Stragglers;
   escort = -1;
   get second() {
     return !!this.next;
@@ -223,7 +228,7 @@ export class Sortie {
   constructor(
     private b: Battle,
     readonly site: Mission,
-  ) {}
+  ) { if(site.kind==='escort') this.rescue=new Stragglers(site) }
   get seconds() {
     return this.site.kind === 'recon'
       ? 3
@@ -295,6 +300,8 @@ export class Sortie {
     else this.b.objective = 'closed';
   }
   private onStation() {
+    if (this.b.rescueRoutes.swarmed(this.target)) return -1;
+    if (this.escort >= 0 && !this.rescue?.together(this.target)) return -1;
     const needed = this.site.kind === 'hold' ? 5 : 3;
     for (const s of this.b.squads) {
       if (s.routing > 0 || (this.escort >= 0 && s.id !== this.escort)) continue;
@@ -321,13 +328,20 @@ export class Sortie {
     if (kind === 'colours' || kind === 'screen') return;
     if (this.escort >= 0) {
       const s = b.squads[this.escort];
-      if (s.routing > 0 || s.men.length < 3) {
+      const party = this.rescue!;
+      if (s.routing > 0 || s.fleeing || s.men.length < 3) {
+        party.stop();
+        if(party.lead.distance>.4){
+          this.site.x=party.lead.x;
+          this.site.z=party.lead.z;
+        }
         this.next = undefined;
         this.escort = this.holding = -1;
         b.held = 0;
-        b.message('Escort scattered · Another company can try again', true);
+        b.message('Escort scattered · Pick the party up at the star', true);
         return;
       }
+      party.follow(b,s,this.target,dt);
     }
     const id = this.onStation();
     if (this.holding !== id) {

@@ -520,6 +520,7 @@ export function orderRibbon(g: Session) {
   const value =
     (o.grace ? Math.ceil(o.grace) + 's left · ' : '') +
     o.summary +
+    (o.movements?.sleeping ? ' · Quiet ' + Math.ceil(119-g.b.time) + 's' : '') +
     (react && !g.b.counterWarning && o.index === g.b.wave - 1 ? ' · Expect a counterattack' : '');
   if (caption.textContent !== value) caption.textContent = value;
   h.classList.toggle('urgent', !!o.grace || o.marks.some((p) => p.contested || p.enemyHeld));

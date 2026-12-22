@@ -577,29 +577,15 @@ export class People {
       );
     }
     if (b.objectiveSite.kind === 'escort' && b.sortie.marked) {
-      // Travel with actual soldiers, even around a bend. Stay in their
-      // footsteps instead of interpolating straight across walls and water.
-      const group = b.squads[b.sortie.escort];
-      for (let i = 0; i < 3; i++) {
-        const guide = group?.men[group.men.length - i - 1];
-        const face = guide?.face ?? Math.PI;
-        const anchor = guide ?? b.objectiveSite;
-        const offset = guide?.moving ? 1.05 : 1.42;
-        const x = anchor.x - offset * Math.sin(face) + (guide ? 0 : i - 1);
-        const z = anchor.z + offset * Math.cos(face);
-        if (!b.roads.clear(anchor, { x, z }) || b.ice?.open(x, z, 0.1) || water(x, z, b.map, 0.1)) continue;
-        const y = height(x, z);
+      const rescue=b.sortie.rescue!;
+      for (const [i,p] of rescue.people.entries()) {
+        const {x,z,angle}=p;
+        const y=height(x,z);
         this.sets.marcher.put(
-          x,
-          y,
-          z,
-          face,
-          guide?.walk ?? i,
-          guide?.moving ? 1 : 0,
-          0,
-          0.93,
-          [0x985132, 0xc08b51, 0x73825c][i],
-          brass,
+          x,y,z,angle,
+          p.distance*3.75+i,
+          Number(p.moving), 0, .93,
+          [0x985132,0xc08b51,0x73825c][i], brass,
         );
         this.blob(x, y, z, 1);
       }

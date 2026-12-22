@@ -1,3 +1,4 @@
+import { outpostSite } from './outpost-sites';
 import { marches } from './march-routes';
 import { assignment } from './objectives';
 import { fieldParty } from './field-party';
@@ -102,9 +103,9 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
       });
     if (first.to) posts.push({ ...site[first.to], kind: 'orders', name: 'Exit', detail: first.name });
   }
-  const [x, z, name] = stage.dispatch,
+  const {x,z}=outpostSite(map), name=stage.dispatch[2],
     ward = medicalTent(map);
-  const task = map >= grandOffset && stage.field ? assignment(stage.field) : 'hold';
+  const task = stage.field && !stage.design ? assignment(stage.field) : 'hold';
   if (march)
     posts.push({ ...march.lookout, kind: 'outpost', detail: 'Scout for 3 seconds · ' + march.advice });
   else if (task !== 'colours' && task !== 'forage')

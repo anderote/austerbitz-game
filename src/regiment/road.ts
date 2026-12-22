@@ -303,7 +303,7 @@ const russianStages: MarchStage[] = [
       [-8, -42, 'The Hollow'],
       [41, -42, 'Raven Rock'],
     ],
-    dispatch: [-28, -12, 'The burial rolls', 'Recover the names of the men who fell here in summer.'],
+    dispatch: [-28, -12, 'The miller’s family', 'A family has taken shelter east of the mill. Bring them back without waking the guard.'],
   },
   {
     name: 'Krasny',
@@ -367,8 +367,8 @@ const russianStages: MarchStage[] = [
     dispatch: [
       -6,
       -14,
-      'The missing colours',
-      'Recover the regimental eagle before the hollow officers reach it.',
+      'The signal flags',
+      'Send word to the rest of the column from the rise beyond the bridges.',
     ],
   },
   {

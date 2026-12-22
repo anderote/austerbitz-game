@@ -417,6 +417,7 @@ export class Table {
     if (signal)
       drawOutpost(
         a,
+        b.sortie.rescue ? {...b.objectiveSite,...b.sortie.rescue.shelter} :
         b.sortie.second
           ? {
               ...b.objectiveSite,

@@ -1790,7 +1790,8 @@ export class Field {
       const pt = b.sortie.target;
       this.circle(pt, b.objectiveSite.kind === 'screen' ? patrolRadius : RADIUS, '#f4ce78', [6, 4]);
       if (b.sortie.escort >= 0) {
-        const at = b.squads[b.sortie.escort].at;
+        const at = b.sortie.rescue!.lead;
+        this.circle(at,2.4,'#ffde84',[3,4]);
         this.stroke(
           [this.view.screen(at.x, at.z, 1.85), this.view.screen(pt.x, pt.z, 0.3)],
           '#ffde84',
