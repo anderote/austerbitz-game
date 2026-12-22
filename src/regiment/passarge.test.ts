@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { Battle } from './battle';
 import { practiceField } from './scenarios';
 import { foldTitle } from './practice-roll';
+import { lakeLevel } from './ice';
+import { seaLevel } from './coast';
+import { ground } from './world';
 import { country, obstruction } from './geography';
 import { bridgeKind, brook, decks, road, fork, water, dist2 } from './world';
 import { Sculpt } from './mesh';
@@ -75,6 +78,18 @@ describe('Poland and East Prussia', () => {
       }
     },
   );
+  it('lays frozen sheets flat beside an open lake without flattening the village', () => {
+    const { map } = open('winter-quarters'),
+      { coast, lakes } = country(map);
+    expect(lakes!.length).toBeGreaterThan(0);
+    for (const l of lakes!) {
+      expect(ground(l.x, l.z, map)).toBeCloseTo(lakeLevel);
+      expect(water(l.x, l.z, map)).toBe(false);
+    }
+    expect(ground(-102, -25, map)).toBeCloseTo(seaLevel);
+    expect(water(-102, -25, map)).toBe(true);
+    expect(coast!.nearBank(0, -110)).toBe(false);
+  });
   it('deploys the outposts beyond the Passarge then counts survivors on the home bank', () => {
     const b = open('guttstadt'),
       o = b.orders!;

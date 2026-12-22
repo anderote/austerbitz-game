@@ -126,7 +126,7 @@ export class Surface {
     // Resolve the much sharper banks and narrow bridge ramps exactly.
     if (river(this.map) && z >= channelFront[this.map] - 3 && z < channelRear[this.map] + 5) return ground(x, z, this.map);
     const coast = coasts[this.map - mapOffset];
-    if (coast && Math.abs(x) > coast.nearest - 14) return ground(x, z, this.map);
+    if (coast?.nearBank(x, z)) return ground(x, z, this.map);
     return this.read(x, z, (this.soil ??= new Float32Array(this.width * this.depth)));
   }
   level(x: number, z: number) {

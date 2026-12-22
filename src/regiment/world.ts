@@ -402,8 +402,10 @@ export function ground(x: number, z: number, map: number) {
     }
     const y = natural + ridge * (1 + 0.32 * Math.cos(x * 0.069 + z * 0.054));
     const coast = coasts[map - mapOffset];
-    if (coast) return coast.height(x,z,y);
-    return ice ? ice(x, z, y) : y;
+    // Districts can have both shallow, frozen sheets and a deeper
+    // expanse of open water. Give each its own bed and shore profile.
+    const bed = ice ? ice(x, z, y) : y;
+    return coast ? coast.height(x, z, bed) : bed;
   }
   const hill =
     Math.sin(x * 0.13 + map) * 0.48 +

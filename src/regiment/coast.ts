@@ -147,6 +147,17 @@ export class Coast {
   side(x: number) {
     return x < 0 ? this.left : this.right;
   }
+  // Exact contact heights are useful along sharp banks. Avoid bypassing
+  // the soil cache on an entire map just because a pond lies in its centre.
+  nearBank(x: number, z: number) {
+    const shore = this.side(x);
+    if (shore && Math.abs(x) > shore.nearest - 14) return true;
+    for (let i = 0; i < this.ponds.length; i++) {
+      const p = this.ponds[i];
+      if (x >= p.left - 14 && x <= p.right + 14 && z >= p.front - 14 && z <= p.rear + 14) return true;
+    }
+    return false;
+  }
   // Positive inland, zero at the waterline, negative offshore.
   distance(x: number, z: number) {
     const a = Math.abs(x);
