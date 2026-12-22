@@ -1,3 +1,4 @@
+import { forcedMarch } from './field-prizes';
 import { Manoeuvres } from './field-manoeuvres';
 import type { Appearance, Battle, Mob } from './battle';
 import { formations, Reconnaissance } from './reconnaissance';
@@ -262,7 +263,8 @@ export class FieldCommand {
     if (!b.time) this.scouts.survey(b);
     this.line = readLine(b, this.scouts.contacts);
     this.nextLook = b.time + 2;
-    this.decideAt = b.time + plan.delay + Math.min(4, Math.max(0, -arena(b.map).front - 105) * 0.02);
+    const pursuit=b.wave===1&&forcedMarch(b.c)?5:0;
+    this.decideAt = b.time + plan.delay - pursuit + Math.min(4, Math.max(0, -arena(b.map).front - 105) * 0.02);
     const formations = new Map<Detachment, Appearance[]>(),
       dead: Appearance[] = [];
     for (const a of entries) {

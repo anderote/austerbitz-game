@@ -180,6 +180,7 @@ export function routeSheet(g: Session) {
   ${choice('forced', 'horse', pace.forced, 'Free · More sick · −' + force + ' morale', o.pace === 'forced')}
   ${choice('rest', 'tent', pace.rest, rest.price + ' supplies · +6 morale · More care', o.pace === 'rest')}
   </div>
+  ${p.abandoned?'<p class="blood">Losses among the wounded will cost each affected company 5 morale.</p>':''}
   <h4>Wagon priority <span>Reputation ${b.respect} / 100</span></h4>
   <div class="march-lines four">
   ${choice('balanced', 'wagon', loads.balanced, 'Standard care · No extra cost', o.load === 'balanced')}

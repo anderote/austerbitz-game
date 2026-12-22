@@ -28,6 +28,7 @@ import type { Mob } from './battle';
 import { orderSites, applyPosting } from './order-sites';
 
 export type OrdersReport = {
+  lostCrossing?:true;
   imperial?: Commitment;
   choice?: FieldDecision;
   homes?: number;
@@ -1018,6 +1019,8 @@ export class FieldOrders {
       lost: this.crossing?.casualties ?? this.lost,
       carts: this.crossing?.carts ?? this.carts,
       pact: this.pact,
+      lostCrossing: this.failed && this.script.path.slice(this.index).some(p=>
+        p.action==='cross'||p.at?.some(m=>m==='bridge'||m==='ford')) ? true:undefined,
       withdrawal: this.withdrawal || undefined,
       decisive: this.extracted || undefined,
       note: this.failed || this.orders.at(-1) || this.objective,

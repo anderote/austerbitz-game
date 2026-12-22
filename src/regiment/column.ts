@@ -580,13 +580,15 @@ export function prediction(c: Campaign, order: Itinerary = standardMarch()) {
   const weather = Math.round(ready * (exposure + (russian ? 0.0025 : 0) + debt * 0.008) * orderly * toll);
   const illness = Math.round(ready * (1 - 0.1 * trained(c, 'hearth')) * sick * orderly * toll);
   const wounds = Math.max(0, survivors - ready);
+  const gunTeams = c.history.at(-1)?.prizes?.filter(q=>q.order==='ward').length??0;
   const abandoned = Math.round(
-    wounds *
+    Math.max(0,wounds-8*gunTeams) *
       (rescue || order.sledges ? 0 : kit ? 0.173 : aid ? 0.072 : 0.043) *
       Math.max(0.01, 1 - activeRank(c, 'bearers') * 0.11) *
       toll,
   );
   const extra =
+    gunTeams*8 +
     (rescue ? 18 + Math.round(4 * activeRank(c, 'bearers')) : 0) +
     (rest ? 15 + Math.round(3 * activeRank(c, 'beds')) : 0) +
     (here === 'austria' ? 12 : 0) +
@@ -686,7 +688,13 @@ export function depart(c: Campaign, orders: Itinerary) {
     for (const m of remaining) if (m.company + 1 === orders.warmth) marchers.push(m);
   }
   for (let j = 0; j < p.lost; j++) loss(marchers[index++], j < p.exposureLosses ? 'exposure' : 'disease');
-  for (let j = 0; j < p.abandoned; j++) loss(waiting[j], 'wounds');
+  const bereaved=new Set<number>();
+  for (let j = 0; j < p.abandoned; j++) {
+    bereaved.add(waiting[j].company);
+    loss(waiting[j], 'wounds');
+  }
+  if(bereaved.size)for(const m of c.roster)
+    if(!m.fallen&&bereaved.has(m.company))m.morale=Math.max(30,m.morale-5);
   for (let j = 0; j < p.ill; j++) {
     const m = marchers[index++];
     m.returnDay = field + (hash(m) < 0.33 ? 2 : 1);

@@ -17,6 +17,7 @@ import { currentVolume, volumes } from './war-eras';
 import { parade } from './parade';
 import { openTitle } from './front';
 import { loadLetters } from './lettering';
+import { choosePrize } from './field-prizes';
 import { memorialPage } from './war-records';
 import { guardRoll, openingRoll, russianChapter } from './opening-roll';
 import { firstRussian, scrollChart } from './russian-chart';
@@ -1400,6 +1401,12 @@ function main() {
           return;
         g.plateFrom = g.panel;
         open('plate');
+        return;
+      case 'ordnance':
+        if(!g.practice&&g.panel==='report'&&choosePrize(c,n,raw.split(':')[2])){
+          g.save();
+          render(true);
+        }
         return;
       case 'march-orders':
         if (g.practice || !ordered(c)) return;

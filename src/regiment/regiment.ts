@@ -13,6 +13,7 @@ import { commissioned } from './commissions';
 import { passage } from './passage';
 import { validCurse, isolation, type Requiem } from './blight';
 import { validCommand, type CommandReport } from './field-command';
+import { validPrizes,settlePrizes,type PrizeGun } from './field-prizes';
 import { validService, type Personal, type Citation, type Legacy } from './distinctions';
 import { clinicGate, medicalTent } from './camp';
 import {
@@ -362,6 +363,7 @@ export type CompanyReport = {
   held: number;
 };
 export type AfterAction = {
+  prizes?:PrizeGun[];
   fieldSupport?: import('./field-support').FieldSupport;
   enemyCare?: { returned: number; overrun: boolean; destroyed?: boolean };
   care?: CareReport;
@@ -403,6 +405,7 @@ export type AfterAction = {
 export type Campaign = {
   coop?: true;
   wing?: {
+    train?:PrizeGun[];
     split: number;
     active: number[];
     kept: number[];
@@ -1345,7 +1348,8 @@ export function nextDay(c: Campaign, route: Itinerary = standardMarch()) {
     for (const co of c.companies) if (co.order.station) delete co.order.station;
     if (c.route) deployLine(c);
   } else c.works = c.works.filter((w) => w.life > 0);
-  const { screened, recovered } = morningRounds(c, journey?.extra);
+  const treatment=settlePrizes(c);
+  const { screened, recovered } = morningRounds(c, journey?.extra??treatment);
   if (transferGuard(c, journey)) deployLine(c);
   arrive(c, journey);
   if (screened) c.dispatch += (c.dispatch ? ' • ' : '') + screened + ' cleared of black fever';
@@ -1547,6 +1551,7 @@ export function validate(c: Campaign): boolean {
       r.night === i + 1 &&
       validCurse(c, r.curse) &&
       validCommand(r.command) &&
+      validPrizes(c,r,ids) &&
       (r.duty === undefined ||
         (r.duty &&
           [
@@ -1566,6 +1571,7 @@ export function validate(c: Campaign): boolean {
           (!r.orders.imperial?.leader ||
             c.guard?.groups.some((k) => k.ids.includes(r.orders!.imperial!.leader!))) &&
           whole(r.orders.given, 20) &&
+          (r.orders.lostCrossing===undefined||(r.orders.lostCrossing===true && r.orders.met<r.orders.given)) &&
           whole(r.orders.met, r.orders.given) &&
           [r.orders.escorts, r.orders.saved, r.orders.lost, r.orders.carts].every((n) => whole(n)) &&
           (r.orders.crossing === undefined ||

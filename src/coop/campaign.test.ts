@@ -4,6 +4,7 @@ import { newCampaign, newExpedition, validate, nextDay } from '../regiment/regim
 import { muster, command } from './army';
 import { battlePlan } from '../regiment/world';
 import { continental } from '../regiment/itinerary';
+import { choosePrize, valueOfPiece } from '../regiment/field-prizes';
 import { blankCitation } from '../regiment/distinctions';
 
 it('keeps the two captains’ captured standards on the right companies between joint battles', () => {
@@ -61,3 +62,37 @@ for (const key of ['classic', 'europe', ...continental.chapters.map((c) => c.key
     },
     30000,
   );
+
+it('returns each captured gun to its own commander, with independent orders for tomorrow', () => {
+  const pair = [17, 38].map(seed => newExpedition(seed));
+  const c = combine(pair), field = muster(c);
+  field.begin();
+  const volunteers = [0, 1].map(seat => {
+    const company = companies(c, seat).find(i => field.squads[i].men.some(p => field.guns.canTow(p)))!;
+    const man = field.squads[company].men.find(p => field.guns.canTow(p))!;
+    man.gun = seat ? 'twentyFour' : 'six';
+    man.foreignGun = true;
+    return man;
+  });
+  field['finish'](true);
+  const [home, guest] = returns(pair, field);
+  for (const [seat, regiment] of [home, guest].entries()) {
+    expect(validate(regiment)).toBe(true);
+    expect(regiment.history[0].prizes).toEqual([{
+      man: volunteers[seat].man.id - (seat ? pair[0].nextId : 0),
+      company: volunteers[seat].man.company - (seat ? c.wing!.split : 0),
+      arm: seat ? 'twentyFour' : 'six',
+      order: 'keep'
+    }]);
+  }
+  const comparison = structuredClone(home);
+  expect(choosePrize(home, 0, 'sell')).toBe(true);
+  for (const regiment of [home, guest, comparison]) expect(nextDay(regiment)).toBe(true);
+  expect(home.stores - comparison.stores).toBe(valueOfPiece.six);
+  const next = muster(combine([home, guest]));
+  next.begin();
+  const guns = next.men.filter(p => p.foreignGun);
+  expect(guns).toHaveLength(1);
+  expect(guns[0].gun).toBe('twentyFour');
+  expect(companies(next.c, 1)).toContain(guns[0].man.company);
+});

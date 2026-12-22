@@ -1,4 +1,5 @@
 import { fieldNotes, memorial,servicePath } from './war-records';
+import { prizeBook } from './prize-book';
 import { wardPower } from './baggage';
 import { carrierDescription, trophyCount, fieldRole, colourRange, trophyBonus } from './colour-party';
 import { researchBook } from './tradition-book';
@@ -655,6 +656,7 @@ function report(g: Session) {
     <div class="dispatch-title"><div class="medallion">${icon(defeated ? 'grave' : ending || crown ? 'crown' : 'flag')}</div>
     <div><h2>${heading}</h2>
     <p>${summary}</p></div></div>
+    ${!g.practice?prizeBook(c):''}
     ${strengthPanel(r)}
     ${waterloo && crown ? '<p class="decree">' + icon('crown') + ' Imperial grant · 181 crowns and 10 renown included · Waterloo honour for every company that held</p>' : ''}
     <div class="dispatch-awards">

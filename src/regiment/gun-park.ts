@@ -15,6 +15,7 @@ export const gunName = (arm: Calibre) => specialistArms[arm].name.slice(0, -1);
 export const spikeDuration = 4,
   crewDuration = 2.5;
 export type Piece = Point & {
+  foreign?: boolean;
   arm: Calibre;
   face: number;
   spiked: boolean;
@@ -69,6 +70,8 @@ export class GunPark {
       ? gunArm(p, p.wing ? 'line' : b.c.companies[p.man.company].arm)
       : (p.gun ?? (p.troop?.role === 'crew' ? 'twelve' : undefined));
     if (!arm) return;
+    const foreign = p.foreignGun ?? (!friendly && p.troop?.role==='crew');
+    delete p.foreignGun;
     this.revision++;
     if (friendly) {
       const native = !p.gun;
@@ -82,7 +85,7 @@ export class GunPark {
     }
     delete p.gun;
     if (b.ice?.open(p.x, p.z) || water(p.x, p.z, b.map)) return;
-    this.pieces.push({ x: p.x, z: p.z, face: p.face, arm, spiked, working: 0 });
+    this.pieces.push({ x: p.x, z: p.z, face: p.face, arm, spiked, working: 0, foreign });
     if (!spiked && this.pieces.length === 1)
       b.message('Gun abandoned · Move infantry to the carriage to crew it');
   }
@@ -123,7 +126,10 @@ export class GunPark {
     delete s.gunOrder;
     for (const p of s.men) if (p.gunPost) relinquish(p.gunPost);
   }
-  private volunteer(p: Man, g: Piece, reassign = false) {
+  canTow(p:Man) {
+    return this.volunteer(p,undefined,true);
+  }
+  private volunteer(p: Man, g?: Piece, reassign = false) {
     if (
       p.hp <= 0 ||
       p.fled ||
@@ -259,6 +265,7 @@ export class GunPark {
     if (g.working + 1e-8 < crewDuration) return false;
     this.revision++;
     p.gun = g.arm;
+    p.foreignGun=!!g.foreign;
     p.face = g.face;
     if ('man' in p) {
       if (p.target) p.target.claims = Math.max(0, p.target.claims - 1);

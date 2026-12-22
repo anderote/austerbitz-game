@@ -1,3 +1,4 @@
+import { carriedGuns } from './prize-book';
 import { fieldIntelligence } from './battle-tactics';
 import { country } from './geography';
 import { enemyGrade } from './columns';
@@ -121,6 +122,7 @@ export function missionBrief(g: Session) {
  ${terrainNote ? '<div class="brief-tactic">'+safe(terrainNote)+'</div>' : ''}
  ${tactic ? '<div class="brief-sites">'+safe(tactic)+'</div>' : ''}
  ${kind ? '<div class="brief-tactic">' + engagements[kind][1] + '</div>' : ''}
+ ${carriedGuns(b)}
  ${plan.limitedReserves ? '<div class="brief-tactic">Two reserve waves follow the garrison. Their numbers are upper limits and shrink with your losses.</div>' : ''}
  ${sites ? '<div class="brief-sites">' + sites + (range !== undefined ? ' &nbsp; · &nbsp; Nearest post ' + range + ' m' : '') + '</div>' : ''}
  ${frozen ? '<div class="brief-tactic">Ice-blue rings mark frozen dead. Burn them from 12 m away. Coming within 9 m wakes them in 4 seconds.</div>' : ''}

@@ -1,4 +1,5 @@
 import { validate, type Campaign } from '../regiment/regiment';
+import { trainOf } from '../regiment/field-prizes';
 import { fieldParty } from '../regiment/field-party';
 import { countryRoute } from '../regiment/itinerary';
 import { fieldIndex } from '../regiment/world';
@@ -53,6 +54,7 @@ export function combine([a, b]: Campaign[]) {
   const { tech, standardRank, baggage, hospital, livery } = other;
   const kept = other.companies.map((_, id) => keptColours(other, id));
   c.wing = { split, active, kept, partner: { tech, standardRank, baggage, hospital, livery } };
+  c.wing.train=[...trainOf(a),...trainOf(b).map(q=>({...q,company:q.company+split,man:q.man+offset}))];
   c.companies.push(...other.companies);
   for (const m of other.roster) {
     m.id += offset;
@@ -99,6 +101,7 @@ export function returns(originals: Campaign[], battle: Battle) {
     r.companies = r.companies?.slice(start, start + c.companies.length);
     r.lost = ids(r.lost);
     r.hurt = ids(r.hurt);
+    if(r.prizes)r.prizes=r.prizes.filter(q=>company(q.company)).map(q=>({...q,company:q.company-start,man:q.man-offset}));
     if (!local.has(r.star - offset)) {
       r.star = 0;
       r.starKills = 0;

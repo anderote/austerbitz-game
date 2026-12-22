@@ -154,3 +154,45 @@
     grid-template-columns: 1fr;
   }
 }
+
+.ordnance-book {
+  padding: 12px;
+  background: #ecd8ad99;
+  text-shadow: none;
+  color: #3f291c;
+  border-block: 2px solid #936f43;
+  margin: 8px 0;
+}
+.ordnance-book p {
+  font: 600 16px/1.2 var(--sans);
+  margin: 6px 0 3px;
+}
+.ordnance-book > div {
+  display: grid;
+  grid-template-columns: minmax(132px, 1fr) auto auto auto;
+  gap: 5px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid #be9f6b;
+}
+.ordnance-book small {
+  display: block;
+}
+#shade .ordnance-book button {
+  font-size: 17px;
+  padding: 6px;
+  min-height: 34px;
+}
+#shade .ordnance-book button[aria-pressed='true'] {
+  background: #274968;
+  color: #ffe6a2;
+  box-shadow: inset 1px 2px #172d43;
+}
+@media (max-width: 590px) {
+  .ordnance-book > div {
+    grid-template-columns: 1fr 1fr 1.3fr;
+  }
+  .ordnance-book > div > span {
+    grid-column: 1/-1;
+  }
+}

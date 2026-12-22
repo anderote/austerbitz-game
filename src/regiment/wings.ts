@@ -73,12 +73,12 @@ export class Wing {
     nav: Navigation,
     make: (m: Soldier, at: Point) => Man,
     joined?: Mob[],
-    patrol?: { gate: Point; size: number },
+    patrol?: { gate: Point; size: number; relief?:boolean },
   ) {
-    this.truce = !!joined || !!patrol;
+    this.truce = !!joined || (!!patrol&&!patrol.relief);
     this.rank = wingRank(b.map, id);
     this.doctrine = (['Hold', 'Screen', 'Liaison'] as const)[this.rank % 3];
-    this.name = patrol ? 'Lost patrol' : joined ? 'Truce guard ' + this.rank : this.rank + 'e de ligne';
+    this.name = patrol?.relief?'Corps reserve':patrol ? 'Lost patrol' : joined ? 'Truce guard ' + this.rank : this.rank + 'e de ligne';
     this.anchor = this.objective = x;
     this.station = patrol?.gate ?? wingStation(x);
     this.at = { ...this.station };

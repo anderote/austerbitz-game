@@ -1,5 +1,6 @@
 import { Crowd } from './crowd';
 import { WeatherPattern } from './weather-pattern';
+import { baggageOf,distributePrizes,prizeReturn } from './field-prizes';
 import { GunPark, gunArm, type Calibre, type Piece } from './gun-park';
 import { award, wardPower } from './baggage';
 import {
@@ -290,6 +291,7 @@ export function fallenDress(body: Corpse): FallenDress | undefined {
 }
 export type Mob = Point & {
   crowdIndex?: number;
+  foreignGun?:boolean;
   gun?: Calibre;
   gunPost?: Piece;
   former?: Soldier;
@@ -336,6 +338,7 @@ export type Mob = Point & {
   bridge?: number;
 };
 export type Man = Point & {
+  foreignGun?:boolean;
   gun?: Calibre;
   gunPost?: Piece;
   disarmed?: boolean;
@@ -1367,6 +1370,7 @@ export class Battle {
   private detachment?: Wing;
   joined = 0;
   private recalled = 0;
+  private reliefFromCorps:number[]=[];
   get roads() {
     return this.nav;
   }
@@ -1417,16 +1421,17 @@ export class Battle {
     this.detachment?.resume(this.nav);
     this.detachment = undefined;
   }
-  recallPatrol(post: Point) {
-    const gate = approachRoad(this, post, 1)(0, 2);
-    gate.x -= 12;
+  recallPatrol(post: Point, flank?:number) {
+    const wing=flank??1;
+    const gate = approachRoad(this, post, wing)(0, 2);
+    gate.x -= wing*12;
     const w = new Wing(this.wings.length,gate.x,this,this.nav,
-      (m,at)=>deployMan(this.c,this.c.companies[0],m,at,0),undefined,{gate,size:36});
+      (m,at)=>deployMan(this.c,this.c.companies[0],m,at,0),undefined,{gate,size:36,relief:!!flank});
     this.wings.push(w);
     this.allies.push(...w.men);
     this.recalled += w.men.length;
     w.assign(post,this.nav);
-    this.message('36 men answered the beacon on the eastern road', true);
+    this.message(flank?'Corps reserve · 36 men on the '+(flank<0?'western':'eastern')+' road':'36 men answered the beacon on the eastern road', true);
   }
   // Advance only entries still in the queue. The original headcount and
   // any other impending attacks survive an early alarm unchanged.
@@ -1639,6 +1644,8 @@ export class Battle {
     this.sectorAttack();
     this.pyres.seedRetreat();
     if (this.orders?.active) this.duty = new FieldDuty(this);
+    distributePrizes(this);
+    this.reliefFromCorps=baggageOf(this).filter(q=>q.order==='lend').map(q=>q.company);
     return true;
   }
   nearWard(p: Point) {
@@ -6006,6 +6013,12 @@ export class Battle {
       this.cooldown -= STEP;
       this.rally = Math.max(0, this.rally - STEP);
       if (!this.securedUntil) {
+        if(this.reliefFromCorps.length && this.time>=24){
+          const i=this.reliefFromCorps.shift()!;
+          const s=this.squads[i];
+          const at=s?.men.length?s.at:this.ward;
+          this.recallPatrol({x:at.x,z:Math.min(0,at.z-10)},this.c.wing?(i<this.c.wing.split?-1:1):(at.x<0?-1:1));
+        }
         if (this.duty) this.command?.update();
         this.orders?.march?.observe(STEP, (a) => this.spawn(a));
         while (this.spawnIndex < this.spawns.length && this.spawns[this.spawnIndex].time <= this.waveTime)
@@ -6221,6 +6234,7 @@ export class Battle {
       held: 0,
     }));
     const result: AfterAction = {
+      prizes:prizeReturn(this,won),
       fieldSupport: this.support,
       enemyCare: this.rivalCamp?.report,
       care,
