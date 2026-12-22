@@ -1,3 +1,4 @@
+import { fieldAir } from '../field-hours';
 import { dutyFigure, dutyTable, type Activity } from './duties';
 import { illumination } from '../battle-light';
 import * as T from 'three';
@@ -166,6 +167,8 @@ uniform float shadowPixels;
 uniform float sky;
 uniform float inStudio;
 #ifdef CAMPAIGN
+${fieldAir}
+uniform float clock;
 uniform float night;
 uniform float mist;
 uniform vec3 fogColor;
@@ -253,6 +256,7 @@ void main(){
   float haze=smoothstep(14.+span*.21,119.+span*.37,behind)*.51;
   #ifdef CAMPAIGN
     vec3 moon=base*mix(vec3(.34,.335,.47),vec3(.565,.641,.828),n.y*.5+.5);
+    value*=mix(vec3(1.),vec3(1.15,.906,.824),amber);
     value=mix(value,moon,night);
     if(night>.03) {
       float fire=0.;
@@ -278,7 +282,7 @@ void main(){
         value=mix(value,charred,smoothstep(.0,.16,age));
       }
     #endif
-    value=mix(value,fogColor,min(.89,haze+mist*.11*smoothstep(0.,34.,focus.z-at.z)));
+    value=mix(value,fogColor,min(.89,haze+lowMist(at,clock)+mist*.11*smoothstep(0.,34.,focus.z-at.z)));
   #else
   if(inStudio<.5)value=mix(value,sky<.5?vec3(.917,.851,.668):sky<1.5?vec3(.973,.756,.568):vec3(.733,.787,.865),haze);
   #endif

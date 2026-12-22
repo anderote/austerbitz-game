@@ -1,3 +1,4 @@
+import { fieldNames } from './place-labels';
 import { hearing, halfAngle, sight } from './night-watch';
 import { foot, strongpoint, wall } from './street-fighting';
 import { gunName, gunArm, crewDuration } from './gun-park';
@@ -29,7 +30,7 @@ import { clamp, Formation, Point, road, slot } from './world';
 import { barrier, corners, endpoint, pointAt, fortOutline, snapPost } from './engineering';
 import { strains } from './battle';
 import { country } from './geography';
-import { arena, chartFor, signalHills, heightsRadius, brook, decks, fork, river, bridgeWidth } from './world';
+import { arena, chartFor, signalHills, heightsRadius, brook, bridgeKind, decks, fork, river, bridgeWidth } from './world';
 import { jobs, repairPrice, salvage, closestBuilding, fortifications } from './regiment';
 import { commandRadius, standards } from './quartermaster';
 import { ranks } from './world';
@@ -974,17 +975,16 @@ export class Field {
       }
       this.stroke([...outline, outline[0]], '#162633bb', 2, [5, 4]);
       this.stroke([...outline, outline[0]], '#ffebbaad', 1, [5, 4]);
+      fieldNames(g,view,a);
       for (const h of signalHills[b.map]) {
         this.circle(h, heightsRadius, '#31544cb0', [5, 4]);
         const p = view.screen(h.x, h.z, 3.2);
-        if (g.tactical) {
-          const near = g.pointer && Math.hypot(g.pointer.x - h.x, g.pointer.z - h.z) < heightsRadius;
-          if (!near) {
-            this.symbol(p, 'ridge', '#95e2ad');
-            continue;
-          }
-          p.y -= 28;
+        const near = g.pointer && Math.hypot(g.pointer.x - h.x, g.pointer.z - h.z) < heightsRadius;
+        if (!near && (g.tactical || g.c.route)) {
+          if(g.tactical) this.symbol(p, 'ridge', '#95e2ad');
+          continue;
         }
+        if(g.tactical)p.y-=28;
         const origin = g.preview[0]?.anchor;
         if (origin) {
           const pin = view.screen(origin.x, origin.z);
@@ -1034,7 +1034,7 @@ export class Field {
                   ? 'East'
                   : 'Centre';
           const wear=span&&span.life<1?' · '+Math.max(1,Math.round(span.life*100))+'%':'';
-          this.caption({ x: p.x, y: p.y - 26 }, name + ' bridge  ·  ' + bridgeWidth(x) + ' m' + wear);
+          this.caption({ x: p.x, y: p.y - 26 }, name + (bridgeKind(b.map,x)==='ford'?' ford · ':' bridge · ') + bridgeWidth(x) + ' m' + wear);
         }
         for (const w of g.c.works) {
           if (w.kind === 'aid' && w.life > 0) this.circle(w, 8, '#72eabbcc', [4, 6]);

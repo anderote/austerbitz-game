@@ -1,3 +1,4 @@
+import { opening } from './opening-view';
 import { paintKits } from './night-watch';
 import { drawRepairs } from './field-repairs-art';
 import { Charring } from './charring';
@@ -139,16 +140,15 @@ export class Table {
       this.pitch = 0.704;
       this.zoom = this.w / this.h < 0.83 ? 0.72 : 0.5;
       const plan=country(this.map)?.district;
-      if (plan) {
-        this.z=plan.pass?-21:plan.urban?-17:-15;
-        this.pitch=plan.urban?.775:plan.pass?.728:.692;
-        this.yaw=plan.urban?plan.hand*.33:plan.formation==='column'?-.096:plan.hand*.184;
-        if(this.w/this.h>=.83) this.zoom=plan.pass?.523:plan.urban?.449:.461;
-      }
-      if (scene(this.map)?.name === 'Berezina') {
-        this.z = -21;
-        this.pitch = 0.67;
-        this.zoom = 0.49;
+      const stage=scene(this.map);
+      if (plan && stage && !stage.design) {
+        const aspect=this.w/this.h;
+        const frame=opening(stage,plan,aspect);
+        this.x=frame.x;
+        this.z=frame.z;
+        this.yaw=frame.yaw;
+        this.pitch=frame.pitch;
+        this.zoom=clamp(40*aspect,58,102) / frame.span;
       }
     }
     this.updateCamera();
@@ -325,7 +325,7 @@ export class Table {
         this.set.land.tex.dispose();
         this.mills.length = 0;
       }
-      this.darkness = 0;
+      this.darkness = b.sun ? 1 - b.daylight : 0;
       this.map = b.map;
       this.home();
       this.set = village(b.map, b.hasCamp);
@@ -519,7 +519,7 @@ export class Table {
       m.parent!.rotation.x = (1 - scale) * Math.PI / 2;
       m.scale.setScalar(Math.min(1, 2 * scale));
     });
-    this.darkness += ((b.state === 'fight' ? 1 - b.daylight : 0) - this.darkness) * Math.min(1, dt * 1.07);
+    this.darkness += ((b.state === 'fight' || b.sun ? 1 - b.daylight : 0) - this.darkness) * Math.min(1, dt * 1.07);
     const u = this.light.uniforms;
     u.clock.value = this.clock;
     const season = country(this.map);
@@ -528,12 +528,15 @@ export class Table {
     u.warm.value = season && season.season !== 'winter' ? (season.season === 'ash' ? 1.6 : 1) : 0;
     u.night.value = this.darkness;
     u.mist.value = b.weather.mist;
+    const gold = u.amber.value = (b.sun?.amber ?? 0) * (1 - .6 * b.weather.rain);
+    u.bankMist.value = b.sun && (b.plan.weather === 'Morning mist' || b.plan.weather === 'Freezing fog')
+      ? Math.max(0,(b.weather.mist - .12) * 1.47) : 0;
     if (b.orders?.step?.special === 'fog' && !b.orders.waiting)
       u.mist.value += 2.6 * clamp(1 - b.orders.ratio ** 4, 0, 1);
     u.fogColor.value.set(
-      (season?.sky[0] ?? 0.74) * (1 - 0.69 * this.darkness),
-      (season?.sky[1] ?? 0.78) * (1 - 0.65 * this.darkness),
-      (season?.sky[2] ?? 0.88) * (1 - 0.51 * this.darkness),
+      Math.min(1,(season?.sky[0] ?? 0.74) + .196 * gold) * (1 - 0.69 * this.darkness),
+      ((season?.sky[1] ?? 0.78) - .059 * gold) * (1 - 0.65 * this.darkness),
+      ((season?.sky[2] ?? 0.88) - .152 * gold) * (1 - 0.51 * this.darkness),
     );
     this.sky.setRGB(u.fogColor.value.x, u.fogColor.value.y, u.fogColor.value.z, T.SRGBColorSpace);
     this.render.setClearColor(this.sky);

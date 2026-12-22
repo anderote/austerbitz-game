@@ -1,3 +1,4 @@
+import { fieldAir } from './field-hours';
 import { grip } from './litter';
 import { illumination, BattleLight } from './battle-light';
 import * as T from 'three';
@@ -226,6 +227,7 @@ uniform float wet;
 uniform float landSize;
 uniform float broad;
 uniform float warm;
+${fieldAir}
 uniform float viewWidth;
 uniform sampler2D shadeMap;
 uniform sampler2D regimentShadows;
@@ -310,7 +312,7 @@ void main(){
   float flicker=.92+.05*sin(clock*11.)+.03*sin(clock*24.);
   vec3 indirect=mix(vec3(.46,.46,.57),vec3(.66,.765,.932),sky);
   vec3 sun=vec3(.54,.362,.19)*(light*shadow);
-  vec3 day=indirect+sun;
+  vec3 day=indirect*mix(vec3(1.),vec3(1.005,.836,.83),amber)+sun*mix(vec3(1.),vec3(1.42,.92,.62),amber);
   vec3 moon=mix(vec3(.22,.245,.37),vec3(.35,.445,.65),sky)+vec3(.23,.24,.31)*light*shadow;
   vec3 color=albedo*mix(day,moon,night);
   float fire=0.;
@@ -330,6 +332,7 @@ void main(){
   float distanceFog=smoothstep(17.+farView*40.,78.+farView*148.,depth-length(cameraPosition-cameraTarget))*(.72+mist*.2)*(1.-.72*farView);
   float edge=mix(smoothstep(45.,92.,length(world.xz)),smoothstep(landSize*.5-61.,landSize*.5-15.,max(abs(world.x),abs(world.z))),broad)*.86;
   float veil=clamp(max(distanceFog,edge)+mist*.13*smoothstep(0.,34.,cameraTarget.z-world.z),0.,.92);
+  veil+=lowMist(world,clock)*(1.-veil);
   color=mix(color,fogColor,veil);
   color=clamp(color,vec3(.038,.045,.085),vec3(1.));
   gl_FragColor=vec4(floor(color*43.+hash(gl_FragCoord.xy)*.86)/43.,1.);
@@ -351,6 +354,8 @@ export class Light {
     landSize: { value: 252 },
     broad: { value: 0 },
     warm: { value: 0 },
+    amber: { value: 0 },
+    bankMist: { value: 0 },
     viewWidth: { value: 80 },
     lights: { value: this.lights },
     groundMap: { value: null as T.Texture | null },

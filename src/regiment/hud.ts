@@ -354,7 +354,7 @@ export function hud(g: Session) {
           ? 'Battle ' + c.night + ' / ' + (c.night <= campaignLength(c) ? campaignLength(c) : '∞')
           : (fighting ? 'Night ' : 'Day ') + c.night + ' / ' + (c.night <= 7 ? '7' : '∞')) +
     ' · ' +
-    (fighting ? '<span id="wave"></span>' : b.weather.label) +
+    (fighting ? '<span id="wave"></span>' : b.outlook) +
     '</span></button>';
   el('supplies').innerHTML =
     '<div class="stock">' +
@@ -725,7 +725,7 @@ export function tickHUD(g: Session) {
           : 'Take the victory now. Unfinished orders and colours still on the ground are left behind.';
       }
     }
-    el('wave').title = b.weather.label;
+    el('wave').title = b.outlook;
     txt('wave', (b.orders?.march ? 'March ' : 'Wave ') + b.wave + ' / ' + b.plan.waveCounts.length);
 
     if (inTrial(c, 'blackout')) {

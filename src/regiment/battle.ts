@@ -1,5 +1,6 @@
 import { onWatch } from './night-watch';
 import { Crowd } from './crowd';
+import { dayOf, type FieldHours } from './field-hours';
 import { WeatherPattern } from './weather-pattern';
 import { baggageOf,distributePrizes,prizeReturn } from './field-prizes';
 import { GunPark, gunArm, type Calibre, type Piece } from './gun-park';
@@ -1130,12 +1131,21 @@ export class Battle {
         : 'enemies';
   }
   private readonly sky: WeatherPattern;
+  private readonly hours?: FieldHours;
+  get sun() { return this.hours?.at(this.time) }
+  get outlook() {
+    const sun=this.sun;
+    if (!sun) return this.weather.label;
+    const sky=this.plan.weather==='Morning mist' && this.weather.label==='Morning mist'?'Mist':this.weather.label;
+    return sun.period + ' · '+sky;
+  }
   get weather() {
     return this.sky.at(this.time, this.plan.weather);
   }
   get daylight(): number {
     const day = phase(this.c);
     if (!this.c.route || inTrial(this.c, 'blackout')) return 0;
+    if (this.sun) return this.sun.light;
     if (this.orders?.number === 143) return this.wave < 4 ? 0.76 : this.wave === 4 ? 0.18 : 0;
     if (day <= 3 || (day === 4 && this.wave < 2)) return 0.9;
     return day === 4 ? 0.15 : day === 6 ? 0.26 : 0;
@@ -1285,6 +1295,8 @@ export class Battle {
       this.pressure = forces.pressure;
     }
     this.map = fieldIndex(c);
+    if (c.route && !c.route.custom && !inTrial(c,'blackout') && stageDay(c)<=campaignLength(c))
+      this.hours = dayOf(scene(this.map));
     this.sky = new WeatherPattern(c.seed + 3571 * this.map, c.route?.custom ? '' : scene(this.map)?.name);
     equipTrain(c);
     this.support = this.plan.support;
