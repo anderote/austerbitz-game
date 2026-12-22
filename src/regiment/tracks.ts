@@ -123,8 +123,13 @@ export class Tracks {
       const offset = start % capacity,
         n = this.next - start;
       a.clearUpdateRanges();
-      a.addUpdateRange(offset * a.itemSize, Math.min(n, capacity - offset) * a.itemSize);
-      if (n + offset > capacity) a.addUpdateRange(0, (n + offset - capacity) * a.itemSize);
+      // At high speed a marching army can stamp several laps between
+      // draws. The last lap has already overwritten every earlier print.
+      if (n >= capacity) a.addUpdateRange(0, a.array.length);
+      else {
+        a.addUpdateRange(offset * a.itemSize, Math.min(n, capacity - offset) * a.itemSize);
+        if (n + offset > capacity) a.addUpdateRange(0, (n + offset - capacity) * a.itemSize);
+      }
       a.needsUpdate = true;
     }
   }

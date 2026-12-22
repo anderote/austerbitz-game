@@ -66,7 +66,7 @@ Open **Defences** with **Y** and select Barricade, Rampart or Abatis. Right-clic
 
 A garrison can buy **Firing steps** for six crowns each, up to three raised rows. **Walls** add durability independently. At wall level III choose a company bonus path. Play **Lobau** or **Winter depot** to defend the camp. Keep the wagons and hospital standing for the mission bonus.
 
-Campaign armies can grow to **50 companies** as you expand the barracks. Returning Guard companies have their own places. Most battles call for a detachment or a field army of up to 24 companies. With a larger army at Austerlitz, Jena, Eylau, Borodino or Waterloo, pick up to 20 for the opening line. The other cards show when each column will arrive. Up to 6,000 troops can take part across as many as 12 waves.
+Campaign armies can grow to **50 companies** as you expand the barracks. Returning Guard companies have their own places. Most battles call for a detachment or a field army of up to 24 companies. With a larger army at Austerlitz, Jena, Eylau, Borodino or Waterloo, pick up to 24 for the opening line. The other cards show when each column will arrive. Reinforcements can bring your total up to 8,000 over the whole battle, subject to your roster and casualties. Allies count separately. The largest engagements can last 18 waves. Enemy numbers on the briefing count all waves combined.
 
 Before choosing companies, check the objectives, weather and opposing force. Click the map to enlarge it. Hire Colette Vallin in **Review army → Attachés** to learn more about the enemy. Her two paths reveal wave sizes and planned approaches. The spy report also appears in the campaign atlas.
 

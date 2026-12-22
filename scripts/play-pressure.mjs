@@ -63,6 +63,9 @@ try {
   console.table(history);
   assert.equal(history.at(-1).seconds, 288);
   assert.ok(Math.max(...history.map((r) => r.enemies)) > 3000, 'Did not reach stress load');
+  const mass = await p.evaluate(() => pressure.grandBattle());
+  console.log('Jena', mass);
+  assert.ok(mass.peak >= 9000, 'Did not reach grand battle load');
   const save = await p.evaluate(() => pressure.largeCamp());
   await p.close();
 
