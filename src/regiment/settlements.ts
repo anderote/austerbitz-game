@@ -1,3 +1,4 @@
+import { colonnade } from './brandenburg';
 import type { Feature } from './geography';
 import { along, type District } from './district';
 import type { MarchStage } from './road';
@@ -8,6 +9,8 @@ import type { Trace } from './battlefields';
 // rectangle is transposed too. All urban plots are checked against the road.
 export type Finish =
   | 'lift' | 'mosque' | 'obelisk' | 'cistern'
+  | 'millGate' | 'holsten' | 'minster'
+  | 'brandenburg' | 'avenue'
   | 'curtain' | 'bastion' | 'archLeft' | 'archRight' | 'duomo' | 'palace'
   | 'cottage'
   | 'cloister'
@@ -157,7 +160,20 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
     building(x - 10, z - 20, 'orchard', 10, 5, 0);
   }
   for (const [x,z,kind,w,face=0] of study?.masonry ?? []) {
-    if (kind === 'portal') {
+    if (kind === 'brandenburg') {
+      for(const [i,dx] of colonnade.entries()) {
+        place({kind:'wall',x:x+dx,z,w:1.12,d:3.84,height:12.5,variant:i,finish:kind},.01);
+      }
+    } else if (kind==='millGate' || kind==='holsten') {
+      for(const side of [-1,1]){
+        const offset=side*7.5;
+        const tower:Feature={kind:'wall',finish:kind,face,variant:Number(side>0),
+          x:x+(face%2?0:offset),z:z-(face%2?offset:0),w:3.38,d:3.38,height:kind==='holsten'?20:15};
+        if (!street(tower)) place(tower,.01);
+      }
+    } else if (kind==='minster') {
+      nearby(x,z,(u,v)=>building(u,v,kind,6.4,7.9,23,face,.38));
+    } else if (kind === 'portal') {
       // Two independent piers. Keep the road underneath open and place
       // the whole gate together, even if a later road plan shifts inland.
       const half = (side:number): Feature => ({
@@ -180,6 +196,14 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
       nearby(x,z,(u,v)=>building(u,v,kind,w??8.3,4.3,9.4,face,.26));
     } else {
       nearby(x,z,(u,v)=>building(u,v,kind,6.4,7.9,19.8,face,.38));
+    }
+  }
+  // Reserve the trees before subdividing the adjacent lots. Leave the
+  // intersecting cross streets open for the carriages and parade.
+  for(const [x,near,far] of study?.avenues ?? []) {
+    for(let z=near;z>=far;z-=5.25){
+      const f:Feature={kind:'grove',finish:'avenue',x,z,w:.83,d:.83,height:0};
+      if (!street(f)) place(f,.45);
     }
   }
   if (study?.aqueduct) {

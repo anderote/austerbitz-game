@@ -273,6 +273,11 @@ export function surveyPoint(s: Survey, p: Point) {
   const finish = feature?.finish;
   const description = finish
     ? {
+        holsten:'Holsten Gate',
+        millGate:'Brick gatehouse',
+        minster:'Gothic church',
+        brandenburg:'Brandenburg Gate · Colonnade',
+        avenue:'Avenue of limes',
         lift: 'Shaduf · Irrigation lift',
         mosque: 'Mosque',
         cistern: 'Village well',

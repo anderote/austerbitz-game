@@ -309,7 +309,17 @@ export function district(stage: MarchStage, bounds: Bounds, winter: boolean, mar
   const streams: Trace[] = (study?.streams ?? []).slice();
   const forks = ([-1, 1] as const).map((s, i): Trace => {
     if (march) return march.tracks[i];
-    if (study?.branches) return study.branches[i];
+    if (study?.branches) {
+      const path = study.branches[i];
+      // Some surveys follow the lateral roads all the way to the rear.
+      // Keep those approaches instead of cutting diagonally across a lot.
+      if (!stage.width || study.riverZ === undefined || path[0][1] <= 0) return path;
+      const x = stage.bridges[1+s], reach=stage.width+3;
+      const near=study.riverZ+reach, far=study.riverZ-reach;
+      return [
+        ...path.filter(p=>p[1]>near), [x,near], [x,far], ...path.filter(p=>p[1]<far),
+      ];
+    }
     const mouth = stage.width ? stage.bridges[1 + s] : along(main, -9) + 6 * s;
     const near = stage.width ? study?.riverZ !== undefined ? study.riverZ-stage.width-4 : -30 : -9;
     const j = -Math.round(depth * (0.32 + ((i + scale) % 4) * 0.046));

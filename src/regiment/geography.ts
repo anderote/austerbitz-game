@@ -178,6 +178,7 @@ for (const stage of grandBook) {
       ? (Math.max(0, Math.abs(l.x-x) - w - .6)/l.w)**2 + (Math.max(0, Math.abs(l.z-z) - d - .6)/l.d)**2 < 1
       : Math.abs(l.x - x) < l.w + w + 0.6 && Math.abs(l.z - z) < l.d + d + 0.6))
       return false;
+    if (f.name === 'Berlin' && z+d > -39 && q.kind !== 'grove') return false;
     if (f.name === 'Smolensk' && z + d > -49 && Math.abs(x + 1) < w + 21) return false;
     const course = local.study?.riverZ;
     if (stage.width && (course !== undefined ? Math.abs(z-course) < d+stage.width+4 : z + d > -31 && z - d < -14)) return false;

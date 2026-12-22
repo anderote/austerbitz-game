@@ -1,6 +1,11 @@
 // Field types describe what actually wins a battle. Dispatches choose the places,
 // clock and sequence, so the same terrain can serve either side of a siege.
 export const engagements = {
+  guides: ["The forest guides","Find the missing guides ahead of the column, then race the rearguard to the river and lead in the advance guard."],
+  shelf: ["Turn the flank","Choose the high road or the Saale. Keep a company behind as you advance on the Sandberg."],
+  causeways: ["Force the crossing","Choose a bridge and take Halle before the reserve can clear the town. Turn its flank from the market."],
+  entry: ["Entry under arms","Receive the keys, carry them through the city and mount the guard. The garrison has stood down."],
+  gates: ["Fight through the gates","Take the city from the south or east, then carry the register out through the western gate."],
   embarkation: ["The last transports","Meet the envoy. Accept passage home or force the harbour under fire. Choose the first party to leave the town and see the colours safely out to sea."],
   sortie: ["Lift the siege","The heavy guns and hospital are away. Cover the last field pieces with Kléber. Pull your guard over a field bridge and cut it before taking the road to Haifa."],
   investment: ["The investment","The besiegers are threatened from behind. Overrun the mounted camp, secure the well and open the wall with cannon or pioneers."],
@@ -69,6 +74,11 @@ export type Engagement = keyof typeof engagements;
 
 // Stable dispatch names, independent of the date a field appears on an itinerary.
 export const practiceFields = [
+  ["schleiz","Schleiz","people"],
+  ["saalfeld","Saalfeld","horse"],
+  ["halle","Halle","fort"],
+  ["berlin","Berlin","flag"],
+  ["lubeck","Lübeck","fort"],
   ["alexandria-evacuation","Alexandria evacuation","cart"],
   ["acre","Acre","fort"],
   ["el-arish","El Arish","fort"],

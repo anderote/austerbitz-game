@@ -5,7 +5,8 @@ import type { Finish } from './settlements';
 // Limestone from the quarry, ochre courses weathering to honey in the sun.
 // The portal is split at the keystone so that either pier can be hit.
 export function masonry(a: Sculpt, kind: Finish, w: number, d: number, h: number, region: Region) {
-  const stone = region === 'maltese' ? 0xd5ab73 : region === 'iberian' ? 0xbf865f : 0xc5ae94;
+  const stone = region === 'maltese' ? 0xd5ab73 : region === 'iberian' ? 0xbf865f :
+    region === 'rhine' && (kind === 'bastion' || kind === 'curtain') ? 0xa64b37 : 0xc5ae94;
   const trim = shade(stone, 1.19),
     foot = shade(stone, 0.76),
     shadow = 0x3c2929,

@@ -1,3 +1,5 @@
+import { brickGate, minster } from './hansa';
+import { brandenburg } from './brandenburg';
 import { masonry } from './bastions';
 import { russianLandmark } from './russian-art';
 import type { Feature } from './geography';
@@ -202,6 +204,9 @@ export function localHouse(a: Sculpt, f: Feature, plan: District) {
   const w = (face % 2 ? f.d : f.w) - 0.21,
     d = (face % 2 ? f.w : f.d) - 0.21;
   const snow = season === 'winter' && !plan.frost;
+  if(finish==='minster')return minster(a);
+  if(finish==='holsten'||finish==='millGate')return brickGate(a,v===1,finish==='holsten');
+  if(finish==='brandenburg')return brandenburg(a,v);
   if(finish==='curtain'||finish==='bastion'||finish==='archLeft'||finish==='archRight'||finish==='duomo'||finish==='palace')
     return masonry(a,finish,w+.21,d+.21,H,region);
   if(finish==='derrick'){

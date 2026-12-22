@@ -36,7 +36,7 @@ export function orderRibbon(g: Session) {
   const signal = g.fighting && !o.complete && !o.failed && !o.decision ? o.actionPlan?.signal : undefined;
   const condition = guard?.state;
   const details = g.showOrders;
-  const field = g.b.command;
+  const field = o.ceremonial ? undefined : g.b.command;
   const request = (!o.decision && field?.request) || undefined;
   const haunt = g.b.blight,
     source = o.decision ? undefined : haunt?.signal;
@@ -103,6 +103,7 @@ export function orderRibbon(g: Session) {
     decision,
     g.selected.length,
     o.failed,
+    ...detailsFor.map((s) => s.id + '-' + (!!s.men.length && !s.routing && o.eligible(s))),
     ...units.map((p) => p.guard + '-' + !!p.enemyHeld + '-' + p.name.split(' · ')[0]),
   ].join('/');
   if (key !== last || actor !== o) {
@@ -222,7 +223,8 @@ export function orderRibbon(g: Session) {
               ? 'Order the selected company to this posting'
               : march
                 ? march.instruction
-                : 'This duty needs a captain or flag bearer. Send ' +
+                : o.rearGuard ? o.rearGuard.instruction
+                : (o.step?.special === 'colours' ? 'This duty needs an officer or flag bearer. Send ' : 'Send the nearest available company, ') +
                   g.c.companies[detailsFor[i].id].name +
                   '.',
             'send',

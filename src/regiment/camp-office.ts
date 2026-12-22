@@ -803,7 +803,7 @@ function campFooter(g: Session) {
         b.party ? 'Mission briefing · ' + b.party.order.name : 'Deploy at ' + safe(maps[b.map].name),
         'camp-deploy',
       );
-  return `<footer>${button('road', 'scout', 'Campaign map')}${g.panel === 'base' && canShowLeg(g.c) ? button('leg-open', 'flag', alternateDuty(g.c) ? 'Choose orders' : 'March route') : ''}<span data-tip="${supportNotes[b.support]}">${supportNames[b.support]} · ${b.plan.total.toLocaleString()} attackers · ${b.plan.waveCounts.length} waves</span>${deploy}</footer>`;
+  return `<footer>${button('road', 'scout', 'Campaign map')}${g.panel === 'base' && canShowLeg(g.c) ? button('leg-open', 'flag', alternateDuty(g.c) ? 'Choose orders' : 'March route') : ''}<span data-tip="${supportNotes[b.support]}">${supportNames[b.support]} · ${b.orders?.ceremonial ? "Open city" : `${b.plan.total.toLocaleString()} attackers · ${b.plan.waveCounts.length} waves`}</span>${deploy}</footer>`;
 }
 function skillPoints(g: Session, j: number) {
   if (!g.b.squads[j]) return 0;

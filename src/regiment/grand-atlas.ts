@@ -302,7 +302,7 @@ export function showGrand(g: Session, medals: (mask: number) => string) {
        ' × ' +
        pictured.h +
        ' m</span></div>'
-     : `${marches[field.name] ? '<div class="march-info"><b>' + icon('scout') + ' Two garrisons</b><span>Scout for strength</span></div>' : `<div class="march-info"><b>${icon(troops ? 'people' : 'skull')}${plan.total.toLocaleString()} ${opponent}</b><span>${plan.waveCounts.length} waves${plan.wings.length ? ' · ' + plan.wings.length + ' allied regts' : ''}</span></div>`}
+     : `${!plan.total ? '<div class="march-info"><b>' + icon('flag') + ' Open city</b><span>Entry under arms</span></div>' : marches[field.name] ? '<div class="march-info"><b>' + icon('scout') + ' Two garrisons</b><span>Scout for strength</span></div>' : `<div class="march-info"><b>${icon(troops ? 'people' : 'skull')}${plan.total.toLocaleString()} ${opponent}</b><span>${plan.waveCounts.length} waves${plan.wings.length ? ' · ' + plan.wings.length + ' allied regts' : ''}</span></div>`}
  <div class="march-info"><span>${field.type} · ${fieldSize(field).width} × ${fieldSize(field).depth} m</span><span>${plan.weather}</span></div>
  ${guns ? '<div class="march-info" data-tip="Opposing batteries withdraw after three volleys. Set Heavy priority with Shift + I to favour them."><b>' + icon('wheel') + guns + ' enemy guns</b><span>Heavy priority · ⇧ I</span></div>' : ''}
  ${hollow ? '<div class="march-info" data-tip="The red plumes advance in sections of twenty. Target officers to slow the dead and remove the Guard’s protection against small arms."><b>' + icon('skull') + hollow.toLocaleString() + ' Hollow Guard</b><span>Officers · ⇧ I</span></div>' : ''}

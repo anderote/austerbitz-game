@@ -65,7 +65,8 @@ export function practiceField(hash: string) {
   // Late campaigns assume years of recruitment. Give drilled armies the
   // same opening strength and Guard as their standalone campaign.
   const russia = field.chapter === 'russia';
-  const detached = field.id + 1 >= continental.firstRussian || majorFields.has(field.name);
+  const detached = field.id + 1 >= continental.firstRussian || majorFields.has(field.name) ||
+    field.chapter === 'prussia' || field.chapter === 'poland';
   const c = newExpedition(
     1812 + field.mapId,
     'regular',

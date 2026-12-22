@@ -1,3 +1,4 @@
+import { Oschitz, Sandberg, Passendorf, OldTown } from './saale';
 import { Eylau, Jena, Raevsky } from './grand-actions';
 import { Embabeh, Matariya, ElArish, Tabor } from './desert-command';
 import { Withdrawal, Embarkation } from './port-command';
@@ -38,6 +39,10 @@ export interface FieldAction {
 
 export function fieldAction(o: FieldOrders): FieldAction | undefined {
   switch (o.script.engagement) {
+    case 'guides': return new Oschitz(o);
+    case 'shelf': return new Sandberg(o);
+    case 'causeways': return new Passendorf(o);
+    case 'gates': return new OldTown(o);
     case 'sectors': return o.number===52 ? new Jena(o) : o.number===105 ? new Raevsky(o) : undefined;
     case 'holdout': return o.number===60 ? new Eylau(o) : undefined;
     case 'embarkation': return new Embarkation(o);

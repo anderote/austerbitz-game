@@ -239,6 +239,7 @@ export class FieldCommand {
     return this.b.orders?.revealed || this.b.time >= this.hiddenUntil;
   }
   get sign() {
+    if (this.b.orders?.ceremonial) return 'Open city';
     if (this.b.state === 'deploy') return this.plan.name;
     if (this.b.orders?.underFlag) return 'The city is under a flag of truce';
     if (this.b.orders?.pact) return 'Truce in effect';

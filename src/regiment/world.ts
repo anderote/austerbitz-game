@@ -282,7 +282,7 @@ export function fork(z: number, map: number, side: number) {
   const plan = country(map)?.district;
   if (plan) {
     const path = plan.forks[side===-1 ? 0 : 1];
-    if (river(map)) {
+    if (river(map) && !(plan.study?.branches && plan.study.riverZ !== undefined && path[0][1]>0)) {
       const bank = brook(x,map);
       const run = Math.max(5,bankWidth[map]+1);
       if (z < bank-run) return along(path,z);

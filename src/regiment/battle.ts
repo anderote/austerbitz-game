@@ -1341,7 +1341,7 @@ export class Battle {
       for (const s of this.squads) if (!c.companies[s.id].fireMode) s.fireMode='hold';
     }
     if (this.orders) this.command = new FieldCommand(this);
-    if (this.orders && phase(c) >= 4) this.blight = new Blight(this);
+    if (this.orders && !this.orders.ceremonial && phase(c) >= 4) this.blight = new Blight(this);
     for (const s of this.squads) squadStats(c, s, this.plan.weather, this.squads);
   }
   readonly orders?: FieldOrders;
@@ -1610,6 +1610,7 @@ export class Battle {
   get fieldNote() {
     if (!this.canConclude) return '';
     if (this.securedUntil) return 'Finish now';
+    if (this.orders?.ceremonial) return 'Guard mounted';
     if (this.canExtract) return 'Leave with victory';
     if (this.orders?.active && !this.orders.complete && !this.orders.failed) return 'Orders unfinished';
     if (this.collecting) return 'Colours to recover';
@@ -2553,6 +2554,10 @@ export class Battle {
   protected sendWave() {
     const { rng, c } = this;
     this.startWave();
+    if (this.orders?.ceremonial) {
+      this.objective = 'closed';
+      return;
+    }
     if (this.orders?.march) {
       this.objective = 'open';
       this.orders.march.deploy();

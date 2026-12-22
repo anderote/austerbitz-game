@@ -565,20 +565,20 @@ export function hud(g: Session) {
             ' ▸',
           b.party.order.name +
             ' · Change companies · ' +
-            (b.orders?.march ? 'Enemy strength unknown' : b.plan.total.toLocaleString() + ' enemies'),
+            (b.orders?.ceremonial ? 'Open city' : b.orders?.march ? 'Enemy strength unknown' : b.plan.total.toLocaleString() + ' enemies'),
           'forecast',
         ) +
         button(
           'begin',
           'flag',
-          'Begin battle',
-          b.orders?.march ? 'Start the march · Enter' : 'Stand your ground · Enter',
+          b.orders?.ceremonial ? 'Enter city' : 'Begin battle',
+          b.orders?.ceremonial ? 'March through the gates · Enter' : b.orders?.march ? 'Start the march · Enter' : 'Stand your ground · Enter',
           'primary',
           !b.fit,
         )
       : '<button class="forecast" data-action="campaign">' +
-        icon('skull') +
-        (b.orders?.march
+        icon(b.orders?.ceremonial ? 'flag' : 'skull') +
+        (b.orders?.ceremonial ? 'Open city · Hold fire</button>' : b.orders?.march
           ? 'Two posts · Scout ahead</button>'
           : b.plan.total.toLocaleString() +
             ' ' +
@@ -589,8 +589,8 @@ export function hud(g: Session) {
         button(
           'begin',
           c.route ? 'flag' : 'moon',
-          c.route ? 'Begin battle' : 'Begin night',
-          b.orders?.march
+          b.orders?.ceremonial ? 'Enter city' : c.route ? 'Begin battle' : 'Begin night',
+          b.orders?.ceremonial ? 'March through the gates · Enter' : b.orders?.march
             ? 'Start the march · Enter'
             : !b.hasCamp
               ? 'Deploy fixed force · Enter'
@@ -725,8 +725,8 @@ export function tickHUD(g: Session) {
           : 'Take the victory now. Unfinished orders and colours still on the ground are left behind.';
       }
     }
-    el('wave').title = b.outlook;
-    txt('wave', (b.orders?.march ? 'March ' : 'Wave ') + b.wave + ' / ' + b.plan.waveCounts.length);
+    el('wave').title = b.orders?.ceremonial ? 'No hostile force' : b.outlook;
+    txt('wave', b.orders?.ceremonial ? 'Open city' : (b.orders?.march ? 'March ' : 'Wave ') + b.wave + ' / ' + b.plan.waveCounts.length);
 
     if (inTrial(c, 'blackout')) {
       for (const k of ['rally', 'focus'])

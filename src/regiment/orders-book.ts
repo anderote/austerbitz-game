@@ -456,14 +456,22 @@ const book: DispatchOrders[] = [
     ],
   },
   // Prussia
-  patrol(
-    take('Find the forest guides', 'orchard'),
-    carry('Lead in the advance guard', 'orchard', ['guides', 'flag', 'foot'], 'rear', 'road'),
-  ),
-  patrol(
-    stand('Take the river shelf', 'east'),
-    carry('Cover three battalions', 'upper', detachment, 'right', 'east'),
-  ),
+  {
+    victory:true, engagement:'guides',
+    path:[
+      {...take('Find the scouts in Oschitz wood','orchard'), seconds:5,labels:['Forest road'],brief:'Reach the fork before the Saxon patrol comes down the slope. Hold the fork to find the missing guides.'},
+      {...take('Cross the Wisenta','gate'), seconds:7,labels:['Mill bridge'],brief:'The screen is falling back through Schleiz. Seize the river road while it is still open.'},
+      {...carry('Lead the advance guard into Schleiz','orchard',['guides','flag','foot'],'upper','gate'),brief:'Send a company back to the guides at the fork. Keep the mill bridge and the north road clear for the advance guard.'},
+    ],
+  },
+  {
+    victory:true, engagement:'shelf',
+    path:[
+      {...take('Turn the Saale position','west','east'), seconds:7,choice:true,labels:['Beulwitz road','Saalfeld'],brief:'Either secure the heights above Beulwitz or enter Saalfeld along the river. The Prussian horse can answer one approach at a time.'},
+      {...link('Take the Sandberg and hold the approach','crest','seat',12),labels:['Sandberg','Your approach'],brief:'Leave one company where you broke through. Send a second to the Sandberg. Keep both in place against the cavalry.'},
+      {...stand('Cut the road to Rudolstadt','upper',8),labels:['Rudolstadt road'],brief:'The enemy is making for the northern road. Occupy the junction to close the valley.'},
+    ],
+  },
   operation(
     'heights',
     patrol(
@@ -475,16 +483,30 @@ const book: DispatchOrders[] = [
     'march',
     patrol(stand('Secure Hassenhausen', 'orchard', 9), stand('Follow the dispatch', 'gate', 12)),
   ),
-  patrol(
-    take('Restore the column', 'orchard', 'gate'),
-    carry('Wait for the last stretcher', 'gate', rescue, 'rear', 'east'),
-    back('Close the gate behind you', 'east'),
-  ),
-  raid('Enter the parade ground', 'gate', 'rear'),
-  patrol(
-    pull('Recover the dock registry', 'west'),
-    carry('Guide the clerks to the quay', 'west', ['register', 'train', 'foot'], 'right', 'road'),
-  ),
+  {
+    victory:true, engagement:'causeways',
+    path:[
+      {...take('Take a way into Halle','orchard','gate'), choice:true,seconds:7,labels:['Saline road','Town bridge'],brief:'Cross from Passendorf. Choose the salt works on the left or force the main causeway. A small guard covers both.'},
+      {...stand('Seize the market square','crest',8),labels:['Markt'],brief:'The reserve is marching past Halle on your right. Bring the guns over the Saale and drive into its flank.'},
+      {...link('Separate the reserve from the town','east','upper',12),labels:['Reserve road','Northern exit'],brief:'Hold the reserve road and the north gate at the same time. The regiment on the bridge can reinforce either one.'},
+    ],
+  },
+  {
+    victory:true, engagement:'entry',
+    path:[
+      {...stand('Receive the city keys','gate',5),commit:true,special:'colours',labels:['Brandenburg Gate'],papers:'City keys',brief:'Berlin has opened its gates. Halt a company with an officer or a flag bearer inside the Brandenburg Gate. No shots are to be fired.'},
+      {...back('Carry the keys to the palace','upper',4),labels:['Royal Palace'],brief:'March the company with the keys down Unter den Linden. Take it across the Spree and halt in the palace court.'},
+      {...link('Mount the guard','west','upper',7),commit:true,labels:['Arsenal','Palace court'],brief:'Keep the company at the palace and post a second by the arsenal across the river.'},
+    ],
+  },
+  {
+    victory:true, engagement:'gates',
+    path:[
+      {...take('Break into Lübeck','gate','east'),labels:['Mill Gate','Hüxter Gate'],seconds:9,choice:true,commit:true,brief:'Halt pioneers before the Mill Gate or turn right through the Hüxter quarter. Cannon shot can open the Mill Gate before the pioneers finish.'},
+      {...pull('Save the dock registry','west'),labels:['Salt warehouses'],papers:'Dock registry',brief:'Take the register off the quay. The guard from the north is falling back to the Holsten Gate.'},
+      {...back('Carry the register through the Holsten Gate','rear',6),labels:['West road'],brief:'Follow the clerk’s company through the twin brick towers. Clear the retreat road and halt under the flag.'},
+    ],
+  },
   // Poland
   patrol(
     take('Claim the lodgings', 'gate'),

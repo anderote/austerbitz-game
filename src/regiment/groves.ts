@@ -13,6 +13,8 @@ export function groveTrees(f: Feature, map: number) {
   const planted = !!(site.march || local);
   const orchard = f.finish === 'orchard';
   const rng = randomStream(Math.imul(Math.round(x * 18), 65537) ^ Math.imul(Math.round(z * 17), 937) ^ map);
+  if(f.finish==='avenue')
+    return [{x,z,h:5.65+rng()*.64,j:1,trunk: Math.round(x*100)*131072+Math.round(z*100)}];
   const cols = planted ? Math.max(2, Math.ceil(w / 2.44)) : 5;
   const rows = planted ? Math.max(2, Math.ceil(d / 2.65)) : 2;
   const result: Tree[] = [];

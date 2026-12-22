@@ -1,3 +1,4 @@
+import { prussianFields } from './prussian-fields';
 import { easternFields } from './eastern-fields';
 import { malteseFields } from './maltese-fields';
 import { mediterranean } from './mediterranean';
@@ -60,7 +61,8 @@ export type Study = {
   paving?: [x:number,z:number,halfWidth:number,halfDepth:number][];
   // Flanked curtains, free passages through the gates and town landmarks.
   tents?: Site[];
-  masonry?: [x:number,z:number,type:'curtain'|'bastion'|'portal'|'duomo'|'palace', halfWidth?:number,face?:number][];
+  avenues?: [x:number,near:number,far:number][];
+  masonry?: [x:number,z:number,type:'curtain'|'bastion'|'portal'|'duomo'|'palace'|'brandenburg'|'millGate'|'holsten'|'minster', halfWidth?:number,face?:number][];
   aqueduct?: [x: number, z: number, span: number, arches: number, height: number];
 };
 
@@ -68,6 +70,7 @@ export const battlefields: Partial<Record<string, Study>> = {
   ...lowCountries,
   ...mediterranean,
   ...easternFields,
+  ...prussianFields,
   ...malteseFields,
   Valmy: {
     note: 'The mill and La Lune face one another across a wet hollow. Keep the guns on the shoulder above it.',

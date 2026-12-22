@@ -169,8 +169,11 @@ export class FieldOrders {
   get underFlag(){
     return (this.script.engagement==='council' || this.script.engagement==='embarkation') && this.pact===undefined;
   }
+  get ceremonial(){
+    return this.script.engagement === 'entry';
+  }
   get protectedCity(){
-    return this.underFlag || (['council','embarkation'].includes(this.script.engagement ?? '') && !!this.pact);
+    return this.underFlag || (['council','embarkation','entry'].includes(this.script.engagement ?? '') && !!this.pact);
   }
   get options() {
     if(this.underFlag && this.script.engagement==='embarkation') return [
@@ -204,6 +207,16 @@ export class FieldOrders {
     readonly b: Battle,
     script: DispatchOrders,
   ) {
+    if (script.engagement === 'entry') {
+      this.pact = true;
+      // A depleted regiment can still occupy an undefended capital.
+      // Change only this posting, leaving future campaigns untouched.
+      if (b.squads.filter(s=>s.men.length).length < 2) {
+        script = {...script,path:script.path.map(s=>s.action==='link'
+          ? {...s,action:'take' as const,name:'Inspect both posts',brief:'Halt the surviving company at each post in turn.'}
+          : s)};
+      }
+    }
     this.script = script;
     this.movements = RussianMovements.create(this);
     this.previous = carriedOrder(b.c, script);
@@ -224,7 +237,7 @@ export class FieldOrders {
   static create(b: Battle) {
     const script = orderBook(b.c);
     return script &&
-      (b.squads.length >= 6 || script.engagement === 'march' || script.engagement === 'breakout')
+      (b.squads.length >= 6 || script.engagement === 'march' || script.engagement === 'breakout' || script.engagement === 'entry')
       ? new FieldOrders(b, script)
       : undefined;
   }
@@ -294,6 +307,7 @@ export class FieldOrders {
     );
   }
   get detail() {
+    if (this.ceremonial && this.complete) return 'Both guards are at their posts. The column can move on.';
     if ((this.sustained || this.script.victory) && this.complete) return 'Orders fulfilled. End battle for victory or continue fighting.';
     if (this.script.engagement === 'sectors')
       return 'Keep five soldiers in a ring with fewer than five enemies. Captured posts stay secure and stop receiving reinforcements.';
@@ -337,6 +351,7 @@ export class FieldOrders {
   get objective() {
     if (this.failed) return this.failed;
     if (this.rearGuard?.recovering) return this.rearGuard.instruction;
+    if (this.ceremonial && this.complete) return 'Guard mounted';
     if (this.sustained && this.complete) return 'Objectives secured';
     if (this.script.engagement === 'camp' && (this.waiting || this.complete))
       return 'Protect hospital and wagons';
@@ -353,6 +368,9 @@ export class FieldOrders {
   get summary() {
     const s = this.step;
     if (this.failed) return 'Hold the field to win';
+    if (!s && this.ceremonial) return 'Guard mounted';
+    if (s?.special==='colours' && !this.time && this.marks[0]?.guard<0 && this.hasOfficer)
+      return 'Officer or flag bearer required';
     if (!s) return this.canExtract ? 'End battle or stay and fight' : 'Orders fulfilled · Repel the enemy';
     if (this.time>=s.seconds && this.actionPlan?.delay)return this.actionPlan.delay;
     if (this.lastBoat && this.time >= s.seconds)
@@ -494,7 +512,9 @@ export class FieldOrders {
     return true;
   }
   begin() {
-    if (!this.b.waveSize) return;
+    // An open city is occupied without a pitched battle. Its guard
+    // still needs orders and the campaign still needs a field return.
+    if (!this.b.waveSize && this.script.engagement !== 'entry') return;
     this.enabled = true;
     this.brought = this.b.squads.reduce((n, s) => n + s.men.length, 0);
     this.relief?.begin();
@@ -607,13 +627,19 @@ export class FieldOrders {
     return { x: mark.x, z: mark.z };
   }
   detailFor(preferred: Squad, at: Point) {
-    if (this.eligible(preferred) && (!this.march || (preferred.men.length && !preferred.routing)))
+    if (preferred.men.length && !preferred.routing && !preferred.fleeing && this.eligible(preferred))
       return preferred;
-    return (
-      this.b.squads
-        .filter((s) => !s.routing && s.men.length && this.eligible(s))
-        .sort((a, b) => dist2(a.at, at) - dist2(b.at, at))[0] ?? preferred
-    );
+    // Keep explicit orders, but if the selected company cannot serve,
+    // offer the nearest foot guard before horsemen or an artillery crew.
+    let best = preferred, score = Infinity;
+    for (const s of this.b.squads) {
+      if (s.routing || s.fleeing || !s.men.length || !this.eligible(s)) continue;
+      const arm = this.b.c.companies[s.id].arm;
+      const rank = this.ceremonial ? battery(arm) ? 2 : mounted(arm) ? 1 : 0 : 0;
+      const cost = rank * 1e7 + dist2(s.at, at);
+      if (cost < score) { best = s; score = cost; }
+    }
+    return best;
   }
   // Preview a simultaneous order for the two marked posts. When the player
   // selected a group, only those companies may be dispatched. Otherwise
@@ -712,7 +738,8 @@ export class FieldOrders {
     return found;
   }
   private get hasOfficer() {
-    return this.b.squads.some((s) => s.officer || s.men.some((p) => fieldRole(p) === 'bearer'));
+    return this.b.squads.some((s) => !s.fleeing && s.men.length &&
+      (s.officer || s.men.some((p) => p.hp > 0 && fieldRole(p) === 'bearer')));
   }
   threat(at: Point, r: number) {
     let n = 0;
@@ -1006,6 +1033,7 @@ export class FieldOrders {
     this.index++;
     if (this.complete)
       this.b.message(
+        this.ceremonial ? 'Guard mounted · Entry complete' :
         this.sustained ? 'Objectives secured · End battle for victory' : this.canExtract
           ? 'Route secure · End battle to leave or stay and fight'
           : 'Orders fulfilled · Repel the remaining enemy',
@@ -1123,7 +1151,7 @@ export class FieldOrders {
       saved: this.crossing?.rescued ?? this.saved,
       lost: this.crossing?.casualties ?? this.lost,
       carts: this.crossing?.carts ?? this.carts,
-      pact: this.pact,
+      pact: this.ceremonial ? undefined : this.pact,
       lostCrossing: this.failed && this.script.path.slice(this.index).some(p=>
         p.action==='cross'||p.at?.some(m=>m==='bridge'||m==='ford')) ? true:undefined,
       withdrawal: this.withdrawal || undefined,

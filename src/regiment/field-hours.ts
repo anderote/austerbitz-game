@@ -5,6 +5,12 @@ import type { MarchStage } from './road';
 // These are playing conditions, not clock times for the historical action.
 type Watch = [start: number, end: number, seconds: number];
 const hours: Partial<Record<string, Watch>> = {
+  Schleiz:[7.2,12.2,198],
+  Saalfeld:[2.75,9.21,281],
+  Auerstedt:[.42,6.75,318],
+  Halle:[3.88,10.54,305],
+  Berlin:[6.4,8.52,131],
+  Lübeck:[2.61,12.2,291],
   Smolensk: [5.6, 12.5, 348],
   Dorogobuzh: [-0.18, 4.7, 195],
   Vyazma: [8.5, 13.3, 254],

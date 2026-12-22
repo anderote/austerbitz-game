@@ -46,6 +46,7 @@ function dispatch(intel: Report) {
 
 // The same appointment gives a report on full-regiment days in the atlas.
 export function atlasReport(c: Campaign, plan: ReturnType<typeof battlePlan>, day: number) {
+  if (!plan.total) return '';
   const intel = intelligence(c, plan, day);
   return intel
     ? `<details class="spy-sheet"><summary>Spy report · ${plan.waveCounts.length} waves</summary>${dispatch(intel)}</details>`
@@ -58,7 +59,7 @@ export function missionBrief(g: Session) {
   const { left, right, front, rear } = arena(map),
     w = right - left,
     h = rear - front;
-  const intel = intelligence(c, plan);
+  const intel = o?.ceremonial ? undefined : intelligence(c, plan);
   const district=country(map)?.district;
   const terrainNote=district?.study?.note;
   const tactic=district && !o?.march && plan.regiments.some(n=>n>0) && (district.tactic!=='barrage'||plan.guns.some(n=>n>0)) ? fieldIntelligence[district.tactic] : undefined;
@@ -127,7 +128,7 @@ export function missionBrief(g: Session) {
  ${sites ? '<div class="brief-sites">' + sites + (range !== undefined ? ' &nbsp; · &nbsp; Nearest post ' + range + ' m' : '') + '</div>' : ''}
  ${frozen ? '<div class="brief-tactic">Ice-blue rings mark frozen dead. Burn them from 12 m away. Coming within 9 m wakes them in 4 seconds.</div>' : ''}
  <div class="brief-support">${icon(b.hasCamp ? 'tent' : 'people')} <b>${supportNames[b.support]}</b> · ${supportNotes[b.support]}</div>
- <div class="brief-enemy">${icon(troops ? 'people' : 'skull')} <b>${army}${troops && !g.c.route?.custom ? ' · ' + enemyGrade(b.enemyLevel) : ''} · ${o?.march && !intel ? 'Scout for strength' : fmt(plan.total)}</b> · ${plan.waveCounts.length} waves${guns ? ' · ' + guns + ' guns' : ''}${plan.wings.length ? ' · ' + plan.wings.length + ' allied regiments' : ''}</div>
- ${intel ? dispatch(intel) : '<div class="spy-hint">' + icon('scout') + ' Appoint a spy in Review army → Attachés for a closer count.</div>'}${commander}
+ ${o?.ceremonial ? '<div class="brief-enemy">' + icon('flag') + ' <b>Open city</b> · Hold fire</div>' : `<div class="brief-enemy">${icon(troops ? 'people' : 'skull')} <b>${army}${troops && !g.c.route?.custom ? ' · ' + enemyGrade(b.enemyLevel) : ''} · ${o?.march && !intel ? 'Scout for strength' : fmt(plan.total)}</b> · ${plan.waveCounts.length} waves${guns ? ' · ' + guns + ' guns' : ''}${plan.wings.length ? ' · ' + plan.wings.length + ' allied regiments' : ''}</div>
+ ${intel ? dispatch(intel) : '<div class="spy-hint">' + icon('scout') + ' Appoint a spy in Review army → Attachés for a closer count.</div>'}${commander}`}
  </div></div></section>`;
 }

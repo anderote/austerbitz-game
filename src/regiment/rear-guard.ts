@@ -39,6 +39,7 @@ export class RearGuard {
       .slice(0, 3)
       .map((s) => ranks[s.id] ?? String(s.id + 1))
       .join(' / ');
+    if(this.o.ceremonial) return 'Carry the '+this.papersName.toLowerCase()+' with '+ids;
     return (this.papers ? 'Return the ' + (this.papersName==='Burial rolls'?'rolls':this.papersName.toLowerCase()) + ' with ' : 'Withdraw ') + ids + (this.units.length > 3 ? '…' : '');
   }
   accepts(s: Squad) {

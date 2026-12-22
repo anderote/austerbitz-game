@@ -25,7 +25,7 @@ export function scoutNotes(b: Battle): ScoutNote[] {
       else if (hill) notes.push({ ...hill, kind: 'road', text: hill.name + ' · High ground' });
     }
   }
-  if (studied(c, 'riders')) {
+  if (plan.total && studied(c, 'riders')) {
     for (let i = 0; i < Math.min(plan.waveCounts.length, 1 + studied(c, 'posts')); i++) {
       const side = plan.fronts[i];
       notes.push({

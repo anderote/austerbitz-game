@@ -8,6 +8,7 @@ export type FieldSupport = 'detached' | 'camp' | 'both';
 // baggage behind. Custom scenarios and Seven Nights keep their existing rules.
 export function detachedOrders(script?: DispatchOrders) {
   switch (script?.engagement) {
+    case 'entry':
     case 'march':
     case 'breakout':
     case 'ambush':
