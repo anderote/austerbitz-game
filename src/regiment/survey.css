@@ -38,7 +38,13 @@
   height: 100%;
   cursor: crosshair;
   image-rendering: auto;
-  touch-action: pan-x pan-y;
+  touch-action: none;
+}
+#shade :is(.road-book, .grand-desk) :is(.campaign-pin.focus, .russian-city.looking, .place-ink.selected) {
+  cursor: zoom-in;
+}
+#shade .survey-paper canvas.dragging {
+  cursor: grabbing;
 }
 #shade .survey-paper canvas:focus-visible {
   outline: 2px solid #d18d2a;

@@ -427,7 +427,7 @@ function illustration(
           : r.forecast !== undefined
             ? numbers + ' on arrival'
             : 'Not yet reached');
-      return `<g class="place-ink ${active ? 'selected' : ''}${r.forecast !== undefined ? ' projected' : ''}" ${action} data-tip="${alt}">
+      return `<g class="place-ink ${active ? 'selected' : ''}${r.forecast !== undefined ? ' projected' : ''}" ${action} data-tip="${alt}${!company && editable && active ? ' · Open field plan' : ''}">
     <path d="M${x} ${y + (up ? -14 : 14)}V${nameY + (up ? 10 : -21)}" stroke="${active ? '#a33321' : '#503824'}" stroke-width="1.6" />
     <text x="${x}" y="${nameY}" class="etched" text-anchor="middle" font-size="${i === 5 ? 26 : 22}" font-weight="700" fill="${active ? '#9f2c16' : '#2c211c'}">${i === 5 ? 'MOSCOU' : label}</text>
     <g transform="translate(${x} ${y})">
@@ -452,6 +452,7 @@ function illustration(
               names[i] +
               '. ' +
               (n > c.night ? 'Locked' : count(ready ?? 0) + ' fit') +
+              (n === selected && !company ? ' · Open field plan" data-tip="Open field plan' : '') +
               '" data-action="' +
               (company ? 'halt-roll:' : 'road-stage:') +
               n +

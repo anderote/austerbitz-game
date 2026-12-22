@@ -104,6 +104,27 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
       });
     if (first.to) posts.push({ ...site[first.to], kind: 'orders', name: 'Exit', detail: first.name });
   }
+  // Single-click tours include later known orders without printing their
+  // symbols over the opening deployment. A scout still has to find the
+  // second garrison, and a changing line of advance has no fixed exit.
+  const nextOrders: SurveyMark[] = [];
+  if (!march && script.engagement !== 'breakout') {
+    let variablePost = !!first.choice;
+    for (const step of script.path.slice(1)) {
+      if (script.engagement === 'siege' && variablePost) break;
+      for (const [j, key] of step.at.entries()) {
+        if (variablePost && key === 'seat') continue;
+        const name = step.labels?.[j] ?? (key === 'seat' && script.posts
+          ? script.posts[posting][1] : stationNames[key]);
+        nextOrders.push({...site[key], kind:'orders', name, detail:step.name});
+      }
+      for (const key of [step.via, step.to]) {
+        if (key && !(variablePost && key === 'seat'))
+          nextOrders.push({...site[key], kind:'orders', name: key === step.via ? stationNames[key] : 'Exit', detail:step.name});
+      }
+      variablePost ||= !!step.choice;
+    }
+  }
   const {x,z}=outpostSite(map), name=stage.dispatch[2],
     ward = medicalTent(map);
   const task = stage.field && !stage.design ? assignment(stage.field) : 'hold';
@@ -177,6 +198,11 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
     approaches,
     entries: entryRoads({ b: { map, roads: nav }, script, sites: site, number }),
     posts,
+    tour: [
+      ...posts.filter((p) => p.kind === 'orders'),
+      ...nextOrders,
+      ...posts.filter((p) => p.kind !== 'orders'),
+    ],
     wings,
     land: country(map),
     weather: plan?.weather ?? stage.weather,

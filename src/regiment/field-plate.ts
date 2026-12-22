@@ -400,7 +400,7 @@ function inscriptions(p: Pen, s: Survey, page: Page) {
   }
   const places=s.land.district?.study?.places;
   for(const [xName,x,z,kind] of places??[]){
-    if(!xName)continue;
+    if (!xName || s.posts.some((post) => post.name === xName)) continue;
     const water=/(ice|pond|brook|Adda|river|Alpone|Volturno|Russbach)/i.test(xName);
     label({x,z},xName,water?'#305565':'#4f3827',false,kind==='post' && !water);
   }

@@ -1,3 +1,4 @@
+import { paperLens } from './paper-lens';
 import { drawFieldPlate } from './field-plate';
 import { surveyOf, surveyPoint, type Survey } from './survey';
 import { clamp, type battlePlan, type Point } from './world';
@@ -33,9 +34,7 @@ export function mountSurvey(host: HTMLElement, s: Survey) {
   const go = ctrl('go'),
     page = drawFieldPlate(canvas, s);
   frame.style.setProperty('--aspect', String(page.width / page.height));
-  const levels = [1, 1.45, 2.1, 3.1, 4.5, 6.5];
-  let zoom = 0,
-    index = 0,
+  let index = 0,
     pin: Point | undefined;
   const refocus = (p: Point) => {
     const { x, y } = page.toPaper(p);
@@ -43,11 +42,16 @@ export function mountSurvey(host: HTMLElement, s: Survey) {
     viewport.scrollTop = frame.offsetTop + (y / page.height) * frame.clientHeight - viewport.clientHeight / 2;
   };
   function read(p: Point | undefined) {
+    const selected = p === pin ? s.tour.find((site) => site === p) : undefined;
     const hit = p ? surveyPoint(s, p) : undefined;
-    key.querySelector('b')!.textContent = hit ? [hit.title, hit.detail].join('  ·  ') : s.posts[0].detail;
+    key.querySelector('b')!.textContent = selected
+      ? selected.name + ' · ' + selected.detail
+      : hit
+        ? [hit.title, hit.detail].join('  ·  ')
+        : s.posts[0].detail;
     key.querySelector('span')!.textContent = hit
-      ? hit.measure
-      : 'Point to inspect   ·   Click to pin   ·   + / − to zoom';
+      ? (selected ? s.tour.indexOf(selected) + 1 + '/' + s.tour.length + ' · ' : '') + hit.measure
+      : 'Click to pin   ·   Scroll to zoom   ·   Drag to pan';
     if (go) {
       const at = p ?? s.posts[0];
       go.dataset.action = 'inspect-ground:' + at.x.toFixed(3) + ',' + at.z.toFixed(3);
@@ -64,13 +68,9 @@ export function mountSurvey(host: HTMLElement, s: Survey) {
     }
     read(p);
   }
-  function changeLens(by: number) {
-    zoom = clamp(zoom + by, 0, levels.length - 1);
-    frame.style.setProperty('--lens', String(levels[zoom]));
-    ctrl('out').disabled = !zoom;
-    ctrl('in').disabled = zoom === levels.length - 1;
-    refocus(pin ?? { x: 0, z: zoom ? -5 : (s.bounds.front + s.bounds.rear) / 2 });
-  }
+  const lens = paperLens(canvas, ctrl, () =>
+    refocus(pin ?? { x: 0, z: (s.bounds.front + s.bounds.rear) / 2 }),
+  );
   function locate(e: MouseEvent) {
     const rect = canvas.getBoundingClientRect();
     return page.toGround(
@@ -78,13 +78,14 @@ export function mountSurvey(host: HTMLElement, s: Survey) {
       ((e.clientY - rect.top) * page.height) / rect.height,
     );
   }
-  canvas.onpointermove = (e) => {
-    if (!pin && e.pointerType !== 'touch') read(locate(e));
-  };
+  canvas.addEventListener('pointermove', (e) => {
+    if (!pin && !lens.panning && e.pointerType !== 'touch') read(locate(e));
+  });
   canvas.onpointerleave = () => {
     if (!pin) read(undefined);
   };
   canvas.onclick = (e) => {
+    if (lens.moved) return;
     const point = locate(e);
     if (point && pin && Math.hypot(pin.x - point.x, pin.z - point.z) < 1) mark();
     else mark(point);
@@ -102,10 +103,11 @@ export function mountSurvey(host: HTMLElement, s: Survey) {
           clamp(x + dx * step, page.x0, page.x0 + page.w),
           clamp(y + dy * step, page.y0, page.y0 + page.h),
         ),
-        zoom > 0,
+        lens.zoomed,
       );
-    } else if (e.key === '+' || e.key === '=') changeLens(1);
-    else if (e.key === '-') changeLens(-1);
+    } else if (e.key === '+' || e.key === '=') lens.step(1);
+    else if (e.key === '-') lens.step(-1);
+    else if (e.key === 'Home') lens.step(0);
     else if (e.key === 'Enter' && go) go.click();
     else if (e.key === 'Escape' && pin) mark();
     else return;
@@ -113,11 +115,9 @@ export function mountSurvey(host: HTMLElement, s: Survey) {
     e.stopPropagation();
   };
   ctrl('sites').onclick = () => {
-    mark(s.posts[index], true);
-    index = (index + 1) % s.posts.length;
+    mark(s.tour[index], true);
+    index = (index + 1) % s.tour.length;
   };
-  ctrl('in').onclick = () => changeLens(1);
-  ctrl('out').onclick = () => changeLens(-1);
   ctrl('save').onclick = () =>
     canvas.toBlob((blob) => {
       if (!blob) return;
@@ -137,5 +137,4 @@ export function mountSurvey(host: HTMLElement, s: Survey) {
       window.setTimeout(() => URL.revokeObjectURL(url), 30000);
     });
   mark();
-  changeLens(0);
 }

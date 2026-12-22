@@ -23,7 +23,9 @@ describe('Paper field plans', () => {
         expect(s.approaches.reduce((sum, a) => sum + a.total, 0)).toBe(plan.total);
         expect(s.wings.map((w) => w.x)).toEqual(plan.wings);
         expect(s.posts[0].detail).toBe(historicalOrders[s.number - 1].path[0].name);
-        for (const mark of s.posts) {
+        expect(s.tour.length).toBeGreaterThanOrEqual(s.posts.length);
+        expect(s.tour[0]).toEqual(s.posts[0]);
+        for (const mark of s.tour) {
           const pt = page.toPaper(mark),
             q = page.toGround(pt.x, pt.y)!;
           expect(q.x).toBeCloseTo(mark.x, 7);
@@ -38,6 +40,16 @@ describe('Paper field plans', () => {
     }
     expect(count).toBe(156);
     expect(rotated).toBeGreaterThan(10);
+  });
+  it('lets the commander inspect the gate and hill without crowding the initial map with later orders', () => {
+    const c = newExpedition(171, 'regular');
+    const s = surveyOf(c, 1, battlePlan(c));
+    expect(s.posts.filter(p => p.kind === 'orders').map(p => p.name)).toEqual(['Cemetery', 'River road']);
+    expect(s.tour.slice(2, 4).map(p => p.name)).toEqual(['Mstislavl Gate', 'Cathedral Hill']);
+    const last = atlasSurvey(149);
+    const exit = last.tour.find(p => p.name === 'Zembin road')!;
+    expect(exit.x).toBeLessThan(-20);
+    expect(exit.z).toBeGreaterThan(12);
   });
   it('draws the same terrain in the companion atlas with no invented army strength', () => {
     const c = newExpedition(201, 'regular', true, 'europe');

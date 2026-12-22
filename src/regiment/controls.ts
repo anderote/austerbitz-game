@@ -429,7 +429,9 @@ export function controls(
       if (e.target === el('shade')) action('close');
       return;
     }
-    const a = target.dataset.action!;
+    const selectedPin = g.panel === 'road' && target.dataset.action === 'road-stage:' + g.roadDay &&
+      target.matches('.campaign-pin.focus,.russian-city.looking,.place-ink.selected');
+    const a = selectedPin ? 'map-mode:terrain' : target.dataset.action!;
     clearTip();
     sound.select();
     if (a === 'touch-group' || a === 'touch-front') {

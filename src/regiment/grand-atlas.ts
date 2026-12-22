@@ -116,7 +116,7 @@ function draw(g: Session, host: HTMLElement) {
     .map(([u, v], i) => {
       const field = chapter.fields[i],
         n = field.id + 1;
-      return `<button class="campaign-pin number ${day === n ? 'focus' : ''} ${n === g.c.night ? 'here' : n < g.c.night ? 'taken' : ''}" style="top:${(v / h) * 100}%;left:${(u / w) * 100}%" data-action="road-stage:${n}" aria-label="${field.name}" data-tip="${field.name} · ${field.date}">${n}${hits[i]}</button>`;
+      return `<button class="campaign-pin number ${day === n ? 'focus' : ''} ${n === g.c.night ? 'here' : n < g.c.night ? 'taken' : ''}" style="top:${(v / h) * 100}%;left:${(u / w) * 100}%" data-action="road-stage:${n}" aria-label="${field.name}" data-tip="${field.name} · ${field.date}${day === n ? ' · Open field plan' : ''}">${n}${hits[i]}</button>`;
     })
     .join('');
 }

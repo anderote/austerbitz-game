@@ -887,18 +887,36 @@ try {
   assert.match(await p.locator('.minard').textContent(), /2,150 fit/);
   await snap('russian-campaign');
   const beforePlan = await snapshot();
-  await click('map-mode:terrain');
+  await p.locator('.minard .russian-city.looking').click();
   const lens = p.locator('.survey-paper canvas');
   await lens.waitFor();
   assert.equal(await lens.getAttribute('width'), '2400');
-  await p.locator('[data-print="sites"]').click();
-  assert.match(await p.locator('.survey-key b').textContent(), /cathedral road/);
+  for (const post of [/Cemetery.*Secure the suburbs/, /River road/, /Mstislavl Gate/, /Cathedral Hill/]) {
+    await p.locator('[data-print="sites"]').click();
+    assert.match(await p.locator('.survey-key b').textContent(), post);
+  }
   await lens.focus();
   await key('ArrowRight');
   await key('=');
   assert.ok(
     await lens.evaluate((el) => el.parentElement.offsetWidth > el.parentElement.parentElement.clientWidth),
   );
+  {
+    const paper = p.locator('.survey-paper');
+    const sheetWidth = () => lens.evaluate(el => el.parentElement.clientWidth);
+    const beforeWheel = await sheetWidth();
+    const rect = await paper.boundingBox();
+    const x = rect.x + rect.width * .45, y = rect.y + rect.height * .5;
+    await p.mouse.move(x, y);
+    await p.mouse.wheel(0, -160);
+    await p.waitForFunction(w => document.querySelector('.survey-paper figure').clientWidth > w, beforeWheel);
+    const left = await paper.evaluate(el => el.scrollLeft);
+    await p.mouse.down();
+    await p.mouse.move(x - 64, y - 30, { steps: 5 });
+    await p.mouse.up();
+    assert.ok(await paper.evaluate(el => el.scrollLeft) > left + 54);
+    await key('Home');
+  }
   await snap('smolensk-plan');
   const [planFile] = await Promise.all([
     p.waitForEvent('download'),
