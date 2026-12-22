@@ -59,6 +59,9 @@ describe('Paper field plans', () => {
   it('agrees with live formations, sectors, attached armies and mission positions', () => {
     for (const [grand, day] of [
       [false, 1],
+      [false, 4],
+      [false, 8],
+      [false, 10],
       [false, 12],
       [true, 10],
       [true, 37],
@@ -76,6 +79,7 @@ describe('Paper field plans', () => {
         c.route!.posting = i;
         expect(b.orders!.pick(i)).toBe(true);
         const s = surveyOf(c, day, b.plan);
+        expect(s.entries).toEqual(b.orders!.approaches);
         expect(s.companies.reduce((sum, q) => sum + q.count, 0)).toBe(b.fit);
         expect(s.wings.map((w) => w.name)).toEqual(b.wings.map((w) => w.name));
         expect(s.posts.filter((p) => p.kind === 'orders').map(({ name, x, z }) => [name, x, z])).toEqual(

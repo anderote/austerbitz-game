@@ -55,11 +55,8 @@ export function showAtlas(g: Session) {
   const plan = battlePlan({ ...c, difficulty: mode, route: { ...c.route!, replay: { day, trial } } });
   const foes = plan.total,
     ground = g.roadView === 'terrain';
-  const opposition = stage.columns.every(([n, , humans]) => humans === n)
-    ? 'Russians'
-    : stage.columns.every(([, , humans]) => !humans)
-      ? 'undead'
-      : 'enemies';
+  const regulars = plan.regiments.reduce((sum, n) => sum + n, 0);
+  const opposition = regulars === foes ? 'Russians' : regulars ? 'mixed force' : 'undead';
   const previous = el('map-scroll');
   const scroll = previous?.scrollLeft;
   const focus = (document.activeElement as HTMLElement | null)?.dataset.action;
@@ -142,8 +139,8 @@ export function showAtlas(g: Session) {
           <div class="closed-column"><b>No reinforcements.</b> The army must reach the Berezina with the men who crossed into Russia. Heal the wounded and prepare for winter.</div>
           ${current === 1 && c.roster.length < 2150 ? '<p class="caption">Saved detachment · Start fresh for a full army of 2,150.</p>' + button('new', 'reset', 'New march') : ''}
           <p>${stage.text}</p><p><b>${ordersBrief(russianStart + day - 1, c)}</b></p>
-          <div class="weather-line"><b>${icon(opposition === 'Russians' ? 'people' : 'skull')}${foes.toLocaleString()} ${opposition}</b><b>${stage.columns.length} waves</b><b>${trial === 'blackout' ? 'Freezing fog' : stage.weather}</b></div>
-          ${!locked ? letter(russianStart + day - 1, true) + atlasReport(c, plan, day) : ''}
+          <div class="weather-line"><b>${icon(opposition === 'Russians' ? 'people' : 'skull')}${foes.toLocaleString()} ${opposition}</b><b>${plan.waveCounts.length} waves</b><b>${plan.weather}</b></div>
+          ${letter(russianStart + day - 1, true)}${!locked ? atlasReport(c, plan, day) : ''}
           <div class="chart-subtitle">Difficulty</div>
           <div class="level-switch">${levelsPanel}</div>
           ${revisit ? '<div class="chart-subtitle">Challenges</div><div class="level-switch">' + tests + '</div>' : ''}

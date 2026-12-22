@@ -6,11 +6,13 @@ import type { Point } from './world';
 export type Approach = Point & { side: -1 | 1; label: string };
 // Show broad approaches, never formation strengths or exact arrival times.
 // Sample the same road mouths used when the column is released.
-export function entryRoads(o: FieldOrders) {
-  const b = o.b;
+type Plan = Pick<FieldOrders, 'sites' | 'number' | 'script'> & {
+  b: Pick<FieldOrders['b'], 'roads' | 'map'>;
+};
+export function entryRoads(o: Plan) {
   const sides: Approach[] = [];
   const add = (site: Station | Point, side: -1 | 1, label = 'Flank road') => {
-    const p = approachRoad(b, typeof site === 'string' ? o.sites[site] : site, side)(0, 0);
+    const p = approachRoad(o.b, typeof site === 'string' ? o.sites[site] : site, side)(0, 0);
     if (!sides.some((u) => u.side === side && Math.abs(u.z - p.z) < 23)) sides.push({ ...p, side, label });
   };
   switch (o.script.engagement) {
@@ -36,12 +38,10 @@ export function entryRoads(o: FieldOrders) {
       add({ x: 0, z: -55 }, o.number % 2 ? 1 : -1);
       break;
   }
-  if (o.movements) {
-    if (o.number === 105) add('west', -1, 'Cavalry approach');
-    if (o.number === 113) {
-      add('ford', -1);
-      add('bridge', 1);
-    }
+  if (o.script.engagement === 'sectors') add('west', -1, 'Cavalry approach');
+  if (o.script.path[0].action === 'cross') {
+    add('ford', -1);
+    add('bridge', 1);
   }
   return { front: o.script.engagement !== 'parley', sides };
 }

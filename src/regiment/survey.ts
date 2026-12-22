@@ -1,3 +1,4 @@
+import { entryRoads } from './entry-roads';
 import { outpostSite } from './outpost-sites';
 import { marches } from './march-routes';
 import { assignment } from './objectives';
@@ -174,6 +175,7 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
     works,
     companies,
     approaches,
+    entries: entryRoads({ b: { map, roads: nav }, script, sites: site, number }),
     posts,
     wings,
     land: country(map),
@@ -221,6 +223,7 @@ export function surveyPoint(s: Survey, p: Point) {
   const base = siteAt(s.base, p);
   const work = s.works.find((w) => touches(w, p));
   const post = s.posts.find((m) => dist2(m, p) < 3.1 ** 2);
+  const flank = s.entries.sides.find((q) => dist2(q, p) < 13 ** 2);
   const company = s.companies.find((co) => {
     const dx = x - co.x,
       dz = z - co.z,
@@ -302,12 +305,12 @@ export function surveyPoint(s: Survey, p: Point) {
                             ? 'Riverbank'
                             : 'Open ground';
   const title =
-    post?.name ??
+    post?.name ?? flank?.label ??
     (company ? company.code + ' · ' + company.name : (ally?.name ?? historic?.[0] ?? high?.name ?? land));
   const blocked = !!feature || movement === 0;
   const sector = rear ? 'Rear area' : offLimits(map, false, p) ? 'Beyond deployment' : 'Deployment zone';
   const detail =
-    post?.detail ??
+    post?.detail ?? (flank ? 'Watch the flank for reinforcements' : undefined) ??
     (base
       ? 'Rank ' + base.rank + ' · ' + Math.round((base.life * 100) / base.max) + '% intact'
       : undefined) ??

@@ -7,7 +7,7 @@ import { arena, clamp, type Point } from './world';
 // The first line may be in position before the fight. Later detachments
 // enter at the end of a road. Rotate their files across the lane so they
 // cannot materialise on top of a company that has reached the original post.
-export function approachRoad(b: Battle, post: Point, wing = 0) {
+export function approachRoad(b: Pick<Battle, 'map' | 'roads'>, post: Point, wing = 0) {
   const { right, front } = arena(b.map);
   const gate = roadGate(b.roads, post, wing === 0 ? 'front' : wing < 0 ? 'left' : 'right');
   const x = wing ? Math.sign(wing) * right : clamp(gate.x, -right + 16, right - 16);

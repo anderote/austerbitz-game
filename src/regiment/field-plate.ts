@@ -259,7 +259,7 @@ function inscriptions(p: Pen, s: Survey, page: Page) {
   // The red arrows describe approach sectors and their scheduled waves,
   // never a promise of an exact path once the enemy commanders respond.
   for (const [i, sector] of s.approaches.entries()) {
-    if (!sector.waves.length) continue;
+    if (!s.entries.front || !sector.waves.length) continue;
     const side = i - 1;
     const span = turn ? h : w;
     const along = span * (0.5 + side * 0.33);
@@ -288,7 +288,7 @@ function inscriptions(p: Pen, s: Survey, page: Page) {
     p.restore();
     const tx = turn ? x - 53 : x,
       ty = turn ? y - 24 : y - 14;
-    const name = !sector.total
+    const name = !sector.total || s.entries.sides.length
       ? sector.name
       : turn
         ? sector.total.toLocaleString()
@@ -331,6 +331,32 @@ function inscriptions(p: Pen, s: Survey, page: Page) {
       return true;
     }
     return false;
+  }
+  // A column approaching from the side need not have come from the
+  // front sector in the ledger. Label the road, leaving its strength open.
+  for (const m of s.entries.sides) {
+    const { x, y } = toPaper(m);
+    const dx = turn ? 0 : -m.side, dy = turn ? -m.side : 0;
+    p.save();
+    p.translate(x + dx * 7, y + dy * 7);
+    p.rotate(Math.atan2(dy,dx));
+    p.beginPath();
+    p.moveTo(0,-4);
+    p.lineTo(22,-4);
+    p.lineTo(20,-10);
+    p.lineTo(39,0);
+    p.lineTo(20,10);
+    p.lineTo(22,4);
+    p.lineTo(0,4);
+    p.closePath();
+    p.strokeStyle = '#fbe4b9';
+    p.lineWidth = 3;
+    p.fillStyle = red;
+    p.stroke();
+    p.fill();
+    p.restore();
+    taken.push({x:x+dx*23,y:y+dy*23,a:turn?12:23,b:turn?23:12});
+    label(m, m.label, red, true, true);
   }
   for (const m of s.posts) {
     const { x, y } = toPaper(m);
