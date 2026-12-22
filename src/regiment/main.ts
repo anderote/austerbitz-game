@@ -63,7 +63,7 @@ import { specialists } from './attaches';
 import { fillPosts } from './staff';
 import { isDoctrine } from './defences';
 import { pieces, programmeFor, venue } from './music';
-import { canShowLeg } from './arrival';
+import { canShowLeg, closeLeg } from './arrival';
 import { anchor, deployLine, selectDuty, setDeployment } from './deployment';
 import { trainHere, updateTraining, dismissTraining } from './training';
 import { canEnter, inTrial, campaignLength, scene, stageDay, type Trial } from './road';
@@ -232,7 +232,10 @@ function main() {
   const bookmarks = headquartersBookmarks(g);
   const open = (name: Panel | null, resume = false) => {
     if (name === 'posting' && (g.fighting || !g.b.party || g.c.status !== 'camp')) return;
-    if (name !== 'base') g.arrival = false;
+    if (name !== 'base' && g.arrival) {
+      closeLeg();
+      g.arrival = false;
+    }
     if (!name || name === 'base') g.atlasFromCamp = false;
     const insideHQ = g.campReview || g.panel === 'base';
     bookmarks.remember();
@@ -363,6 +366,7 @@ function main() {
   }
   function reset(modeChange = false, between = false) {
     bookmarks.reset();
+    closeLeg();
     g.atlasFromCamp = g.animateLeg = g.arrival = false;
     g.reviewDesk = false;
     g.book = 'muster';
@@ -551,8 +555,13 @@ function main() {
     const { chapters, dispatchAt, theatre, solo } = itinerary(c);
     if (g.panel === 'road' && (key === 'close' || key === 'escape') && g.atlasFromCamp) return open('base');
     if (g.panel === 'base' && (g.arrival || key === 'leg-open')) {
+      if (key === 'escape') {
+        const page = el('shade').querySelector<HTMLButtonElement>('.leg-spread.reading .post-expand');
+        if (page) return page.click();
+      }
       if (key === 'leg-open' || key === 'leg-close' || key === 'escape' || key === 'close') {
         g.arrival = key === 'leg-open' && canShowLeg(c);
+        if (!g.arrival) closeLeg();
         return render(true);
       }
       if (key === 'leg-atlas') {
@@ -2767,14 +2776,20 @@ function main() {
       lastParade = 0;
     }
     if (g.panel === 'base' || g.campReview) {
+      // Only the map marker moves behind the field notes. Its CSS animation
+      // has its own clock, so the full bivouac needs just one still frame.
+      if (g.arrival && !dirty) {
+        requestAnimationFrame(frame);
+        return;
+      }
       village.pixelArt = g.prefs.pixelArt;
       if (g.campReview) village.review(g, dt);
       else village.paint(g, dt);
-      dirty = true;
+      dirty = !g.arrival;
       requestAnimationFrame(frame);
       return;
     }
-    if (!g.fromCamp) village.hide();
+    if (!g.fromCamp) village.hide(g.b.state === 'deploy' && g.routeAvailable ? g.b : undefined);
     // Keep the 3D view still behind open books. Repaint on a change or resize.
     if (g.panel && (!g.fighting || g.paused) && !dirty && shaking <= 0) {
       requestAnimationFrame(frame);

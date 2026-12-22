@@ -2,19 +2,32 @@ import { expect, it } from 'vitest';
 import { allFields, paris, russianStart } from './career';
 import { roadBook } from './road';
 import { continental, legacy } from './itinerary';
-import { letter, post } from './regimental-post';
+import { letter, post, readings } from './regimental-post';
 
 it('files a historical overview at each historical stop and both endings, across calendars', () => {
   expect(Object.keys(post)).toHaveLength(allFields.length);
+  expect(Object.keys(readings)).toEqual(Object.keys(post));
   const letters = new Set<string>();
   for (const field of allFields) {
     const row = post[field.id];
-    expect(row.length, field.name).toBeGreaterThanOrEqual(3);
-    expect(row.join(' ')).not.toMatch(/\b(we|our|ours|us|my|me)\b/i);
+    expect(row, field.name).toHaveLength(5);
+    expect(row.slice(1).join(' ').split(/\s+/).length, field.name).toBeGreaterThanOrEqual(100);
+    const sources = readings[field.id];
+    expect(sources.length, field.name).toBeGreaterThan(0);
+    for (const [label, url] of sources) {
+      expect(label.trim()).toBeTruthy();
+      expect(new URL(url).protocol).toBe('https:');
+    }
+    for (const column of [0, 1]) expect(new Set(sources.map((s) => s[column])).size).toBe(sources.length);
+    expect(row.join(' ')).not.toMatch(/(?<!\p{L})(we|our|ours|us|my|me)(?!\p{L})/iu);
     expect(letter(field.id)).toContain('Historical context');
     expect(row.every((p) => !!p.trim())).toBe(true);
     for (const folded of [true, false]) {
-      expect(letter(field.id, folded).match(/<p>/g)).toHaveLength(row.length - 1);
+      const html = letter(field.id, folded);
+      expect(html.match(/<p>/g)).toHaveLength(row.length - 1);
+      expect(html).toContain(field.id === paris.id ? 'Alternate ending' : 'What followed');
+      expect(html.includes('post-expand')).toBe(!folded);
+      expect(html.match(/rel="noopener noreferrer"/g)).toHaveLength(sources.length);
     }
     letters.add(row.slice(1).join(' '));
   }

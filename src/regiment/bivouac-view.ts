@@ -137,7 +137,7 @@ export class CampView {
     private action: (command: string) => void,
   ) {
     window.addEventListener('keydown', (e) => {
-      if (!this.visible?.isConnected || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (!this.visible?.isConnected || this.state?.arrival || e.altKey || e.metaKey || e.ctrlKey) return;
       const k = e.key.toLowerCase();
       if (!viewKeys.includes(k)) return;
       e.preventDefault();
@@ -178,14 +178,20 @@ export class CampView {
       light.bake(this.draw, [props, ridge]);
     }
   }
-  // Keep the camera through a tab change, release its GPU buffers on deployment.
-  hide() {
+  // A player may alternate between the field and the order book several
+  // times. Retain at most this deployment's scene and release it at Begin.
+  hide(deployment?: Battle) {
+    if (!this.rig && !this.visible) return;
+    // Confirming a detachment rebuilds Battle even on the same field.
+    const retain = deployment && this.rigMap === deployment.map;
+    if (deployment !== this.lastBattle) this.lastBattle = undefined;
+    if (!this.visible && retain) return;
     this.keys.clear();
     this.pointers.clear();
     this.visible = undefined;
     this.state = undefined;
     this.mouseAt = undefined;
-    if (!this.rig) return;
+    if (!this.rig || retain) return;
     const { soil, ridge, props, weather, light, life } = this.rig;
     this.rigMap = -1;
     this.last = '';

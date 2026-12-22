@@ -1254,7 +1254,7 @@ try {
   const route = p.locator('.leg-window');
   await route.waitFor();
   assert.match(await route.innerText(), /Jemappes/i);
-  assert.ok(await route.locator('.leg-letter p').count() >= 2);
+  assert.equal(await route.locator('.leg-letter p').count(), 4);
   assert.match(await route.locator('.post-mark').innerText(), /historical context/i);
   const reader = route.locator('.post-copy');
   const overflows = await reader.evaluate(e => e.scrollHeight > e.clientHeight + 1);
@@ -1262,6 +1262,17 @@ try {
   if (overflows) await route.locator('.post-turn').click();
   const place = await reader.evaluate(e => e.scrollTop);
   assert.equal(place > 0, overflows);
+  const full = route.locator('.post-expand');
+  await full.click();
+  assert.equal(await full.getAttribute('aria-expanded'), 'true');
+  assert.match(await reader.innerText(), /What followed/i);
+  assert.ok(await reader.locator('.post-sources a').count() >= 2);
+  assert.equal(await route.locator('.leg-actions [data-action="camp-deploy"]').isVisible(), true);
+  assert.equal(await reader.evaluate(e => e.scrollWidth - e.clientWidth), 0);
+  await snap('jemappes-history');
+  await key('Escape');
+  assert.equal(await full.getAttribute('aria-expanded'), 'false');
+  assert.equal(await reader.evaluate(e => e.scrollTop), place);
   assert.equal(await route.locator('.march-standard').evaluate((n) =>
     matchMedia('(prefers-reduced-motion: reduce)').matches || getComputedStyle(n).animationDuration === '12s'
   ), true);

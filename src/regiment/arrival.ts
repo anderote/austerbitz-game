@@ -196,7 +196,11 @@ function orders(g: Session) {
   return `<div class="leg-duties">${other ? '<div>Choose your assignment <small>The other column takes the remaining duty.</small></div>' : ''}${item(main, false)}${other ? item(other, true) : ''}</div>`;
 }
 let observer: ResizeObserver | undefined;
-export function showLeg(g: Session, holder: HTMLElement, reading = 0) {
+export function closeLeg() {
+  observer?.disconnect();
+  observer = undefined;
+}
+export function showLeg(g: Session, holder: HTMLElement, reading = 0, expanded = false) {
   const { c } = g;
   const here = stageAt(c.night, c),
     prev = stageAt(c.night - 1, c);
@@ -235,6 +239,14 @@ export function showLeg(g: Session, holder: HTMLElement, reading = 0) {
     <div class="leg-actions">${button('leg-atlas', 'scout', 'Campaign map', 'Inspect all campaigns')}${button('camp-deploy', 'flag', g.b.party ? 'Mission briefing' : 'Deploy', 'Review the next battle')}${button('leg-close', 'tent', 'Enter camp', '', 'enter-leg')}</div>
   </section></div>`,
   );
+  const spread = holder.querySelector<HTMLElement>('.leg-spread')!;
+  const expand = spread.querySelector<HTMLButtonElement>('.post-expand')!;
+  const fullPage = (full: boolean) => {
+    spread.classList.toggle('reading', full);
+    expand.textContent = full ? 'Show map' : 'Full page';
+    expand.setAttribute('aria-expanded', String(full));
+  };
+  fullPage(expanded);
   const host = holder.querySelector<HTMLElement>('.leg-paper')!;
   const sheet = host.querySelector<HTMLElement>('.minard');
   if (sheet) sheet.insertAdjacentHTML('beforeend', pin);
@@ -256,7 +268,7 @@ export function showLeg(g: Session, holder: HTMLElement, reading = 0) {
   const progress = () => {
     const pct = Math.min(100, Math.round((100 * (copy.scrollTop + copy.clientHeight)) / copy.scrollHeight));
     turn.style.setProperty('--read', pct + '%');
-    turn.textContent = atEnd() ? '↑ Back to top' : 'Read on ↓';
+    turn.textContent = atEnd() ? '↑ Back to top' : 'Read on ↓ · ' + pct + '%';
   };
   const fit = () => {
     if (!copy.isConnected) return;
@@ -269,6 +281,16 @@ export function showLeg(g: Session, holder: HTMLElement, reading = 0) {
   progress();
   turn.onclick = () => copy.scrollTo(0, atEnd() ? 0 : copy.scrollTop + Math.max(1, copy.clientHeight - 32));
   copy.onscroll = progress;
+  let mapScroll = reading;
+  expand.onclick = () => {
+    const full = !spread.classList.contains('reading');
+    if (full) mapScroll = copy.scrollTop;
+    fullPage(full);
+    fit();
+    copy.scrollTop = full ? 0 : mapScroll;
+    progress();
+    expand.scrollIntoView({ block: 'nearest' });
+  };
   observer = new ResizeObserver((entries) => {
     if (entries.some((e) => e.target === host)) paint();
     fit();

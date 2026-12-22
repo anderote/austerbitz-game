@@ -616,6 +616,7 @@ export function showCamp(g: Session, keep: boolean) {
     damaged = damages(c).length + Number(c.refugees < 100),
     holder = el('shade');
   const reading = keep ? holder.querySelector('.post-copy')?.scrollTop : 0;
+  const fullPage = keep && !!holder.querySelector('.leg-spread.reading');
   const scroll = keep ? el('camp-orders')?.scrollTop : 0,
     top = keep ? el('camp-body')?.scrollTop : 0;
   const focus = (document.activeElement as HTMLElement)?.dataset.action;
@@ -756,7 +757,7 @@ export function showCamp(g: Session, keep: boolean) {
   }
   el('camp-orders').scrollTop = scroll ?? 0;
   el('camp-body').scrollTop = top ?? 0;
-  if (g.arrival && canShowLeg(c)) return showLeg(g, holder, reading);
+  if (g.arrival && canShowLeg(c)) return showLeg(g, holder, reading, fullPage);
   const candidates = Array.from(holder.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
   const selected = keep && focus ? candidates.find((it) => it.dataset.action === focus) : undefined;
   (selected ?? holder.querySelector<HTMLButtonElement>('.camp-deploy'))?.focus({ preventScroll: true });
