@@ -1057,7 +1057,7 @@ export class Effects {
       if (blue && site.expires !== undefined) {
         const fade = clamp(Math.min((now - site.lit) * 5, (site.expires - now) * 1.5), 0, 1);
         for (let i = 0; i < 13; i++) {
-          const r = blueRadius * Math.sqrt(i / 14);
+          const r = (site.kit?.blueRadius ?? blueRadius) * Math.sqrt(i / 14);
           const u = x + Math.sin(i * 2.4) * r, v = z + Math.cos(i * 2.4) * r;
           this.fire(u, b.surface.level(u, v) + 0.54, v, 1.09, clock + i * 1.5, night, fade, true);
         }
@@ -1162,7 +1162,7 @@ export class Effects {
             }
           }
         }
-        this.fire(h.x, height + 0.63, h.z, 2.3 + Math.min(2, h.load * 0.11), clock + h.x * 0.7 + h.z, night, f);
+        this.fire(h.x, height + 0.63, h.z, (site.kit?.pots ? 3.2 : 2.3) + Math.min(2, h.load * 0.11), clock + h.x * 0.7 + h.z, night, f);
       }
       if (fade)
         this.light.flares.add(
@@ -1212,7 +1212,7 @@ export class Effects {
     }
     const fog = b.plan.weather === 'Freezing fog' || b.plan.weather === 'Morning mist';
     const storm = b.plan.weather === 'Whiteout';
-    this.weather.update(b.plan.weather, pixel);
+    this.weather.update(b.weather.rain ? 'Rain' : b.plan.weather, pixel, b.weather.precipitation);
     const air = b.duty?.air;
     if (air) {
       for (const k of air.haze) {
@@ -1243,7 +1243,7 @@ export class Effects {
         18 + (i % 10),
         3 + (i % 5),
         0xe4e8e6,
-        0.025 + night * 0.036 + (fog ? 0.098 : storm ? 0.064 : 0),
+        0.025 + night * 0.036 + (fog ? 0.098 : storm ? 0.064 : 0) * b.weather.precipitation,
       );
     }
     this.plumes.submit();

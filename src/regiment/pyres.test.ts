@@ -295,7 +295,7 @@ describe('Restless ground', () => {
     }
     expect(b.ruins.has(mill)).toBe(true);
   });
-  it('burns down a guardhouse and records the damage in the camp', () => {
+  it('refuses to torch our guardhouse but records its loss to an uncontrolled fire', () => {
     const c = newGrand(41);
     c.stores = 222;
     c.baggage!.rank.guard = 1;
@@ -307,7 +307,8 @@ describe('Restless ground', () => {
     const p = s.men.find(q => q.ranged)!;
     p.x = tower.x;
     p.z = tower.z - 8;
-    expect(b.pyres.orderAt(tower, [s])).toBe('');
+    expect(b.pyres.orderAt(tower, [s])).toContain('Friendly');
+    b.pyres.buildings.light(tower, b.time);
     advance(b, 7);
     expect(tower.life).toBeLessThan(tower.max);
     expect(tower.life).toBeGreaterThan(0);

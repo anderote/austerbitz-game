@@ -45,7 +45,6 @@ export class Table {
       this.trafficRev = -1;
       footfall.value?.dispose();
       footfall.value = null;
-      wet.value = air?.wet ?? 0;
       if (air) {
         footBounds.value.set(air.left, air.front, air.width * cellSize, air.depth * cellSize);
         const tex = new T.DataTexture(air.wear, air.width, air.depth, T.RedFormat);
@@ -54,6 +53,7 @@ export class Table {
         footfall.value = tex;
       }
     }
+    wet.value = air?.wet ?? 0;
     if (air && footfall.value && this.trafficRev !== air.rev) {
       footfall.value.needsUpdate = true;
       this.trafficRev = air.rev;
@@ -478,13 +478,7 @@ export class Table {
     u.viewWidth.value = this.width;
     u.warm.value = season && season.season !== 'winter' ? (season.season === 'ash' ? 1.6 : 1) : 0;
     u.night.value = this.darkness;
-    u.mist.value =
-      b.plan.weather === 'Whiteout'
-        ? 1
-        : b.plan.weather === 'Freezing fog' || b.plan.weather === 'Morning mist'
-          ? 0.75
-          : 0.12;
-    if (b.plan.weather === 'Rain') u.mist.value = 0.84;
+    u.mist.value = b.weather.mist;
     if (b.orders?.step?.special === 'fog' && !b.orders.waiting)
       u.mist.value += 2.6 * clamp(1 - b.orders.ratio ** 4, 0, 1);
     u.fogColor.value.set(

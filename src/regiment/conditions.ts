@@ -19,8 +19,8 @@ export class Conditions {
   private mass: Uint8Array;
   private opposing: Int32Array;
   private redMass: Uint8Array;
-  readonly rain: boolean;
-  readonly wet: number;
+  rain = 0;
+  wet = 0;
   readonly haze: number[] = [];
   rev = 0;
   fog = 0;
@@ -40,8 +40,8 @@ export class Conditions {
     this.mass = new Uint8Array(n);
     this.opposing = new Int32Array(n);
     this.redMass = new Uint8Array(n);
-    this.rain = b.plan.weather === 'Rain';
-    this.wet = this.rain ? 1 : b.plan.weather === 'Morning mist' ? 0.56 : 0.23;
+    this.rain = b.weather.rain;
+    this.wet = b.weather.wet;
     this.wind = (b.map % 3 === 2 ? -1 : 1) * (0.65 + (b.map % 7) * 0.19);
   }
   cell(x: number, z: number) {
@@ -59,7 +59,7 @@ export class Conditions {
     return ((this.wear[this.cell(p.x, p.z)] || 0) / 255) * this.wet;
   }
   stride(p: Point, horse = false) {
-    return 1 - (this.rain ? 0.043 : 0) - this.mud(p) * (horse ? 0.41 : 0.28);
+    return 1 - this.rain * .043 - this.mud(p) * (horse ? 0.41 : 0.28);
   }
   private rank(p: Figure, side: number, moving: boolean) {
     const i = this.cell(p.x, p.z);
@@ -77,7 +77,10 @@ export class Conditions {
     const { b, width: w, smoke: a, next: d } = this;
     this.rev++;
     this.haze.length = 0;
-    this.fog = b.orders?.step?.special === 'fog' && !b.orders.waiting ? 1 - b.orders.ratio ** 4 : 0;
+    this.rain = b.weather.rain;
+    this.wet = b.weather.wet;
+    this.fog = Math.max(b.weather.visibilityLoss,
+      b.orders?.step?.special === 'fog' && !b.orders.waiting ? 1 - b.orders.ratio ** 4 : 0);
     this.frontRank.fill(0);
     this.opposing.fill(0);
     this.height.fill(0);
@@ -90,7 +93,7 @@ export class Conditions {
     for (const p of b.orders?.fires ?? []) this.cloud(p, true);
     const u = Math.min(0.55, (dt * Math.abs(this.wind)) / cellSize);
     const f = this.wind > 0 ? -1 : 1;
-    const decay = Math.exp(-dt * (this.rain ? 0.82 : 0.48));
+    const decay = Math.exp(-dt * (.48 + .34 * this.rain));
     for (let k = w + 1, end = a.length - w - 1; k < end; k++) {
       const v =
         (a[k] * (0.8 - u) + a[k + f] * u + (a[k - w] + a[k + w] + a[k - 1] + a[k + 1]) * 0.05) * decay;
@@ -138,6 +141,6 @@ export class Conditions {
       screens += count[k] >= 4 ? 1.3 : 0.56;
       if (screens >= 1.6) return -1;
     }
-    return clamp(0.135 * opacity + screens * 0.16 + this.fog * 0.3 + (this.rain ? 0.055 : 0), 0, 0.8);
+    return clamp(0.135 * opacity + screens * 0.16 + this.fog * 0.3 + this.rain * .055, 0, 0.8);
   }
 }

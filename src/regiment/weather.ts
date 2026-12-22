@@ -78,15 +78,15 @@ export class Weather {
     this.points.renderOrder = 4;
     scene.add(this.points);
   }
-  update(name: Battle['plan']['weather'], pixel: number) {
+  update(name: Battle['plan']['weather'], pixel: number, intensity = 1) {
     this.pixel.value = pixel;
     this.gust.value = Number(name === 'Whiteout');
     this.rain.value = Number(name === 'Rain');
     this.cinders.value = Number(name === 'Falling ash');
-    this.points.visible = name !== 'Clear skies' && name !== 'Morning mist';
+    this.points.visible = intensity > .001 && name !== 'Clear skies' && name !== 'Morning mist';
     this.points.geometry.setDrawRange(
       0,
-      this.gust.value ? 120000 : this.rain.value ? 68400 : this.cinders.value ? 34500 : 49300,
+      Math.round(intensity * (this.gust.value ? 120000 : this.rain.value ? 68400 : this.cinders.value ? 34500 : 49300)),
     );
   }
 }

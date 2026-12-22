@@ -51,7 +51,7 @@ export const kitList = {
     icon: 'fire',
     tiers: [
       { name: 'No torches', cost: 0, desc: 'Not issued.' },
-      { name: 'Company torches', cost: 8, desc: 'Any available soldier can throw a torch within 12 m.' },
+      { name: 'Company torches', cost: 8, desc: '12 m base range. Research Torches to throw farther and burn hotter.' },
     ],
   },
   coats: {

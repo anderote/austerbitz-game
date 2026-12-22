@@ -113,7 +113,7 @@ export function dutyPanel(g: Session) {
           ? ' · ' + Math.round(k.smoke * 100) + '% smoke'
           : k.mud > 0.25
             ? ' · ' + Math.round(k.mud * 100) + '% mud'
-            : ' · ' + b.plan.weather)
+            : ' · ' + b.weather.label)
     : 'Reserves automatically relieve tired units within 65 m.';
   label(el('kit-field'), report + (f ? ' · ' + f.prizes.size + ' flags · +' + f.supplies + ' supplies' : ''));
   const action = (name: string, value: string, off: boolean, on = false) => {

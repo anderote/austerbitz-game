@@ -1,3 +1,4 @@
+import { WeatherPattern } from './weather-pattern';
 import { GunPark, gunArm, type Calibre, type Piece } from './gun-park';
 import { award, wardPower } from './baggage';
 import {
@@ -316,7 +317,7 @@ export type Mob = Point & {
   goalX: number;
   attack: number;
   swipe?: number;
-  burning?: { until: number; next: number; owner?: Man; blue?: boolean };
+  burning?: { until: number; next: number; owner?: Man; blue?: boolean; power?: number };
   cut?: number;
   hit: number;
   stun: number;
@@ -1114,6 +1115,10 @@ export class Battle {
         ? uniforms[scene(this.map)?.rival ?? 'Russian'].name
         : 'enemies';
   }
+  private readonly sky: WeatherPattern;
+  get weather() {
+    return this.sky.at(this.time, this.plan.weather);
+  }
   get daylight(): number {
     const day = phase(this.c);
     if (!this.c.route || inTrial(this.c, 'blackout')) return 0;
@@ -1269,6 +1274,7 @@ export class Battle {
       this.pressure = forces.pressure;
     }
     this.map = fieldIndex(c);
+    this.sky = new WeatherPattern(c.seed + 3571 * this.map, c.route?.custom ? '' : scene(this.map)?.name);
     equipTrain(c);
     this.support = this.plan.support;
     this.base = this.hasCamp ? pitch(c, this.map, orderBook(c)?.engagement === 'camp') : [];
@@ -3214,21 +3220,22 @@ export class Battle {
       if (index >= 0) this.corpses.splice(index, 1);
     } else this.stirFromPile(p);
   }
-  blueFire(at: Point, radius: number, owner?: Man) {
+  blueFire(at: Point, radius: number, owner?: Man, power = 1, wet = 1) {
     for (const m of this.mobs)
       if (!m.troop && m.health > 0 && dist2(at, m) <= radius ** 2 && this.nav.clear(at, m))
-        this.igniteZombie(m, owner, true);
+        this.igniteZombie(m, owner, true, power, wet);
   }
-  private igniteZombie(m: Mob, owner?: Man, blue = false) {
+  private igniteZombie(m: Mob, owner?: Man, blue = false, power = 1, wet = 1) {
     if (m.troop || m.health <= 0 || water(m.x, m.z, this.map) || this.ice?.open(m.x, m.z)) return;
     if (blue && m.burning && !m.burning.blue && m.burning.until > this.time) return;
     m.burning ??= { until: 0, next: this.time };
     m.burning.blue = blue;
-    m.burning.until = this.time + (this.plan.weather === 'Rain' ? 1.25 : 4);
+    m.burning.power = power;
+    m.burning.until = this.time + 4 - 2.75 * this.weather.rain * wet;
     if (owner) m.burning.owner = owner;
   }
   // Resolve each exposure once per pulse, even where multiple fires overlap.
-  scorch(hot: (p: Point) => boolean | Man) {
+  scorch(hot: (p: Point) => boolean | Man | { owner: Man; power: number; wet: number }) {
     const burn = (p: Man) => {
       if (p.hp > 0 && !p.fled && hot(p) === true) this.hurtMan(p, p.max / 12, undefined, false, false, true);
     };
@@ -3239,13 +3246,14 @@ export class Battle {
       if (m.health <= 0) continue;
       const heat = hot(m);
       if (!heat) continue;
-      const owner = heat === true ? undefined : heat;
+      const torch = heat !== true && 'owner' in heat ? heat : undefined;
+      const owner = heat === true ? undefined : 'owner' in heat ? heat.owner : heat;
       if (!m.troop) {
-        this.igniteZombie(m, owner);
+        this.igniteZombie(m, owner, false, torch?.power, torch?.wet);
         continue;
       }
       const stun = m.stun;
-      this.damageMob(m, m.max / 12, owner);
+      this.damageMob(m, (m.max / 12) * (torch?.power ?? 1), owner);
       m.stun = stun;
     }
     const exposed = (body: Corpse) => {
@@ -3452,7 +3460,7 @@ export class Battle {
         body.former = z.former ?? z.echo?.person;
         if (crossfire || p?.wing || !this.rescueCandidate(z, body)) {
           this.surface.deposit(body, strains[z.kind].scale);
-          if (z.burning && !z.burning.blue && this.plan.weather !== 'Rain') this.pyres.ignite(body, 1.25, z.burning.owner);
+          if (z.burning && !z.burning.blue && this.weather.rain < .35) this.pyres.ignite(body, 1.25, z.burning.owner);
           if (!z.fromPile && !body.burn) this.pyres.deposit(body);
         }
       }
@@ -3949,7 +3957,7 @@ export class Battle {
           delete z.burning;
         else if (this.time >= fire.next) {
           fire.next += 0.25;
-          const heat = z.max / 12;
+          const heat = z.max * (fire.power ?? 1) / 12;
           // Do not stun, stagger or spray blood on every burn tick.
           if (z.health <= heat + 1e-8) this.damageMob(z, z.health, fire.owner);
           else z.health -= heat;

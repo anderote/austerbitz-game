@@ -16,7 +16,7 @@ import {
 import { coverage, wardOrder, wardOrders } from './care';
 import { scoutNotes } from './staff-duty';
 import { campaignLength } from './road';
-import { branches, findStudy, researchPoints, studied, setting, settings, type Setting } from './studies';
+import { branches, torchKit, findStudy, researchPoints, studied, setting, settings, type Setting } from './studies';
 import { engagements } from './engagements';
 import { progress, companyTitle } from './growth';
 import { reviewBooks } from './review-books';
@@ -369,6 +369,11 @@ function staffOrders(g: Session) {
       'Issue road orders after victory. Cold weather options open below 0 °C.' +
         (c.column?.cached ? ' 8 supplies cached.' : ''),
     );
+  }
+  if (i === 6) {
+    const t = torchKit(c);
+    notes.push('Throw ' + t.reach + ' m · Burn ' + (t.duration * 2.5) + ' s' +
+      ' on dry ground · ' + Math.round(t.power * 100) + '% damage. Press T in battle.');
   }
   return controls || notes.length
     ? `<aside class="study-orders">

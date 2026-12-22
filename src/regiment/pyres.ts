@@ -5,7 +5,7 @@ import type { Battle, Corpse, Man, Mob, Squad } from './battle';
 import type { Station } from './orders-book';
 import { scene } from './road';
 import { fits } from './quartermaster';
-import { studied } from './studies';
+import { torchKit, type TorchKit } from './studies';
 import { offLimits } from './deployment';
 import { PyreFire, visitDead, type Ash, type Toss } from './pyre-fire';
 import { dist2, ground, water, type Point } from './world';
@@ -41,6 +41,8 @@ type Site = Point & {
   manual?: boolean;
   blue?: boolean;
   owner?: Man;
+  kit?: TorchKit;
+  heat?: { owner: Man; power: number; wet: number };
   expires?: number;
   building?: Structure;
   raised: number;
@@ -222,7 +224,7 @@ export class Pyres {
     return found;
   }
   ignitionRadius(radius: number) {
-    return this.b.plan.weather === 'Rain' ? radius * .55 : radius;
+    return radius * (1 - .45 * this.b.weather.rain);
   }
   ignite({ x, z }: Point, radius: number, owner?: Man) {
     radius = this.ignitionRadius(radius);
@@ -393,7 +395,7 @@ export class Pyres {
     return squads.some((s) => this.hasTorches(s));
   }
   blueEquipped(squads: readonly Squad[]) {
-    return !!studied(this.b.c, 'blueFlame') && this.equipped(squads);
+    return squads.some(s => this.hasTorches(s) && torchKit(this.b.c,s.id).blue);
   }
   private hasTorches(s: Squad) {
     const co = this.b.c.companies[s.id];
@@ -451,19 +453,20 @@ export class Pyres {
   private approach(p: Man, site: Point) {
     const b = this.b,
       nav = b.roads;
-    if (dist2(p, site) <= torchReach ** 2 && nav.clear(p, site))
+    const range = torchKit(b.c, p.man.company).reach;
+    if (dist2(p, site) <= range ** 2 && nav.clear(p, site))
       return { post: { x: p.x, z: p.z }, path: [] };
     if (b.squads[p.man.company].order.station) return;
     const angle = Math.atan2(p.z - site.z, p.x - site.x);
     for (const offset of [0, 0.55, -0.55, 1.15, -1.15, 1.9, -1.9, Math.PI]) {
       const post = nav.space({
-        x: site.x + Math.cos(angle + offset) * 9,
-        z: site.z + Math.sin(angle + offset) * 9,
+        x: site.x + Math.cos(angle + offset) * (range - 3),
+        z: site.z + Math.sin(angle + offset) * (range - 3),
       });
       const d = dist2(post, site);
       if (
         d < 6 ** 2 ||
-        d > torchReach ** 2 ||
+        d > range ** 2 ||
         offLimits(b.map, true, post) ||
         nav.solid(post) ||
         !nav.clear(post, site)
@@ -488,6 +491,8 @@ export class Pyres {
       return error;
     }
     if (building) {
+      if (!('height' in building || 'section' in building) || ('section' in building && b.rivalCamp?.seized))
+        return 'Friendly position · Choose another target';
       if (this.buildings.burning.has(building) || this.sites.some(s => s.building === building))
         return 'Building already targeted';
       const spot = this.site(building, true);
@@ -544,7 +549,7 @@ export class Pyres {
     const aim = { x: point.x, z: point.z };
     const candidates: Man[] = [];
     for (const s of squads)
-      if (!s.wheel && this.hasTorches(s))
+      if (!s.wheel && this.hasTorches(s) && (!site.blue || torchKit(b.c,s.id).blue))
         for (const p of s.men)
           if (!p.torchPost && !p.shot && !p.thrust && (p.tossUntil ?? 0) <= b.time && this.ready(s, p))
             candidates.push(p);
@@ -577,11 +582,12 @@ export class Pyres {
         delete site.toss;
         site.phase = 'burning';
         site.lit = now;
-        site.expires = now + (b.plan.weather === 'Rain' ? 3.5 : 5);
+        site.expires = now + 5 - 1.5 * b.weather.rain * (site.kit?.wet ?? 1);
         return;
       }
-      if (site.building) this.buildings.light(site.building, now, site.owner);
-      const fire = new PyreFire(b, site.toss.to);
+      if (site.building) this.buildings.light(site.building, now, site.owner, site.kit);
+      const fire = new PyreFire(b, site.toss.to, undefined, site.kit);
+      if (site.owner && site.kit) site.heat = { owner: site.owner, power: site.kit.power, wet: site.kit.wet };
       delete site.toss;
       if (!fire.lit && !site.manual) return;
       site.phase = 'burning';
@@ -612,7 +618,8 @@ export class Pyres {
     }
     if (p.path.length || dist2(p, p.torchPost) > 0.015) return;
     const aim = site.aim!;
-    if (dist2(p, aim) > torchReach ** 2 || !b.roads.clear(p, aim)) {
+    const kit = torchKit(b.c, s.id);
+    if (dist2(p, aim) > kit.reach ** 2 || !b.roads.clear(p, aim)) {
       this.stop(site);
       b.message('Torch order interrupted · No clear throw');
       return;
@@ -627,6 +634,7 @@ export class Pyres {
     const { x, z } = aim;
     const tip = torchTip(p, now, true);
     site.owner = p;
+    site.kit = kit;
     site.toss = {
       from: { x: tip.x, z: tip.z, y: ground(p.x, p.z, b.map) + (p.lift ?? 0) + tip.height },
       to: { x, z, y: b.surface.level(x, z) + 0.23 },
@@ -648,7 +656,7 @@ export class Pyres {
       if (site.manual) {
         if (site.expires !== undefined) {
           if (now >= site.expires || b.ice?.open(site.x, site.z)) this.sites.splice(i, 1);
-          else if (now >= this.nextHeat) b.blueFire(site, blueRadius, site.owner);
+          else if (now >= this.nextHeat) b.blueFire(site, site.kit?.blueRadius ?? blueRadius, site.owner, site.kit?.power, site.kit?.wet);
           continue;
         }
         if (site.fire ? !site.fire.update(b, this.ash) : !site.bearer && !site.toss) this.sites.splice(i, 1);
@@ -673,7 +681,7 @@ export class Pyres {
       this.nextHeat = now + 0.25 - 1e-8;
       const fires = this.sites.filter(s => s.fire);
       if (fires.length || this.buildings.burning.size) b.scorch(p => {
-        for (const site of fires) if (site.fire!.touches(p, now)) return site.owner ?? true;
+        for (const site of fires) if (site.fire!.touches(p, now)) return site.heat ?? site.owner ?? true;
         return this.buildings.touches(p);
       });
     }

@@ -8,7 +8,7 @@ import { scoutNotes } from './staff-duty';
 
 const all = (c: Campaign) => {
   const r = researchBook(c);
-  r.points = 545;
+  r.points = branches.flatMap(b => b.nodes).reduce((sum, node) => sum + node.cost, 0);
   for (const tree of branches) for (const n of tree.nodes) expect(conductResearch(c, n.key)).toBe(true);
 };
 const win = (c: Campaign) => {

@@ -77,13 +77,13 @@ describe('Regimental research', () => {
     for (let i = 0; i < 2; i++) settleTrain(c, true, false, 0, 0, 0, true);
     expect(researchPoints(c)).toBe(6);
   });
-  it('combines all six branches with buildings and disables damaged facilities', () => {
+  it('combines all research branches with buildings and disables damaged facilities', () => {
     const c = newGrand(3),
       t = c.baggage!,
       base = carePlan(c),
       returning = convoyReturn(c),
       issue = issuePlan(c);
-    researchBook(c).points = 545;
+    researchBook(c).points = branches.flatMap(b => b.nodes).reduce((sum, node) => sum + node.cost, 0);
     for (const tree of branches)
       for (const node of tree.nodes) expect(conductResearch(c, node.key)).toBe(true);
     expect(researchPoints(c)).toBe(0);

@@ -115,8 +115,11 @@ export class RivalCamp {
       add('wagons', side * 9, -2.8, side * 0.23, 2.65, 1.57, 72);
     }
   }
+  get seized() {
+    return !this.ruined && this.occupied >= seizureTime;
+  }
   get overrun() {
-    return this.ruined || this.occupied >= seizureTime;
+    return this.ruined || this.seized;
   }
   get report() {
     return { returned: this.returned, overrun: this.overrun, ...(this.ruined && { destroyed: true }) };
@@ -145,7 +148,7 @@ export class RivalCamp {
     } else b.message('Enemy ' + depotName[t.section].toLowerCase() + ' destroyed');
   }
   bombard(b: Battle, p: Point, radius: number, power: number) {
-    if (dist2(p, this.site.gate) > (radius + 18) ** 2) return;
+    if (this.seized || dist2(p, this.site.gate) > (radius + 18) ** 2) return;
     for (const t of this.buildings) {
       if (!t.life) continue;
       const d = distanceTo(t, p);

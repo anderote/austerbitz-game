@@ -49,6 +49,12 @@ const topics = {
   escort: ['Escort duty', 'returned', 'Escort a missing soldier home after 20s of searching.'],
   vigil: ['Burial watch', 'flag', 'A chosen company seals a site twice as fast for 10 fatigue.'],
   rollcall: ['Last roll call', 'quill', 'Use the full 30s for a second rescue or eight supplies.'],
+  wrappedWick: ['Bound wicks', 'fire', 'Torches burn 60% longer on bare ground. Equip an infantry company under Gear.'],
+  longThrow: ['Throwing drill', 'aim', 'Increase torch range from 12 to 16 m.'],
+  strongPitch: ['Hot pitch', 'fire', 'Torch flames deal 50% more damage to enemies and buildings.'],
+  balancedTorch: ['Balanced shafts', 'scout', 'Increase torch range from 16 to 20 m.'],
+  stormTorch: ['Storm torches', 'shield', 'Keep three quarters of the fire lost to rain.'],
+  firePots: ['Fire pots', 'fire', 'Light all exposed fuel within 2.5 m. Widen ordinary flames by 50% and Blue Flame to 5 m.'],
   blueFlame: ['Blue Flame', 'fire', 'Requires Missing rolls. Infantry equipped with torches also carry blue fire. It burns active zombies only.'],
   winter: ['Winter survey', 'ice', 'Forecast the next cold march and count losses to exposure.'],
   shelter: ['Shelter maps', 'tent', 'Halt under cover for five supplies. Halve exposure.'],
@@ -110,10 +116,29 @@ export const branches = [
   branch('Intelligence', ['surveyors', 'village', 'riders', 'landmarks', 'posts', 'atlas']),
   branch('The outbreak', ['rolls', 'search', 'watch', 'escort', 'vigil', 'rollcall', 'blueFlame']),
   branch('Winter road', ['winter', 'shelter', 'cache', 'warmth', 'sledges', 'quarters']),
+  branch('Torches', ['wrappedWick', 'longThrow', 'strongPitch', 'balancedTorch', 'stormTorch', 'firePots']),
 ];
 const nodes = branches.flatMap((b) => b.nodes);
 export const findStudy = (key: unknown) => nodes.find((n) => n.key === key);
 export const studied = (c: Campaign, key: Study) => Number(!!c.baggage?.research?.learned.includes(key));
+// A co-op partner brings their own research. Sample the kit at the throw
+// so a torch in flight and every patch of fire it lights keep that value.
+export function torchKit(c: Campaign, id = 0) {
+  const camp = c.wing && id >= c.wing.split ? c.wing.partner : c;
+  const has = (key: Study) => !!camp.baggage?.research?.learned.includes(key);
+  const pots = has('firePots');
+  return {
+    reach: has('balancedTorch') ? 20 : has('longThrow') ? 16 : 12,
+    power: has('strongPitch') ? 1.5 : 1,
+    duration: has('wrappedWick') ? 1.6 : 1,
+    wet: has('stormTorch') ? .25 : 1,
+    blue: has('blueFlame'),
+    blueRadius: pots ? 5 : 3.5,
+    radius: pots ? 2.25 : 1.5,
+    pots,
+  };
+}
+export type TorchKit = ReturnType<typeof torchKit>;
 export const setting = (c: Campaign, key: Setting) =>
   studied(c, key) ? (c.baggage?.research?.orders?.[key] ?? 0) : 0;
 export const startingPoints = 3;

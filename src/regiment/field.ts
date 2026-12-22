@@ -6,13 +6,13 @@ import { coverage } from './care';
 import { colourTiming, fieldRole } from './colour-party';
 import { FieldReview } from './field-review';
 import { impactRadius } from './units';
-import { blueRadius, radius as rotRadius, severeRot, thawRadius, torchReach } from './pyres';
+import { radius as rotRadius, severeRot, thawRadius } from './pyres';
 import { towerRange, standing, stations } from './baggage';
 import { lineLimit, flankStart, flankRear } from './deployment';
 import { positions, isPost, isPosition, postTitle } from './defences';
 import { medicalTent } from './camp';
 import { scoutNotes } from './staff-duty';
-import { studied } from './studies';
+import { studied, torchKit } from './studies';
 import { echoName, originName } from './blight';
 import { mounted } from './units';
 import { offLimits } from './deployment';
@@ -1405,6 +1405,7 @@ export class Field {
       const hover = g.pointer && dist2(g.pointer, tower) < 9;
       if (g.tactical || hover) this.circle(tower, towerRange(tower.rank), '#edcc84ab', [6, 6]);
     }
+    const torch = torchKit(b.c);
     for (const gun of b.guns.pieces) {
       const hover = g.pointer && dist2(g.pointer, gun) < 2.35 ** 2;
       if (gun.spiked && !hover && !g.reviewing) continue;
@@ -1436,10 +1437,10 @@ export class Field {
     } else if (g.aimOrder && g.pointer) {
       const point = g.pointer;
       const blue = g.aimOrder === 'blue';
-      this.circle(point, blue ? blueRadius : 1.8, blue ? '#6befff' : '#ffd05f', [4, 3]);
+      this.circle(point, blue ? torch.blueRadius : torch.radius * (1 - b.weather.rain * torch.wet / 3), blue ? '#6befff' : '#ffd05f', [4, 3]);
       this.caption(
         this.view.screen(point.x, point.z, 2.1 + b.surface.pile(point.x, point.z)),
-        blue ? 'Blue Flame · Zombies only' : torchTarget(b, point) ? 'Burn building' : 'Throw torch',
+        blue ? 'Blue Flame · Zombies only' : torchTarget(b, point) ? 'Target building' : 'Throw torch · ' + torch.reach + ' m',
         blue ? '#a9faff' : '#ffe6a2',
         blue ? '#082854ef' : '#402614ef',
       );
@@ -1455,7 +1456,7 @@ export class Field {
       const hue = site.blue ? '#6befff' : site.bearer || site.toss ? '#ffdc87' : lethal ? '#f6b1ff' : frozen ? '#a4e6ff' : '#a0ffcd';
       if (site.manual) this.circle(site, 1.8, hue, [4, 3]);
       else if (frozen) this.circle(site, thawRadius, '#87dbff', [5, 3]);
-      else this.circle(site, active ? site.reach : torchReach, '#85ffc1', [6, 4]);
+      else this.circle(site, active ? site.reach : torch.reach, '#85ffc1', [6, 4]);
       if (lethal) this.circle(site, rotRadius, '#ea8bff', [4, 3]);
       const equipped = b.pyres.equipped(g.group);
       if (hover && equipped) this.circle(site, rotRadius, '#ffd690', [3, 3]);

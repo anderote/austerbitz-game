@@ -1,3 +1,4 @@
+import type { TorchKit } from './studies';
 import type { Battle, Corpse } from './battle';
 import { bodyAngle, bodyCentre } from './surface';
 import { dist2, type Point } from './world';
@@ -57,13 +58,15 @@ export class PyreFire {
   private tick = 0;
   private survey = 0;
   readonly lit: boolean;
-  private readonly rain: boolean;
+  private rain: number;
   constructor(
     b: Battle,
     readonly origin: Point,
     blastRadius?: number,
+    private readonly kit?: TorchKit,
   ) {
-    this.rain = b.plan.weather === 'Rain';
+    this.rain = b.weather.rain * (kit?.wet ?? 1);
+    if (kit?.pots) blastRadius = 2.5;
     this.gather(b);
     let first: Hearth | undefined;
     for (const h of this.cells.values()) if (!first || dist2(h, origin) < dist2(first, origin)) first = h;
@@ -84,15 +87,16 @@ export class PyreFire {
         next: 0,
         hot: 0,
         since: b.time,
-        until: b.time + (this.rain ? .75 : 2.5),
+        until: b.time + (2.5 - 1.75 * this.rain) * (kit?.duration ?? 1),
       });
   }
   touches(p: Point, now: number) {
-    const reach = this.rain ? 1 : 1.5;
+    const reach = (this.kit?.radius ?? 1.5) * (1 - this.rain / 3);
     if (!this.inRange(p, reach)) return false;
     const k = cell(p);
-    for (let dz = -4096; dz <= 4096; dz += 4096)
-      for (let dx = -1; dx <= 1; dx++) {
+    const span = reach > scale ? 2 : 1;
+    for (let dz = -span*4096; dz <= span*4096; dz += 4096)
+      for (let dx = -span; dx <= span; dx++) {
         const h = this.cells.get(k + dx + dz);
         if (h && h.until > now && dist2(h, p) <= reach ** 2) return true;
       }
@@ -171,7 +175,7 @@ export class PyreFire {
       h.until = Math.max(h.until, body.burn.end);
       // Rain wets the exposed layer even when a deep stack holds heat.
       const feed = Math.max(0.14, (0.85 + variation * 0.45) / (1 + h.fuel.length * 0.055));
-      h.next = now + (this.rain ? .85 + 2 * feed : feed);
+      h.next = now + feed + this.rain * (.85 + feed);
       return;
     }
   }
@@ -189,9 +193,10 @@ export class PyreFire {
   update(b: Battle, ash: Ash[]) {
     const now = b.time;
     if (now < this.tick) return true;
+    this.rain = b.weather.rain * (this.kit?.wet ?? 1);
     this.tick = now + 0.1;
     if (now >= this.survey) this.gather(b);
-    const reach = this.rain ? 1.1 : spread;
+    const reach = spread - 1.4 * this.rain;
     for (const [k, h] of this.cells) {
       if (!h.fuel.length || now < h.next) continue;
       if (h.until <= now) {
@@ -201,7 +206,7 @@ export class PyreFire {
           if (
             other &&
             other.until > now &&
-            now - other.since >= (this.rain ? .7 : .2) &&
+            now - other.since >= (.2 + .5 * this.rain) &&
             dist2(other, h) <= reach ** 2 &&
             b.roads.clear(other, h)
           ) {
@@ -213,7 +218,7 @@ export class PyreFire {
           h.hot = 0;
           continue;
         }
-        if (!h.hot) h.hot = now + (this.rain ? 2.4 : .9) + Math.abs(k % 7) * .04;
+        if (!h.hot) h.hot = now + (.9 + 1.5 * this.rain) + Math.abs(k % 7) * .04;
         if (now < h.hot) continue;
       }
       this.light(b, h);

@@ -3,6 +3,7 @@ import { dimensions, local, pointAt, touches } from './engineering';
 import { landmarks, type Feature } from './geography';
 import { damageCamp, siteAt, type CampSite } from './rear';
 import type { Depot } from './rival-camp';
+import type { TorchKit } from './studies';
 import type { Building } from './regiment';
 import { clamp, type Point } from './world';
 
@@ -51,13 +52,15 @@ export class BuildingFire {
   progress(t: Structure, now: number) {
     const start = this.burning.get(t);
     if (start === undefined) return this.ashes.has(t) ? 1 : 0;
-    return clamp('height' in t ? (now - start) / 10 : 1 - t.life / t.max, 0, 1);
+    return clamp('height' in t ? (now - start) * (this.torch.get(t)?.power ?? 1) / 10 : 1 - t.life / t.max, 0, 1);
   }
   readonly burning = new Map<Structure, number>();
   private source = new WeakMap<Structure, Man>();
-  light(t: Structure, now: number, owner?: Man) {
+  private torch = new WeakMap<Structure, {owner: Man; power: number; wet: number}>();
+  light(t: Structure, now: number, owner?: Man, kit?: TorchKit) {
     if (this.burning.has(t)) return;
-    if (owner) this.source.set(t, owner);
+    if (owner && kit) this.torch.set(t, {owner, power:kit.power, wet:kit.wet});
+    else if (owner) this.source.set(t, owner);
     this.burning.set(t, now);
   }
   ignite(b: Battle, at: Point, radius: number, owner?: Man) {
@@ -72,24 +75,24 @@ export class BuildingFire {
     // A stray incendiary cannot set the firing side's own works alight.
     if (!owner) for (const w of b.c.works) if (w.life > 0 && w.kind !== 'wire') light(w);
     if (!owner) for (const c of b.base) if (c.life > 0 && !c.walls) light(c);
-    if (b.rivalCamp) for (const t of b.rivalCamp.buildings) if (t.life > 0) light(t);
+    if (b.rivalCamp && !(owner && b.rivalCamp.seized)) for (const t of b.rivalCamp.buildings) if (t.life > 0) light(t);
     for (const f of landmarks(b.map)) if (flammable(f) && !b.ruins.has(f)) light(f);
   }
   touches(p: Point) {
     for (const t of this.burning.keys()) {
       const { w, d } = size(t);
       const q = local(t, p);
-      if (Math.abs(q.x) <= w + 0.75 && Math.abs(q.z) <= d + 0.75) return this.source.get(t) ?? true;
+      if (Math.abs(q.x) <= w + 0.75 && Math.abs(q.z) <= d + 0.75) return this.torch.get(t) ?? this.source.get(t) ?? true;
     }
     return false;
   }
   update(b: Battle, dt: number) {
     for (const [target, start] of this.burning) {
       if ('height' in target) {
-        if (b.time - start < 10) continue;
+        if ((b.time - start) * (this.torch.get(target)?.power ?? 1) < 10) continue;
         b.collapseBuilding(target);
       } else if (target.life > 0) {
-        const damage = dt * target.max / 10;
+        const damage = dt * (this.torch.get(target)?.power ?? 1) * target.max / 10;
         if ('section' in target) b.rivalCamp?.damage(b, target, damage);
         else if ('depth' in target) damageCamp(b, target, damage);
         else {
@@ -100,6 +103,8 @@ export class BuildingFire {
       }
       this.ashes.set(target, b.time);
       this.burning.delete(target);
+      this.source.delete(target);
+      this.torch.delete(target);
     }
   }
 }
