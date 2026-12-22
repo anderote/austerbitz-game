@@ -25,6 +25,7 @@ import {
 import { towerRange } from './baggage';
 import { Pyres, type Victim } from './pyres';
 import { carrier, trophyCount, trophyDamage, trophySpirit, fieldRole, lowerColours, recoverColours, abandonRun, relieveRunner, assignment, escortPost, type Escort, type FallenColours } from './colour-party';
+import { ForwardLines } from './forward-lines';
 import { drawUp } from './battle-tactics';
 import type { Escalade } from './street-fighting';
 import { FieldEngineering } from './field-engineering';
@@ -2703,6 +2704,8 @@ export class Battle {
       const held = this.command?.heldBack;
       drawUp(this, this.spawns, held);
       this.orders?.movements?.deploy(this.spawns,held);
+      if (this.wave === 1 && this.orders?.actionPlan)
+        this.orders.actionPlan.deploy(new ForwardLines(this, this.spawns, held));
     }
     this.spawns.sort((a, b) => a.time - b.time);
     if (!this.orders?.movements?.sleeping) this.effects.push({ kind: 'rush', x: (front - 1) * 23, z: -41 });
@@ -3799,8 +3802,12 @@ export class Battle {
     }
     if (!t.target && this.clock % 4 === z.id % 4) {
       let closest = radius * radius;
+      const avenue = t.unit.avenue;
       if (!this.ceasefire) for (const p of this.friends.near(z, radius)) {
         if (p.hp <= 0 || Math.abs(p.z - z.z) > radius) continue;
+        // A section sighted down the bridge keeps its field of fire until
+        // the detachment turns, unless an immediate threat closes on it.
+        if (avenue && (p.z < z.z || Math.abs(p.x - avenue.x) > 4 + (p.z - z.z) * .24) && dist2(z,p)>14**2) continue;
         const d = dist2(z, p);
         if (d < closest && this.cover.clear(z, p, crew)) {
           closest = d;
@@ -4369,7 +4376,7 @@ export class Battle {
               ? route.z
               : channel
                 ? Math.abs(z.x - mid) > span && z.z < brook(mid, this.map) - 1
-                  ? -30.3
+                  ? Math.min(-30.3,brook(mid, this.map)-bankWidth[this.map]-2.3)
                   : -11
                 : Math.max(z.z + 6, this.convoyZ - 7);
           const inv = 1 / Math.max(0.1, Math.sqrt(sq(tx - z.x) + sq(tz - z.z)));

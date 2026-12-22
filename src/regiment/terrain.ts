@@ -22,6 +22,7 @@ import {
   extent,
   brook,
   bankWidth,
+  channelFront,
   fieldPlot,
   bridgeWidth,
   bridgeKind,
@@ -396,7 +397,7 @@ export function surface(map: number) {
       z = pos.getZ(i),
       run = Math.abs(z - span);
     let y = Math.abs(x) < 4.6 && run < 11.6 ? -0.47 * clamp((6.1 - run) / 1.4, 0, 1) : ground(x, z, map);
-    if (river(map) && z > -33 && z < -13) {
+    if (river(map) && z > channelFront[map]-1 && z < -13) {
       const q = Math.abs(z-brook(x,map));
       if(q < bankWidth[map] && decks[map].some(v=>Math.abs(v-x)<bridgeWidth(v)*.5+.7 && bridgeKind(map,v)==='timber'))
         y -= .51*clamp((bankWidth[map]-q)/1.1,0,1);
@@ -783,7 +784,7 @@ export function village(map: number, hasCamp = true) {
       for (const side of [-1, 1]) {
         const v = x + side * (w / 2 - 0.14);
         art.box(v, y + 0.07, u, 0.36, 0.22, span / n, stone ? slate : timber);
-        if (j === 0 || j === n - 1 || j === Math.floor(n / 2)) {
+        if (j === 0 || j === n - 1 || j === Math.floor(n / 2) || (span > 16 && (j % 12 === 0))) {
           art.box(v, y - 0.13, u, 0.25, 2.48, 0.25, stone ? slate : timber);
           art.box(v, y + 1.15, u, 0.32, 0.13, 0.32, snow);
           if (j === n - 1) {
@@ -968,7 +969,7 @@ export function village(map: number, hasCamp = true) {
           z = (rng() - 0.5) * 30 - 7;
         if (
           Math.abs(x) < 8 ||
-          (river(map) && Math.abs(z - brook(x, map)) < 3) ||
+          (river(map) && Math.abs(z - brook(x, map)) < Math.max(3,bankWidth[map]+0.65)) ||
           Math.abs(Math.sin((x - 0.27 * z) * 2.45)) > 0.72
         )
           continue;

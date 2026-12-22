@@ -203,7 +203,7 @@ export class FieldEngineering {
       if (gate.remaining <= 0) this.breach();
       else this.version++;
     }
-    if (at.z < -11 && at.z > -36)
+    if (this.spans.size)
       for (const q of this.spans.values()) {
         if (
           q.building ||

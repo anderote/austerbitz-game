@@ -157,7 +157,8 @@ for (const stage of grandBook) {
     if (lakes.some((l) => Math.abs(l.x - x) < l.w + w + 0.6 && Math.abs(l.z - z) < l.d + d + 0.6))
       return false;
     if (f.name === 'Smolensk' && z + d > -49 && Math.abs(x + 1) < w + 21) return false;
-    if (stage.width && z + d > -31 && z - d < -14) return false;
+    const course = local.study?.riverZ;
+    if (stage.width && (course !== undefined ? Math.abs(z-course) < d+stage.width+4 : z + d > -31 && z - d < -14)) return false;
     if (Math.abs(x - stage.dispatch[0]) < w + 6 && Math.abs(z - stage.dispatch[1]) < d + 6) return false;
     if (z + d > -18 && Math.abs(x) < 68 && q.kind !== 'grove') return false;
     if (features.some((o) => Math.abs(o.x - x) < o.w + w + gap && Math.abs(o.z - z) < o.d + d + gap))

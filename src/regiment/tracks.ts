@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { Battle, strains } from './battle';
-import { ground, fordDepth, onBridge, brook, bankWidth, Point } from './world';
+import { ground, fordDepth, onBridge, brook, channelFront, bankWidth, Point } from './world';
 
 const capacity = 4096;
 type Stride = Point & { side: number };
@@ -94,7 +94,7 @@ export class Tracks {
     const f = last.side * 0.154 * scale;
     const x = p.x - f * uz,
       z = p.z + f * ux;
-    if (z < -15 && z > -31 && onBridge(x, map) && Math.abs(z - brook(x, map)) < bankWidth[map] + 2) return;
+    if (z < -14 && z > channelFront[map] && onBridge(x, map) && Math.abs(z - brook(x, map)) < bankWidth[map] + 2) return;
     const index = this.next++ % capacity;
     this.place.setXYZW(index, x, ground(x, z, map) + 0.05, z, this.time.value);
     this.basis.setXYZW(index, ux, uz, scale, fordDepth(x, z, map) > 0.42 ? 1 : 0);

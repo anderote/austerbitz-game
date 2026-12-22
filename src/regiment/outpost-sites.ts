@@ -22,7 +22,7 @@ const rendezvous: Partial<Record<string, [number, number]>> = {
   Krasny: [-26, -47],
   Orsha: [48, -56],
   Berezina: [-48, -43],
-  Lodi: [-54, -39],
+  Lodi: [48, -67],
   Zaragoza: [-60, -72],
   Austerlitz: [35, -66],
   Waterloo: [37, -60],

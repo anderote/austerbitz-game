@@ -292,13 +292,16 @@ export function district(stage: MarchStage, bounds: Bounds, winter: boolean, mar
     // The carriageway is straight through the bridge. Set it down in the
     // actual plan so the houses respect the approach as well as the deck.
     const x = stage.bridges[1];
+    const near = study?.riverZ !== undefined ? study.riverZ + stage.width + 3 : -16;
+    const far = study?.riverZ !== undefined ? study.riverZ - stage.width - 4 : -31;
+    const approach = far - 23;
     main = [
       ...main.filter((p) => p[1] > 4),
       [along(main, 4), 4],
-      [x, -16],
-      [x, -31],
-      [along(main, -54), -54],
-      ...main.filter((p) => p[1] < -54),
+      [x, near],
+      [x, far],
+      [along(main, approach), approach],
+      ...main.filter((p) => p[1] < approach),
     ];
   }
   const lanes: Trace[] = (study?.lanes ?? []).slice();
@@ -307,7 +310,7 @@ export function district(stage: MarchStage, bounds: Bounds, winter: boolean, mar
     if (march) return march.tracks[i];
     if (study?.branches) return study.branches[i];
     const mouth = stage.width ? stage.bridges[1 + s] : along(main, -9) + 6 * s;
-    const near = stage.width ? -30 : -9;
+    const near = stage.width ? study?.riverZ !== undefined ? study.riverZ-stage.width-4 : -30 : -9;
     const j = -Math.round(depth * (0.32 + ((i + scale) % 4) * 0.046));
     const branch = Math.min(right * 0.69, Math.max(39, right * (0.23 + ((i + scale) % 4) * 0.089)));
     if (pass)

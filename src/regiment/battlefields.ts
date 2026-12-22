@@ -20,6 +20,7 @@ export type Study = {
   lanes?: Trace[];
   branches?: [Trace, Trace];
   channel?: number;
+  riverZ?: number; // centre of a deeper floodplain
   streams?: Trace[];
   places?: [name: string, x: number, z: number, kind: Place][];
   // x, z, half width, half depth, rise, shear, optional flat summit fraction
@@ -85,10 +86,12 @@ export const battlefields: Partial<Record<string, Study>> = {
   },
   Lodi: {
     note:'The straight timber bridge carries the Adda road. An upstream ford gives room for a turning movement.',
-    tactic:'barrage',formation:'bridgehead',pressure:'CCLC',weather:'Clear skies',wings:[-62,0,48],
-    route:[[0,58],[0,-38],[12,-79],[11,-135],[44,-230]],
-    lanes:[[[-128,-76],[-62,-55],[8,-67],[49,-56],[126,-47]]],
-    places:[['Ponte di Lodi',0,-23,'post'],['Adda',72,-21,'post'],['Upstream ford',-62,-26,'post'],['Cassina',-32,-82,'farm']],
+    tactic:'barrage',formation:'bridgehead',pressure:'CCLC',weather:'Clear skies',wings:[-62,0,48],channel:13.8,riverZ:-32.5,
+    route:[[0,58],[0,-65],[12,-89],[11,-135],[44,-230]],
+    lanes:[[[-142,-90],[-62,-68],[8,-82],[49,-68],[143,-61]]],
+    branches:[[[-62,-51],[-62,-68],[-32,-119],[11,-135],[46,-230]],[[48,-51],[49,-68],[26,-109],[11,-135],[46,-230]]],
+    places:[['Ponte di Lodi',0,-33,'post'],['Adda',72,-32,'post'],['Upstream ford',-62,-33,'post'],['Cassina',-32,-82,'farm'],['Road to Crema',14,-106,'post']],
+    orders:{ford:[-62,-55],span:[0,-54],far:[0,-67],upper:[10,-88]},
   },
   Arcole: {
     note:'Dykes lead through the marsh to the Alpone. Leaving the causeway costs speed and breaks up a charge.',

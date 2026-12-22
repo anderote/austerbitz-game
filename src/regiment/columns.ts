@@ -7,6 +7,7 @@ import type { Rival } from './career';
 import type { Man, Mob } from './battle';
 import {
   arena,
+  bankWidth,
   river,
   bridgeWidth,
   crossing,
@@ -20,6 +21,7 @@ import {
 export type Detachment = {
   axis?: Axis;
   post?: Point;
+  avenue?: Point;
   drill?: EnemyLine;
   level?: number;
   rival?: Rival;
@@ -264,11 +266,12 @@ export function columnPath(z: Mob, map: number) {
   }
   // Dress toward the correct crossing before reaching the bank. Distant
   // flank columns have a longer approach than the men straight ahead.
-  if (dz < -16) {
-    const mix = clamp(1 + (dz + 16) / (Math.abs(u.approach - mid) + 13), 0, 1);
+  const bank = Math.max(4.15,bankWidth[map]+0.5);
+  if (dz < -bank - 11.85) {
+    const mix = clamp(1 + (dz + bank + 11.85) / (Math.abs(u.approach - mid) + 13), 0, 1);
     return { x: start + (mid - u.approach) * mix, z: z.z + 5 };
   }
-  const spread = clamp((Math.abs(dz) - 4.15) / 11.5, 0, 1);
+  const spread = clamp((Math.abs(dz) - bank) / 11.5, 0, 1);
   const bridgeFiles = Math.abs(mid) <= 5 ? 5 : 3;
   const lane =
     (((soldier.file % bridgeFiles) - (bridgeFiles - 1) * 0.5) * (bridgeWidth(mid) - 1.8)) / bridgeFiles;
@@ -276,7 +279,7 @@ export function columnPath(z: Mob, map: number) {
   const tx = mid + lane + (wide - mid - lane) * spread;
   // Keep an off-centre straggler on the dry bank until inside the deck.
   const turn = Math.abs(z.x - mid) > bridgeWidth(mid) * 0.5 - 0.52;
-  const tz = turn && dz < -1 ? brook(mid, map) - 6.4 : z.z + 4.8;
+  const tz = turn && dz < -1 ? brook(mid, map) - bank - 2.25 : z.z + 4.8;
   return { x: tx, z: tz };
 }
 export function loseTrooper(t: Trooper) {

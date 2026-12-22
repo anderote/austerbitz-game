@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { Battle } from './battle';
+import { deployLine } from './deployment';
+import { continental } from './itinerary';
+import { newMarch, oldForts } from './regiment';
+import { bankWidth, brook, fieldIndex, water } from './world';
+
+function fight(name: string) {
+  const c = newMarch(177, 'regular', true, 'europe');
+  c.night = continental.fields.findIndex((f) => f.name === name) + 1;
+  c.works = oldForts(fieldIndex(c));
+  deployLine(c);
+  const b = new Battle(c);
+  expect(b.begin()).toBe(true);
+  return b;
+}
+describe('The Adda', () => {
+  it('requires a real bridge all the way to the far bank and counts the crews in the rear guard', () => {
+    const b = fight('Lodi');
+    expect(b.plan.waveCounts).toHaveLength(2);
+    expect(b.plan.regiments).toEqual(b.plan.waveCounts);
+    expect(b.pending + b.mobs.length).toBe(b.waveSize);
+    const z = brook(0, b.map);
+    expect(bankWidth[b.map]).toBeGreaterThan(12);
+    for (let dz = -12; dz <= 12; dz += 0.5) {
+      expect(water(0, z + dz, b.map)).toBe(false);
+      expect(b.roads.solid({ x: 0, z: z + dz })).toBe(false);
+      expect(water(8, z + dz, b.map)).toBe(true);
+      expect(b.roads.solid({ x: 8, z: z + dz })).toBe(true);
+    }
+    expect(b.roads.clear({ x: 0, z: -10 }, { x: 0, z: -53 })).toBe(true);
+    expect(b.roads.clear({ x: 8, z: -10 }, { x: 8, z: -53 })).toBe(false);
+  });
+  it('fires down the bridge, wheels the guns towards the ford and commits the reserve on the ground', () => {
+    const b = fight('Lodi'),
+      o = b.orders!;
+    expect(b.move(0, { ...b.squads[0].order, x: -8, z: -11 })).toBe(true);
+    expect(b.move(6, { ...b.squads[6].order, ...o.sites.ford })).toBe(true);
+    b.step(4);
+    const guns = b.mobs.filter((m) => m.troop?.role === 'crew');
+    expect(guns).toHaveLength(4);
+    const section = guns[0].troop!.unit;
+    const relief = b.mobs.find((m) => m.troop?.unit.post?.z === -119)!.troop!.unit;
+    expect(section.avenue).toEqual(o.sites.span);
+    const old = guns.map((g) => g.x);
+    b.step(10);
+    expect(relief.drill!.at.z).toBeGreaterThan(-116);
+    expect(relief.drill!.at.z).toBeLessThan(-87);
+    b.step(7);
+    expect(guns.some((m) => m.troop!.salvos > 0)).toBe(true);
+    expect(section.avenue).toBeUndefined();
+    expect(guns.some((g, i) => g.x < old[i] - 3)).toBe(true);
+    expect(o.index).toBe(1);
+    expect(o.sites.seat).toEqual(o.sites.ford);
+    expect(relief.post).toEqual(o.sites.far);
+    expect(relief.drill!.at.z).toBeGreaterThan(-80);
+  });
+});

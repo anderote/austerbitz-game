@@ -2,7 +2,7 @@
 
 The campaign uses miniature, playable interpretations of historical landscapes. The maps compress distances, rotate the approach to put the player's rear at the bottom, and retain the game's objectives, zombie outbreaks and engineering rules. Seasons are inferred from the campaign date. Weather sequences, heights, troop numbers, signal posts, extra crossings, supply routes and the placement of individual houses are design choices. The compass directions in historical accounts therefore need not match screen left and right.
 
-The catalogue in [battlefields.ts](../src/regiment/battlefields.ts) overrides the regional generator for 30 settings. [district.ts](../src/regiment/district.ts) supplies through roads, streams, paving, crop and vegetation colours. Every theatre shares its routes with the wagon navigator, reconnaissance plate and tactical map. The street plan precedes ordinary housing. A solid building must fit its lot, although earthworks may deliberately interrupt an approach. Aqueduct piers block movement. Their openings remain passable.
+The catalogue in [battlefields.ts](../src/regiment/battlefields.ts) and the [1812 surveys](1812.md) override the regional generator at named locations. [district.ts](../src/regiment/district.ts) supplies through roads, streams, paving, crop and vegetation colours. Every theatre shares its routes with the wagon navigator, reconnaissance plate and tactical map. The street plan precedes ordinary housing. A solid building must fit its lot, although earthworks may deliberately interrupt an approach. Aqueduct piers block movement. Their openings remain passable.
 
 ## Western campaigns
 
@@ -22,7 +22,7 @@ The catalogue in [battlefields.ts](../src/regiment/battlefields.ts) overrides th
 
 | Field | Reference and interpretation |
 | --- | --- |
-| Lodi | [Fondation Napoléon](https://www.napoleon.org/en/magazine/places/lodi-2/) and [World History Encyclopedia](https://www.worldhistory.org/article/2230/battle-of-lodi/). A central timber crossing and a turning route over the Adda. Flank fords replace the usual extra bridges. |
+| Lodi | [Fondation Napoléon](https://www.napoleon.org/en/magazine/places/lodi-2/) and [World History Encyclopedia](https://www.worldhistory.org/article/2230/battle-of-lodi/). A central timber crossing exposes a column to the battery on the eastern bank. The upstream ford draws off the screen. A formed battalion moves from the rear to meet a crossing. The second ford, the dimensions and strength are for play. |
 | Arcole | [Fondation Napoléon](https://www.napoleon.org/en/magazine/places/arcole-2/). Dykes and the river crossing provide firmer footing through the marsh. |
 | Rivoli | [Battle of Rivoli](https://www.napoleon-empire.org/en/battles/rivoli.php). The plateau, San Marco and the Osteria approach frame a constricted advance. |
 | Great St Bernard | [Fondation Napoléon](https://www.napoleon.org/en/magazine/places/great-saint-bernard-pass/). This mountain crossing becomes a long, narrow game scenario with switchbacks and a hospice landmark. |

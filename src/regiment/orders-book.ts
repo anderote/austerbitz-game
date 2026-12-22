@@ -200,10 +200,17 @@ const book: DispatchOrders[] = [
     stand('Clear the orchard road', 'orchard', 8),
     carts('Cover the grain train', 'orchard', 3, 'rear', 'west'),
   ),
-  patrol(
-    carry('Escort two engineer parties', 'line', ['sappers', 'sappers'], 'far', 'span'),
-    effect(second(stand('Keep the alley clear', 'gate', 15)), 'debris'),
-  ),
+  {
+    engagement: 'enfilade', victory: true,
+    path: [
+      { ...take('Cross the Adda', 'ford', 'span'), labels: ['Upstream ford', 'Bridge exit'],
+        choice: true, seconds: 4, brief: 'Get across at either ring. Riders at the ford can draw the guns away from the bridge.' },
+      { ...stand('Take the Austrian gun line', 'far', 8), labels: ['Battery'],
+        brief: 'Drive the crews from the centre. Infantry can capture guns that the Austrians leave behind.' },
+      { ...stand('Break the counterattack', 'upper', 16), labels: ['Causeway'],
+        brief: 'Hold the causeway beyond the guns while the rest of the army crosses.' },
+    ],
+  },
   operation(
     'relief',
     choose(

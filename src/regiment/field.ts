@@ -30,7 +30,7 @@ import { clamp, Formation, Point, road, slot } from './world';
 import { barrier, corners, endpoint, pointAt, fortOutline, snapPost } from './engineering';
 import { strains } from './battle';
 import { country } from './geography';
-import { arena, chartFor, signalHills, heightsRadius, brook, bridgeKind, decks, fork, river, bridgeWidth } from './world';
+import { arena, chartFor, signalHills, heightsRadius, brook, bankWidth, bridgeKind, decks, fork, river, bridgeWidth } from './world';
 import { jobs, repairPrice, salvage, closestBuilding, fortifications } from './regiment';
 import { commandRadius, standards } from './quartermaster';
 import { ranks } from './world';
@@ -130,13 +130,14 @@ export class Field {
       }
       if (river(b.map)) {
         a.strokeStyle = '#6e9aad';
-        a.lineWidth = 4.6;
+        const bank = bankWidth[b.map];
+        a.lineWidth = bank*2;
         a.beginPath();
         for (let x = -range; x <= range; x++) a.lineTo(x, brook(x, b.map));
         a.stroke();
         a.fillStyle = '#b89c77';
         for (const x of decks[b.map])
-          a.fillRect(x - bridgeWidth(x) / 2, brook(x, b.map) - 3.8, bridgeWidth(x), 7.6);
+          a.fillRect(x - bridgeWidth(x) / 2, brook(x, b.map) - bank - 1.4, bridgeWidth(x), bank*2 + 2.8);
       }
       if (land)
         for (const f of land.features) {

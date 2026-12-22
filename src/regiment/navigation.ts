@@ -1,7 +1,7 @@
 import type { IceHole } from './ice';
 import { isPosition } from './defences';
 import { landmarks, type Feature } from './geography';
-import { arena, bankWidth, bridgeWidth, brook, decks, clamp, dist2, Point, water } from './world';
+import { arena, bankWidth, channelFront, bridgeWidth, brook, decks, clamp, dist2, Point, water } from './world';
 import { corners, fortSize, postWall, local, touches, gateHalfWidth } from './engineering';
 import type { Building } from './regiment';
 
@@ -78,7 +78,7 @@ export class Navigation {
       }
     }
     if (map !== undefined)
-      for (let z = -32; z <= -14; z += 0.5)
+      for (let z = channelFront[map]; z <= -14; z += 0.5)
         for (let x = bounds.left - 3; x <= bounds.right + 3; x += 0.5)
           if (water(x, z, map, 0.48)) this.blocked[cell(x, z)] = 1;
     for (const w of works) {

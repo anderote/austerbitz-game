@@ -241,7 +241,7 @@ export class FieldCommand {
   get sign() {
     if (this.b.state === 'deploy') return this.plan.name;
     if (this.b.orders?.pact) return 'Truce in effect';
-    const contact = this.b.orders?.movements?.contact;
+    const contact = this.b.orders?.movements?.contact ?? this.b.orders?.actionPlan?.contact;
     if (contact) return contact;
     if (this.seen && this.manoeuvres.activity) return this.manoeuvres.activity;
     if (this.waiting) {

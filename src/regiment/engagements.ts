@@ -34,6 +34,7 @@ export const engagements = {
     'Protect the hospital and wagons through the last wave for the mission bonus. The depot provides basic walls and a guardhouse where your own are missing.',
   ],
   defence: ['Fortress defence', 'Defend the outer works. Expect a second attack from the flank.'],
+  enfilade: ['Under the guns', 'The battery fires down the wooden bridge. Take the upstream ford to draw it off, or send a column straight through. Secure the guns and the road beyond.'],
   pursuit: ['Pursuit', 'Get eyes on the retreat before the last files leave. Horsemen can scout twice as fast. Cut the road to win.'],
   salvage: ['Race against fire', 'Use a ford while the road bridge is down. Stop the fire in the market, then decide whether the lead companies turn aside for food.'],
   armistice: ['Hospital lane', 'Meet the envoy in the gardens. Bring the wounded through the town. Your decision determines who covers the road.'],
@@ -49,6 +50,7 @@ export type Engagement = keyof typeof engagements;
 
 // Stable dispatch names, independent of the date a field appears on an itinerary.
 export const practiceFields = [
+  ['lodi', 'Lodi', 'shako'],
   ['rivoli', 'Rivoli', 'fort'],
   ['lutzen', 'Lützen', 'flag'],
   ['auerstedt', 'Auerstedt', 'people'],

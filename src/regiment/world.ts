@@ -191,13 +191,19 @@ export function heights(p: Point, map: number) {
 export function brook(x: number, map: number) {
   const plan = country(map)?.district;
   if (plan && allStages[map - mapOffset]?.name !== 'Smolensk') {
-    if (plan.study?.wings) return -22.6 + Math.sin(x*.051 + map)*1.2 + Math.sin(x*.024)*1.28;
+    if (plan.study?.wings) return (plan.study.riverZ ?? -22.6) + Math.sin(x*.051 + map)*1.2 + Math.sin(x*.024)*1.28;
     return -22.6 + 2.57*Math.sin(x*(.039+(map%4)*.012)+map) + .96*Math.sin(x*.104-map*.73);
   }
   return -22.6 + 2.65 * Math.sin(0.118 * x + 2.3 * map) + 1.28 * Math.sin(0.212 * x - 0.35 * map);
 }
 export const crossings = [[-29, -1, 24], [-23, 3, 31], [-30, -3, 20], ...allStages.map((s) => s.bridges)];
 export const bankWidth = [2.1, 1.85, 2.48, ...allStages.map((s) => s.width)];
+// Give the longer crossings a continuous obstacle right up to the far
+// bank. The old deployment, skirmish and workshop channels stay in place.
+export const channelFront = bankWidth.map((w,map) => {
+  const z=studyOf(allStages[map-mapOffset]?.field)?.riverZ;
+  return z == null ? -32 : Math.floor(z-w-5);
+});
 export const river = (map: number) => bankWidth[map] > 0;
 export const decks = crossings.map((spans, map) => {
   if (!river(map)) return [];
@@ -237,13 +243,13 @@ export function onBridge(x: number, map: number) {
 // The bridge decks are the only breaks in the channel. Leave room
 // for a body's centre to pass between the kerbs, including on the bends.
 export function water(x: number, z: number, map: number, margin = 0) {
-  if (z < -32 || z > -14 || !river(map)) return false;
+  if (z < channelFront[map] || z > -14 || !river(map)) return false;
   const mid = crossing(x, map);
   if (Math.abs(x - mid) < bridgeWidth(mid) * 0.5 - 0.18 - margin) return false;
   return Math.abs(z - brook(x, map)) < bankWidth[map] + 0.1 + margin;
 }
 export function fordDepth(x: number, z: number, map: number) {
-  if (z > -15 || z < -31 || !river(map)) return 0;
+  if (z > -14 || z < channelFront[map] || !river(map)) return 0;
   const v = Math.abs(z - brook(x, map));
   if (v > bankWidth[map] + 1.2 || onBridge(x, map)) return 0;
   return clamp((bankWidth[map] + 1.2 - v) / 1.35, 0, 1);
@@ -271,8 +277,9 @@ export function fork(z: number, map: number, side: number) {
     const path = plan.forks[side===-1 ? 0 : 1];
     if (river(map)) {
       const bank = brook(x,map);
-      if (z < bank-5) return along(path,z);
-      const mix = clamp((z-bank-5)/27,0,1);
+      const run = Math.max(5,bankWidth[map]+1);
+      if (z < bank-run) return along(path,z);
+      const mix = clamp((z-bank-run)/27,0,1);
       return x+(road(z,map)+2*side-x)*mix;
     }
     const mix = clamp((z+9)/18,0,1);
@@ -359,7 +366,7 @@ export function ground(x: number, z: number, map: number) {
     const natural = campaigns[map - mapOffset](x, z),
       ice = frozen[map - mapOffset];
     // Ease out to channel level on the floodplain, well before the water.
-    if (river(map) && z >= -58 && z < 12) {
+    if (river(map) && z >= channelFront[map]-26 && z < 12) {
       const shore = Math.abs(z - brook(x, map)) - bankWidth[map];
       if (shore < 24) {
         const ramp = clamp(shore / 24, 0, 1);
@@ -827,7 +834,10 @@ function basePlan(c: Campaign) {
   const forces = opposition(c);
   // Sustain the middle of the battle. Preserve the opening, rising of the
   // dead and final assault. Alternate the approach between successive waves.
-  const columns = original.slice();
+  // The Austrian army is already on the march. Only the covering force
+  // and one counterattack fight at the bridge.
+  const rearguard = !endless && stage.name === 'Lodi';
+  const columns = rearguard ? original.slice(0, 2) : original.slice();
   const field = fieldSupport(
     orderBook(c),
     original.some(([, , men]) => men > 0),
@@ -843,7 +853,7 @@ function basePlan(c: Campaign) {
   // The ridge has one garrison and just the two scripted counterattacks.
   // Keep this on the historical field, including practice and chapter play.
   const ridge = !endless && stage.field?.name === 'Jemappes';
-  const extraWaves = endless || ridge ? 0 : Math.min((grand ? 18 : 12) - original.length,
+  const extraWaves = endless || ridge || rearguard ? 0 : Math.min((grand ? 18 : 12) - original.length,
     depth + forces.extraWaves + (grand ? 6 : 0));
   if (extraWaves > 0) {
     const middle = original[Math.floor((original.length - 1) / 2)];
@@ -936,7 +946,7 @@ function basePlan(c: Campaign) {
     // wave limit and leaving the supporting wings on their own budget.
     const extra = mode === 'both' && c.difficulty !== 'story' ? Math.max(0, men * factor - 650) * 0.12 : 0;
     const scale = force1812?.strength;
-    const front = scale ? scale[Math.min(scale.length - 1, i)] : 1;
+    const front = rearguard ? i === 0 ? 0.6 : 0.28 : scale ? scale[Math.min(scale.length - 1, i)] : 1;
     return Math.min(waveLimit, Math.round((size * factor + extra) * (expanded ? 1.25 : 1) * reserveShare(i) * front)) +
       wings.length * flanks[i];
   });
@@ -956,8 +966,9 @@ function basePlan(c: Campaign) {
       mode === 'both' && (day > 1 || c.route?.grand)
         ? Math.min(8, 2 * Math.floor(line / (c.difficulty === 'story' ? 650 : 450)))
         : 0;
+    const bridgeGuns = stage.name === 'Lodi' && !i && line >= 88 ? c.difficulty === 'story' ? 2 : 4 : 0;
     const battery = day > 1 && line >= 88 && c.difficulty !== 'story' ? force1812?.guns?.[i] ?? 0 : 0;
-    return Math.max(battery, sections, n >= 2 ? n : 0);
+    return Math.max(bridgeGuns, battery, sections, n >= 2 ? n : 0);
   });
   const share = hollowGuardShare(c, forces.strength, stage.field?.type ?? '');
   const hollow = counts.map((count, i) => {

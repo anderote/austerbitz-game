@@ -1,3 +1,4 @@
+import { fieldAction, type FieldAction } from './named-actions';
 import { RearGuard } from './rear-guard';
 import { fieldRole } from './colour-party';
 import { marches } from './march-routes';
@@ -176,6 +177,8 @@ export class FieldOrders {
   relieved = 0;
   revealed = false;
   readonly movements?: RussianMovements;
+  readonly actionPlan?: FieldAction;
+  private planAt = 0;
   readonly previous: ReturnType<typeof carriedOrder>;
   constructor(
     readonly b: Battle,
@@ -193,6 +196,7 @@ export class FieldOrders {
     }
     if (this.step?.action === 'cross') this.crossing = new Crossing(b, !!this.previous?.tools);
     if (!this.pick(b.c.route?.posting ?? 0)) this.pick(0);
+    this.actionPlan = fieldAction(this);
     this.imperial = ImperialReserve.create(b, this);
     if (script.engagement === 'relief') this.relief = new FieldRelief(b);
   }
@@ -525,7 +529,7 @@ export class FieldOrders {
     if (s.action === 'escort' || s.action === 'intercept') this.parties=this.convoys.activate(s);
     else if (s.action === 'cross') this.parties=this.crossing!.parties;
     if (s.special === 'fire' || s.special === 'debris') {
-      const origin = this.number === 10 ? this.sites.far : this.sites[this.posting ? 'orchard' : 'gate'];
+      const origin = this.sites[this.posting ? 'orchard' : 'gate'];
       this.fires.push({ ...origin, radius: 5 });
       b.obstructStreet(origin, s.special === 'fire');
     }
@@ -861,6 +865,7 @@ export class FieldOrders {
         p.progress = Math.min(1, p.progress + (dt * boost) / s.seconds);
         if (p.progress >= 1) {
           this.arrive++;
+          this.actionPlan?.taken?.(p);
           if (this.script.engagement === 'sectors') this.b.message(p.name + ' captured · Reinforcements cut off', true);
           this.detachment.add(p.guard);
           this.contributors.add(p.guard);
@@ -944,6 +949,10 @@ export class FieldOrders {
   update(dt: number) {
     if (this.enabled) {
       this.movements?.update();
+      if (this.actionPlan && this.b.time >= this.planAt) {
+        this.planAt = this.b.time + 0.25;
+        this.actionPlan.update();
+      }
       if(this.chain && (this.index===0||this.step?.action==='bucket'))this.chain.update();
       this.b.engineering.update(dt);
       this.convoys.step(dt,this.b.roads);
