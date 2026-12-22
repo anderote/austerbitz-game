@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { strains, type Mob } from './battle';
 import { Crowd } from './crowd';
+import { Navigation } from './navigation';
 import { Spatial } from './spatial';
 import { dist2, randomStream } from './world';
 
@@ -81,4 +82,71 @@ describe('Crowd and rescue searches', () => {
     }
     expect(first).toEqual(snapshot);
   });
+});
+
+it('preserves every separation, contact and steering contribution in a moving crowd', () => {
+  const grid = new Crowd();
+  const bodies = ranks(620);
+  grid.index(bodies, strains);
+  for (const [i, p] of bodies.entries()) {
+    const blockers: Mob[] = [],
+      wanted: Mob[] = [];
+    const fx = Math.sin(i),
+      fz = Math.cos(i),
+      flow = i % 7 !== 0;
+    let sx = 0,
+      sz = 0,
+      ahead = 0,
+      side = 0;
+    for (const m of grid.near(p, bodies)) {
+      if (m === p || m.health <= 0) continue;
+      const x = p.x - m.x,
+        z = p.z - m.z,
+        d = x * x + z * z;
+      if (d >= 4) continue;
+      if (flow && !m.troop && d < 3.61) {
+        const front = -x * fx - z * fz,
+          lateral = x * fz - z * fx;
+        if (front > 0.18 && Math.abs(lateral) < 1.33) {
+          const load = (1.95 - front) * (m.contact ? 1.6 : 1);
+          ahead += load * Math.max(0, 1 - Math.abs(lateral));
+          side += load * lateral;
+        }
+      }
+      if (m.contact && !!m.troop === !!p.troop) wanted.push(m);
+      if (!d) {
+        if (!p.troop && !m.troop) sx += p.id < m.id ? -1 : 1;
+      } else if (d <= 1.7) {
+        const gap = 0.46 * (strains[p.kind].scale + strains[m.kind].scale);
+        if (d < gap * gap) {
+          const len = Math.sqrt(d),
+            force = ((gap - len) * 8) / len;
+          sx += x * force;
+          sz += z * force;
+        }
+      }
+    }
+    grid.sample(p, bodies, flow, fx, fz, blockers);
+    expect([grid.pushX, grid.pushZ, grid.ahead, grid.side]).toEqual([sx, sz, ahead, side]);
+    expect(blockers.map((m) => m.id)).toEqual(wanted.map((m) => m.id));
+    p.x += 0.129;
+    if (i % 15 === 1) p.health = 0;
+    grid.moved(p);
+  }
+});
+
+it('paints the exact same overlapping danger zones, even across repeated surveys and clipped map edges', () => {
+  const nav = new Navigation([], 4);
+  const rng = randomStream(102);
+  let expected: Uint8Array | undefined, actual: Uint8Array | undefined;
+  for (const r of [9, 8.5, 3.25, 5.75, 2.6]) {
+    const points = Array.from({ length: 4113 }, (_, i) =>
+      i < 3000 ? { x: -500, z: -700 } : { x: 1.24 * (rng() - 0.5) * 630, z: rng() * 230 - 125 },
+    );
+    const keep = r === 2.6;
+    actual = nav.avoiding(points, r, actual, keep);
+    for (let i = 0; i < points.length; i += 80)
+      expected = nav.avoiding(points.slice(i, i + 80), r, expected, keep || i > 0);
+    expect(actual.every((cell, i) => cell === expected![i])).toBe(true);
+  }
 });

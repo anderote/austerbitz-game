@@ -51,6 +51,7 @@ function gridFor(bounds: ReturnType<typeof arena>) {
   return { cols, size, cell, centre, steps, rows, ox, oz };
 }
 export class Navigation {
+  private sweep?: { delta: Int32Array; start: Int32Array; end: Int32Array };
   private readonly grid: ReturnType<typeof gridFor>;
   private blocked: Uint8Array;
   private passage: Uint8Array;
@@ -137,17 +138,48 @@ export class Navigation {
     const blocked = reuse?.length === size ? reuse : new Uint8Array(size);
     if (!extend || blocked !== reuse) blocked.set(this.blocked);
     const r = Math.ceil(radius * 2);
-    const spans = Array.from({length:r+1},(_,j) => Math.sqrt(r*r-j*j));
-    // Work down each circle in contiguous scanlines. Indexing the endpoints
-    // via two independent world queries dominates triage on crowded fields.
+    const spans = Array.from({ length: r + 1 }, (_, j) => Math.sqrt(r * r - j * j));
+    // Overlapping safety circles used to repaint the same patch of road
+    // hundreds of times. For a crowd, mark the exact ends of each interval
+    // and count the overlap once, within the touched part of each row.
+    const sweep =
+      centres.length < 128
+        ? undefined
+        : (this.sweep ??= {
+            delta: new Int32Array(size),
+            start: new Int32Array(rows),
+            end: new Int32Array(rows),
+          });
+    if (sweep) {
+      sweep.start.fill(size);
+      sweep.end.fill(0);
+    }
     for (const p of centres) {
-      const x = p.x * 2, z = Math.round(p.z * 2) + oz;
-      for (let j=-r; j<=r; j++) {
+      const x = p.x * 2,
+        z = Math.round(p.z * 2) + oz;
+      for (let j = -r; j <= r; j++) {
         const span = spans[Math.abs(j)];
-        const row = clamp(z + j, 1, rows - 2) * cols;
-        const left = row + clamp(Math.round(x-span)+ox, 1, cols-2);
-        const right = row + clamp(Math.round(x+span)+ox, 1, cols-2);
-        blocked.fill(1, left, right + 1);
+        const row = clamp(z + j, 1, rows - 2),
+          base = row * cols;
+        const left = base + clamp(Math.round(x - span) + ox, 1, cols - 2);
+        const right = base + clamp(Math.round(x + span) + ox, 1, cols - 2) + 1;
+        if (sweep) {
+          sweep.delta[left]++;
+          sweep.delta[right]--;
+          if (left < sweep.start[row]) sweep.start[row] = left;
+          if (right > sweep.end[row]) sweep.end[row] = right;
+        } else blocked.fill(1, left, right);
+      }
+    }
+    if (sweep) {
+      const { delta, start, end } = sweep;
+      for (let z = 1; z < rows - 1; z++) {
+        let level = 0;
+        for (let i = start[z], stop = end[z]; i <= stop; i++) {
+          level += delta[i];
+          delta[i] = 0;
+          if (level) blocked[i] = 1;
+        }
       }
     }
     return blocked;

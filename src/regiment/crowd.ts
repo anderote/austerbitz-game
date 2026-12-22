@@ -89,29 +89,28 @@ export class Crowd {
         start = heads[k],
         end = start + counts[k];
       for (let i = start; i < end; i++) {
-        if (i === own) continue;
         const ax = px - x[i],
           az = pz - z[i],
-          d = ax * ax + az * az;
-        if (d >= 4) continue;
-        const state = flags[i];
-        if (flow && !(state & LIVING) && d < 3.61) {
+          d = ax * ax + az * az,
+          state = flags[i];
+        if (flow && !(state & LIVING)) {
           const front = -ax * fx - az * fz,
             lateral = ax * fz - az * fx;
-          if (front > 0.18 && Math.abs(lateral) < 1.33) {
+          // Test the three margins together. In a dense crowd, rejecting
+          // each distance in turn costs more than these short products.
+          if (Math.min(front - 0.18, 1.33 - Math.abs(lateral), 3.61 - d) > 0) {
             const load = (1.95 - front) * (state & CONTACT ? 1.6 : 1);
             ahead += load * Math.max(0, 1 - Math.abs(lateral));
             side += load * lateral;
           }
         }
-        if (state & CONTACT && (state & LIVING) === army) blockers.push(mobs[member[i]]);
+        if (state & CONTACT && (state & LIVING) === army && d < 4 && i !== own) blockers.push(mobs[member[i]]);
+        const gap = 0.46 * (size + scale[i]);
+        if (d >= gap * gap || d > 1.7) continue;
         if (!d) {
-          if (!(army || state & LIVING)) sx += p.id < mobs[member[i]].id ? -1 : 1;
+          if (i !== own && !(army || state & LIVING)) sx += p.id < mobs[member[i]].id ? -1 : 1;
           continue;
         }
-        if (d > 1.7) continue;
-        const gap = 0.46 * (size + scale[i]);
-        if (d >= gap * gap) continue;
         const len = Math.sqrt(d),
           push = ((gap - len) * 8) / len;
         sx += ax * push;
