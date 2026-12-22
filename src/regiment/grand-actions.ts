@@ -236,3 +236,112 @@ export class Eylau extends GrandAction implements FieldAction {
     if (count) b.message('The cavalry broke through · ' + count + ' companies steadied', true);
   }
 }
+
+// The centre can draw troops from either end of the Russian line. A
+// diversion is effective only when its men actually show up on that flank.
+export class Raevsky extends GrandAction implements FieldAction {
+  readonly batteries = 2;
+  private flanks: (Detachment | undefined)[] = [];
+  private guns: Detachment[] = [];
+  private mounted: Detachment[] = [];
+  private column?: import('./wings').Wing;
+  private side?: number;
+  private answered = false;
+  private counter = false;
+  private assault = false;
+  private pinned = false;
+  deploy(l: ForwardLines) {
+    const { sites: p } = this.o;
+    this.guns = l.guns;
+    this.mounted = l.horse;
+    // Leave the actual Cossack raid and its departure times to the
+    // march orders. Scouts from Vyazma can delay it on either itinerary.
+    for (const [i, u] of l.guns.entries()) {
+      const at = i % 2 ? p.east : p.upper;
+      l.post(u, { x: at.x + (i >> 1) * 12, z: at.z - 4 });
+    }
+    this.flanks = [
+      l.post(l.foot[0], { x: p.orchard.x + 30, z: p.upper.z - 53 }),
+      l.post(l.foot[1], { x: p.gate.x + 26, z: p.gate.z - 44 }),
+    ];
+    l.post(l.foot[2], { x: 17, z: -116 });
+    this.contact = 'Raevsky’s guns on the mound';
+  }
+  private destination(i: number) {
+    return i ? this.o.sites.gate : this.o.sites.orchard;
+  }
+  command(i: number) {
+    if (!this.available(i)) return;
+    const target = this.destination(i);
+    const w = this.help(target);
+    if (!w || !w.assign(target, this.o.b.roads)) return;
+    this.column = w;
+    this.side = i;
+    this.sent(w.name, i);
+    this.contact = w.name + (i ? ' · Marching to Utitsa' : ' · Marching to Borodino');
+    return target;
+  }
+  taken(m: OrderMark) {
+    if (this.o.index || this.answered) return;
+    this.answered = true;
+    // One shoulder of the position gives way. Turn the surviving guns
+    // on the ravine or the path up from the Kolocha.
+    const p = this.o.sites;
+    for (const u of this.guns) if (!u.retreat && u.size > u.lost) u.avenue = m.index ? p.line : p.west;
+    if (m.index && this.guns[1] && !this.guns[1].retreat) this.guns[1].post = { x: 22, z: -118 };
+  }
+  update() {
+    const { b, sites: p, index } = this.o;
+    if (!index && !this.used && this.help(p.line)) {
+      this.signal ??= {
+        title: 'Where should the reserve march?',
+        options: [
+          ['Borodino', 'Secure the village on the Kolocha and turn the cavalry raid away from the crossing.'],
+          ['Utitsa wood', 'Occupy the wood on the old road to draw off the Russian infantry.'],
+        ],
+      };
+    } else this.signal = undefined;
+    const wing = this.column,
+      side = this.side;
+    if (wing && side !== undefined && !this.pinned && !wing.routingOut) {
+      const target = this.destination(side);
+      let men = 0;
+      for (const m of wing.men) if (m.hp > 0 && dist2(m, target) < 25 ** 2 && ++men >= 12) break;
+      if (men >= 12) {
+        this.pinned = true;
+        const flank = this.flanks[side];
+        if (flank && !flank.retreat) flank.post = target;
+        if (!side) for (const u of this.mounted) if (!u.retreat) u.post = target;
+        const challenged = [flank, ...(side ? [] : this.mounted)].some(
+          (u) => u && !u.retreat && u.lost < u.size,
+        );
+        this.contact = challenged
+          ? side
+            ? 'Russian left turns into Utitsa wood'
+            : 'Russian right turns toward Borodino'
+          : 'Reserve in position';
+        b.message(wing.name + ' · ' + this.contact, true);
+      }
+    }
+    if (!this.counter && index > 0) {
+      this.counter = true;
+      // Ostermann crosses behind the redoubt. Those already fighting
+      // in the village or the woods cannot turn up in the centre as well.
+      let moving = 0;
+      for (const [i, u] of this.flanks.entries()) {
+        if (!u || u.retreat || u.size <= u.lost || (this.pinned && i === side)) continue;
+        u.post = i ? { x: p.upper.x + 16, z: p.upper.z } : p.upper;
+        moving++;
+      }
+      if (moving) {
+        this.contact = moving === 2 ? 'Both Russian wings converge' : 'One column returning to the centre';
+        b.message(this.contact + ' · Watch the back of the redoubt', true);
+      }
+    }
+    if (!this.assault && b.wave >= 2) {
+      this.assault = true;
+      this.contact = 'Counterattack at the redoubt';
+      for (const u of this.guns) u.avenue = undefined;
+    }
+  }
+}

@@ -246,6 +246,7 @@ for (let day = 1; day <= 12; day++) {
     }
   }
   for (let t = 0; t < 300 && b.state === 'fight'; t++) {
+    if (day === 4 && o.actionPlan?.signal) assert(o.actionPlan.command(0));
     if (o.decision) o.respond(![3, 9].includes(day));
     if (t > 14 && !b.rally && day !== 9 && b.squads.some((s) => s.men.length && s.morale < 38))
       b.soundRally();
@@ -272,6 +273,13 @@ for (let day = 1; day <= 12; day++) {
       wing([17, 21, 20, 2], [-38, -45], 9);
       wing([14, 22], [30, -42], 9);
       move(23, [-20, -41]);
+    }
+    // Cover the banks once the engineers finish the decks. Withdraw
+    // with the head of the column, then ride back to meet the stragglers.
+    if (day === 12 && stage === 0) {
+      if (t === 22) moves({ 6: [-62, -120], 7: [-46, -69], 18: [24, -44] });
+      if (t === 62) moves({ 6: [-44, -46], 7: [-48, -52], 18: [37, -38] });
+      if (t === 110) moves({ 6: [-39, -65], 7: [-47, -72], 18: [-39, -40] });
     }
     b.step(1);
     b.effects.length = 0;

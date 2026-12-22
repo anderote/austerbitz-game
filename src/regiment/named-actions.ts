@@ -1,4 +1,4 @@
-import { Eylau, Jena } from './grand-actions';
+import { Eylau, Jena, Raevsky } from './grand-actions';
 import { Embabeh, Matariya, ElArish, Tabor } from './desert-command';
 import { Withdrawal, Embarkation } from './port-command';
 import { Nile } from './nile';
@@ -38,7 +38,7 @@ export interface FieldAction {
 
 export function fieldAction(o: FieldOrders): FieldAction | undefined {
   switch (o.script.engagement) {
-    case 'sectors': return o.number===52 ? new Jena(o) : undefined;
+    case 'sectors': return o.number===52 ? new Jena(o) : o.number===105 ? new Raevsky(o) : undefined;
     case 'holdout': return o.number===60 ? new Eylau(o) : undefined;
     case 'embarkation': return new Embarkation(o);
     case 'sortie': return new Withdrawal(o);

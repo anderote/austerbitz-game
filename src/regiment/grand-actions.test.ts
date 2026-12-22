@@ -89,3 +89,47 @@ describe('Grand battle manoeuvres', () => {
     },
   );
 });
+
+describe('The Raevsky battery', () => {
+  it.each([0, 1])('requires twelve men to reach the chosen flank before the Russians turn (%i)', (side) => {
+    const b = opening('borodino'),
+      o = b.orders!,
+      p = o.sites,
+      a = o.actionPlan!;
+    const ranks = b['spawns'];
+    const guns = ranks.filter((m) => m.troop?.role === 'crew');
+    expect(guns).toHaveLength(b.plan.guns[0]);
+    for (const at of [p.upper, p.east])
+      expect(guns.some((m) => dist2(m, at) < 7 ** 2 && m.time === 0)).toBe(true);
+    const horse = ranks.find((m) => m.troop?.role === 'horse')!;
+    const reserves = [-95, 146].map((x) => ranks.find((m) => m.troop?.unit.post?.x === x)!.troop!.unit);
+    const before = { ...reserves[side].post! };
+    expect(horse.time).toBe(18);
+    expect(horse.troop!.unit.post).toEqual(p.west);
+    a.update();
+    const target = side ? p.gate : p.orchard;
+    expect(a.command!(side)).toEqual(target);
+    const wing = b.wings.find((w) => dist2(w.station, target) < 1)!;
+    expect(dist2(wing.at, target)).toBeGreaterThan(60 ** 2);
+    const arrive = (n: number) => {
+      for (const m of wing.men.slice(0, n)) Object.assign(m, target);
+      a.update();
+    };
+    arrive(11);
+    expect(reserves[side].post).toEqual(before);
+    arrive(12);
+    expect(reserves[side].post).toEqual(target);
+    expect(horse.troop!.unit.post).toEqual(side ? p.west : p.orchard);
+    expect(horse.time).toBe(18);
+    a.taken!(o.marks[0]);
+    expect(guns[0].troop!.unit.avenue).toEqual(p.west);
+    o.index = 1;
+    a.update();
+    expect(dist2(reserves[1 - side].post!, p.upper)).toBeLessThan(17 ** 2);
+    expect(reserves[side].post).toEqual(target);
+    expect(b.pending).toBe(b.plan.waveCounts[0]);
+    b.wave = 2;
+    a.update();
+    expect(guns[0].troop!.unit.avenue).toBeUndefined();
+  });
+});

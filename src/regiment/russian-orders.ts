@@ -82,6 +82,7 @@ export const russianOrders: DispatchOrders[] = [
       {
         action: 'take',
         name: 'Capture the outer defences',
+        brief: 'Take both banks of the ravine. Send a supporting wing to Borodino or Utitsa to hold one Russian column away from the centre.',
         at: ['west', 'east'],
         labels: ['Kolocha bank', 'Bagration flèches'],
         seconds: 9,
@@ -89,6 +90,7 @@ export const russianOrders: DispatchOrders[] = [
       {
         action: 'take',
         name: 'Storm the Great Redoubt',
+        brief: 'Bring up the guns. Keep infantry on the mound as the second wave arrives and the Russian reserves turn toward the redoubt.',
         at: ['upper'],
         labels: ['Raevsky battery'],
         seconds: 16,
