@@ -5890,8 +5890,9 @@ export class Battle {
     const captured = o.index >= this.wave;
     // If a siege force has already broken, let its relief column march
     // while the last files retreat instead of leaving an empty approach.
-    if (o.script.engagement === 'assault' && !captured && !this.counterDue &&
-        this.mobs.length <= 12 && this.readyForReserves(this.waveTime)) return false;
+    // Keep the six-second warning if the last defenders break early.
+    const relieved = o.script.engagement === 'assault' && this.mobs.length <= 12 &&
+      this.readyForReserves(this.waveTime);
     const limit = trigger.action === 'escort' || trigger.action === 'cross' ? 105 : 85;
     const nextWave = this.plan.waveCounts[this.wave];
     const roomForWave = this.mobs.length + nextWave <= Math.max(5800, nextWave);
@@ -5899,7 +5900,7 @@ export class Battle {
       !this.counterDue &&
       !this.pending &&
       roomForWave &&
-      (captured || this.waveTime >= limit)
+      (captured || relieved || this.waveTime >= limit)
     ) {
       this.counterDue = this.waveTime + 6;
       this.message((captured ? 'Order secured' : 'Enemy regrouped') + ' · Counterattack approaching', true);

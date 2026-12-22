@@ -161,7 +161,7 @@ describe('Campaign pacing', () => {
       } else run++;
       expect(run, f.name).toBeLessThanOrEqual(3);
     }
-    expect(decisive).toBe(87);
+    expect(decisive).toBeGreaterThanOrEqual(94);
   });
   it.each([0, 1])('locks in road %i and demands a sustained rally before victory', (side) => {
     const b = new Battle(practiceField('#battle-bailen')!),

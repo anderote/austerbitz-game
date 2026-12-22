@@ -108,7 +108,12 @@ it('rejects a blocked deck and lets the pathfinder use a different bridge', () =
   const from = { x: -1, z: z + 12 },
     to = { x: -1, z: z - 12 };
   nav.cut({ x: -1, z, radius: 3 });
-  expect(nav.bridgeFiles(0, [from, from], from, to, false)).toBeUndefined();
+  const files = nav.bridgeFiles(0, [from, { ...from, x: 0 }], from, to, false)!;
+  const span = files(from, to)!;
+  expect(span.length).toBeGreaterThanOrEqual(2);
+  expect(span.some(p => Math.abs(p.x + 1) > 10)).toBe(true);
+  for (const [i, p] of [...span, to].entries())
+    expect(nav.clear(i ? span[i - 1] : from, p)).toBe(true);
   const path = nav.formationRoute(from, to, [])!;
   expect(path.length).toBeGreaterThan(0);
   let a = from;
