@@ -1,7 +1,24 @@
-import type { Appearance } from './battle';
+import type { Appearance, Battle } from './battle';
+import { roadGate } from './carriageways';
 import type { FieldOrders } from './field-orders';
 import type { Detachment } from './columns';
 import { arena, clamp, type Point } from './world';
+
+// The first line may be in position before the fight. Later detachments
+// enter at the end of a road. Rotate their files across the lane so they
+// cannot materialise on top of a company that has reached the original post.
+export function approachRoad(b: Battle, post: Point, wing = 0) {
+  const { right, front } = arena(b.map);
+  const gate = roadGate(b.roads, post, wing === 0 ? 'front' : wing < 0 ? 'left' : 'right');
+  const x = wing ? Math.sign(wing) * right : clamp(gate.x, -right + 16, right - 16);
+  const z = wing ? clamp(gate.z, front + 16, -18) : front;
+  return (file: number, row: number): Point => {
+    const depth = .5 + row * 1.29;
+    return wing
+      ? { x: x - Math.sign(wing) * depth, z: z + Math.sign(wing) * file }
+      : { x: x + file, z: z + depth };
+  };
+}
 
 // Move whole formations from the opening echelon. Preserve the existing
 // total, leaders, standards, scheduled reserves and normal navigation.
@@ -65,6 +82,16 @@ export function stageWave(o: FieldOrders, entries: Appearance[]) {
       posts.push({ x: side * right * 0.32, z: -85 }, { x: side * right * 0.59, z: -99 });
       break;
   }
+  const entriesByPost = new Map<Point, ReturnType<typeof approachRoad>>();
+  const entry = (p: (typeof posts)[number]) => {
+    if (b.wave === 1 && !p.delay) return;
+    let lane = entriesByPost.get(p);
+    if (!lane) {
+      lane = approachRoad(b, p, Math.abs(p.x) > right * .42 ? Math.sign(p.x) : 0);
+      entriesByPost.set(p, lane);
+    }
+    return lane;
+  };
   const units = new Map<Detachment, (typeof posts)[number]>();
   let dead = 0;
   for (const a of entries) {
@@ -79,8 +106,11 @@ export function stageWave(o: FieldOrders, entries: Appearance[]) {
         dead < 64
       ) {
         const p = posts[dead % posts.length];
-        a.x = p.x + ((Math.floor(dead / posts.length) % 12) - 5.5) * 1.38;
-        a.z = p.z - Math.floor(dead / (12 * posts.length)) * 1.5;
+        const file = ((Math.floor(dead / posts.length) % 12) - 5.5) * 1.38;
+        const row = Math.floor(dead / (12 * posts.length));
+        const point = entry(p)?.(file, row);
+        a.x = point?.x ?? p.x + file;
+        a.z = point?.z ?? p.z - row * 1.5;
         a.goal = kind === 'camp' ? Math.sign(p.x || side) * 8 : p.x * 0.4;
         a.time += p.delay ?? 0;
         dead++;
@@ -95,10 +125,11 @@ export function stageWave(o: FieldOrders, entries: Appearance[]) {
     t.unit.approach = post.x;
     const column = kind === 'ambush';
     const direction = post.x < 0 ? 1 : -1;
+    const point = entry(post)?.(t.flank, t.row);
     const x = column ? post.x - direction * t.row * 1.43 : post.x + t.flank;
     const z = column ? post.z + t.flank : post.z - t.row * 1.43;
-    a.x = clamp(x, -right + 2, right - 2);
-    a.z = clamp(z, front + 2, -20);
+    a.x = point?.x ?? clamp(x, -right + 2, right - 2);
+    a.z = point?.z ?? clamp(z, front + 2, -20);
     // Attack the two entrances instead of walking past the outer wall.
     a.goal = kind === 'camp' ? Math.sign(post.x || side) * 8 + t.flank * 0.45 : post.x + t.flank;
     a.time = post.delay ?? 0;

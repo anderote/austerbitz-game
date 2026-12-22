@@ -23,7 +23,7 @@ import { towerRange } from './baggage';
 import { Pyres, type Victim } from './pyres';
 import { carrier, trophyCount, trophyDamage, trophySpirit, fieldRole, lowerColours, recoverColours, abandonRun, relieveRunner, assignment, escortPost, type Escort, type FallenColours } from './colour-party';
 import { drawUp } from './battle-tactics';
-import { stageWave } from './opening-lines';
+import { approachRoad, stageWave } from './opening-lines';
 import { rallyPlaces } from './rally';
 import { edgeOf, firingRanks, threatenedEdges } from './firing-ranks';
 import { Horde, haunt, pileSight, wander, type Call, type Haunt, type Muster, type Wander } from './horde';
@@ -119,6 +119,7 @@ import {
   hollowColumns,
   loseTrooper,
   type Trooper,
+  type Detachment,
 } from './columns';
 import { countershot, type Incoming } from './flight';
 import { campaignLength, stageDay, recordHonours, inTrial } from './road';
@@ -2402,14 +2403,24 @@ export class Battle {
       if (count < 8) continue;
       const x = clamp(post.x + (!defence && opening ? 0 : offset), -right + 13, right - 13);
       const z = !defence && opening ? post.z : Math.max(front + 12, post.z - (defence ? 58 : 42));
-      const number = 500 + ++this.sectorSerial;
+      const groups = new Map<Detachment, number>();
+      // Guards are already in place at first light. Relief columns follow
+      // the actual road ends from then on, even if the post has been flanked.
+      const wing = defence
+        ? (Math.abs(offset) >= 20 ? Math.sign(offset) : 0)
+        : Math.abs(post.x) > right * .12 ? Math.sign(post.x) : 0;
+      const enter = opening ? undefined : approachRoad(this, defence ? { x, z } : post, wing);
       const group: Appearance[] = formColumns(this.map, this.wave, phase(this.c), this.currentFront, count)
         .map(a => {
           const t = a.troop;
-          t.unit.number = number;
-          t.unit.post = post;
-          t.unit.approach = x;
-          const start = this.nav.space({ x: x + t.flank, z: z - t.row * 1.26 });
+          if (!groups.has(t.unit)) {
+            groups.set(t.unit, groups.size);
+            t.unit.number = 500 + ++this.sectorSerial;
+            t.unit.post = post;
+            t.unit.approach = x;
+          }
+          const row = t.row + groups.get(t.unit)! * 8;
+          const start = enter?.(t.flank, row) ?? { x: x + t.flank, z: z - row * 1.26 };
           return { ...a, ...start, goal: post.x + t.flank, kind: 'lost' };
         });
       this.command?.army.muster(group);

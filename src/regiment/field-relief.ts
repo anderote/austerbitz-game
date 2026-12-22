@@ -1,7 +1,8 @@
 import type { Battle, Man, Squad } from './battle';
 import { Reservations } from './navigation';
 import { battery } from './units';
-import { arena, ranks, slot } from './world';
+import { arena, clamp, ranks, slot, LINE_GAP } from './world';
+import { roadGate } from './carriageways';
 
 type Arrival = { id: number; due: number; men?: Man[] };
 
@@ -70,11 +71,14 @@ export class FieldRelief {
   }
   private enter(s: Squad, men: Man[]) {
     const b = this.b;
-    const rear = arena(b.map).rear;
+    const { rear, right } = arena(b.map);
     const occupied = new Reservations();
     for (const p of [...b.men, ...b.allies]) if (p.hp > 0) occupied.push(p);
     for (const p of b.mobs) if (p.health > 0) occupied.push(p);
-    const entry = { x: Math.sign(s.order.x) * 18, z: rear - 9, angle: 0, files: 18 };
+    const gate = roadGate(b.roads, { x: s.order.x, z: rear }, 'rear');
+    const files = Math.min(22, Math.max(8, Math.ceil(men.length / 8)));
+    const halfDepth = (Math.ceil(men.length / files) - 1) * LINE_GAP * .5;
+    const entry = { x: clamp(gate.x, 16 - right, right - 16), z: rear - .5 - halfDepth, angle: 0, files };
     s.at = { ...entry };
     s.order = entry;
     s.kit.serving = true;

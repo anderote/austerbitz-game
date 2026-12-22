@@ -7,6 +7,7 @@ import { continental } from './itinerary';
 import { arena, dist2, water } from './world';
 import { obstruction } from './geography';
 import { pitch } from './rear';
+import { roadGate } from './carriageways';
 import { battery } from './units';
 
 const battle = (name: string) => new Battle(practiceField('#battle-' + name)!);
@@ -152,6 +153,8 @@ describe('Campaign engagements', () => {
     expect(b.squads[first].men).toHaveLength(count);
     expect(b.squads[first].kit.serving).toBe(true);
     expect(b.squads[last].men).toHaveLength(0);
+    const gate = roadGate(b.roads, b.squads[first].at, 'rear');
+    expect(b.squads[first].men.some(m => dist2(m, gate) < 3 * 3)).toBe(true);
     for (const m of b.squads[first].men) {
       expect(m.z).toBeGreaterThan(15);
       expect(water(m.x, m.z, b.map) || obstruction(m.x, m.z, b.map, 0.01)).toBeFalsy();
@@ -257,6 +260,17 @@ it('lends basic fortifications on defence and uses purchased towers when availab
   expect(pitch(b.c, b.map, true).find(s => s.id === 'guard')?.sentries).toBe(48);
 });
 
+it('keeps the delayed camp assault on the approach roads until it enters the map', () => {
+  const b = battle('lobau');
+  b.begin();
+  const { front, right } = arena(b.map);
+  for (const time of [14, 25]) {
+    const column = b['spawns'].filter(a => a.time === time);
+    expect(column.length).toBeGreaterThan(12);
+    expect(column.every(a => Math.min(a.z - front, right - Math.abs(a.x)) <= 11)).toBe(true);
+  }
+});
+
 it('reinforces each uncaptured post independently and permits victory with armies still fighting', () => {
   const b = battle('lutzen');
   b.begin();
@@ -275,6 +289,10 @@ it('reinforces each uncaptured post independently and permits victory with armie
   b['sectorAttack']();
   expect(count(west)).toBe(0);
   expect(count(east)).toBeGreaterThan(0);
+  const gate = roadGate(b.roads, east, 'right');
+  const relief = b.mobs.filter(m => m.troop?.unit.post === east);
+  expect(relief.some(m => dist2(m, gate) < 3 * 3)).toBe(true);
+  expect(relief.every(m => dist2(m, east) > 40 * 40)).toBe(true);
   station(b, 1);
   o.update(9);
   station(b);
