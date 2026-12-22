@@ -1,5 +1,6 @@
 import { it, expect, describe } from 'vitest';
-import { Battle } from './battle';
+import { Battle, type Mob } from './battle';
+import { meetsCharge } from './close-order';
 import { practiceField } from './scenarios';
 import { country } from './geography';
 import { water } from './world';
@@ -16,6 +17,39 @@ function drill(name: string, post = 0) {
   };
 }
 describe('Army of the Orient', () => {
+  it('puts the two ranks of the relief squares on their four outward faces', () => {
+    const { b, o } = drill('mount-tabor');
+    const [left, right, support] = b.wings;
+    for (const w of [left, right]) {
+      expect(w.square).toBe(true);
+      expect(w.at.z).toBeLessThan(-120);
+      const guard = w.men.filter((p) => Math.abs(p.x - w.at.x) < 6 && Math.abs(p.z - w.at.z) < 6);
+      expect(guard).toHaveLength(0);
+      for (const [i, angle] of [0, Math.PI / 2, Math.PI, Math.PI * 1.5].entries()) {
+        const man = w.men[16 * i];
+        expect(man.face).toBeCloseTo(angle);
+        const contact = (d: number) =>
+          ({ x: man.x + Math.sin(angle) * d, z: man.z - Math.cos(angle) * d }) as Mob;
+        expect(meetsCharge(undefined, man, contact(1), 2)).toBe(true);
+        expect(meetsCharge(undefined, man, contact(-1), 2)).toBe(false);
+        man.moving = true;
+        expect(meetsCharge(undefined, man, contact(1), 2)).toBe(false);
+      }
+    }
+    expect(support.station).toMatchObject(o.sites.east);
+    expect(support.at.z).toBeGreaterThan(-10);
+  });
+  it('opens the El Arish gate on the exact last point of damage', () => {
+    const { b, land } = drill('el-arish');
+    const g = b.engineering.gate!;
+    expect(land.features.filter((f) => f.finish === 'bastion')).toHaveLength(4);
+    expect(b.roads.solid(g)).toBe(true);
+    g.remaining = 0.5;
+    b.engineering.bombard(g, 1, 21);
+    expect(g.remaining).toBe(0);
+    expect(b.roads.solid(g)).toBe(false);
+  });
+
   it('faces the Nile on the left with a distinct Giza skyline beyond the flank', () => {
     const { b, o, land, units } = drill('the-pyramids');
     expect(water(-140, -68, b.map)).toBe(true);

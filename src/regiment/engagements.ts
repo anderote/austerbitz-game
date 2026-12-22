@@ -1,6 +1,8 @@
 // Field types describe what actually wins a battle. Dispatches choose the places,
 // clock and sequence, so the same terrain can serve either side of a siege.
 export const engagements = {
+  investment: ["The investment","The besiegers are threatened from behind. Overrun the mounted camp, secure the well and open the wall with cannon or pioneers."],
+  triangle: ["Relief in square","Form the third point of a triangle around the horsemen attacking Kléber. Choose the camp or the eastern approaches."],
   squares: ["Divisional squares","Meet the mounted charge in square, choose where to cut the escape route, then wheel left to the entrenched camp on the Nile."],
   pincer: ["Double attack","Choose the first wing to engage. Close on the village from two sides. Reserve cavalry to catch the force passing behind you."],
   flotilla: ['River squadron','Get at least one launch past the Ottoman gunboat. Storm the shore batteries or bring your field guns within range of the river. Form square if the horsemen wheel behind you.'],
@@ -65,6 +67,8 @@ export type Engagement = keyof typeof engagements;
 
 // Stable dispatch names, independent of the date a field appears on an itinerary.
 export const practiceFields = [
+  ["el-arish","El Arish","fort"],
+  ["mount-tabor","Mount Tabor","horse"],
   ["the-pyramids","The Pyramids","horse"],
   ["heliopolis","Heliopolis","shako"],
   ['shubra-khit','Shubra Khit','flag'],

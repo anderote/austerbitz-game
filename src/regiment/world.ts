@@ -729,6 +729,10 @@ export const columnScale = (day: number, difficulty: Difficulty) =>
 // Reserve the centre for the player's brigade. Broad fields can extend
 // that line with one to three regiments of the neighbouring army per side.
 // The same posts and enemy totals are used by the chart and the simulation.
+export function postedWing(map: number, id: number) {
+  return studyOf(allStages[map - mapOffset]?.field)?.detachments?.[id];
+}
+
 export function wingPosts(map: number) {
   // Keep the established complement of allies when adding flanking room.
   const x = Math.min(arena(map).right, (allStages[map - mapOffset]?.field?.w ?? Infinity) / 2);
@@ -737,7 +741,9 @@ export function wingPosts(map: number) {
   const setup = allStages[map - mapOffset]?.design;
   if (setup) return Array.from({ length: setup.allies }, (_, i) => 101 + 43 * i).flatMap((x) => [-x, x]);
   const field = allStages[map - mapOffset]?.field;
-  const assigned = studyOf(field)?.allies;
+  const study = studyOf(field);
+  if(study?.detachments)return study.detachments.map(d=>d.x);
+  const assigned = study?.allies;
   if (assigned) return [...assigned];
   // A built-up district is a detached assignment. In broken or coastal
   // country a single neighbouring brigade covers just one of your flanks.

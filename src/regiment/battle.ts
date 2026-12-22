@@ -4336,7 +4336,7 @@ export class Battle {
                 target,
                 0.94 *
                   blow *
-                  (!target.wing && meetsCharge(this.squads[target.man.company], target, z, this.time)
+                  (meetsCharge(this.squads[target.man.company], target, z, this.time)
                     ? horseBody(z)
                       ? 0.38
                       : 0.64

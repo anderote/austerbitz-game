@@ -104,3 +104,114 @@ export class Matariya implements FieldAction {
     }
   }
 }
+
+export class ElArish implements FieldAction {
+  readonly reply = 58;
+  readonly houses: Feature[] = [];
+  private cavalry: Detachment[] = [];
+  private guard?: Detachment;
+  private signal = false;
+  private disarmed = false;
+  contact = 'Horses picketed on the inland road';
+  constructor(private o: FieldOrders) {}
+  deploy(l: ForwardLines) {
+    const p = this.o.sites;
+    this.guard = l.post(l.foot[0], { x: -10, z: -121 });
+    l.post(l.foot[1], { x: -48, z: -73 });
+    l.house(l.foot[1], { x: -44, z: -64 }, this.houses, 10);
+    l.post(l.guns[0], { x: 22, z: -105 });
+    this.cavalry = l.horse;
+    for (const [i, u] of l.horse.entries()) {
+      l.post(u, { x: p.right.x + 15 + (i % 2) * 18, z: p.right.z - 29 * Math.floor(i / 2) });
+    }
+  }
+  assigned(u: Detachment) {
+    return this.cavalry.includes(u) || u === this.guard;
+  }
+  reinforce(l: ForwardLines) {
+    for (const u of l.horse) l.enter(u, this.o.sites.crest, 1, 1);
+    l.enter(l.foot[0], this.o.sites.gate, 0, 4);
+  }
+  taken(m: OrderMark) {
+    if (m.index) return;
+    this.disarmed = true;
+    for (const u of this.cavalry) u.retreat = true;
+    this.o.b.message((this.contact = 'Camp lost · The riders are scattering'), true);
+  }
+  update() {
+    const { b, sites: p } = this.o;
+    if (
+      !this.disarmed &&
+      !this.signal &&
+      (b.time >= 32 || b.squads.some((s) => s.men.length && dist2(s.at, p.right) < 23 ** 2))
+    ) {
+      this.signal = true;
+      for (const [i, u] of this.cavalry.entries()) u.post = i % 2 ? p.right : { x: 33, z: -12 };
+      b.message((this.contact = 'Horsemen turning the siege lines'), true);
+    }
+    if (this.guard && !b.engineering.gate?.remaining) {
+      this.guard.post = p.line;
+      this.guard = undefined;
+      this.contact = 'Garrison counterattack at the breach';
+    }
+  }
+}
+
+export class Tabor implements FieldAction {
+  readonly reply = 54;
+  contact = 'Kléber surrounded on the plain';
+  private horse: Detachment[] = [];
+  private moved = false;
+  private clear = false;
+  constructor(private o: FieldOrders) {}
+  deploy(l: ForwardLines) {
+    const { b, sites: p, posting } = this.o;
+    this.horse = l.horse;
+    const ring = [
+      [-72, -142],
+      [73, -143],
+      [-38, -190],
+      [41, -190],
+      [-28, -79],
+      [26, -75],
+    ];
+    for (const [i, u] of l.horse.entries()) {
+      const [x, z] = ring[i % ring.length];
+      l.post(u, { x, z }, b.wings[i % 2]?.at ?? p.crest);
+    }
+    l.post(l.foot[0], { x: -96, z: -96 });
+    l.post(l.foot[1], p.gate);
+    b.wings[2]?.assign(posting ? p.west : p.east, b.roads);
+  }
+  assigned(u: Detachment) {
+    return this.horse.includes(u);
+  }
+  update() {
+    const { b, sites: p, index } = this.o;
+    if (!this.moved && (index > 0 || b.time > 42)) {
+      this.moved = true;
+      for (const [i, u] of this.horse.entries()) if (i % 2 === 0) u.post = p.seat;
+      b.message((this.contact = 'Half the squadrons are turning on the relief'), true);
+    }
+    if (!this.clear && index >= 2) {
+      this.clear = true;
+      let fit = 0;
+      for (const w of b.wings.slice(0, 2)) {
+        if (!w.men.length || w.routingOut) continue;
+        w.relieve();
+        fit += w.men.length;
+        w.assign(w.id ? p.gate : p.upper, b.roads);
+      }
+      for (const [i, u] of this.horse.entries()) {
+        if (i % 2 === 0 && fit > 0) u.retreat = true;
+        else u.post = p.gate;
+      }
+      b.message(
+        (this.contact = fit
+          ? 'Kléber · ' + fit + ' men join the pursuit'
+          : 'Kléber driven off · The road is still contested'),
+        true,
+      );
+    }
+  }
+}

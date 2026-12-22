@@ -30,8 +30,14 @@ function faces(p: Point, other: Point, angle: number) {
     (other.x - p.x) * Math.sin(angle) - (other.z - p.z) * Math.cos(angle) > 0.52 * Math.sqrt(dist2(p, other))
   );
 }
-export function meetsCharge(s: Squad, p: Man, foe: Mob, now: number) {
+export function meetsCharge(s: Squad | undefined, p: Man, foe: Mob, now: number) {
+  if (p.wing) {
+    const w = p.wing;
+    return w.square && !w.routingOut && w.moving < w.men.length * 0.15 &&
+      !p.moving && !p.settle && !p.gun && faces(p, foe, w.outward(p));
+  }
   return (
+    !!s &&
     s.steel?.mode === 'brace' &&
     !s.routing &&
     !p.moving &&

@@ -67,9 +67,10 @@ export function along(route: Trace, z: number) {
 
 function palette(f: Dispatch, region: Region, winter: boolean, ash: boolean) {
   const month = f.date.slice(0, 3);
-  const sand = region === 'egyptian' || f.type === 'Desert';
+  const levant = f.name === 'Mount Tabor' || f.name === 'Acre';
+  const sand = (region === 'egyptian' && !levant) || f.type === 'Desert';
   const spring = ['Mar', 'Apr', 'May'].includes(month);
-  const south = ['italian', 'iberian', 'adriatic', 'maltese'].includes(region);
+  const south = levant || ['italian', 'iberian', 'adriatic', 'maltese'].includes(region);
   const dry = south && !spring && !['Nov', 'Jan', 'Feb', 'Dec'].includes(month);
   const wet = f.type === 'Marsh' || region === 'irish' || region === 'dutch';
   const harvest = dry || ['Aug', 'Sep'].includes(month) || f.name === 'Wagram';

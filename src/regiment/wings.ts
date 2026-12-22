@@ -9,12 +9,12 @@ import type { Cover } from './cover';
 import type { Spatial } from './spatial';
 import { wingCode } from './conditions';
 import { countershot } from './flight';
-import { clamp, dist2, pace, sq, type Point } from './world';
+import { clamp, dist2, pace, postedWing, sq, type Point } from './world';
 
 // Adjacent regiments are field units, never entries on the player's rolls.
 // They guard their own stretch of the line and watch for a change of flank.
 export const wingSize = 120;
-export const wingStation = (x: number) => ({ x, z: -5.1 });
+export const wingStation = (x: number, z = -5.1) => ({ x, z });
 export const wingRank = (map: number, id: number) => 13 + ((map * 17 + id * 11) % 81);
 export const wingBlue = 0x15518b;
 export const wingTrim = 0x36dbbb;
@@ -29,6 +29,8 @@ export class Wing {
   readonly station: Point;
   readonly truce: boolean;
   private posted = false;
+  readonly square: boolean;
+  private readonly originalZ: number;
   private objective = 0;
   private decision = 0;
   private readonly anchor: number;
@@ -78,9 +80,13 @@ export class Wing {
     this.truce = !!joined || (!!patrol&&!patrol.relief);
     this.rank = wingRank(b.map, id);
     this.doctrine = (['Hold', 'Screen', 'Liaison'] as const)[this.rank % 3];
-    this.name = patrol?.relief?'Corps reserve':patrol ? 'Lost patrol' : joined ? 'Truce guard ' + this.rank : this.rank + 'e de ligne';
+    const detail = patrol || joined ? undefined : postedWing(b.map,id);
+    this.square = !!detail?.square;
+    this.posted = !!detail;
+    this.name = detail ? detail.name : patrol?.relief?'Corps reserve':patrol ? 'Lost patrol' : joined ? 'Truce guard ' + this.rank : this.rank + 'e de ligne';
     this.anchor = this.objective = x;
-    this.station = patrol?.gate ?? wingStation(x);
+    this.station = patrol?.gate ?? wingStation(x,detail?.z);
+    this.originalZ = this.station.z;
     this.at = { ...this.station };
     const occupied: Point[] = [];
     for (let i = 0; i < (patrol?.size ?? joined?.length ?? wingSize); i++) {
@@ -117,6 +123,7 @@ export class Wing {
       };
       const p = make(man, point);
       p.wing = this;
+      if (this.square) p.face = this.outward(p);
       p.hp = p.max = (p.man.role === 'officer' ? 4.6 : 3.35) + b.enemyDrill * 0.55;
       p.ranged = man.role === 'private' || man.role === 'sergeant';
       p.reach = 47 + 4 * b.enemyDrill;
@@ -124,7 +131,21 @@ export class Wing {
       this.men.push(p);
     }
   }
+  outward(p: Man) {
+    const i = (p.man.id - 1000000) % wingSize;
+    return Math.floor(i < 64 ? i / 16 : (i - 64) / 14) * Math.PI / 2;
+  }
   private slot(i: number, x: number) {
+    // Two complete ranks, with each corner counted exactly once.
+    // A 17-by-17 outer square has 64 places and its inner rank 56.
+    if (this.square) {
+      const width = i<64?16:14;
+      const n = i<64?i:i-64;
+      const side = Math.floor(n/width);
+      const fixed = .51*width, file = (n%width - width/2)*1.02;
+      const dx = [file,fixed,-file,-fixed][side], dz = [-fixed,file,fixed,-file][side];
+      return {x:x+dx,z:this.station.z+dz};
+    }
     return { x: x + ((i % 20) - 9.5) * 1.17, z: this.station.z + (Math.floor(i / 20) - 2.5) * 1.13 };
   }
   private release(p: Man) {
@@ -171,7 +192,7 @@ export class Wing {
     if (!this.posted || this.withdrawing || this.truce) return;
     this.posted = false;
     this.station.x = this.anchor;
-    this.station.z = wingStation(this.anchor).z;
+    this.station.z = this.originalZ;
     this.relocate(this.anchor, nav);
   }
   reroute(nav: Navigation, routesUpdated = false) {
@@ -322,7 +343,10 @@ export class Wing {
       }
       p.energy = Math.min(1, p.energy + dt);
       const m = p.target;
-      if (!m) continue;
+      if (!m) {
+        if (this.square && !p.moving && !p.settle && !p.shot) p.face = this.outward(p);
+        continue;
+      }
       this.engaged = 3;
       const angle = Math.atan2(m.x - p.x, p.z - m.z);
       const delta = Math.atan2(Math.sin(angle - p.face), Math.cos(angle - p.face));

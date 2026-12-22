@@ -277,6 +277,10 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
       if (!street(q)) place(q,.4);
     }
   }
+  for (const [x,z] of study?.tents??[]) {
+    const q=siteFeature('bivouac',x,z);
+    if(!street(q))place(q,.7);
+  }
   const plots = study?.places?.slice() ?? [];
   const priority = (kind: string) =>
     kind === 'lift' || kind === 'mosque' || kind === 'obelisk' || kind === 'cistern' || kind === 'cathedral' || kind === 'graveyard' || kind === 'church' || kind === 'tower' || kind === 'granary'
@@ -389,7 +393,10 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
         if(f.name==='Zaragoza'){
           place({kind:'house',finish:'cloister',variant:x<0?0:1,x,z,w:4.7,d:3.9,height:x<0?11:8.5});
           if(x<0)place({kind:'wall',x:-10,z:-43,w:3.15,d:1.02,height:3.54},0.1);
-        } else place({ kind: 'ruin', x, z, w: 4.7, d: 3.9, height: 4 });
+        } else nearby(x,z,(x,z)=>{
+          const q: Feature = {kind:'ruin',x,z,w:4.7,d:3.9,height:4};
+          return !street(q) && place(q);
+        });
         break;
     }
   }

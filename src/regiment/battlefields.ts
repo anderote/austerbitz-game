@@ -47,12 +47,15 @@ export type Study = {
   waves?: number;
   battery?: number;
   mounted?: number[]; // squadrons by wave
+  detachments?: {x:number,z:number,name:string,square?:boolean}[];
+  gate?: {x:number,z:number,name:string,wood?:boolean};
   allies?: number[]; // neighbouring brigades by frontage, clear of deep water
   // A built-up ward within a predominantly open field. Each row is
   // centred on a frontage, with a pavement or a court between the rows.
   terraces?: [x:number,z:number,doors:number,face:number][];
   paving?: [x:number,z:number,halfWidth:number,halfDepth:number][];
   // Flanked curtains, free passages through the gates and town landmarks.
+  tents?: Site[];
   masonry?: [x:number,z:number,type:'curtain'|'bastion'|'portal'|'duomo'|'palace', halfWidth?:number,face?:number][];
   aqueduct?: [x: number, z: number, span: number, arches: number, height: number];
 };
@@ -197,6 +200,7 @@ export const battlefields: Partial<Record<string, Study>> = {
     relief:[[0,-252,223,226,6,.04,.25]],
   },
   Zaragoza: {
+    gate: { x: -19, z: -43, name: 'Santa Engracia' },
     note:'Barricades close the ruined blocks. Follow the Coso across the city or take a narrower lane past La Magdalena.',
     tactic:'ambush',formation:'column',pressure:'CLRC',
     waves:3,strength:[.37,.17],

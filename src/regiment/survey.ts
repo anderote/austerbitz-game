@@ -37,6 +37,7 @@ import { historicalOrders, orderBook, stationNames } from './orders-book';
 import { russianStart } from './career';
 import { Navigation } from './navigation';
 import { applyPosting, orderSites } from './order-sites';
+import { postedWing } from './world';
 import { wingRank, wingSize, wingStation } from './wings';
 import { touches } from './engineering';
 import { fieldSupport } from './field-support';
@@ -148,8 +149,8 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
   if (support !== 'detached')
     posts.push({ x: ward.x, z: ward.z, kind: 'ward', name: 'Hospital', detail: 'Behind the line' });
   const wings = (plan?.wings ?? (march ? [] : wingPosts(map))).map((x, i) => ({
-    ...wingStation(x),
-    name: wingRank(map, i) + 'e de ligne',
+    ...wingStation(x,postedWing(map,i)?.z),
+    name: postedWing(map,i)?.name ?? wingRank(map, i) + 'e de ligne',
     count: wingSize,
   }));
   const party = current ? fieldParty(c) : undefined;

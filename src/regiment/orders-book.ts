@@ -318,14 +318,20 @@ const book: DispatchOrders[] = [
       {...link('Join Bon at the Nile','upper','crest',12),labels:['River works','Village exit'],brief:'Clear the waterside guns and shut the way out of Embabeh. Hold both rings at once.'},
     ]
   },
-  patrol(
-    take('Secure the well', 'gate'),
-    carry('Move the hospital', 'gate', [...rescue, 'train'], 'left', 'line'),
-  ),
-  patrol(
-    relieve('Reach the isolated square', 'crest'),
-    carry('Lead out the wounded', 'crest', rescue, 'rear', 'road'),
-  ),
+  {
+    engagement:'investment',victory:true,path:[
+      {...take('Cover the siege lines','right','west'),labels:['Cavalry camp','Village well'],seconds:8,commit:true,brief:'Halt at the well and at the camp on your right, together or in sequence. Capture the camp before the riders form up.'},
+      {action:'breach',name:'Breach the fort',at:['line'],labels:['South wall'],seconds:15,brief:'Bombard the centre of the south wall with Attack ground or halt pioneers just outside. Watch the east road.'},
+      {...stand('Enter the courtyard','gate',12),labels:['Fort interior']},
+    ]
+  },
+  {
+    engagement:'triangle',victory:true,posts:[['west','Baggage camp'],['east','Eastern fields']],path:[
+      {...stand('Bring up a square','seat',9),special:'square',brief:'Form Square at the chosen post. The other relief column marches to the opposite side of the plain.'},
+      {...link('Break the encirclement','seat','crest',11),labels:['Relief position','Kléber’s front'],brief:'Leave one company in place. Send another through the riders and keep both posts clear. The sooner you reach Kléber the more troops he can rally.'},
+      {...take('Close the escape route','gate','upper'),choice:true,labels:['Jordan road','Baggage tents'],seconds:9,brief:'Pursue the horsemen towards the Jordan or seize the camp before the baggage can leave.'},
+    ]
+  },
   operation(
     'assault',
     patrol(

@@ -1,3 +1,4 @@
+import { studyOf } from './battlefields';
 import type { Battle } from './battle';
 import { type Feature, landmarks } from './geography';
 import { scene } from './road';
@@ -39,6 +40,7 @@ export class FieldEngineering {
   private nextRepair = 0;
   private repairTime = 0;
   private readonly name?: string;
+  private gateName = 'Mstislavl Gate';
   version = 0;
   closed = 0;
   gate?: Barricade;
@@ -49,10 +51,11 @@ export class FieldEngineering {
     this.decks = decks[b.map] ?? [];
     if (!campaign) return;
     this.name = scene(b.map)?.field?.name;
-    if (this.name === 'Smolensk') {
-      this.gate = { kind: 'wall', x: 0, z: -87, w: 6.15, d: 0.78, height: 3.25, remaining: 1 };
-    } else if (this.name==='Zaragoza') {
-      this.gate = {kind:'wall', x:-19, z:-43, w:6.15,d:1.08,height:3.5,remaining:1,masonry:true};
+    const gate = studyOf(scene(b.map)?.field)?.gate;
+    if(gate){
+      this.gateName = gate.name;
+      this.gate = {kind:'wall',x:gate.x,z:gate.z,w:6.15,d:gate.wood ? 0.78 : 1.08,height:gate.wood?3.25:3.5,
+        remaining:1,masonry:!gate.wood};
     }
     for (const x of this.decks) {
       const kind = bridgeKind(b.map,x);
@@ -99,7 +102,7 @@ export class FieldEngineering {
       }
   }
   blocked(x: number, z: number, margin = 0) {
-    if (z < -91 || z > -14) return false;
+    if (!this.banks.length) return false;
     for (const f of this.banks)
       if (Math.abs(x - f.x) <= f.w + margin && Math.abs(z - f.z) <= f.d + margin) return true;
     return false;
@@ -136,11 +139,11 @@ export class FieldEngineering {
     this.b.effects.push({ kind: 'break', x: p.x, z: p.z });
   }
   breach() {
-    if (!this.gate?.remaining) return;
+    if (!this.gate || !this.banks.includes(this.gate)) return;
     this.gate.remaining = 0;
     this.effect(this.gate);
     this.changed();
-    this.b.message(this.gate.masonry ? 'The wall at Santa Engracia has fallen' : 'Mstislavl Gate is open', true);
+    this.b.message(this.gateName + ' is open', true);
   }
   // A collapse closes the central deck to both armies. Landing parties cut
   // off on the far side can still use another crossing or help with repairs.
