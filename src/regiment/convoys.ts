@@ -118,6 +118,7 @@ export class Convoys {
   // rendezvous. Never wait for an oncoming cart or a team parked off-road.
   spaceFor(p: Party, dt: number) {
     if (p.cargo !== 'train') return dt;
+    dt*=this.o.b.duty?.air.haul(p)??1;
     const dx = Math.sin(p.angle),
       dz = -Math.cos(p.angle);
     let gap = Infinity;

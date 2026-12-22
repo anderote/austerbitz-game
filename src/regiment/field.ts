@@ -1578,6 +1578,11 @@ export class Field {
     if (b.duty && !g.tool) {
       for (const cart of b.duty.carts) {
         const { ride: r } = cart;
+        if(cart.fuse){
+          this.circle(r,6.5,'#ff682c',[4,4]);
+          this.caption(this.view.screen(r.x,r.z,4.25),'Powder · '+Math.ceil(cart.fuse-b.time)+'s','#fff2cc','#84271f');
+          continue;
+        }
         if (cart.to < 0 || (!g.showDuty && cart.health > 80 && cart.to !== g.id)) continue;
         const tint = cart.health < 80 ? '#ff7752' : '#90facd';
         const cartAt = this.view.screen(r.x, r.z, 3.9);

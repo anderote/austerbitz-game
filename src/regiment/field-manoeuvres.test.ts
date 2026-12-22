@@ -36,7 +36,7 @@ describe('An opposing army with incomplete information', () => {
     scouts.observe(b, [f]);
     expect(find()).toMatchObject({ x: 1, z: -49, observed: 0 });
     // The patrol retired before the smoke cut it off from the front.
-    f.at.z=-70;
+    f.at.z = -70;
     Object.assign(s.at, { x: 2, z: 3 });
     const air = b.duty!.air;
     for (let z = -36; z <= -10; z += 1) air.cloud({ x: 1, z }, true);

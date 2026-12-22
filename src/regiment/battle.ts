@@ -3328,6 +3328,8 @@ export class Battle {
     this.men.forEach(burn);
     this.allies.forEach(burn);
     this.bearers.scorch(hot);
+    if(this.duty)for(const cart of this.duty.carts)
+      if(hot(cart.ride)===true)this.duty.ignite(cart);
     for (const m of this.mobs) {
       if (m.health <= 0) continue;
       const heat = hot(m);
@@ -3848,6 +3850,30 @@ export class Battle {
   };
   // Area damage honours the same ground and line of sight as the visible
   // trajectory. No soldier earns experience from opposing bombardment.
+  powderBlast(at:Point) {
+    const {x,z}=at;
+    const size=6.5;
+    this.effects.push({kind:'burst',x,z,size});
+    this.duty?.air.cloud(at,true);
+    this.clearBlast(at,size);
+    this.combatNoise(at);
+    this.pyres.ignite(at,3.6);
+    this.bearers.burst(at,size,6);
+    this.engineering.bombard(at,size,17);
+    for (const p of this.friends.near(at,size)){
+      const d=dist2(p,at);
+      if(p.hp>0 && !p.fled && d<size**2 && this.cover.clear(at,p))
+        this.hurtMan(p,6*(1-Math.sqrt(d)/size),Math.atan2(p.x-x,z-p.z));
+    }
+    for (const m of this.hostiles.near(at,size)){
+      const d=dist2(m,at);
+      if(m.health>0 && d<size**2 && this.cover.clear(at,m))
+        this.damageMob(m,7*(1-Math.sqrt(d)/size),undefined,true,Math.atan2(m.x-x,z-m.z));
+    }
+    // Chain reactions have their own fuses, never recursive explosions.
+    this.duty?.shell(at,size,12);
+    this.message('Ammunition wagon destroyed',true);
+  }
   private incomingBurst(shot: Incoming) {
     const { x, z, size } = shot;
     if (!size) return;
@@ -3863,6 +3889,7 @@ export class Battle {
     if (wet) return;
     this.clearBlast(shot, size);
     this.bearers.burst(shot, size, shot.power);
+    if(!shot.picket && shot.wing===undefined)this.duty?.shell(shot,size,shot.power);
     const victims = shot.undead ? this.hostiles.near(shot, size) : this.friends.near(shot, size);
     for (const p of victims) {
       if ('health' in p ? p.health <= 0 || (!shot.picket && p.troop) : p.hp <= 0) continue;

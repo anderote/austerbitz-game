@@ -1210,6 +1210,8 @@ export class Effects {
         );
       }
     }
+    if(b.duty)for(const {ride:r,fuse} of b.duty.carts)if(fuse)
+      this.fire(r.x,ground(r.x,r.z,b.map)+1.15,r.z,2.4+(3.5-(fuse-b.time)),clock,night);
     const fog = b.plan.weather === 'Freezing fog' || b.plan.weather === 'Morning mist';
     const storm = b.plan.weather === 'Whiteout';
     this.weather.update(b.weather.rain ? 'Rain' : b.plan.weather, pixel, b.weather.precipitation);

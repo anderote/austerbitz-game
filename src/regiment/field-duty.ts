@@ -40,6 +40,7 @@ export type Recovery = Point & {
   name: string;
 };
 export type Cart = {
+  fuse?:number;
   home?: Point;
   ride: Footpath;
   to: number;
@@ -846,13 +847,39 @@ export class FieldDuty {
       true,
     );
   }
+  // A team cut down by infantry still leaves a recoverable load. Burning
+  // powder is a separate hazard. An empty cart can never explode.
+  ignite(cart:Cart) {
+    if(cart.fuse||!cart.load||cart.health<=0)return;
+    cart.fuse=this.b.time+3.5;
+    cart.ride.moving=false;
+    this.b.message('Ammunition on fire · Clear the wagon!',true);
+  }
+  shell(p:Point,radius:number,power:number){
+    for(const cart of this.carts){
+      const d=Math.sqrt(dist2(p,cart.ride));
+      if(d>radius+1.1||!this.b.cover.clear(p,cart.ride))continue;
+      const impact=power*(1-d/(radius+1.1));
+      if(impact>=4)this.ignite(cart);
+      cart.health-=impact*6;
+    }
+  }
   private convey(dt: number) {
     const { b } = this;
     for (let i = this.carts.length - 1; i >= 0; i--) {
       const cart = this.carts[i],
         r = cart.ride;
+      if(cart.fuse){
+        if(b.time>=cart.fuse||b.ice?.open(r.x,r.z)){
+          this.carts.splice(i,1);
+          this.lost++;
+          this.teams--;
+          if(!b.ice?.open(r.x,r.z))b.powderBlast(r);
+        }
+        continue;
+      }
       cart.duration += dt;
-      r.advance(b.roads, dt * this.air.stride(r, true));
+      r.advance(b.roads, dt * this.air.haul(r));
       if (b.time - cart.last >= 0.25) {
         const threat = b.pressureAt(r, 3.5);
         cart.health -= Math.min(16, threat * 2) * (b.time - cart.last);
@@ -911,6 +938,8 @@ export class FieldDuty {
     this.tick += dt;
     this.convey(dt);
     if (this.tick < 0.24) return;
+    for(const {ride} of this.carts)if(ride.moving)this.air.wheel(ride);
+    if(b.orders)for(const p of b.orders.traffic)if(p.present&&p.moving&&p.cargo==='train')this.air.wheel(p);
     this.air.pulse(this.tick);
     for (const s of b.squads) s.kit.update(b, s, this.air, this.tick);
     this.salvage(this.tick);
