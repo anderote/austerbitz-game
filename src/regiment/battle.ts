@@ -1336,7 +1336,7 @@ export class Battle {
     this.resolve = c.refugees;
     if (this.support === 'both') this.rivalCamp = new RivalCamp(this);
     this.orders = FieldOrders.create(this);
-    if (this.orders?.script.engagement === 'raid') {
+    if (this.orders?.script.engagement === 'raid' || this.orders?.script.engagement === 'sortie') {
       for (const s of this.squads) if (!c.companies[s.id].fireMode) s.fireMode='hold';
     }
     if (this.orders) this.command = new FieldCommand(this);
@@ -1351,20 +1351,29 @@ export class Battle {
   readonly engineering: FieldEngineering;
   changePassage() {
     this.approach = undefined;
-    this.updateWorks();
+    this.updateWorks(undefined, true);
+  }
+  private clearPassage() {
+    // The half-metre grid includes a margin around the abutments. Evacuate
+    // that whole footprint before regrouping, otherwise a stopped man can
+    // be given his old place in mid-air and block his company's next order.
+    const obstructed = (p: Point) =>
+      this.engineering.blocked(p.x, p.z, 0.86) && this.nav.solid(p);
     for (const m of this.mobs) {
       if (m.bridge !== undefined && !this.engineering.open(m.bridge)) {
         m.bridge = this.engineering.crossing(m.x);
         if (m.troop) m.troop.unit.center = m.bridge;
       }
-      if (this.engineering.blocked(m.x,m.z)) {
+      if (obstructed(m)) {
         const bank = this.nav.space(m);
         m.x = bank.x;
         m.z = bank.z;
       }
     }
     for (const p of [...this.men, ...this.allies]) {
-      if (p.hp <= 0 || p.fled || !this.engineering.blocked(p.x,p.z)) continue;
+      if (p.hp <= 0 || p.fled) continue;
+      if (obstructed(p.goal)) p.goal = this.nav.space(p.goal);
+      if (!obstructed(p)) continue;
       const bank = this.nav.space(p);
       p.x = bank.x;
       p.z = bank.z;
@@ -2251,7 +2260,7 @@ export class Battle {
         p.path = route ?? [];
       }
   }
-  private updateWorks(sites?: Footprint[]) {
+  private updateWorks(sites?: Footprint[], passage = false) {
     const previous = this.nav;
     const works = this.c.works;
     for (const w of this.gates.keys()) if (w.life <= 0 || !works.includes(w)) this.gates.delete(w);
@@ -2259,6 +2268,7 @@ export class Battle {
       if (w.kind === 'gate' && w.life > 0 && !this.gates.has(w)) this.gates.set(w, { lift: 0, linger: 0 });
     this.cover = new Cover(this.map, works, this.gates, this.c.route ? this.surface : undefined, this.ruins, this.engineering.gate?.remaining ? this.engineering.gate : undefined);
     this.nav = new Navigation(works, this.map, this.ice?.holes, this.ruins, this.engineering.banks);
+    if (passage) this.clearPassage();
     if (sites) this.makeRoom(sites, previous);
     for (const w of this.wings) w.reroute(this.nav, !!sites);
     for (const s of this.squads) {

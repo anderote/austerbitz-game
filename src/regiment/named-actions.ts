@@ -1,4 +1,5 @@
 import { Embabeh, Matariya, ElArish, Tabor } from './desert-command';
+import { Withdrawal } from './port-command';
 import { Nile } from './nile';
 import { IslandDefence } from './island-defence';
 import { BeachDefence, Peninsula } from './shore-command';
@@ -23,6 +24,7 @@ export interface FieldAction {
   replyAfter?: number; // battle time at which a disrupted signal can get through
   contact?: string;
   houses?: Feature[];
+  secured?(stage:number): void;
   taken?(mark: OrderMark): void;
   terms?(agreed:boolean): void;
   update(): void;
@@ -30,6 +32,7 @@ export interface FieldAction {
 
 export function fieldAction(o: FieldOrders): FieldAction | undefined {
   switch (o.script.engagement) {
+    case 'sortie': return new Withdrawal(o);
     case 'investment': return new ElArish(o);
     case 'triangle': return new Tabor(o);
     case 'squares': return new Embabeh(o);

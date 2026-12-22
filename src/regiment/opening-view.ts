@@ -33,6 +33,10 @@ const openings: Partial<Record<string, Frame>> = {
   Valletta: [-17, -25, 173, 0.197, 0.553],
   Capua: [-5, -24, 131, -0.316, 0.53],
   'The Pyramids': [3, -53, 302, -0.366, 0.47],
+  'Mount Tabor': [0, -60, 257, -0.06, 0.557],
+  'El Arish': [0, -41, 234, 0.18, 0.666],
+  Acre:[-12,-108,217,.087,.667],
+  'Alexandria evacuation':[-11,-54,191,-.18,.72],
   Valmy: [-2, -29, 161, 0.252, 0.516],
 };
 export function opening(stage: MarchStage, district: District, aspect: number) {

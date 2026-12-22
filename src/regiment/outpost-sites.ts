@@ -26,6 +26,7 @@ const rendezvous: Partial<Record<string, [number, number]>> = {
   Zaragoza: [-60, -72],
   Austerlitz: [35, -66],
   Waterloo: [37, -60],
+  Acre: [58, -164],
   Valmy: [-28, -45],
 };
 export function outpostSite(map: number): Point {
@@ -44,7 +45,7 @@ export function outpostSite(map: number): Point {
     depth,
   ];
   const eligible = (x: number, z: number) => {
-    if (Math.abs(x) > bounds.right - 10 || z < bounds.front + 18 || z > lineLimit(map, false, x, 7) - 8.5)
+    if (Math.abs(x) > bounds.right - 10 || z < bounds.front + 18 || z > Math.min(lineLimit(map,false,x),lineLimit(map,false,x-6),lineLimit(map,false,x+6)) - 8.5)
       return false;
     if (obstruction(x, z, map, 3) || water(x, z, map, 2) || onLake(x, z, map)) return false;
     for (const d of [-3, 3]) if (onLake(x + d, z, map) || onLake(x, z + d, map)) return false;

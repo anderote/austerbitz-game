@@ -34,7 +34,7 @@ const hours: Partial<Record<string, Watch>> = {
   'Shubra Khit': [1.02, 7.73, 258],
   'El Arish': [-2.78, 3.57, 268],
   'Mount Tabor': [1.2, 7.14, 216],
-  Acre: [11.72, 14.7, 221],
+  Acre: [12.77, 14.7, 221],
   Heliopolis: [-.67, 6.91, 241],
   'Alexandria evacuation': [8.43, 12.95, 288],
   'The Pyramids': [9.13, 12.3, 366],

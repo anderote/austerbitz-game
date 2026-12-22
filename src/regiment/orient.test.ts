@@ -39,6 +39,41 @@ describe('Army of the Orient', () => {
     expect(support.station).toMatchObject(o.sites.east);
     expect(support.at.z).toBeGreaterThan(-10);
   });
+  it.each([0, 1])('gets the guard out of Acre unnoticed by crossing %i', (post) => {
+    const { b, o } = drill('acre', post);
+    const start = b.fit;
+    expect(b.guns.pieces).toHaveLength(2);
+    expect(b.squads[0].at.z).toBeLessThan(-90);
+    const deck = [...b.engineering.spans.values()][post];
+    for (let i = 0; i < 3; i++) {
+      const m = o.marks[0];
+      expect(b.move(0, { ...b.squads[0].order, x: m.x, z: m.z, angle: 0, files: 12 })).toBe(true);
+      while (o.index === i && b.time < 95) {
+        b.step(0.5);
+        b.effects.length = 0;
+      }
+      expect(o.index).toBe(i + 1);
+    }
+    expect(deck.building).toBe(true);
+    expect(b.engineering.closed).toBe(1);
+    expect(deck.ready).toBe(Infinity);
+    expect(b.men.some((p) => b.roads.solid(p))).toBe(false);
+    expect(b.fit).toBe(start);
+    expect(b.canConclude).toBe(true);
+  });
+  it('re-forms a column already on the planks when they go down', () => {
+    const { b, o } = drill('acre');
+    const deck = [...b.engineering.spans.values()][0];
+    const p = b.squads[0].men[0];
+    p.x = deck.x;
+    p.z = deck.z;
+    p.goal = { x: p.x, z: p.z };
+    expect(b.engineering.dropSpan(deck.x)).toBe(true);
+    b.step(0.5);
+    expect(b.roads.solid(p)).toBe(false);
+    expect(b.roads.solid(p.goal)).toBe(false);
+    expect(b.move(0, { ...b.squads[0].order, ...o.sites.rear })).toBe(true);
+  });
   it('opens the El Arish gate on the exact last point of damage', () => {
     const { b, land } = drill('el-arish');
     const g = b.engineering.gate!;

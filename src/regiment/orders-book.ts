@@ -332,14 +332,15 @@ const book: DispatchOrders[] = [
       {...take('Close the escape route','gate','upper'),choice:true,labels:['Jordan road','Baggage tents'],seconds:9,brief:'Pursue the horsemen towards the Jordan or seize the camp before the baggage can leave.'},
     ]
   },
-  operation(
-    'assault',
-    patrol(
-      pull('Release the siege teams', 'orchard', 'gate'),
-      carts('Pull the train to shore', ['orchard', 'gate'], 4),
-      back('Reach the last boat'),
-    ),
-  ),
+  {
+    engagement:'sortie',victory:true,
+    posts:[['ford','Seaward bridge'],['span','Inland bridge']],
+    path:[
+      {...pull('Cover the last trench','line'),seconds:12,labels:['Last parallel'],brief:'Halt in the trench. Leave the two lost guns or send infantry to crew them. Use Hold fire to slip away.'},
+      {...back('Cut the field bridge','seat',7),brief:'Pull the guard across your chosen bridge and halt on the near bank. The bridge will come down behind you.'},
+      {...back('Withdraw towards Haifa','rear',6),labels:['Carmel road'],brief:'March the same company back to the coast road. The other bridge and the inland ford remain open.'}
+    ],
+  },
   {
     engagement:'neck',victory:true,
     path:[

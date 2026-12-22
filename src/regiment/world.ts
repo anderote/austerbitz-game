@@ -229,6 +229,7 @@ export function crossing(x: number, map: number) {
 }
 export function bridgeKind(map:number,x:number) {
   const name = allStages[map-mapOffset]?.field?.name;
+  if (name && studyOf({name})?.ford?.includes(x)) return 'ford';
   if (name && studyOf({name})?.boats?.includes(x)) return 'pontoon';
   if (name==='Capua' && x===0) return 'roman';
   if (name==='Lodi' && x!==0) return 'ford';

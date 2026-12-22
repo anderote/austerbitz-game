@@ -156,6 +156,20 @@ export class FieldEngineering {
     this.changed();
     this.b.message('Bridge down · Hold the bank for repairs', true);
   }
+  // Deliberate demolition during a withdrawal. Never trap stragglers
+  // on a sealed bank. At Acre the last route is a shallow inland ford.
+  dropSpan(x: number) {
+    const span = this.spans.get(x);
+    if (!span || span.ready === Infinity || (!span.building && this.decks.length-this.closed<=1)) return false;
+    span.ready = Infinity;
+    if (!span.building) {
+      span.building = true;
+      this.effect(span);
+    }
+    span.completion = span.life = 0;
+    this.changed();
+    return true;
+  }
   private repair(q: Span, value: number) {
     if (!q.building || this.b.time < q.ready) return;
     q.completion = clamp(q.completion + value, 0, 1);
@@ -183,7 +197,7 @@ export class FieldEngineering {
     this.nextRepair = this.b.time + 0.33;
     this.repairTime = this.b.time;
     for (const q of this.spans.values()) {
-      if (!q.building || q.task === 'train' || q.task === 'foot') continue;
+      if (q.ready === Infinity || !q.building || q.task === 'train' || q.task === 'foot') continue;
       // Pioneers can work from either bank. Diverting a company to the
       // abutment speeds up the repair, even on the far side of the river.
       const covered = this.b.squads.some(

@@ -13,6 +13,8 @@ import {
   initialOrders,
   room,
   river,
+  bankWidth,
+  brook,
   crossings,
   type Formation,
   type Point,
@@ -63,7 +65,9 @@ function profile(map: number): Trace | undefined {
   const width = arena(map).right;
   const advance = Math.min(39, -fields[map - mapOffset][0] + 3);
   let trace: Trace;
-  if (river(map)) {
+  if (district.study?.perimeter) {
+    trace = [[-width,2],...district.study.perimeter,[width,2]];
+  } else if (river(map)) {
     const [lo, mid, hi] = crossings[map];
     // Leave the banks and the decks themselves neutral. Each approach has
     // room for a short column, with a deeper wedge at the principal span.
@@ -376,7 +380,9 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
   // reserves within reach of their hospital and clear of the ice.
   const homeGuard = !c.route?.grand && (scene(map)?.name === 'Smolensk' || scene(map)?.name === 'Krasny');
   const local = district && !homeGuard && !c.wing && !c.coop && c.deployment !== 'reserve' && !march && !wings;
-  const front = homeGuard ? -3 : c.wing
+  const perimeter = district?.study?.perimeter;
+  const forward = local && perimeter ? Math.min(...perimeter.map(([,z])=>z)) : 0;
+  const front = forward || (homeGuard ? -3 : c.wing
     ? -17
     : c.route?.custom
       ? -15
@@ -384,7 +390,7 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
         ? engagement === 'assault' || scene(map)?.name === 'Valmy'
           ? -7
           : -35
-        : -3;
+        : -3);
   const frame = (x: number, w: number) => Math.max(front, lineLimit(map, false, x, w));
   for (const i of ids) {
     const co = c.companies[i];
@@ -404,7 +410,11 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
       const flank = layout === 'left' ? -1 : layout === 'right' ? 1 : 0;
       // Form a real echelon or advance guard. Keep intact companies and
       // use the usual fit pass for town walls, deployed works and reserves.
-      if (layout === 'bridgehead' || layout === 'column') {
+      const picket = district.study?.pickets?.[n];
+      if (picket) {
+        [ideal.x,ideal.z]=picket;
+        ideal.files = Math.min(ideal.files,16);
+      } else if (layout === 'bridgehead' || layout === 'column') {
         const [left, mid, right] = crossings[map];
         const funnel = layout === 'column';
         const width = funnel ? 3 : 4;
@@ -507,6 +517,7 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
         z - candidate.d < frame(x, candidate.w)
       )
         return false;
+      if (forward && river(map) && Math.abs(z-brook(x,map))<bankWidth[map]+candidate.d+3) return false;
       candidate.x = x;
       candidate.z = z;
       if (coast?.shores.some((s) => s.touches(x,z,candidate.w+1,candidate.d+1))) return false;

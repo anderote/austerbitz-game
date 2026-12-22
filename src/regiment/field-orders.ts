@@ -971,6 +971,7 @@ export class FieldOrders {
       this.chain.pour(1);
       this.pension+=this.chain.standing*2;
     }
+    this.actionPlan?.secured?.(this.index);
     if (s.action === 'breach') this.b.engineering.breach();
     if (s.action === 'relieve') this.b.returnRelief();
     if (s.special === 'balloon' || s.action === 'scout') this.revealed = true;

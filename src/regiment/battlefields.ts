@@ -25,6 +25,10 @@ export type Study = {
   branches?: [Trace, Trace];
   channel?: number;
   bays?: import('./coast').Bay[];
+  ford?: number[];
+  // Forward line in x order and company starts on its defended side.
+  perimeter?: Trace;
+  pickets?: Site[];
   boats?: number[]; // centres of pontoon crossings
   ice?: [x: number, z: number, halfWidth: number, halfDepth: number][];
   ships?: [x: number, z: number, scale: number, direction: 1 | -1][];
