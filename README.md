@@ -10,7 +10,7 @@ Command a French regiment from 1792 to Waterloo in a pixel-art 3D strategy game.
 
 Between battles, walk the camp, review the troops, promote veterans and decide which companies to bring forward. The wounded can return to duty. Lost standards can change hands again. Your campaign saves in the current browser, separately for each site.
 
-After each march the campaign map opens over camp. The tricolour follows your route for 12 seconds. Read the **Regimental post** as you travel, or go straight into camp. Each letter combines war news with a fictional clerk’s account. Scroll or click **Read on** for the rest. Changing orders preserves your place. Reopen letters at visited stops on the map. See the [campaign arc and historical sources](docs/regiment/dispatches/README.md). At 17 stops in the Grand Campaign, choose which of two assignments to take. Use **Choose orders** in camp to change your mind before deploying. On other days, **March route** reopens the map of your last march.
+After each march the campaign map opens over camp. The tricolour follows your route for 12 seconds. **Historical context** describes the ground, the people involved and what followed. Choose **Read on** to turn the page or **Full page** for a larger view. **Esc** returns to the map. Changing orders preserves your place. Reopen the account at any visited stop on the campaign map. The [accounts](docs/regiment/dispatches/README.md) work offline. Their source links open online. At 17 stops in the Grand Campaign, choose which of two assignments to take. Use **Choose orders** in camp to change your mind before deploying. On other days, **March route** reopens the map of your last march.
 
 Open **Battles** to try twelve [campaign operations](docs/BATTLE-DESIGN.md), including the breakout at Bailén, the two-stage march at Auerstedt, a moving column, timed relief and a standard raid. Practice leaves your campaign untouched.
 
@@ -40,11 +40,19 @@ Campaign maps use [NOAA ETOPO1](https://www.ngdc.noaa.gov/mgg/global/relief/ETOP
 
 ### Mission briefing
 
+Read the [battlefield notes](docs/BATTLEFIELDS.md) for the 30 individually studied landscapes. Look for approach roads, usable crossings and high ground on the briefing map. Reinforcements and supply columns can enter from the edges. Rain can ease and return during a battle.
+
 Check the deployment line before placing companies. The three buttons beside the company cards select all deployed infantry, cavalry or artillery. Use **Option / Alt + I**, **C** or **A** respectively.
 
 Hold **Space** to see company orders, their destinations and facing, numbered waypoints, attack arrows and firing arcs. Selected companies show gold routes. Blue routes belong to the rest of the army. Release Space to return to the battle.
 
 Select a battery and click the ammunition name beside its fire orders. **Round shot** has full range and can bounce twice. **Explosive** bursts on impact at 78% range. **Canister** spreads out at 40% range. The order applies to all selected cannons and keeps their current reload progress. Automatic fire looks for the centre of a formation. An explicit target or priority overrides it.
+
+Halt a battery and press **Shift + B**, then click a point to keep firing at the ground. Press **Backspace** to stop. Right-click an enemy camp with a battery to bombard it.
+
+A fallen gun crew leaves its carriage on the field. Right-click it with infantry or halt beside it. A volunteer needs 2½ seconds clear of enemies to take over the gun for the rest of this battle. The enemy can recover it too. Use **Spike** on a stationary battery to disable its pieces permanently. Press it again or halt within four seconds to cancel.
+
+Both armies are protected from their own fire. Ordinary flames on the ground are dangerous to everyone, including stretcher teams. Volunteers recovering flags or supplies and teams fetching casualties wait for a route clear of large zombie crowds.
 
 Zombies rise on foot, including fallen riders. About 70% of the risen linger within 4 m of where they rose, 20% roam up to 9–17 m and the rest range up to 24–40 m. They investigate fighting and pursue nearby living troops. Occasionally a group forms crooked ranks and tries a badly aimed volley. You can clear the field without hunting down these stragglers. Regular waves advance as usual.
 
@@ -62,13 +70,15 @@ Campaign armies can grow to **50 companies** as you expand the barracks. Returni
 
 Before choosing companies, check the objectives, weather and opposing force. Click the map to enlarge it. Hire Colette Vallin in **Review army → Attachés** to learn more about the enemy. Her two paths reveal wave sizes and planned approaches. The spy report also appears in the campaign atlas.
 
-The briefing tells you which camps will be present. A **Fixed force** leaves the hospital and wagons behind. **Regimental camp** brings your train. In **Two camps** the opposing army has its own stretcher teams and beds. Hold its baggage flag uncontested with four soldiers for eight seconds to cut the evacuation route. Hover over an enemy to check its level and current orders.
+The briefing tells you which camps will be present. A **Fixed force** leaves the hospital and wagons behind. **Regimental camp** brings your train. In **Two camps** the opposing army has its own stretcher teams and beds. Cut the evacuation route by holding its baggage flag uncontested with four soldiers for eight seconds, destroying all the hospital tents or wrecking both wagons. Torches, artillery and zombies can all damage the camp. Hover over an enemy to check its level and current orders.
 
 Completing an assignment leaves surviving troops and reinforcements in play. Breakouts, ambushes, standard raids and withdrawals let you leave with victory after fulfilling your orders. Other battles continue until the enemy is defeated or routed. Marching battles also require both posts.
 
 ### Marching
 
-Bodies settle more tightly as the pile grows. Deep piles slow troops and block sight. Green lights warn you before a dense pile wakes. Denser piles wake sooner. Buy **Torches** once per infantry company for 8 crowns under **Gear**. Any available soldier can throw, and separate orders can run at the same time. Select the infantry company and right-click the glow. The nearest available soldier moves into throwing range (12 m), winds up and throws, then rejoins the ranks. Movement orders or a rout interrupt the throw before release. On impact the mound stops raising the dead. Fire spreads through nearby bodies, gradually lowering the pile and leaving ash. Ordinary fire kills exposed wounded. In **Camp → Research → The outbreak**, study **Missing rolls** and then **Blue Flame**. Torch-equipped infantry automatically carry both types. **Shift + T** burns only active zombies, leaving bodies, buildings and living troops intact. **Bearer relays** adds three evacuation teams. Zombies attack exposed crews. Soldiers never aim at them, though stray shots and blasts can hit them.
+Bodies settle more tightly as the pile grows. Deep piles slow troops and block sight. Green lights warn you before a dense pile wakes. Denser piles wake sooner. Buy **Torches** once per infantry company for 8 crowns under **Gear**. Any available soldier can throw, and separate orders can run at the same time. Select the infantry company and right-click the glow. The nearest available soldier moves into throwing range (initially 12 m), winds up and throws, then rejoins the ranks. Movement orders or a rout interrupt the throw before release. On impact the mound stops raising the dead. Fire spreads through nearby bodies, gradually lowering the pile and leaving ash. Ordinary fire kills exposed wounded. In **Camp → Research → The outbreak**, study **Missing rolls** and then **Blue Flame**. Torch-equipped infantry automatically carry both types. **Shift + T** burns only active zombies, leaving bodies, buildings and living troops intact. **Bearer relays** adds three evacuation teams. Zombies attack exposed crews. A lost team takes 18 seconds to replace, with another replacement every 10 seconds if needed. A besieged hospital suspends dispatch until the area clears.
+
+**Camp → Research → Torches** adds six upgrades. **Throwing drill** extends range to 16 m and **Balanced shafts** to 20 m. **Hot pitch** raises damage by 50%. **Bound wicks** prolongs ground fires, **Storm torches** protects them in rain and **Fire pots** widens the burn area.
 
 An unburned pile stays active through the battle. It can raise even a single body within its reach, including zombies killed there again. Each body has to lie still for at least six seconds. If the ground is empty the pile waits. A credited zombie kill gives the soldier 2 XP and the company one kill toward promotion. Killing the same zombie repeatedly pays only once. Put down your own risen soldiers, then clear the area. Stretcher teams can carry them to treatment and return them to their company with their experience.
 
@@ -116,7 +126,7 @@ The [progression study](docs/progression/README.md) maps camp services, company 
 - Start in the [campaign editor](https://www.deep-tech-week.com/games/austerbitz#editor) to experiment with terrain and orders.
 - For a custom campaign, see the [atlas guide](docs/regiment/README.md) and the [scenario files](src/regiment/scenarios).
 - The [game entry point](src/regiment/main.ts) connects the interface to the [battle simulation](src/regiment/battle.ts) and [campaign state](src/regiment/regiment.ts).
-- The [orchestra notes](scripts/regiment-score/README.md) cover the arrangements, source melodies, sample credits and optional music build. Press **Shift + M** in the field to choose a piece.
+- The [orchestra notes](scripts/regiment-score/README.md) cover the arrangements, source melodies, sample credits and optional music build. Press **Shift + M** to choose a piece or **Follow the campaign**. The 25-piece score draws on different playlists for the title, map, camp, deployment, battle, Egypt, the Dead March, the report and the retreat.
 
 ## Verify a build
 
@@ -127,6 +137,8 @@ npx playwright install chromium
 npm run test:browser
 npm run test:atlas
 ```
+
+Run `npm run test:pressure` after building the game to check repeated map loads, a dense zombie battle and twelve returns to a 50-company camp. The test measures simulated steps and drawing separately. It checks graphics resource counts after warmup and reports machine-dependent timings.
 
 The browser tests use fresh profiles. Set `CHROME_PATH` to use an existing Chromium or Chrome executable instead of downloading one.
 
