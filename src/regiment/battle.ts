@@ -2706,8 +2706,9 @@ export class Battle {
       const held = this.command?.heldBack;
       drawUp(this, this.spawns, held);
       this.orders?.movements?.deploy(this.spawns,held);
-      if (this.wave === 1 && this.orders?.actionPlan)
-        this.orders.actionPlan.deploy(new ForwardLines(this, this.spawns, held));
+      const action = this.orders?.actionPlan;
+      if (action && this.wave === 1) action.deploy(new ForwardLines(this, this.spawns, held));
+      else if (action?.reinforce) action.reinforce(new ForwardLines(this, this.spawns, held));
     }
     this.spawns.sort((a, b) => a.time - b.time);
     if (!this.orders?.movements?.sleeping) this.effects.push({ kind: 'rush', x: (front - 1) * 23, z: -41 });

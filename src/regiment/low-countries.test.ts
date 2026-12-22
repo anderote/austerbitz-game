@@ -29,6 +29,15 @@ describe('Winter in the Netherlands', () => {
     expect(b.roads.clear(b.orders!.sites.line, b.orders!.sites.rear)).toBe(true);
     expect(b['spawns'].every((q) => q.x < -86 && !onLake(q.x, q.z, b.map))).toBe(true);
     expect(b.support).toBe('detached');
+    expect(b.orders!.approaches.front).toBe(false);
+    const road=b.orders!.approaches.sides[0];
+    expect(road.side).toBe(-1);
+    b['sendWave']();
+    expect(b['spawns']).toHaveLength(b.plan.waveCounts[1]);
+    for(const q of b['spawns']){
+      expect(Math.abs(q.x-road.x)).toBeLessThan(18);
+      expect(Math.abs(q.z-road.z)).toBeLessThan(18);
+    }
   });
   it.each(['den-helder', 'waal'])('returns the papers or recovers them from a lost company at %s', (name) => {
     const b = drill(name, 1),

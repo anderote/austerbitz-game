@@ -277,7 +277,7 @@ export class FieldCommand {
       }
       const u = t.unit;
       if (t.role === 'crew' || u.flankGuard || u.drill?.reserve ||
-          (b.wave === 1 && b.orders?.actionPlan?.assigned?.(u))) continue;
+          ((b.wave === 1 || b.orders?.actionPlan?.reinforce) && b.orders?.actionPlan?.assigned?.(u))) continue;
       if (!formations.has(u)) formations.set(u, []);
       formations.get(u)!.push(a);
       if (!b.rivalCamp && this.method === 'siege' && b.wave >= 2 && b.c.difficulty !== 'story') u.salvos = 3;

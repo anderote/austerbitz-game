@@ -9,6 +9,7 @@ import { dist2 } from './world';
 
 export interface FieldAction {
   assigned?(unit: Detachment): boolean;
+  reinforce?(lines: ForwardLines): void;
   deploy(lines: ForwardLines): void;
   // An army already in motion gets time to respond with its own reserves.
   reply?: number;

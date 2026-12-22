@@ -12,6 +12,16 @@ export class Roadstead implements FieldAction {
   private pressed = false;
   contact?: string;
   constructor(private o: FieldOrders) {}
+  // Every reinforcement approaches from the mainland, even if fighting
+  // continues well after the register is secure.
+  assigned() {
+    return true;
+  }
+  reinforce(lines: ForwardLines) {
+    const { sites: p } = this.o;
+    for (const [i, u] of [...lines.horse, ...lines.foot, ...lines.guns].entries())
+      lines.enter(u, i % 2 ? p.rear : p.line, -1, 4 * i);
+  }
   deploy(lines: ForwardLines) {
     const { sites: p } = this.o;
     lines.post(lines.foot[0], { x: -134, z: -74 }, { x: -77, z: -67 });

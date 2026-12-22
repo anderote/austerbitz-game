@@ -1,3 +1,4 @@
+import { entryRoads } from './entry-roads';
 import { fieldAction, type FieldAction } from './named-actions';
 import { RearGuard } from './rear-guard';
 import { fieldRole } from './colour-party';
@@ -178,6 +179,7 @@ export class FieldOrders {
   revealed = false;
   readonly movements?: RussianMovements;
   readonly actionPlan?: FieldAction;
+  readonly approaches: ReturnType<typeof entryRoads>;
   private planAt = 0;
   readonly previous: ReturnType<typeof carriedOrder>;
   constructor(
@@ -197,6 +199,7 @@ export class FieldOrders {
     if (this.step?.action === 'cross') this.crossing = new Crossing(b, !!this.previous?.tools);
     if (!this.pick(b.c.route?.posting ?? 0)) this.pick(0);
     this.actionPlan = fieldAction(this);
+    this.approaches = entryRoads(this);
     this.imperial = ImperialReserve.create(b, this);
     if (script.engagement === 'relief') this.relief = new FieldRelief(b);
   }

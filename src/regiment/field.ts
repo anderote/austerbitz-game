@@ -227,7 +227,8 @@ export class Field {
     }
     if (land) {
       ctx.fillStyle = '#ac342e88';
-      ctx.fillRect(-range, front, range * 2, lineLimit(b.map, true) - front);
+      if(b.orders?.approaches.front!==false) ctx.fillRect(-range, front, range * 2, lineLimit(b.map, true) - front);
+      for(const q of b.orders?.approaches.sides??[])ctx.fillRect(q.x,q.z-16,-17*q.side,32);
       if (!g.fighting) {
         ctx.fillStyle = '#648df15c';
         ctx.beginPath();
@@ -481,7 +482,13 @@ export class Field {
       this.stroke(poly, '#101b278b', 3, [], fill);
       this.stroke([...poly, poly[0]], line, 1.8, [8, 4]);
     };
-    band(
+    const entries=g.b.orders?.approaches;
+    for(const q of entries?.sides??[]){
+      const x=q.x-17*q.side, near=Math.min(rear,q.z+16),far=Math.max(front,q.z-16);
+      band([[q.x,far],[q.x,near],[x,near],[x,far]],'#ff9282','#b32a1e28');
+      if(!g.fighting)this.caption(this.view.screen(x,q.z,.45),q.label,'#ffb29f');
+    }
+    if(entries?.front!==false)band(
       [
         [left, front],
         [right, front],
@@ -505,7 +512,7 @@ export class Field {
       const x = clamp(this.view.pick(this.view.w / 2, this.view.h / 2).x, left + 9, right - 9);
       const blue = lineLimit(map, false, x);
       this.caption(this.view.screen(x, blue - 1.2, 0.45), 'French deployment', '#bde4ff');
-      this.caption(this.view.screen(x, red - 1.2, 0.45), 'Enemy arrival', '#ffb29f');
+      if(entries?.front!==false)this.caption(this.view.screen(x, red - 1.2, 0.45), 'Enemy arrival', '#ffb29f');
     }
   }
   private circle(p: Point, radius: number, color: string, dash: number[] = []) {
