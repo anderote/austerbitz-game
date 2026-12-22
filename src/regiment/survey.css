@@ -1,4 +1,4 @@
-#shade .field-survey {
+:is(#shade, #front) .field-survey {
   container-type: size;
   display: flex;
   flex-direction: column;
@@ -21,7 +21,7 @@
   scrollbar-width: thin;
   scrollbar-color: #9c7549 #e8d7ac;
 }
-#shade .survey-paper figure {
+:is(#shade, #front) .survey-paper figure {
   position: relative;
   margin: auto;
   flex: none;
@@ -30,7 +30,7 @@
   aspect-ratio: var(--aspect);
   box-shadow: 0 3px 11px #201208a6;
 }
-#shade .survey-paper canvas {
+:is(#shade, #front) .survey-paper canvas {
   position: absolute;
   inset: 0;
   object-fit: fill;
@@ -43,10 +43,10 @@
 #shade :is(.road-book, .grand-desk) :is(.campaign-pin.focus, .russian-city.looking, .place-ink.selected) {
   cursor: zoom-in;
 }
-#shade .survey-paper canvas.dragging {
+:is(#shade, #front) .survey-paper canvas.dragging {
   cursor: grabbing;
 }
-#shade .survey-paper canvas:focus-visible {
+:is(#shade, #front) .survey-paper canvas:focus-visible {
   outline: 2px solid #d18d2a;
   outline-offset: -5px;
 }
@@ -108,24 +108,24 @@
 .survey-key b {
   color: #1c3343;
 }
-#shade .chart-lens button {
+:is(#shade, #front) .chart-lens button {
   min-width: 34px;
   min-height: 32px;
   padding: 3px 6px;
   font-size: 16px;
 }
-#shade .chart-lens button:is([data-print='in'], [data-print='out']) {
+:is(#shade, #front) .chart-lens button:is([data-print='in'], [data-print='out']) {
   font-size: 22px;
   line-height: 0.9;
 }
 @container (max-width: 610px) {
-  #shade .survey-tools {
+  :is(#shade, #front) .survey-tools {
     padding: 3px;
     gap: 4px;
     line-height: 1.08;
     font-size: 14px;
   }
-  #shade .chart-lens button {
+  :is(#shade, #front) .chart-lens button {
     min-width: 28px;
     min-height: 30px;
     padding: 3px;
@@ -139,16 +139,16 @@
   }
 }
 @container (max-width: 450px) {
-  #shade .survey-tools {
+  :is(#shade, #front) .survey-tools {
     display: grid;
     grid-template-columns: auto 1fr auto;
   }
-  #shade .survey-key {
+  :is(#shade, #front) .survey-key {
     grid-column: 1/-1;
     grid-row: 1;
     text-align: center;
   }
-  #shade .chart-lens:last-child {
+  :is(#shade, #front) .chart-lens:last-child {
     grid-column: 3;
   }
 }

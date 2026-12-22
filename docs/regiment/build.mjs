@@ -6,8 +6,9 @@ import assert from 'node:assert/strict';
 import { build } from 'vite';
 import { tsImport } from 'tsx/esm/api';
 const game = (module) => tsImport('../../src/regiment/' + module + '.ts', import.meta.url);
-const { engagements, practiceFields } = await game('engagements');
-const { historicalOrders } = await game('orders-book');
+const { engagements } = await game('engagements');
+const { practiceRoll } = await game('practice-roll');
+const { historicalOrders, canLeaveOnOrders } = await game('orders-book');
 const { describeOrder } = await game('field-orders');
 const { grandBook } = await game('road');
 const { charters, winterAt } = await game('column');
@@ -49,7 +50,11 @@ for (const [i, chapter] of chapters.entries()) {
     const dispatch = request(f.id + 1, route);
     assert(orders.path.length > 0 && dispatch.name && dispatch.text);
     if (orders.engagement) f.engagement = engagements[orders.engagement];
-    f.practice = practiceFields.find(([, name]) => name === f.name)?.[0];
+    f.extraction = canLeaveOnOrders(orders);
+    if (f !== paris) {
+      assert.equal(practiceRoll[f.id].field.name, f.name);
+      f.practice = practiceRoll[f.id].slug;
+    }
     f.orders = orders.path.map((order) => ({
       name: order.name,
       text: describeOrder(order),

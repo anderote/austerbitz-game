@@ -13,6 +13,7 @@ import { Party } from './procession';
 import { Crossing } from './crossing';
 import { passage, shortfall, type Evacuation } from './passage';
 import {
+  canLeaveOnOrders,
   docket,
   loads,
   orderBook,
@@ -238,8 +239,7 @@ export class FieldOrders {
     return this.script.engagement === 'holdout' || this.script.engagement === 'sectors';
   }
   get extraction() {
-    const kind = this.script.engagement;
-    return !!this.script.victory || this.sustained || kind === 'withdrawal' || kind === 'breakout' || kind === 'colours' || kind === 'ambush';
+    return canLeaveOnOrders(this.script);
   }
   // A completed extraction offers the player a choice. It never clears the field by itself.
   get canExtract() {

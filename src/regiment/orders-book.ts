@@ -1140,6 +1140,7 @@ function sectors(first: string, last: string) {
     { ...take(last, 'upper'), seconds: 12 }));
 }
 book[13] = holdout('Defend the Rivoli plateau', 'Cover the road to Verona', 120);
+book[59] = holdout('Hold the centre at Eylau', 'Cover the road behind the line', 180);
 book[81] = holdout('Hold the centre at Eckmühl', 'Defend the road junction', 150);
 book[126] = holdout('Hold the forward line at the Nive', 'Protect the withdrawal road', 135);
 book[44] = sectors('Take both approaches to Elchingen', 'Secure the upper road');
@@ -1190,18 +1191,18 @@ export function alternateDuty(c: Campaign) {
   if (!c.route || c.route.replay || c.route.custom || c.night > campaignLength(c)) return;
   return secondDuty[docket(c)];
 }
-const grandObjectives: Record<string, DispatchOrders> = {
-  Jena: sectors('Capture the two forward posts at Jena', 'Cut the Prussian reserve road'),
-  Eylau: holdout('Hold the centre at Eylau', 'Cover the road behind the line', 180),
-};
 export const orderBook = (c: Campaign) =>
   c.route?.custom
     ? stageOf(c)?.orders
     : c.route && stageDay(c) <= campaignLength(c)
-      ? (c.route.alternate === c.night && alternateDuty(c)) ||
-        (c.route.grand && grandObjectives[stageOf(c)?.name ?? '']) || book[docket(c)]
+      ? (c.route.alternate === c.night && alternateDuty(c)) || book[docket(c)]
       : undefined;
 export const historicalOrders = allFields.map((f) => book[f.id]);
+
+export function canLeaveOnOrders({ victory, engagement }: DispatchOrders) {
+  return !!victory || engagement === 'holdout' || engagement === 'sectors' ||
+    engagement === 'withdrawal' || engagement === 'breakout' || engagement === 'colours' || engagement === 'ambush';
+}
 
 export function ordersBrief(id: number, current?: Campaign) {
   const { engagement, path } =

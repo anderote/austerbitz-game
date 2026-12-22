@@ -66,7 +66,11 @@ export function orderRibbon(g: Session) {
   const units = o.marks.filter((p) => !p.goal);
   const detailsFor = units.map((p) => o.detailFor(g.squad, p));
   const pair = details ? o.pair(g.selected) : undefined;
+  const torches = details && !g.fighting
+    ? g.b.squads.filter(s=>s.men.length && g.c.companies[s.id].gear.torches).map(s=>ranks[s.id])
+    : [];
   const key = [
+    torches.join(','),
     o.rallying ? o.musterSize : 0,
     march?.intelligence,
     march?.instruction,
@@ -431,6 +435,11 @@ export function orderRibbon(g: Session) {
           links +
           dual +
           intelligence +
+          (!g.fighting
+            ? '<p>' + (torches.length
+              ? 'Torches · ' + torches.join(', ') + '. Select a company and right-click green lights before the dead rise. Pull men clear of the flames.'
+              : 'Dense piles can rise repeatedly. Issue torches in Gear (K) and right-click the green lights. Move clear of the flames.') + '</p>'
+            : '') +
           (haunt
             ? '<p>Violet circle · Hold for 5 s to prevent a rising and earn 4 supplies.</p>' +
               (fever

@@ -10,7 +10,7 @@ import { safe } from './escape';
 // Stable map IDs survive inserted chapters, solo campaigns and legacy saves.
 export const post: Record<number, string[]> = { ...republic, ...empire, ...russia, ...home };
 export const readings: Record<number, string[][]> = bibliography;
-export function letter(mapId: number, folded = false) {
+export function letter(mapId: number, folded: boolean | 'page' = false) {
   const [title, ...paragraphs] = post[mapId];
   const field = allFields[mapId];
   const alternate = mapId === paris.id;
@@ -34,6 +34,7 @@ export function letter(mapId: number, folded = false) {
     </div>
     ${folded ? '' : '<button class="post-turn" type="button" hidden></button>'}
   </article>`;
+  if (folded === 'page') return read;
   return folded
     ? `<details class="post-file"><summary>Historical context · ${safe(title)}</summary>${read}</details>`
     : read;

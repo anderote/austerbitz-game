@@ -190,7 +190,8 @@ function showChapter(c, i) {
     <div class="orders">
      <a class="plan" href="${fieldAt(c, i)}/plan" aria-label="Inspect ${f.name} on the field plan"><canvas class="tactical" aria-hidden="true"></canvas><div>Inspect field plan ↗</div></a>
      <div class="brief"><em>${f.id + 1} / 180 &nbsp; · &nbsp; ${f.date}</em><h2>${f.name}</h2>${terrainTags(f)}
-      ${f.engagement ? '<p><b>' + f.engagement[0] + '</b> · ' + f.engagement[1] + ' Complete the orders to win early.' + (f.practice ? ' <a href="' + gamePath + '#battle-' + f.practice + '">Practice this battle ›</a>' : '') + '</p>' : ''}
+      ${f.engagement ? '<p><b>' + f.engagement[0] + '</b> · ' + f.engagement[1] + (f.extraction ? ' Complete the orders to win early.' : '') + '</p>' : ''}
+      ${f.practice ? '<a href="' + gamePath + '#battle-' + f.practice + '">Practice this battle ›</a>' : ''}
       <ol class="stages">${f.orders.map((o) => `<li><details><summary><b>${o.name}</b><span>${[o.wave && 'Wave ' + o.wave, o.seconds && o.seconds + ' s' + (o.each ? ' each' : '')].filter(Boolean).join(' · ')}</span></summary><p>${o.text}</p></details></li>`).join('')}</ol>
       ${f.posts ? '<p class="posts">Choose a posting · ' + f.posts.join(' / ') + '</p>' : ''}
       <details class="reward"><summary><b>${f.outpost.name}</b> · ${{ hold: 'Hold', signal: 'Signal', escort: 'Escort', screen: 'Screen', forage: 'Supplies', colours: 'Colours', recon: 'Reconnaissance' }[f.outpost.kind]} <span>${f.outpost.reward}</span></summary>

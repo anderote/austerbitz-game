@@ -1,5 +1,6 @@
-import { practiceFields } from './engagements';
 import { continental } from './itinerary';
+import { practicePage } from './practice-roll';
+import { fits } from './quartermaster';
 import { deployLine } from './deployment';
 import { fieldIndex } from './world';
 import iceRoad from './scenarios/berezina.json?raw';
@@ -47,16 +48,29 @@ export function waterloo(): Campaign {
 
 // Reuse the real campaign field, force limits and orders in an isolated drill.
 export function practiceField(hash: string) {
-  const choice = practiceFields.find(([slug]) => hash === '#battle-' + slug);
+  const choice = practicePage.get(hash);
   if (!choice) return;
-  if (choice[0] === 'waterloo') return waterloo();
-  const field = continental.fields.find((f) => f.name === choice[1])!;
-  const c = newExpedition(1812 + field.mapId, 'regular', true, 'europe');
-  c.night = field.id + 1;
-  if (choice[0] === 'lobau' || choice[0] === 'depot') {
+  const { field, slug } = choice;
+  if (slug === 'waterloo') return waterloo();
+  if (slug === 'borodino') return borodino();
+  if (slug === 'berezina') return berezina();
+  // Late campaigns assume years of recruitment. Give drilled armies the
+  // same opening strength and Guard as their standalone campaign.
+  const russia = field.chapter === 'russia';
+  const detached = field.id + 1 >= continental.firstRussian;
+  const c = newExpedition(
+    1812 + field.mapId,
+    'regular',
+    !russia,
+    detached ? (russia ? undefined : field.chapter) : 'europe',
+  );
+  c.night = (detached ? field.index : field.id) + 1;
+  // Loan two sets for practice. The drill has no camp or prior purchases.
+  for (const i of [0, 2]) if (fits(c.companies[i], 'torches')) c.companies[i].gear.torches = 1;
+  if (slug === 'lobau' || slug === 'depot') {
     const t = c.baggage!;
     Object.assign(t.rank, {
-      walls: choice[0] === 'lobau' ? 15 : 26,
+      walls: slug === 'lobau' ? 15 : 26,
       guard: 15,
       ward: 8,
       wagons: 10,

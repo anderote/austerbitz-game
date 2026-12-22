@@ -1,7 +1,5 @@
 import {lanCamp} from './lan-camp';
-import { engagements, practiceFields } from './engagements';
-import { continental } from './itinerary';
-import { historicalOrders } from './orders-book';
+import { selectBattle } from './field-select';
 import { Table } from './view';
 import { RedMill, MillCommand } from './red-mill';
 import { MillCamera } from './mill-camera';
@@ -60,26 +58,7 @@ export function openTitle(portal = false) {
         ].join(''),
     },
     chapters: { title: 'Chapters', sign: 'book', links: () => '' },
-    battles: {
-      title: 'Battles',
-      sign: 'drum',
-      links: () =>
-        [
-          link('#tutorial', 'book', 'Tutorial', 'Infantry, artillery, the dead and camp'),
-          ...practiceFields.map(([slug, name, mark]) => {
-            if (slug === 'waterloo') return link('#waterloo', mark, name, 'Command as Napoleon · Imperial Guard');
-            const field = continental.fields.find((f) => f.name === name)!;
-            const type = historicalOrders[field.mapId].engagement!;
-            return link('#battle-' + slug, mark, name, engagements[type][0]);
-          }),
-          link('#red-mill', 'camera', 'The Red Mill', 'Watch a battle or take command'),
-          link('#borodino', 'flag', 'Borodino', 'The flèches and the Great Redoubt', 'siege'),
-          link('#berezina', 'cart', 'Berezina', 'Build two bridges · Save the column'),
-          link('#siege', 'fort', 'Quick siege', 'Pont des Cendres'),
-          link('#orchard', 'camera', 'The orchard', '3D figures, formations and field exercise'),
-          link('#drill', 'drum', 'Hold or charge?', 'Nine seconds on the drill field'),
-        ].join(''),
-    },
+    battles: { title: 'Battles', sign: 'drum', links: () => '' },
   };
   if(lanCamp) delete screens.battles;
   if (portal)
@@ -121,14 +100,19 @@ export function openTitle(portal = false) {
   const show = (id: string) => {
     closeBook?.();
     closeBook = undefined;
-    const parts = id === 'chapters';
-    el('front').classList.toggle('selecting', parts);
+    const parts = id === 'chapters', drills = id === 'battles';
+    el('front').classList.toggle('selecting', parts || drills);
+    el('start-window').classList.toggle('battle-choice', drills);
     el('start-window').classList.toggle('chapter-choice', parts);
-    el('start-window').querySelector('strong')!.textContent = parts ? 'Choose a chapter' : 'Austerbitz';
+    el('start-window').querySelector('strong')!.textContent = parts ? 'Choose a chapter' : drills ? 'Practice battles' : 'Austerbitz';
     for (const tab of document.querySelectorAll<HTMLButtonElement>('#front [data-screen]'))
       tab.setAttribute('aria-pressed', String(tab.dataset.screen === id));
     el('front-links').innerHTML = screens[id].links();
     el('front-links').scrollTop = 0;
+    if (drills) {
+      closeBook = selectBattle(el('front-links'), el('front-note'), path);
+      return;
+    }
     if (parts) {
       closeBook = selectChapter(el('front-links'), path);
       el('front-note').innerHTML =
@@ -142,9 +126,7 @@ export function openTitle(portal = false) {
     el('front-note').textContent =
       id === 'campaigns'
         ? 'Each campaign saves separately.'
-        : id === 'battles'
-          ? 'Practice leaves your army untouched.'
-          : 'Austerbitz · Other games';
+        : 'Austerbitz · Other games';
   };
   for (const tab of document.querySelectorAll<HTMLButtonElement>('#front [data-screen]'))
     tab.onclick = () => show(tab.dataset.screen!);
