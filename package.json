@@ -12,6 +12,7 @@
     "build:regiment:atlas": "node docs/regiment/build.mjs",
     "test:atlas": "node docs/regiment/verify.mjs",
     "test:browser": "node scripts/play-regiment.mjs",
+    "test:1812": "node --import tsx scripts/play-1812.mjs",
     "test:score": "node scripts/play-score.mjs",
     "test:pressure": "node scripts/play-pressure.mjs",
     "test:school": "node scripts/play-school.mjs",

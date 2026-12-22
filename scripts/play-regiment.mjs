@@ -5,6 +5,8 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
+import { tsImport } from 'tsx/esm/api';
+const { practiceFields } = await tsImport('../src/regiment/engagements.ts', import.meta.url);
 
 const native = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const executablePath = process.env.CHROME_PATH || (existsSync(native) ? native : undefined);
@@ -101,9 +103,12 @@ try {
   await p.locator('#motion').click();
   await p.locator('#change-view').click();
   await p.locator('[data-screen="battles"]').click();
-  assert.equal(await p.locator('#front-links a').count(), 22);
-  assert.equal(await p.locator('#front-links a[href="#tutorial"]').count(), 1);
-  assert.equal(await p.locator('#front-links a[href^="#battle-"]').count(), 14);
+  const practice = practiceFields.map(([slug]) => slug === 'waterloo' ? '#waterloo' : '#battle-' + slug);
+  const expectedBattles = [
+    '#tutorial', ...practice, '#red-mill', '#borodino', '#berezina', '#siege', '#orchard', '#drill',
+  ];
+  assert.equal(new Set(expectedBattles).size, expectedBattles.length);
+  assert.deepEqual(await p.locator('#front-links a').evaluateAll(links => links.map(a => a.hash).sort()), expectedBattles.sort());
   await p.locator('#front-links a[href="#battle-marengo"]').click();
   await boot();
   assert.match(await p.locator('.mission-strip').innerText(), /Timed relief/);
