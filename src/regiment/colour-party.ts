@@ -105,7 +105,6 @@ export type FallenColours = Point & Party & {
 };
 
 export function lowerColours(b: Battle, s: Squad | Wing, p: Man) {
-  if ('routing' in s) delete s.parties;
   s.fallenColours = {
     x: p.x,
     z: p.z,
@@ -132,16 +131,19 @@ export function colourRange(b: Battle, s: Squad | Wing) {
 }
 const reach = colourTiming.touch;
 function reachable(b: Battle, s: Squad | Wing, p: Man, flag: FallenColours, range: number) {
-  if (p.gun || p.gunPost || p.hp <= 0 || p.fled || p.torchPost || p.pursuit || (p.combat && p.shot > 0) || b.duty?.carryingPrize(p))
+  const committed = flag.runner === p;
+  if (p.gun || p.gunPost || p.hp <= 0 || p.fled || p.torchPost || p.pursuit ||
+      (!committed && p.combat && p.shot > 0) || b.duty?.carryingPrize(p) || ('routing' in s && assignment(s, p)))
     return false;
-  if (Math.abs((p.lift ?? 0) - flag.lift) > 1.2 || dist2(p, flag) > range * range) return false;
+  if (!committed && (Math.abs((p.lift ?? 0) - flag.lift) > 1.2 || dist2(p, flag) > range * range)) return false;
   // Never send a whole artillery piece, the captain, or another flag.
   if ('routing' in s && !p.man.aide && battery(b.c.companies[s.id].arm)) return false;
   const role = fieldRole(p);
   if (role === 'officer' || role === 'bearer') return false;
   // A short excursion may leave a slot, but never cut a corner on the way
   // back to the formation's next waypoint, or walk through a new wall.
-  return !b.rescueRoutes.exposed(p, flag) && b.roads.clear(p, flag) && b.roads.clear(flag, p.path[0] ?? p.goal);
+  return (committed || !b.rescueRoutes.exposed(p, flag)) &&
+    b.roads.clear(p, flag) && b.roads.clear(flag, p.path[0] ?? p.goal);
 }
 
 // Keep one acting bearer and preserve every volunteer’s formation slot.
@@ -149,7 +151,7 @@ export function recoverColours(b: Battle, s: Squad | Wing, dt: number) {
   const flag = s.fallenColours;
   if (!flag) return false;
   const unavailable = 'routing' in s ? s.routing || s.fleeing : s.routingOut;
-  if (unavailable || b.ice?.open(flag.x, flag.z) || b.rescueRoutes.swarmed(flag)) {
+  if (unavailable || b.ice?.open(flag.x, flag.z)) {
     abandonRun(flag);
     return false;
   }
@@ -159,6 +161,8 @@ export function recoverColours(b: Battle, s: Squad | Wing, dt: number) {
   if (!flag.runner) {
     if (b.time < flag.searchAt) return false;
     flag.searchAt = b.time + colourTiming.retry;
+    // A crowd can prevent dispatch. It never recalls the men already sent.
+    if (b.rescueRoutes.swarmed(flag)) return false;
     let best = Infinity;
     for (const p of s.men) {
       const score = dist2(p, flag) + (fieldRole(p) === 'private' ? 0 : range * range);

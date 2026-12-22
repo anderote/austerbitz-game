@@ -18,24 +18,35 @@ function field(rain = false) {
   return { b, d, c, s: b.squads[1], air: d.air };
 }
 describe('Field service', () => {
-  it.each(['flag','supplies'])('recalls the %s detail if surrounded and tries again when the crowd thins', item => {
-    const { b,d,s } = field();
-    const at = { x: s.at.x, z: Math.min(...s.men.map(p => p.z)) - 5 };
+  it.each(['flag', 'supplies'])('checks for a swarm before a %s run, then commits until pickup', (item) => {
+    const { b, d, s } = field();
+    const at = { x: s.at.x, z: Math.min(...s.men.map(p => p.z)) - 6 };
     const drop = item === 'flag' ? d.standard(at, 48)! : d.drop(at, 'Supplies', true);
-    for (const q of b.squads) b.setFire(q.id,'hold');
-    b.step(.32);
-    expect(s.parties?.some(q=>q.drop===drop)).toBe(true);
-    const crowd = Array.from({ length: 9 }, (_,i)=>{
-      const m = b.revenant(at,'lost',0);
-      Object.assign(m, {x:at.x+i%4, z:at.z-4, attack:100, speed:0});
+    const before = d.supplies;
+    for (const q of b.squads) b.setFire(q.id, 'hold');
+    const gather = () => Array.from({ length: 9 }, (_, i) => {
+      const m = b.revenant(at, 'lost', 0);
+      Object.assign(m, { x: at.x + i % 4 - 1, z: at.z - 5, attack: 100, speed: 0 });
       return m;
     });
+    const crowd = gather();
     b.step(.5);
-    expect(s.parties?.some(q=>q.drop===drop)).toBeFalsy();
-    expect(d.drops).toContain(drop);
-    for (const m of crowd.slice(2)) m.health=0;
-    b.step(.7);
-    expect(s.parties?.some(q=>q.drop===drop)).toBe(true);
+    expect(b.squads.some(q => q.parties?.length)).toBe(false);
+    for (const m of crowd.slice(2)) m.health = 0;
+    b.step(.5);
+    const party = s.parties!.find(q => q.drop === drop)!;
+    const runner = party.runner;
+    const distance = dist2(runner, at);
+    gather();
+    b.step(.6);
+    expect(b.rescueRoutes.swarmed(at)).toBe(true);
+    expect(s.parties?.find(q => q.drop === drop)?.runner).toBe(runner);
+    expect(dist2(runner, at)).toBeLessThan(distance);
+    b.step(7);
+    expect(d.drops).not.toContain(drop);
+    expect(s.parties).toHaveLength(0);
+    if (item === 'flag') expect(d.carryingPrize(runner)).toBe(true);
+    else expect(d.supplies - before).toBe(drop.supplies);
   });
   it('splits five soldiers across a flag and stores and collects the remaining crate once a runner frees up', () => {
     const { b, d, s } = field();

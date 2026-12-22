@@ -41,6 +41,26 @@ describe('Retrieving the company standard', () => {
     b.step(.7);
     expect(flag.runner).toBeDefined();
   });
+  it('keeps the same men on the fallen colours when the swarm closes behind them', () => {
+    const { b, s, bearer } = field();
+    bearer.x = s.at.x;
+    bearer.z = Math.min(...s.men.map(p => p.z)) - 14;
+    for (const q of b.squads) b.setFire(q.id, 'hold');
+    hit(b, bearer);
+    b.step(0.6);
+    const flag = s.fallenColours!, runner = flag.runner!, escort = flag.escorts![0].man;
+    for (let i = 0; i < 8; i++) {
+      const m = b.revenant(flag, 'lost', 0);
+      Object.assign(m, { x: flag.x + 5, z: flag.z + i - 4, speed: 0, attack: 100 });
+    }
+    b.step(1);
+    expect(b.rescueRoutes.swarmed(flag)).toBe(true);
+    expect(flag.runner).toBe(runner);
+    expect(flag.escorts![0].man).toBe(escort);
+    b.step(5);
+    expect(s.fallenColours).toBeUndefined();
+    expect(fieldRole(runner)).toBe('bearer');
+  });
   it('passes recovery to the escort when a runner falls', () => {
     const { b, s, bearer } = field();
     bearer.x = s.at.x;

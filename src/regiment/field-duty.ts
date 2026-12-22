@@ -675,7 +675,6 @@ export class FieldDuty {
           q.fled ||
           s.routing ||
           s.fleeing ||
-          s.fallenColours ||
           s.steel ||
           s.charge ||
           s.order.station ||
@@ -684,7 +683,6 @@ export class FieldDuty {
           q.prize ||
           !b.onField(s.id) ||
           !this.drops.includes(drop) ||
-          b.rescueRoutes.exposed(q, drop) ||
           !b.roads.clear(q, drop) ||
           !b.roads.clear(drop, q.path[0] ?? q.goal)
         )
@@ -707,7 +705,9 @@ export class FieldDuty {
         this.drops.splice(i, 1);
         continue;
       }
-      if (b.rescueRoutes.swarmed(p)) {
+      // Check the danger before dispatch, not while the party is running
+      // or physically holding the prize. Contact with a rival still contests it.
+      if (!party && !p.held && b.rescueRoutes.swarmed(p)) {
         p.contested = true;
         p.held = p.enemyHeld = 0;
         continue;
