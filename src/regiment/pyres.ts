@@ -8,7 +8,7 @@ import { scene } from './road';
 import { fits } from './quartermaster';
 import { torchKit, type TorchKit } from './studies';
 import { offLimits } from './deployment';
-import { PyreFire, visitDead, type Ash, type Toss } from './pyre-fire';
+import { heatQuery, PyreFire, visitDead, type Ash, type Toss } from './pyre-fire';
 import { brook, dist2, ground, water, type Point } from './world';
 
 export const radius = 5;
@@ -692,10 +692,14 @@ export class Pyres {
     if (now >= this.nextHeat) {
       this.nextHeat = now + 0.25 - 1e-8;
       const fires = this.sites.filter(s => s.fire);
-      if (fires.length || this.buildings.burning.size || this.woods.flames.length) b.scorch(p => {
-        for (const site of fires) if (site.fire!.touches(p, now)) return site.heat ?? site.owner ?? true;
-        return this.buildings.touches(p) || this.woods.touches(p);
-      });
+      if (fires.length || this.buildings.burning.size || this.woods.flames.length) {
+        const nearby = heatQuery(fires, now);
+        b.scorch(p => {
+          const site = nearby(p);
+          if (site) return site.heat ?? site.owner ?? true;
+          return this.buildings.touches(p) || this.woods.touches(p);
+        });
+      }
     }
     // Never prolong the last wave with a self-sustaining loop.
     const clearing =

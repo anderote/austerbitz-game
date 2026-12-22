@@ -90,8 +90,11 @@ export class PyreFire {
         until: b.time + (2.5 - 1.75 * this.rain) * (kit?.duration ?? 1),
       });
   }
+  get heatRadius() {
+    return (this.kit?.radius ?? 1.5) * (1 - this.rain / 3);
+  }
   touches(p: Point, now: number) {
-    const reach = (this.kit?.radius ?? 1.5) * (1 - this.rain / 3);
+    const reach = this.heatRadius;
     if (!this.inRange(p, reach)) return false;
     const k = cell(p);
     const span = reach > scale ? 2 : 1;
@@ -247,4 +250,37 @@ export class PyreFire {
     this.burning.length = n;
     return n > 0 || (!this.lit && this.cells.get(cell(this.origin))!.until > now);
   }
+}
+
+// One lookup per exposed soldier, including bearers and mounted crews. Rebuild
+// at the damage cadence from live hearths, preserving ignition order when a
+// neutral fire overlaps a friendly one. A fire can spread far from its origin.
+export function heatQuery<T extends { fire?: PyreFire }>(sites: T[], now: number) {
+  if(sites.length < 4) return (p: Point) => {
+    for(const site of sites)if(site.fire?.touches(p,now)) return site;
+  };
+  const size=4;
+  const cells=new Map<number, {site:T; hearth:Point; reach:number}[]>();
+  for (const site of sites) {
+    const fire=site.fire;
+    if(!fire)continue;
+    const reach=fire.heatRadius;
+    for(const h of fire.cells.values()){
+      if(h.until<=now)continue;
+      const touch={site,hearth:h,reach};
+      for(let z=Math.floor((h.z-reach)/size);z<=Math.floor((h.z+reach)/size);z++){
+        for(let x=Math.floor((h.x-reach)/size);x<=Math.floor((h.x+reach)/size);x++){
+          const key=x+4096*z;
+          const block=cells.get(key);
+          if(block)block.push(touch);
+          else cells.set(key,[touch]);
+        }
+      }
+    }
+  }
+  return (p:Point)=>{
+    const block=cells.get(Math.floor(p.x/size)+4096*Math.floor(p.z/size));
+    if(block)for(const t of block)
+      if(dist2(p,t.hearth)<=t.reach*t.reach && t.site.fire!.inRange(p,t.reach))return t.site;
+  };
 }

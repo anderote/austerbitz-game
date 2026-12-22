@@ -5,7 +5,7 @@ import { risenModel } from './orchard/field';
 import { landmarks } from './geography';
 import { launch } from './flight';
 import { moundSize, warningTime } from './pyres';
-import { PyreFire, visitDead } from './pyre-fire';
+import { heatQuery, PyreFire, visitDead } from './pyre-fire';
 import { researchBook } from './studies';
 import { conductResearch, restore } from './baggage';
 import { supply } from './quartermaster';
@@ -42,6 +42,20 @@ function advance(b: Battle, seconds: number) {
   }
 }
 describe('Restless ground', () => {
+  it('indexes overlapping fires in ignition order and removes cold hearths', () => {
+    const b = new Battle(newMarch(177, 'regular'));
+    const sites = Array.from({length:48},(_,i)=>({
+      fire:new PyreFire(b,{x:(i%8)*2-9.5,z:Math.floor(i/8)*2-8})
+    }));
+    for (const now of [0, 3]) {
+      const nearby = heatQuery(sites, now);
+      for (let z = -12; z <= 6; z+=0.5)
+        for (let x = -13; x <= 9; x+=0.5) {
+          const p={x,z};
+          expect(nearby(p)).toBe(sites.find(s=>s.fire.touches(p,now)));
+        }
+    }
+  });
   it('shelters the lower layers of a deep pile for longer than an exposed body', () => {
     const b = new Battle(newGrand(42));
     b.begin();
