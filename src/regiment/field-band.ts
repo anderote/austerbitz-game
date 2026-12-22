@@ -110,6 +110,8 @@ export class FieldBand {
   update(b: Battle, v: Listener, enabled: boolean) {
     const now = this.ctx.currentTime;
     if (!enabled || v.width >= 65 || b.state !== 'fight') {
+      this.battle = undefined;
+      this.candidates.length = 0;
       this.setAudible(false);
       return 0;
     }

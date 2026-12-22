@@ -123,6 +123,10 @@ export class CampView {
   private visible?: HTMLElement;
   private keys = new Set<string>();
   private span = 52;
+  get listener() {
+    const {x,z,yaw} = this.eye;
+    return {x,z,yaw,width:this.span};
+  }
   private rect?: DOMRect;
   private point?: { x: number; z: number };
   private pointers = new Map<number, { x: number; y: number; drag: boolean }>();

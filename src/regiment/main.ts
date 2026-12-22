@@ -2756,6 +2756,7 @@ function main() {
     const dispatch = scene(g.b.map)?.field;
     const score = programmeFor(venue(g,dispatch),stageDay(g.c),dispatch);
     sound.score(score,g.frozen);
+    sound.landscape(g.b, view, score.where === 'Camp' ? village.listener : undefined);
     if (g.panel === 'settings') {
       const label = el('playing');
       const title = sound.currentTrack;

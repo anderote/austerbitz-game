@@ -2,6 +2,9 @@ import { FieldBand } from './field-band';
 import { library, RecordPlayer, useRecordings } from './recordings';
 import { Music, pieces, programmeFor, type Programme } from './music';
 import { FieldAudio } from './samples';
+import { buildBank } from './sound-bank';
+import { Soundscape } from './soundscape';
+import type { Listener } from './samples';
 import type { Table } from './view';
 import type { Effect, Battle } from './battle';
 import type { Preferences } from './state';
@@ -18,7 +21,11 @@ export class Sound {
   records?: RecordPlayer;
   private paused = false;
   private battle?: FieldAudio;
-  private rumble?: GainNode;
+  private surroundings?: Soundscape;
+  private lastDrum = -1;
+  private lastBurst = -1;
+  private lastBreak = -1;
+  private lastRush = -1;
   constructor(private prefs: Preferences) {}
   wake() {
     if (!this.prefs.sound) return;
@@ -34,7 +41,9 @@ export class Sound {
         scoreBus.connect(limiter);
         this.band = new FieldBand(ctx, this.output);
         this.orchestra = new Music(ctx, scoreBus, this.prefs);
-        this.battle = new FieldAudio(ctx, this.output);
+        const bank = buildBank(ctx, true);
+        this.battle = new FieldAudio(ctx, this.output, bank);
+        this.surroundings = new Soundscape(ctx, this.output, bank);
         if (library) {
           try {
             this.records = new RecordPlayer(ctx, scoreBus, this.prefs, library);
@@ -45,18 +54,6 @@ export class Sound {
         const noise = (this.noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 2.5), ctx.sampleRate));
         const a = noise.getChannelData(0);
         for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
-        const src = ctx.createBufferSource();
-        src.buffer = noise;
-        src.loop = true;
-        const low = ctx.createBiquadFilter();
-        low.type = 'lowpass';
-        low.frequency.value = 280;
-        const vol = (this.rumble = ctx.createGain());
-        vol.gain.value = 0.12;
-        src.connect(low);
-        low.connect(vol);
-        vol.connect(this.output);
-        src.start();
       }
       if (this.ctx.state === 'suspended') void this.ctx.resume();
       this.records?.update(this.paused, true);
@@ -91,7 +88,7 @@ export class Sound {
     endHz = hz,
     cutoff = 650,
   ) {
-    if (!this.ctx || !this.output || !this.prefs.sound) return;
+    if (!this.ctx || !this.output || !this.prefs.sound || !this.prefs.effects || document.hidden) return;
     const ctx = this.ctx,
       start = ctx.currentTime + delay;
     const gain = ctx.createGain();
@@ -104,6 +101,10 @@ export class Sound {
       osc.frequency.setValueAtTime(hz, start);
       if (endHz && endHz !== hz) osc.frequency.exponentialRampToValueAtTime(endHz, start + duration * 0.55);
       osc.connect(gain);
+      osc.onended = () => {
+        osc.disconnect();
+        gain.disconnect();
+      };
       osc.start(start);
       osc.stop(start + duration + 0.01);
     } else {
@@ -114,6 +115,11 @@ export class Sound {
       eq.frequency.value = cutoff;
       src.connect(eq);
       eq.connect(gain);
+      src.onended = () => {
+        src.disconnect();
+        eq.disconnect();
+        gain.disconnect();
+      };
       src.start(start);
       src.stop(start + duration + 0.01);
     }
@@ -163,18 +169,20 @@ export class Sound {
     this.paused = paused;
     this.orchestra?.update(opening, paused, this.records?.update(paused) ?? false);
   }
-  play(events: Effect[], b: Battle, paused: boolean, view: Table) {
+  landscape(b: Battle, view: Table, camp?: Listener) {
     const ctx = this.ctx;
     if (!ctx) return;
-    const enabled = this.prefs.sound && this.prefs.effects;
-    const presence = this.band?.update(b, view, enabled && !paused) ?? 0;
+    const enabled = this.prefs.sound && this.prefs.effects && !this.paused && !document.hidden;
+    const quiet = this.surroundings?.update(b, this.opening.where, view, camp, enabled) ?? 0;
+    const presence = (this.band?.update(b, view, enabled) ?? 0) + quiet;
     if (this.scoreBus && (Math.abs(this.presence - presence) > 0.015 || (!presence && this.presence))) {
       this.scoreBus.gain.setTargetAtTime(1 - presence * 0.27, ctx.currentTime, 0.18);
       this.presence = presence;
     }
-    if (!enabled) return;
-    const t = ctx.currentTime;
-    if (this.rumble) this.rumble.gain.setTargetAtTime(0.081 + 0.034 * Math.sin(t * 0.5), t, 0.5);
+  }
+  play(events: Effect[], b: Battle, paused: boolean, view: Table) {
+    if (!this.ctx || !this.prefs.sound || !this.prefs.effects || document.hidden) return;
+    const t = this.ctx.currentTime;
     this.battle?.terrain(b.map);
     if (!paused && b.state === 'fight' && view.width < 85) {
       let closest = Infinity,
@@ -194,25 +202,40 @@ export class Sound {
     }
     for (const e of events) {
       if (e.silent) continue;
-      if (e.kind === 'shot') this.battle?.report(e, view, e.ci ?? -1, !!e.size);
+      if (e.kind === 'shot') {
+        const volley = this.battle?.report(e, view, e.ci ?? -1, !!e.size);
+        this.surroundings?.shot(e, view, !!volley);
+        continue;
+      }
       if (e.kind === 'clash') this.battle?.strike(e, view);
       if (e.kind === 'miss' || e.kind === 'hit') this.battle?.impact(e, view);
       if (e.kind === 'rally') this.battle?.signal(e, view);
       if (e.kind === 'rally' && e.ci === 0)
         for (const [i, n] of [294, 392, 493, 587].entries())
           this.voice(n, 0.12, 0.69, i * 0.12, 0.06, 'triangle');
-      if (e.kind === 'rush') {
-        this.bell();
+      if (e.kind === 'rush' && t - this.lastRush > 1) {
+        this.lastRush = t;
+        this.surroundings?.order(b, e, view);
         this.drum(0.36);
         this.drum(0.63);
       }
-      if (e.kind === 'burst') {
+      if (e.kind === 'burst' && t - this.lastBurst > 0.075) {
+        this.lastBurst = t;
         this.drum(0, 0.67);
         this.voice(undefined, 0.68, 0.47, 0, 0.012, 'sine', 0, 230);
       }
-      if (e.kind === 'breach' || e.kind === 'break')
-        this.voice(undefined, 0.54, 0.49, 0, 0.01, 'sine', 0, 950);
-      if (e.kind === 'march') this.drum(0, 0.24);
+      if ((e.kind === 'breach' || e.kind === 'break') && t - this.lastBreak > 0.1) {
+        this.lastBreak = t;
+        this.surroundings?.order(b, e, view);
+        this.voice(undefined, 0.38, 0.49, 0, 0.01, 'sine', 0, 950);
+      }
+      if (e.kind === 'march') {
+        this.surroundings?.order(b, e, view);
+        if (t - this.lastDrum > 0.12) {
+          this.lastDrum = t;
+          this.drum(0, 0.24);
+        }
+      }
     }
   }
 }

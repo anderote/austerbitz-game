@@ -19,9 +19,28 @@ try {
   });
   await p.addInitScript(() => {
     const voices = (window.voices = []);
+    const studio = (window.studio = { takes: 0, complete: false, loops: [], durations: [] });
+    const WorkerType = Worker;
+    window.Worker = class extends WorkerType {
+      constructor(...args) {
+        super(...args);
+        this.addEventListener('message', ({ data }) => {
+          if (!data) studio.complete = true;
+          else if (data?.data instanceof Float32Array) studio.takes++;
+        });
+      }
+    };
     const prototype = AudioBufferSourceNode.prototype;
     const start = prototype.start;
     prototype.start = function (...args) {
+      if (this.buffer?.sampleRate === 24000) {
+        const duration = +this.buffer.duration.toFixed(2);
+        studio.durations.push(duration);
+        if (this.loop) {
+          studio.loops.push(duration);
+          this.addEventListener('ended', () => studio.loops.splice(studio.loops.indexOf(duration), 1));
+        }
+      }
       if (this.buffer?.duration > 45) {
         const meter = this.context.createAnalyser();
         this.connect(meter);
@@ -101,24 +120,31 @@ try {
   await click('music');
   await p.goto('about:blank');
   await p.goto(new URL('../dist/Austerbitz.html#russia', import.meta.url).href);
-  await p.locator('[data-action="chart-size"]:visible').waitFor({timeout:20000});
+  await p.locator('[data-action="chart-size"]:visible').waitFor({ timeout: 20000 });
   await click('chart-size');
-  count = await hear('Russia · map',0);
+  count = await hear('Russia · map', 0);
   await click('camp');
-  count = await hear('Russia · Dnieper camp',count,{duration:84});
+  count = await hear('Russia · Dnieper camp', count, { duration: 84 });
+  await p.waitForFunction(
+    () => window.studio.complete && [5.8, 5.1].every((v) => window.studio.loops.includes(v)),
+  );
+  const studio = await p.evaluate(() => window.studio);
+  assert.equal(studio.takes, 41);
+  console.log('Offline worker', studio.takes, 'takes, camp loops', studio.loops);
   await click('camp-deploy');
-  count = await hear('Russia · on the road',count,{duration:96});
+  count = await hear('Russia · on the road', count, { duration: 96 });
   await click('begin');
   await key(';');
-  count = await hear('Russia · Smolensk',count,{duration:88});
+  count = await hear('Russia · Smolensk', count, { duration: 88 });
   await key('Shift+M');
-  assert.equal(await track.textContent(),'Sous les clochers');
+  assert.equal(await track.textContent(), 'Sous les clochers');
   await click('piece:28');
-  count = await hear('Russia · Medyn',count,{duration:64,loop:true});
-  assert.equal(await track.textContent(),'Les chasseurs de Medyn');
+  count = await hear('Russia · Medyn', count, { duration: 64, loop: true });
+  assert.equal(await track.textContent(), 'Les chasseurs de Medyn');
   await click('piece:29');
-  count = await hear('Russia · Berezina',count,{duration:99,loop:true});
-  assert.equal(await track.textContent(),'Les ponts de la Bérézina');
+  count = await hear('Russia · Berezina', count, { duration: 99, loop: true });
+  assert.equal(await track.textContent(), 'Les ponts de la Bérézina');
+  await p.waitForFunction(() => !window.studio.loops.includes(5.1));
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

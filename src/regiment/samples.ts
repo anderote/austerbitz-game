@@ -1,60 +1,10 @@
-import { reportSample } from './reports-audio';
 import { country } from './geography';
 import { clamp, Point } from './world';
+import type { Cue } from './field-samples';
+import { buildBank } from './sound-bank';
+export { sampleRate, takes, samples, type Cue } from './field-samples';
 
-// Web Audio adaptation of the owner's EmpireBattle.BattleAudio.GenerateSamples.
-// The bank is generated locally. There is no runtime sample download.
-export const sampleRate = 32000;
-export const takes = {
-  report: { count: 8, duration: 0.76, seed: 1101 },
-  volley: { count: 3, duration: 1.4, seed: 6349 },
-  echo: { count: 3, duration: 2.5, seed: 7193 },
-  heavy: { count: 3, duration: 1.68, seed: 8492 },
-  clop: { count: 4, duration: 0.32, seed: 1842 },
-  steel: { count: 3, duration: 0.27, seed: 2718 },
-  snow: { count: 2, duration: 0.26, seed: 3791 },
-  signal: { count: 2, duration: 0.83, seed: 7241 },
-};
-export type Cue = keyof typeof takes;
-export function samples(cue: Cue, variant: number) {
-  const { seed, duration } = takes[cue];
-  let state = (seed + 997 * variant + 0x9e3779b9) >>> 0;
-  const pcm = new Float32Array(Math.ceil(duration * sampleRate));
-  if (cue !== 'snow' && cue !== 'signal') return reportSample(cue, state, pcm, sampleRate);
-  const { sin, exp, PI, min } = Math;
-  let low = 0;
-  for (let i = 0; i < pcm.length; i++) {
-    state ^= state << 13;
-    state ^= state >>> 17;
-    state ^= state << 5;
-    const noise = (state & 0xffffff) / 8388607.5 - 1;
-    low = 0.72 * low + 0.28 * noise;
-    let v = 0;
-    const t = i / sampleRate;
-    switch (cue) {
-      case 'snow': {
-        // Soft debris instead of a pitched drumbeat under sustained fire.
-        const grit = min(1, t / .018) * exp(-t * 18) * min(1, (pcm.length - i - 1) / 320);
-        v = (low * .19 + noise * .025) * grit;
-        break;
-      }
-      case 'signal': {
-        const h = t - (t < 0.1 ? 0 : t < 0.22 ? 0.1 : t < 0.32 ? 0.22 : t < 0.48 ? 0.32 : 0.48);
-        v =
-          (t >= 0.48 ? 1 : 0.65) *
-          min(1, h * 1800) *
-          (noise * 0.43 * exp(-h * 32) +
-            sin(PI * 370 * h) * 0.3 * exp(-h * 22) +
-            sin(PI * 660 * h) * 0.12 * exp(-h * 28));
-        break;
-      }
-    }
-    pcm[i] = clamp(v * 0.82, -1, 1);
-  }
-  return pcm;
-}
-
-type Listener = Point & { yaw: number; width: number };
+export type Listener = Point & { yaw: number; width: number };
 export function position(source: Point, listener: Listener) {
   const dx = source.x - listener.x,
     dz = source.z - listener.z;
@@ -65,7 +15,6 @@ export function position(source: Point, listener: Listener) {
 }
 
 export class FieldAudio {
-  private bank = {} as Record<Cue, AudioBuffer[]>;
   private ends: number[] = [];
   private serial = 0;
   private lastVolley = new Map<number, number>();
@@ -79,6 +28,9 @@ export class FieldAudio {
   terrain(map: number) {
     if (map === this.location) return;
     this.location = map;
+    this.pulses.clear();
+    this.roll.clear();
+    this.lastVolley.clear();
     const area = country(map);
     const stone =
       area?.features.filter((f) => ['fort', 'house', 'wall', 'ruin'].includes(f.kind)).length ?? 0;
@@ -100,17 +52,11 @@ export class FieldAudio {
   constructor(
     private ctx: AudioContext,
     private output: AudioNode,
-  ) {
-    for (const cue of Object.keys(takes) as Cue[]) {
-      this.bank[cue] = Array.from({ length: takes[cue].count }, (_, i) => {
-        const data = samples(cue, i);
-        const clip = ctx.createBuffer(1, data.length, sampleRate);
-        clip.getChannelData(0).set(data);
-        return clip;
-      });
-    }
-  }
+    private bank = buildBank(ctx, false),
+  ) {}
   private cue(key: Cue, source: Point, listener: Listener, level: number, delay = 0) {
+    const clips = this.bank[key];
+    if (!clips?.length) return;
     const { ctx } = this;
     const time = ctx.currentTime;
     this.ends = this.ends.filter((t) => t > time);
@@ -131,7 +77,7 @@ export class FieldAudio {
     const pan = ctx.createStereoPanner();
     pan.pan.value = key === 'echo' ? -0.62 * where.pan : where.pan;
     const src = ctx.createBufferSource();
-    src.buffer = this.bank[key][id % this.bank[key].length];
+    src.buffer = clips[id % clips.length];
     src.playbackRate.value = 0.955 + (0.09 * ((id * 73) % 103)) / 103;
     src.connect(filter).connect(gain).connect(pan).connect(this.output);
     src.start(time + delay);
@@ -156,6 +102,7 @@ export class FieldAudio {
     const hits = this.pulses.get(company) ?? [];
     this.pulses.set(company, hits);
     while (hits.length && hits[0] < now - 0.29) hits.shift();
+    if (hits.length === 5) hits.shift();
     hits.push(now);
     // Share the voice budget across simultaneous companies. Avoid letting
     // the nearest platoon take all the slots before the other flank sounds.
@@ -180,6 +127,7 @@ export class FieldAudio {
       this.lastVolley.set(company, now);
       this.cue('volley', source, listener, 0.69, arrival + 0.024);
       this.cue('echo', source, listener, 0.4 + 0.32 * this.outdoor, arrival + reflection);
+      return true;
     }
   }
   impact(source: Point, listener: Listener) {
