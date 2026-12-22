@@ -10,6 +10,7 @@ import { type Battle } from './battle';
 import { standing, visualRank } from './baggage';
 import { yard, paradeGround, campHeight, cots, forges, hearths, smiths } from './camp-model';
 import { duties, dutyFrames, type Duty } from './orchard/duties';
+import { level, type Detail } from './orchard/levels';
 import { Cast, type Paint } from './orchard/pigment';
 import { musician, type Figure } from './orchard/figures';
 import { coloursOf } from './orchard/wardrobe';
@@ -101,7 +102,34 @@ export class CampLife {
   members: Soldier[] = [];
   private battle?: Battle;
   private trophies: ReturnType<typeof banners> = [];
-  private actors = new Map<Figure | Duty, Cast>();
+  private actors = new Map<string, Cast>();
+  private readonly frustum=new T.Frustum();
+  private readonly clip=new T.Matrix4();
+  private readonly body=new T.Sphere(new T.Vector3(),4.6);
+  private detail:Detail='near';
+  private viewing=false;
+  // Match the visible pixels of the camp window, not the width of the
+  // underlying full-screen canvas. Preserve the close-up inspection models.
+  frame(camera:T.OrthographicCamera | T.PerspectiveCamera,pixels:number) {
+    this.viewing=true;
+    this.frustum.setFromProjectionMatrix(this.clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    this.detail=camera instanceof T.PerspectiveCamera?'near':level(this.detail,pixels*1.19/(camera.right-camera.left));
+  }
+  private inside(x:number,y:number,z:number) {
+    this.body.center.set(x,y+1.48,z);
+    return !this.viewing || this.frustum.intersectsSphere(this.body);
+  }
+  private cast(kind: Figure) {
+    // These shapes are identical in all three levels of detail.
+    const detail=['officer','colour','bay','grey','rider','mountedColour'].includes(kind) ? 'near' : this.detail;
+    const key=kind+detail;
+    let batch=this.actors.get(key);
+    if (!batch) {
+      batch=new Cast(this.paint,kind,148,detail);
+      this.actors.set(key,batch);
+    }
+    return batch;
+  }
   constructor(
     scene: T.Scene,
     light: Light,
@@ -162,12 +190,8 @@ export class CampLife {
     const cavalry = mounted(co.arm),
       guns = battery(co.arm);
     const put = (kind: Figure, x: number, z: number, m: Soldier, face: number, beat: number) => {
-      let batch = this.actors.get(kind);
-      if (!batch) {
-        batch = new Cast(this.paint, kind, 148);
-        this.actors.set(kind, batch);
-      }
-      batch.add(
+      if (!this.inside(paradeGround.x+x,0,paradeGround.z+z)) return;
+      this.cast(kind).add(
         paradeGround.x + x,
         0,
         paradeGround.z + z,
@@ -257,6 +281,7 @@ export class CampLife {
       accent = trim,
       size = 1,
     ) => {
+      if (!this.inside(x,y,z)) return;
       if (kit === 'cook' || kit === 'smith' || kit === 'surgeon' || kit === 'veteran') {
         let batch = this.actors.get(kit);
         if (!batch) {
@@ -266,11 +291,7 @@ export class CampLife {
         batch.add(x, y, z, face, clamp(shot, 0, 1) * dutyFrames, size, 0, 1, { ...dress, kit: 0 });
       } else {
         const kind = cast[kit];
-        let batch = this.actors.get(kind);
-        if (!batch) {
-          batch = new Cast(this.paint, kind, 148);
-          this.actors.set(kind, batch);
-        }
+        const batch=this.cast(kind);
         const marching = move > 0.5;
         const gait = (walk * footfall) / (2 * Math.PI);
         const phase = marching

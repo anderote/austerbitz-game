@@ -162,6 +162,7 @@ uniform vec3 sun;
 uniform vec3 focus;
 uniform sampler2D shade;
 uniform float span;
+uniform float shadowPixels;
 uniform float sky;
 uniform float inStudio;
 #ifdef CAMPAIGN
@@ -195,7 +196,7 @@ void main(){
   float sunlit=1.;
   if(min(sh.x,sh.y)>.0 && max(sh.x,sh.y)<1.){
     float z=texture2D(shade,sh.xy).x;
-    float bias=(.54+1.74*(1.-abs(incidence)))*span/2048./360.;
+    float bias=(.54+1.74*(1.-abs(incidence)))*span/shadowPixels/360.;
     sunlit=step(sh.z-bias-.000026,z);
   }
   #ifdef FIELD
@@ -412,6 +413,7 @@ export class Paint {
     sunMatrix: { value: new T.Matrix4() },
     focus: { value: new T.Vector3() },
     span: { value: 36 },
+    shadowPixels: {value:2048},
     clock: { value: 0 },
     fieldWind: { value: 0.68 },
     sky: { value: 0 },
@@ -549,6 +551,14 @@ export class Paint {
     this.casters.clear();
     this.shadow.dispose();
     this.result.dispose();
+  }
+  shadowSize(pixels:number) {
+    // The inventory window is typically 500–800 physical pixels wide.
+    // Keep full-size maps for the field and large walk-through views.
+    const size=pixels>1180?2048:pixels>710?1536:1024;
+    if(this.shadow.width===size)return;
+    this.shadow.setSize(size,size);
+    this.u.shadowPixels.value=size;
   }
   sunlight(time: number, width = this.camera.right * 2) {
     const span = (this.u.span.value = Math.max(7, width * 1.33));

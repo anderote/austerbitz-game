@@ -114,6 +114,8 @@ export class CampView {
   private park?: ReturnType<typeof expansionSites>;
   private addition?: { project: Project; index: number; x: number; z: number };
   private last = '';
+  private lastBattle?:Battle;
+  private labelsAt='';
   private eye = { ...def };
   private want = { ...def };
   private clock = 0;
@@ -163,6 +165,8 @@ export class CampView {
       this.want = { ...def };
       this.selected = undefined;
     }
+    if(this.lastBattle===b)return;
+    this.lastBattle=b;
     const key = campsKey(b);
     if (key !== this.last) {
       this.park = expansionSites(b.c);
@@ -185,6 +189,8 @@ export class CampView {
     const { soil, ridge, props, weather, light, life } = this.rig;
     this.rigMap = -1;
     this.last = '';
+    this.lastBattle=undefined;
+    this.labelsAt='';
     this.rig.paint.dispose();
     this.rig = undefined;
     const pt = weather.points;
@@ -464,6 +470,10 @@ export class CampView {
     cam.lookAt(target);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
+    const canvas=this.draw.domElement;
+    const pixels=rect.width*canvas.width/Math.max(1,canvas.clientWidth);
+    rig.life.frame(cam,pixels);
+    rig.paint.shadowSize(pixels);
     const u = rig.light.uniforms,
       season = country(b.map)?.season;
     const dusk = season === 'ash' ? 0.46 : season === 'winter' ? 0.26 : 0.085;
@@ -503,6 +513,13 @@ export class CampView {
     else this.draw.render(rig.scene, this.camera);
   }
   private labels(el: HTMLElement, g: Session, r: DOMRect) {
+    // Settled tags do not need repeated DOM writes. Batch width reads
+    // before positioning labels and move them without a layout pass.
+    const q=this.eye;
+    const stamp=[q.x,q.z,q.zoom,q.yaw,q.pitch,r.left,r.top,r.width,r.height,
+      this.mouseAt?.x,this.mouseAt?.y,g.campPost,g.onFoot,g.tour,this.pointers.size].join(',');
+    if (stamp===this.labelsAt) return;
+    this.labelsAt=stamp;
     const small = r.width < 640 || r.height < 290;
     const hover = this.mouseAt ? this.pick(this.mouseAt.x, this.mouseAt.y) : undefined;
     const info = el.querySelector<HTMLElement>('.camp-hover');
@@ -524,16 +541,18 @@ export class CampView {
       }
     }
     const busy: [number, number, number][] = [];
-    for (const k of campLabels) {
+    const tags=campLabels.map(k=>{
       const action = k === 'parade' ? 'review-ground' : 'inspect:' + k;
       const tag = el.querySelector<HTMLButtonElement>('[data-action="' + action + '"]');
-      if (!tag) continue;
+      return {k,action,tag,radius:small ? 18 : (tag?.offsetWidth??0)*.5||51};
+    });
+    for (const {k,action,tag,radius} of tags) {
+      if(!tag)continue;
       const [x, z, h] = k === 'parade' ? [paradeGround.x, paradeGround.z, 4.5] : campPosts[k];
       const d = Math.hypot(x - this.eye.x, z - this.eye.z);
       const focus = k === this.selected && g.campPost === k;
       const p = this.screen(x, h + 0.2, z);
       const selected = hover === (k === 'parade' ? 'review' : action);
-      const radius = small ? 18 : tag.offsetWidth * 0.5 || 51;
       tag.classList.toggle('near', selected);
       const free =
         p.show && p.x > radius + 4 && p.x < r.width - radius - 4 && p.y > 40 && p.y < r.height - 37;
@@ -547,8 +566,7 @@ export class CampView {
       tag.style.visibility = hide ? 'hidden' : 'visible';
       if (!hide) {
         busy.push([p.x, p.y, radius]);
-        tag.style.left = Math.round(p.x) + 'px';
-        tag.style.top = Math.round(p.y) + 'px';
+        tag.style.transform = 'translate('+Math.round(p.x)+'px,'+Math.round(p.y)+'px)';
       }
     }
     const marker = el.querySelector<HTMLElement>('.project-marker');
@@ -558,8 +576,7 @@ export class CampView {
       else {
         const p = this.screen(site.x, 3.66, site.z);
         marker.hidden = !p.show || p.x < 60 || p.x > r.width - 60 || p.y < 37 || p.y > r.height - 20;
-        marker.style.left = Math.round(p.x) + 'px';
-        marker.style.top = Math.round(p.y) + 'px';
+        marker.style.transform = 'translate('+Math.round(p.x)+'px,'+Math.round(p.y)+'px)';
         const text = improvements[site.project].name + ' · Level ' + g.c.baggage!.rank[site.project];
         if (marker.textContent !== text) marker.textContent = text;
       }
@@ -684,7 +701,10 @@ export class CampView {
     this.night = flat(this.night, g.lampLight ? 1 : 0, 1 - Math.exp(-dt * 3.62));
     const rig = (this.rig ??= newRig(this.draw, this.ortho));
     this.updateScene(g.b, rig);
-    if (this.visible !== host) this.bind(host);
+    if (this.visible !== host) {
+      this.labelsAt='';
+      this.bind(host);
+    }
     this.travel(g, dt, rig.life);
     this.setCamera(rig, g.b, g.onFoot, rect);
     rig.life.update(g.b, this.clock, false, g.reviewCompany);

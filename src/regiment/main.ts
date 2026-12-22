@@ -223,7 +223,9 @@ function main() {
   let dirty = true;
   const render = (scroll = false) => {
     dirty = true;
-    hud(g);
+    // Camp and parade completely cover the combat UI. Rebuild those
+    // cards on the way back to the field, not on every ledger click.
+    if ((!g.campReview && g.panel!=='base') || !el('cards').childElementCount) hud(g);
     panel(g, scroll);
     el('tip').hidden = true;
   };

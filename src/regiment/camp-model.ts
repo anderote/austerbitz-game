@@ -330,7 +330,11 @@ export const campsKey = (b: Battle) =>
     b.map,
     b.c.night,
     campScale(b.c).tentCount,
-    b.c.baggage?.rank,
+    // Purchases continue to improve logistics after a facility has
+    // reached its largest model. Keep the GPU geometry for those ranks.
+    campRanks(b.c, true),
+    Math.min(15,b.c.baggage?.rank.walls ?? 0),
+    b.towers.map(t=>[t.floors,t.sentries,!!t.life]),
     b.c.baggage?.condition,
     b.c.baggage?.isolation,
     b.c.livery,

@@ -80,6 +80,16 @@ describe('The moving camp', () => {
     }
     for (let x = 22; x <= 39; x += 0.5) expect(footway(x, paradeGround.z, park)).toBe(true);
   });
+  it('keeps the geometry through purchases when the buildings are unchanged',()=>{
+    const b=new Battle(newGrand(8));
+    const ranks=b.c.baggage!.rank;
+    ranks.wagons=26;
+    const before=campsKey(b);
+    ranks.wagons=32;
+    expect(campsKey(b)).toBe(before);
+    ranks.wagons=1;
+    expect(campsKey(b)).not.toBe(before);
+  });
   it('builds on the terrace using the condition and rank of the actual field facility', () => {
     const b = new Battle(newGrand(13)),
       c = b.c;

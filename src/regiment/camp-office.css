@@ -178,6 +178,8 @@
 }
 .camp-office button.camp-place {
   position: absolute;
+  top: 0;
+  left: 0;
   visibility: hidden;
   translate: -50% -100%;
   white-space: nowrap;
@@ -1022,6 +1024,8 @@ body:has(.camp-office) :is(#overlay, #hud, #restore, #station, #training, #quick
 
 .project-marker {
   position: absolute;
+  top: 0;
+  left: 0;
   translate: -50% -100%;
   font: 17px/1 var(--pixels);
   padding: 4px 7px;
@@ -1171,8 +1175,14 @@ body:has(.camp-office) :is(#overlay, #hud, #restore, #station, #training, #quick
 }
 .branch-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 3px;
+}
+.branch-tabs button {
+  grid-column: span 3;
+}
+.branch-tabs button:nth-last-child(-n + 3) {
+  grid-column: span 4;
 }
 #shade .branch-tabs button {
   display: grid;

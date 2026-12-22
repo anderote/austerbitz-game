@@ -633,7 +633,7 @@ try {
   await p.locator('[data-action="review-ground"]').waitFor();
   await snap('at-headquarters');
   await click('camp-tab:research');
-  assert.equal(await p.locator('.branch-tabs button').count(), 6);
+  assert.equal(await p.locator('.branch-tabs button').count(), 7);
   assert.equal(await p.locator('.study-node').count(), 6);
   assert.equal(await action('camp-study:contracts').isDisabled(), true);
   await click('camp-study:ledger');
@@ -646,6 +646,10 @@ try {
   assert.equal(await p.locator('.study-node').count(), 7);
   assert.equal(await action('camp-study:blueFlame').isDisabled(), true);
   await snap('blue-flame');
+  await click('research-branch:6');
+  assert.equal(await p.locator('.study-node').count(),6);
+  assert.match(await p.locator('.research-book').innerText(),/Throwing drill/i);
+  await snap('torch-research');
   await click('research-branch:1');
   await click('camp-tab:train');
   await click('review-ground');
