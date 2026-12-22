@@ -101,6 +101,7 @@ function opposition(f: Dispatch): Rival {
 }
 export const isWinter = (f: Dispatch) =>
   f.chapter !== 'egypt' &&
+  f.name !== 'Medyn' &&
   (f.type === 'Snow' ||
     f.type === 'Ice' ||
     f.layout.some((r) => r.includes('i')) ||
@@ -203,7 +204,7 @@ export function assembleStages(russian: MarchStage[]): MarchStage[] {
       weather: study?.weather ?? old?.weather ?? weather(f),
       landscape: old?.landscape ?? (snow ? 1 : river ? 2 : 0),
       bridges: study?.wings ?? old?.bridges ?? [-31 + shift, shift, 32 + shift],
-      width: f.name === 'Capua' ? 4.1 : f.name === 'Lodi' ? 3.55 : old?.width ?? (river ? 1.75 + (seed % 6) * 0.22 : 0),
+      width: study?.channel ?? (f.name === 'Capua' ? 4.1 : f.name === 'Lodi' ? 3.55 : old?.width ?? (river ? 1.75 + (seed % 6) * 0.22 : 0)),
       forts: old?.forts ?? (f.type === 'Fortress' ? [0, 1] : shape.includes('A') ? [seed % 2] : []),
       hills: old?.hills ?? [
         [-26 + shift, -7, 'West post'],

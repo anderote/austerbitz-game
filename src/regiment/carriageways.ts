@@ -192,8 +192,20 @@ class Carriageways {
     }
     // A severed bridge or an entrenched town can disconnect the road graph.
     // Always keep the ordinary collision-checked route as a fallback.
-    if (last < 0 || (best > distance(from, goal) * penalty && nav.clear(from, goal)))
-      return nav.via(from, goal);
+    if (last < 0) return nav.via(from, goal);
+    if (best > distance(from, goal) * penalty) {
+      // A broken approach can leave both halves of a road usable. Roll
+      // around a local crater instead of doubling back to the next valley.
+      const bypass = nav.via(from, goal);
+      if (bypass) {
+        let length = 0, previous = from;
+        for (const p of bypass) {
+          length += distance(previous,p);
+          previous = p;
+        }
+        if ((length + distance(previous, goal)) * penalty < best) return bypass;
+      }
+    }
     const result: Point[] = [];
     for (let k = last; k >= 0; k = prev[k]) {
       const { x, z } = this.nodes[k];

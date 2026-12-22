@@ -123,7 +123,7 @@ describe('Deployment on the march', () => {
     expect(b.move(1, { ...b.squads[1].order, z: -108 })).toBe(true);
     expect(b.squads[1].order.z).toBeLessThan(-70);
     expect(b.squads[1].men.every((p) => p.goal.z >= lineLimit(b.map, true))).toBe(true);
-    expect(b.build([{ kind: 'barricade', x: 40, z: -106 }])).toContain('arrival');
+    expect(b.build([{ kind: 'barricade', x: 40, z: lineLimit(b.map, true) - 2 }])).toContain('arrival');
   });
   for (const arm of hireTypes.filter(battery))
     it('buys exactly eight guns and crews for ' + arm, () => {

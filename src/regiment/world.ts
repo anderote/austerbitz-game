@@ -12,6 +12,7 @@ import { country, wooded } from './geography';
 import {
   mapOffset,
   allStages,
+  roadBook,
   grandOffset,
   customOffset,
   campaignLength,
@@ -96,9 +97,15 @@ export function road(z: number, map: number) {
 // Simulation, picking, ground textures and the tactical map use the same river,
 // roads and high ground. Distances are game-world units.
 export const bounds = { left: -64, right: 64, front: -54, rear: 13.5 };
-export const armyBounds = { left: -153, right: 153, front: -126, rear: 42 };
+// Older saves use a 42 m home strip. Keep the camp and retreat exits in place
+// while opening the full flanks and depth of the surveyed field.
+const russianGround = roadBook.map((stage) => {
+  const bounds = theatres[stage.field!.id];
+  const half = Math.max(153, bounds.right);
+  return { ...bounds, left: -half, right: half, rear: 42 };
+});
 export const arena = (map: number) =>
-  map >= grandOffset ? theatres[map - grandOffset] : map >= mapOffset ? armyBounds : bounds;
+  map >= grandOffset ? theatres[map - grandOffset] : map >= mapOffset ? russianGround[map - mapOffset] : bounds;
 const fieldChart = ({ right, front, rear }: (typeof theatres)[number]) => {
   const scale = Math.min(399 / (right * 2 + 8), 395 / (rear - front + 48));
   return { cx: 210, cz: 210 - ((rear + front - 10) / 2) * scale, scale };
@@ -126,14 +133,10 @@ export function setField(map: number, hills: (typeof signalHills)[number]) {
     : [];
 }
 export const extent = (map: number) =>
-  map >= grandOffset
-    ? Math.ceil(Math.max(arena(map).right + 62, 78 - arena(map).front))
-    : map >= mapOffset
-      ? 210
-      : 126;
-const wideChart = { cx: 210, cz: 286, scale: 1.42 };
+  map >= mapOffset ? Math.ceil(Math.max(arena(map).right + 62, 78 - arena(map).front)) : 126;
+const russianCharts = russianGround.map(fieldChart);
 export const chartFor = (map: number) =>
-  map >= grandOffset ? charts[map - grandOffset] : map >= mapOffset ? wideChart : atlas;
+  map >= grandOffset ? charts[map - grandOffset] : map >= mapOffset ? russianCharts[map - mapOffset] : atlas;
 export const atlas = { cx: 210, cz: 271, scale: 2.94 };
 export const signalHills = [
   [
@@ -186,7 +189,7 @@ export function heights(p: Point, map: number) {
 }
 export function brook(x: number, map: number) {
   const plan = country(map)?.district;
-  if (plan) {
+  if (plan && allStages[map - mapOffset]?.name !== 'Smolensk') {
     if (plan.study?.wings) return -22.6 + Math.sin(x*.051 + map)*1.2 + Math.sin(x*.024)*1.28;
     return -22.6 + 2.57*Math.sin(x*(.039+(map%4)*.012)+map) + .96*Math.sin(x*.104-map*.73);
   }
@@ -219,6 +222,8 @@ export function bridgeKind(map:number,x:number) {
   const name = allStages[map-mapOffset]?.field?.name;
   if (name==='Capua' && x===0) return 'roman';
   if (name==='Lodi' && x!==0) return 'ford';
+  if (name==='Vyazma' && x!==0 || name==='Maloyaroslavets' && x===66 ||
+      name==='Orsha' && x===4 || name==='Berezina' && x===-1) return 'ford';
   if (name==='Berezina' || name==='Lodi' || name==='Arcole') return 'timber';
   return landscape(map)===2 && Math.abs(x)<5 ? 'stone' : 'timber';
 }

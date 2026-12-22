@@ -253,7 +253,7 @@ export function district(stage: MarchStage, bounds: Bounds, winter: boolean, mar
   const city = f.type === 'City',
     urban = city || f.type === 'Town';
   const pass = f.type === 'Pass',
-    marsh = f.type === 'Marsh';
+    marsh = f.type === 'Marsh' || f.name === 'Medyn';
   const scale = (f.w * 19 + f.id * 53 + f.h * 13) % 193;
   const hand = scale % 2 ? -1 : 1;
   const { left, right, front, rear } = bounds;
@@ -305,6 +305,7 @@ export function district(stage: MarchStage, bounds: Bounds, winter: boolean, mar
   const streams: Trace[] = (study?.streams ?? []).slice();
   const forks = ([-1, 1] as const).map((s, i): Trace => {
     if (march) return march.tracks[i];
+    if (study?.branches) return study.branches[i];
     const mouth = stage.width ? stage.bridges[1 + s] : along(main, -9) + 6 * s;
     const near = stage.width ? -30 : -9;
     const j = -Math.round(depth * (0.32 + ((i + scale) % 4) * 0.046));
@@ -339,16 +340,22 @@ export function district(stage: MarchStage, bounds: Bounds, winter: boolean, mar
   // all the way to a gate, even when the main road bends round a square.
   const blocks = urban && !march ? cityBlocks(f, bounds, main, city, !!stage.width) : undefined;
   if (blocks) {
-    for (const x of blocks.streets)
-      lanes.push([
-        [x, blocks.near],
-        [x, blocks.far],
-      ]);
+    for (const x of blocks.streets) {
+      // The inner Moscow streets stop against the Kremlin. Route the
+      // vehicles round the precinct along the quays or Red Square.
+      if (f.name === 'Moscow' && x>0 && x<75) {
+        lanes.push([[x,blocks.near],[x,-70]], [[x,-160],[x,blocks.far]]);
+      } else lanes.push([[x,blocks.near],[x,blocks.far]]);
+    }
     for (const z of blocks.crossings) {
       const gate =
         z === blocks.square || (z === blocks.crossings[blocks.crossings.length - 1] && !study?.lanes);
       const a = blocks.streets[0],
         b = blocks.streets[blocks.streets.length - 1];
+      if(f.name==='Moscow' && z === -115) {
+        lanes.push([[a,z],[11,z]], [[64,z],[b,z]]);
+        continue;
+      }
       lanes.push(
         gate
           ? [

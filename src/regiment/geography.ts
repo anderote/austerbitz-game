@@ -4,11 +4,10 @@ import { marches, type MarchRoute } from './march-routes';
 import { siteFeature, fieldSites, type Silhouette } from './field-sites';
 import type { Sheet } from './ice';
 import { isWinter, theatres } from './career';
-import { mapOffset, grandBook, customOffset } from './road';
+import { mapOffset, marchLength, grandBook, customOffset } from './road';
 
 // Positions and half-extents are shared by collision, occlusion, scenery
 // and the tactical chart. A stand of birches is slow but passable.
-type Location = [number, number];
 export type Feature = {
   design?: Silhouette;
   finish?: Finish;
@@ -40,212 +39,7 @@ const berezinaIce: Sheet[] = [
   { x: -35, z: -35, w: 8.1, d: 5.25 },
   { x: 33, z: -34, w: 8.7, d: 5.7 },
 ];
-function places(kind: Feature['kind'], ...centres: Location[]): Feature[] {
-  const [w, d, height] =
-    kind === 'grove'
-      ? [7.2, 5.7, 0]
-      : kind === 'quarry'
-        ? [6.1, 3.8, 3.5]
-        : kind === 'ruin'
-          ? [4.1, 3.4, 3.1]
-          : [4.25, 3.5, 5.3];
-  return centres.map(([x, z]) => ({ kind, x, z, w, d, height }));
-}
-const farm = (...p: Location[]) => places('house', ...p);
-const stone = (...p: Location[]) => places('quarry', ...p);
-const wood = (...p: Location[]) => places('grove', ...p);
-const shell = (...p: Location[]) => places('ruin', ...p);
-const countries: Country[] = [
-  {
-    name: 'Dnieper meadows',
-    surface: [149, 167, 91],
-    track: [171, 139, 91],
-    sky: [0.79, 0.84, 0.85],
-    season: 'summer',
-    relief: 0.74,
-    features: [
-      ...wood([-45, -10], [41, -48], [-87, -38], [98, -50]),
-      ...farm([-16, -47], [-7, -51], [47, -32], [-113, -57], [70, -49]),
-    ],
-  },
-  {
-    name: 'Mill country',
-    surface: [187, 175, 97],
-    track: [153, 110, 68],
-    sky: [0.88, 0.82, 0.68],
-    season: 'harvest',
-    relief: 0.58,
-    features: [
-      ...farm([-9, -32], [0, -35], [-39, -49], [46, -22], [89, -41]),
-      ...wood([16, -46], [-47, -26], [68, -26], [-89, -50]),
-    ],
-  },
-  {
-    name: 'Orchard road',
-    surface: [136, 155, 78],
-    track: [163, 127, 91],
-    sky: [0.78, 0.86, 0.89],
-    season: 'summer',
-    relief: 1.05,
-    features: [
-      ...wood([-4, -27], [10, -27], [24, -27], [-49, -32], [-79, -34], [-62, -33], [81, -19], [95, -19]),
-      ...farm([-22, -37], [42, -27], [51, -28], [-96, -53]),
-    ],
-  },
-  {
-    name: 'Redoubt heights',
-    surface: [183, 162, 84],
-    track: [146, 111, 67],
-    sky: [0.88, 0.8, 0.65],
-    season: 'harvest',
-    relief: 1.3,
-    features: [
-      ...wood([-43, -32], [38, -19], [87, -52], [-90, -43]),
-      ...shell([-14, -48], [-5, -50], [51, -56], [-119, -36]),
-      ...farm([101, -38], [110, -40]),
-    ],
-  },
-  {
-    name: 'Pine valley',
-    surface: [133, 141, 90],
-    track: [145, 116, 79],
-    sky: [0.72, 0.77, 0.71],
-    season: 'autumn',
-    relief: 1.19,
-    features: [
-      ...wood([-45, -33], [-31, -38], [-18, -37], [28, -52], [41, -52], [-65, -49], [92, -36], [115, -35]),
-      ...stone([-57, -39], [9, -48], [75, -44]),
-    ],
-  },
-  {
-    name: 'Burning suburbs',
-    surface: [146, 126, 102],
-    track: [157, 137, 119],
-    sky: [0.89, 0.58, 0.39],
-    season: 'ash',
-    relief: 0.25,
-    features: [
-      ...farm([-38, -44], [-28, -45], [25, -48], [35, -47], [44, -49], [-79, -37], [96, -24], [110, -47]),
-      ...shell(
-        [-43, -23],
-        [-33, -23],
-        [-13, -28],
-        [11, -26],
-        [22, -26],
-        [42, -29],
-        [-10, -49],
-        [11, -48],
-        [-98, -23],
-        [60, -33],
-        [73, -34],
-      ),
-    ],
-  },
-  {
-    name: 'Slate quarries',
-    surface: [154, 141, 119],
-    track: [139, 111, 89],
-    sky: [0.8, 0.76, 0.72],
-    season: 'autumn',
-    relief: 1.27,
-    features: [
-      ...stone([-41, -26], [-27, -29], [7, -36], [36, -19], [46, -38], [-76, -35], [87, -44], [100, -41]),
-      ...shell([28, -47], [-49, -51]),
-      ...wood([-99, -20], [69, -27]),
-    ],
-  },
-  {
-    name: 'Frosted stubble',
-    lakes: [
-      { x: -7, z: -30, w: 9.8, d: 11.2 },
-      { x: 0, z: -33, w: 7.4, d: 8.4 },
-    ],
-    surface: [223, 214, 188],
-    track: [144, 117, 89],
-    sky: [0.86, 0.83, 0.76],
-    season: 'winter',
-    relief: 0.72,
-    features: [
-      ...farm([-32, -34], [-23, -35], [24, -46], [34, -45], [-79, -26], [81, -19]),
-      ...wood([54, -36], [-52, -16], [99, -48]),
-    ],
-  },
-  {
-    name: 'Birch glades',
-    lakes: [
-      { x: -66, z: -28, w: 10.2, d: 12.4 },
-      { x: 103, z: -55, w: 15, d: 8 },
-    ],
-    surface: [189, 202, 195],
-    track: [130, 118, 96],
-    sky: [0.78, 0.83, 0.87],
-    season: 'winter',
-    relief: 0.98,
-    features: [
-      ...wood(
-        [-46, -10],
-        [-45, -23],
-        [-32, -30],
-        [-18, -31],
-        [7, -40],
-        [21, -40],
-        [48, -32],
-        [48, -45],
-        [66, -31],
-        [79, -31],
-        [110, -19],
-        [-84, -40],
-        [-99, -38],
-      ),
-      ...shell([6, -55], [-112, -23]),
-    ],
-  },
-  {
-    name: 'Frozen ridgeline',
-    lakes: [
-      { x: -1, z: -25, w: 12.1, d: 10.35 },
-      { x: -8, z: -39, w: 13, d: 9.9 },
-      { x: 5, z: -36, w: 15.3, d: 12.9 },
-      { x: 71, z: -25, w: 13, d: 10 },
-    ],
-    surface: [214, 219, 225],
-    track: [147, 128, 108],
-    sky: [0.82, 0.83, 0.88],
-    season: 'winter',
-    relief: 1.44,
-    features: [
-      ...stone([-42, -49], [-30, -53], [28, -49], [-93, -35], [68, -44]),
-      ...wood([-30, -28], [34, -17], [48, -20], [102, -32]),
-      ...shell([36, -31]),
-    ],
-  },
-  {
-    name: 'Stone crossings',
-    surface: [192, 207, 220],
-    track: [137, 122, 105],
-    sky: [0.74, 0.8, 0.88],
-    season: 'winter',
-    relief: 0.89,
-    features: [
-      ...farm([-43, -45], [11, -47], [20, -49], [93, -45]),
-      ...wood([-70, -39], [113, -39], [-109, -34]),
-      ...stone([44, -36], [-17, -38]),
-    ],
-  },
-  {
-    name: 'The ice road',
-    lakes: berezinaIce,
-    surface: [179, 204, 228],
-    track: [132, 133, 146],
-    sky: [0.74, 0.78, 0.89],
-    season: 'winter',
-    relief: 0.66,
-    features: [
-      ...wood([45, -7], [-48, -10], [-35, -50], [24, -42], [94, -39], [-106, -51]),
-      ...shell([-20, -43], [50, -38], [-79, -43], [111, -53]),
-    ],
-  },
-];
+const countries: Country[] = new Array(marchLength);
 
 // Build this once per town. The two-metre cells let texture generation
 // and marching cost agree, without a building search for every footstep.
@@ -343,12 +137,26 @@ for (const stage of grandBook) {
       { x: 248, z: -65, w: 17, d: 13 },
     );
   }
+  if (f.name === 'Krasny') {
+    // Two overlapping pools at the defile and a thin crossing on the
+    // right. Retain the original fracture targets for saved gun orders.
+    lakes.splice(0, lakes.length,
+      { x: -1, z: -25, w: 12.1, d: 10.35 },
+      { x: -8, z: -39, w: 13, d: 9.9 },
+      { x: 5, z: -36, w: 15.3, d: 12.9 },
+      { x: 71, z: -25, w: 13, d: 10 },
+      { x: 126, z: -63, w: 31, d: 12.5 },
+      { x: 155, z: -76, w: 23, d: 11 });
+  }
+  if (f.name === 'Medyn') lakes.splice(0, lakes.length,
+    {x:-57,z:-69,w:13,d:10},{x:61,z:-92,w:12,d:19});
   const clearings = march ? [march.first, march.lookout, march.junction, ...march.alternatives] : [];
   function place(q: Feature, gap = 1.6) {
     const { x, z, w, d } = q;
     if (Math.abs(x) + w > bounds.right - 1 || z - d < bounds.front + 9 || z + d > -9) return false;
     if (lakes.some((l) => Math.abs(l.x - x) < l.w + w + 0.6 && Math.abs(l.z - z) < l.d + d + 0.6))
       return false;
+    if (f.name === 'Smolensk' && z + d > -49 && Math.abs(x + 1) < w + 21) return false;
     if (stage.width && z + d > -31 && z - d < -14) return false;
     if (Math.abs(x - stage.dispatch[0]) < w + 6 && Math.abs(z - stage.dispatch[1]) < d + 6) return false;
     if (z + d > -18 && Math.abs(x) < 68 && q.kind !== 'grove') return false;
@@ -500,6 +308,9 @@ for (const stage of grandBook) {
     track: local.track,
     sky: local.sky,
   });
+  // Feature damage belongs to a particular battle. Only immutable geometry
+  // and surface lookup tables are shared between the two itineraries.
+  if (f.chapter === 'russia') countries[f.index] = countries[countries.length - 1];
 }
 // Short lists per depth band keep collision checks local on big city maps.
 function bands(features: Feature[]) {

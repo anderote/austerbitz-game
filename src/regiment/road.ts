@@ -1,7 +1,7 @@
 import { itinerary, isCountry } from './itinerary';
 import type { Album, CanvasField } from './workshop-data';
 import type { DispatchOrders } from './orders-book';
-import { assembleStages, outbreak, type Dispatch, type Rival } from './career';
+import { assembleStages, outbreak, russianStart, type Dispatch, type Rival } from './career';
 import type { Difficulty, Sector, Weather } from './world';
 import type { Campaign } from './regiment';
 
@@ -28,7 +28,7 @@ export type MarchStage = {
   hills: [number, number, string][];
   dispatch: [number, number, string, string];
 };
-export const roadBook: MarchStage[] = [
+const russianStages: MarchStage[] = [
   {
     name: 'Smolensk',
     title: 'The green coats',
@@ -405,10 +405,16 @@ export const roadBook: MarchStage[] = [
     ],
   },
 ];
-export const marchLength = roadBook.length;
+export const marchLength = russianStages.length;
 export const mapOffset = 3;
 export const grandOffset = mapOffset + marchLength;
-export const grandBook = assembleStages(roadBook);
+export const grandBook = assembleStages(russianStages);
+// Preserve the original twelve save slots, camp titles and campaign economics.
+// Both ways into 1812 use the same dispatch, pressure, roads and landmarks.
+export const roadBook = russianStages.map((stage, i): MarchStage => {
+  const { field, weather, bridges, width, columns, rival } = grandBook[russianStart + i];
+  return { ...stage, field, weather, bridges, width, columns, rival };
+});
 export const allStages = [...roadBook, ...grandBook];
 // Authored fields are appended after the immutable built-in atlas.
 export const customOffset = grandOffset + grandBook.length;

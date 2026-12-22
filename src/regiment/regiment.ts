@@ -1390,7 +1390,7 @@ export function validate(c: Campaign): boolean {
   )
     return false;
   const bounds = arena(
-    c?.route?.grand && Number.isSafeInteger(c.night) && c.night > 0 && !c.route.replay
+    c?.route && Number.isSafeInteger(c.night) && c.night > 0 && !c.route.replay
       ? fieldIndex(c)
       : c?.route
         ? 3

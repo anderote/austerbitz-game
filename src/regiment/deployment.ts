@@ -154,6 +154,13 @@ function profile(map: number): Trace | undefined {
         ];
     }
   }
+  if (scene(map).field?.chapter === 'russia') {
+    // Keep the original redoubts and their rear entrances deployable on
+    // both marches. The bridge approaches stay on our side of the water.
+    const ridge = -17;
+    const keys = [...new Set([...trace.map(([x]) => x), -56, -34, 34, 56])].sort((a, b) => a - b);
+    trace = keys.map(x => [x, Math.min(heightAt(trace, x), Math.abs(x) <= 56 ? ridge : Infinity)]);
+  }
   boundaries.set(map, trace);
   return trace;
 }
@@ -364,8 +371,11 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
   const wings = engagement === 'wings' || engagement === 'ambush';
   const deployed = ids.filter((i) => live[i]);
   const district = country(map)?.district;
-  const local = district && !c.wing && !c.coop && c.deployment !== 'reserve' && !march && !wings;
-  const front = c.wing
+  // The smaller army's opening and the retreat from Krasny must keep the
+  // reserves within reach of their hospital and clear of the ice.
+  const homeGuard = !c.route?.grand && (scene(map)?.name === 'Smolensk' || scene(map)?.name === 'Krasny');
+  const local = district && !homeGuard && !c.wing && !c.coop && c.deployment !== 'reserve' && !march && !wings;
+  const front = homeGuard ? -3 : c.wing
     ? -17
     : c.route?.custom
       ? -15
@@ -426,6 +436,12 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
           } else ideal.z -= 6;
         }
       }
+    } else if (homeGuard && scene(map)?.name === 'Smolensk') {
+      // The lead company covers the central crossing. Leave space on
+      // its left for the files coming over from the western road.
+      ideal.x += 35;
+      ideal.angle = -.31;
+      ideal.z += Math.max(0, 10 - ideal.x * .12);
     } else if (opening && !engagement && map >= mapOffset && deployed.length <= 12) {
       // Approach a bridge from a recessed column. Elsewhere vary the axis
       // of approach, leaving hand-placed deployments and reserves intact.

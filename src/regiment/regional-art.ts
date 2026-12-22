@@ -1,3 +1,4 @@
+import { russianLandmark } from './russian-art';
 import type { Feature } from './geography';
 import type { District, Region } from './district';
 import { Sculpt, shade } from './mesh';
@@ -193,6 +194,8 @@ export function localHouse(a: Sculpt, f: Feature, plan: District) {
   const w = (face % 2 ? f.d : f.w) - 0.21,
     d = (face % 2 ? f.w : f.d) - 0.21;
   const snow = season === 'winter' && !plan.frost;
+  if (finish === 'cathedral' || finish === 'watchtower' || finish === 'rampart' || finish === 'palisade')
+    return russianLandmark(a, f, snow);
   if (finish === 'bank') {
     a.box(0, (H - 1.2) * 0.5, 0, w * 2 + 0.41, H + 1.2, d * 2 + 0.24, 0x815736);
     a.box(0, H - 0.14, 0, w * 2 + 0.44, 0.28, d * 2 + 0.39, snow ? 0xe2e1d6 : 0x81804c);
@@ -250,10 +253,15 @@ export function localHouse(a: Sculpt, f: Feature, plan: District) {
   }
   if (finish === 'market') return stall(a, w, d, H, v);
   if (region === 'egyptian') return desertHouse(a, w, d, H, v);
-  const [walls, tiles, timber, shutter] = paint[region];
+  // Plastered merchants’ houses and coloured metal roofs on the main
+  // streets. The nearby suburbs and country isbas still show their logs.
+  const merchant = region === 'russian' && (finish === 'store' || finish === 'tenement') && v % 4 !== 0;
+  const [walls, tiles, timber, shutter] = merchant
+    ? [[0xeec779,0xb0c5b1,0xeadab7,0xcc8465,0x99b1bf],[0x456763,0x46576c,0x763f36,0x314f45],0x63382c,0x365256] as const
+    : paint[region];
   const store = finish === 'store',
     shed = finish === 'shed',
-    log = region === 'russian';
+    log = region === 'russian' && !merchant;
   const frame = region === 'rhine',
     stepped = region === 'dutch' || (region === 'flemish' && v % 3 === 0);
   const flat = region === 'maltese',
@@ -261,8 +269,8 @@ export function localHouse(a: Sculpt, f: Feature, plan: District) {
   const rise = flat ? 0.42 : Math.min(H * 0.43, stepped ? 2.85 : plan.south ? 1.38 : chalet ? 1.65 : 2.26);
   const h = H - rise;
   const urban = finish === 'tenement' || store;
-  const plaster = shed ? shade(timber, 1.52) : shade(walls[v % 3], 0.91 + (v % 7) * 0.024);
-  const roof = snow ? 0xdfe6eb : shade(tiles[(v >> 2) % 2], 0.82 + ((v >> 3) % 6) * 0.057);
+  const plaster = shed ? shade(timber, 1.52) : shade(walls[v % walls.length], 0.91 + (v % 7) * 0.024);
+  const roof = snow ? 0xdfe6eb : shade(tiles[(v >> 2) % tiles.length], 0.82 + ((v >> 3) % 6) * 0.057);
   // Window fittings lie on the facade. A single rectangle takes the
   // place of the five faces buried in the wall of every sash and shutter.
   const panel = (x: number, y: number, z: number, w: number, h: number, c: number) => {
@@ -283,6 +291,10 @@ export function localHouse(a: Sculpt, f: Feature, plan: District) {
   a.tag = 2;
   a.box(0, -0.66, 0, w * 2 + 0.21, 2.17, d * 2 + 0.18, stone);
   a.tag = 0;
+  if (merchant) {
+    for(const x of [-1,1]) a.box(x*(w-.25),h/2,0,.51,h,2*d+.18,trim);
+    a.box(0,h-.32,0,w*2+.28,.31,d*2+.37,trim);
+  }
   if (log || chalet || shed)
     for (let k = 0.54; k < h; k += 0.49)
       a.box(0, k, 0, w * 2 + 0.08, 0.12, d * 2 + 0.07, shade(plaster, 0.69));

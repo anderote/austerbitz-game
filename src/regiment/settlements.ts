@@ -17,6 +17,10 @@ export type Finish =
   | 'gatehouse'
   | 'orchard'
   | 'bank'
+  | 'cathedral'
+  | 'rampart'
+  | 'watchtower'
+  | 'palisade'
   | 'belfry'
   | 'granary';
 
@@ -61,7 +65,8 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
     gap = 1.75,
   ) {
     const kind =
-      finish === 'pier' || finish === 'bank' || finish === 'gatehouse' || finish === 'fountain'
+      finish === 'pier' || finish === 'bank' || finish === 'gatehouse' || finish === 'fountain' ||
+      finish === 'rampart' || finish === 'watchtower' || finish === 'palisade'
         ? 'wall'
         : finish === 'orchard'
           ? 'grove'
@@ -185,9 +190,42 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
       building(s * 42, -57, 'cottage', 4.6, 3.1, 5.3);
     }
   }
+  // Separate faces instead of a continuous collision slab. Roads and
+  // branch lanes cut real gates, including a passage for the gun teams.
+  function curtain(x: number, z: number, half: number, tiers: number, angle = 0) {
+    for (let j = -half; j <= half; j++) {
+      const u = x + j * 6.4, v = z + j * angle;
+      if (tiers === 0) building(u, v, 'palisade', 3.16, .58, 2.67, 0, 0);
+      else if (j % 5 === 0) building(u, v, 'watchtower', 3.15, 3.15, 9.8 + tiers*1.75, 0, 0);
+      else building(u, v, 'rampart', 3.16, 1.46, 3.32 + tiers*1.4, 0, 0);
+    }
+  }
+  if (f.name === 'Smolensk') {
+    for (const u of [-9.2,9.2]) building(u,-87,'watchtower',3.1,3.15,13.6,0,0);
+    curtain(0, -87, 11, 2);
+    curtain(-98,-96,4,2,1.4);
+    curtain(98,-98,4,2,-1.4);
+  } else if (f.name === 'Moscow') {
+    for (const side of [-1,1]) {
+      for(let i=0;i<=10;i++) {
+        if(i===4 || i===5) continue;
+        const x=35+side*(4.5+i*2.95), z=-90-i*5.6;
+        if(i===0 || i===3 || i===6 || i===10)
+          building(x,z,'watchtower',2.73,2.72, i===3 ? 16 : 12,0,0);
+        else building(x,z,'rampart',2.1,2.78,6.24,0,0);
+      }
+      for(let i=1;i<=4;i++) building(35+side*i*6.65,-146,'rampart',3.29,1.61,6.24,0,0);
+    }
+  } else if (f.name === 'Maloyaroslavets') {
+    curtain(-18,-59,2,1);
+    curtain(-16,-73,2,1);
+  } else if (f.name === 'Yelnya') {
+    curtain(0,-43,6,0);
+    curtain(-2,-111,5,0);
+  }
   const plots = study?.places?.slice() ?? [];
   const priority = (kind: string) =>
-    kind === 'church' || kind === 'tower' || kind === 'granary'
+    kind === 'cathedral' || kind === 'graveyard' || kind === 'church' || kind === 'tower' || kind === 'granary'
       ? 0
       : kind === 'hamlet' || kind === 'farm'
         ? 2
@@ -200,6 +238,21 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
         break;
       case 'hamlet':
         hamlet(x, z);
+        break;
+      case 'cathedral':
+        nearby(x, z, (u,v) => building(u, v, 'cathedral', 5.66, 4.92, 17.8, 0, .4));
+        break;
+      case 'graveyard':
+        for (const dx of [-7, 5]) for (const offset of [-5, 4]) {
+          nearby(x + dx, z + offset, (u,v) => {
+            const row = siteFeature('grave', u,v);
+            return !street(row) && place(row,.5);
+          });
+        }
+        nearby(x-10,z-12,(u,v) => {
+          const church = siteFeature('chapel',u,v);
+          return !street(church) && place(church,.65);
+        });
         break;
       case 'church':
         nearby(x, z, (x, z) => {
@@ -293,7 +346,7 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
             const d = land.city ? 3.65 + roll() * 0.86 : 3.2 + roll() * 1.1;
             const x = roadX + side * (kerb + d + roll() * 0.22);
             const market = Math.abs(x - centre) < 23 && Math.abs(z - square) < 16;
-            if (market) continue;
+            if (market || (f.name === 'Moscow' && x>0 && x<76 && z< -84 && z> -155)) continue;
             const corner = i === 0 || i === count - 1;
             const face = corner && roll() < 0.55 ? (i === 0 ? 0 : 2) : -side;
             const high =

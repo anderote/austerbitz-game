@@ -1,3 +1,4 @@
+import { russianFields } from './russian-fields';
 import type { Dispatch } from './career';
 import type { Station } from './orders-book';
 import type { Weather } from './world';
@@ -8,7 +9,7 @@ import type { Weather } from './world';
 export type Site = [x: number, z: number];
 export type Trace = Site[];
 export type Place = 'farm' | 'hamlet' | 'church' | 'wood' | 'orchard' | 'earthwork' |
-  'tower' | 'granary' | 'mill' | 'ruin' | 'fort' | 'rock' | 'grove' | 'garden' | 'post';
+  'tower' | 'granary' | 'mill' | 'ruin' | 'fort' | 'rock' | 'grove' | 'garden' | 'post' | 'cathedral' | 'graveyard';
 export type Tactic = 'screen' | 'columns' | 'envelop' | 'ambush' | 'counter' | 'overlap' | 'barrage';
 export type Disposition = 'arc' | 'left' | 'right' | 'column' | 'wings' | 'bridgehead' | 'steps' | 'line';
 export type Study = {
@@ -17,6 +18,8 @@ export type Study = {
   // Each main road runs from home to the far edge. Lanes may run across it.
   route?: Trace;
   lanes?: Trace[];
+  branches?: [Trace, Trace];
+  channel?: number;
   streams?: Trace[];
   places?: [name: string, x: number, z: number, kind: Place][];
   // x, z, half width, half depth, rise, shear, optional flat summit fraction
@@ -200,22 +203,7 @@ export const battlefields: Partial<Record<string, Study>> = {
     relief:[[27,-49,44,28,5.45,-.12,.55],[-37,-116,40,26,4.8,-.25,.59],[-145,-151,93,44,2.9,-.19]],
     lanes:[[[-288,-83],[-99,-71],[-12,-89],[117,-85],[268,-100]]],
   },
-  Borodino: {
-    note:'The New Smolensk road passes the village. The Great Redoubt and three open-backed flèches overlook separate approaches.',
-    tactic:'counter',formation:'steps',pressure:'LCRRC',width:64,depth:16,
-    route:[[-64,54],[-77,-6],[-113,-67],[-145,-103],[-198,-189],[-239,-349]],
-    lanes:[[[62,52],[86,-19],[144,-91],[205,-139],[304,-213]],[[-197,-86],[-95,-101],[-32,-93],[20,-70],[105,-100]]],
-    streams:[[[-290,-115],[-174,-91],[-141,-67],[-80,-62],[-46,-76],[-36,-119],[-47,-216]]],
-    places:[['Borodino',-132,-93,'hamlet'],['Great Redoubt',-25,-100,'earthwork'],['Semenovskoye',17,-82,'ruin'],['Bagration flèches',52,-80,'earthwork'],['',70,-101,'earthwork'],['',84,-77,'earthwork'],['Utitsa wood',121,-95,'wood'],['Utitsa',169,-118,'hamlet']],
-    relief:[[-22,-102,54,38,3.9,.16,.2],[66,-87,68,55,2.4],[114,-141,57,72,1.8],[-76,-65,70,29,-.86]],
-    orders:{west:[-29,-91],east:[61,-88],line:[22,-71],upper:[-24,-113]},
-  },
-  Berezina: {
-    note:'Thin ice covers the edges of the approach. Keep the separate wagon and infantry routes clear at Studianka.',
-    tactic:'envelop',formation:'bridgehead',pressure:'LRCL',
-    lanes:[[[-35,-33],[-35,-12],[-24,16],[-26,54]],[[33,-33],[33,-12],[23,18],[25,54]]],
-    places:[['Studianka',-41,-75,'hamlet'],['Birch bank',69,-69,'wood']],
-  },
+  ...russianFields,
   'Quatre Bras': {
     note:'The Brussels road crosses the Nivelles road beyond Gémioncourt. Bossu wood cuts sight lines on the left.',
     tactic:'overlap',formation:'wings',pressure:'LCCR',weather:'Clear skies',
