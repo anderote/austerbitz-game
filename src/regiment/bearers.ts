@@ -85,6 +85,11 @@ export class Bearers {
     }
     this.positions.update(this.live);
   }
+  // Blast allegiance is handled at impact. Standing in a spreading fire
+  // burns either party. Damage the handles separately, as for direct hits.
+  scorch(hot: (p: Point) => unknown) {
+    for (const p of this.live) if (p.hp > 0 && hot(p)) this.hit(p, 1.85 / 12 + 1e-8, p.face);
+  }
   hit(p: Bearer, amount: number, angle: number) {
     if (p.hp <= 0 || amount <= 0) return;
     const b = this.b,

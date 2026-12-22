@@ -1,3 +1,5 @@
+import { size } from './building-fire';
+import { pointAt } from './engineering';
 import type { Battle, Mob } from './battle';
 import type { Navigation } from './navigation';
 import { Spatial } from './spatial';
@@ -8,6 +10,7 @@ import { dist2, type Point } from './world';
 // medical services, scattered packs and colour guards.
 export class RescueRoutes {
   private grid = new Spatial<Mob>();
+  private flames: Point[] = [];
   private undead: Mob[] = [];
   private survey = -1;
   private count = -1;
@@ -25,6 +28,9 @@ export class RescueRoutes {
     this.count = mobs.length;
     this.undead.length = 0;
     for (const m of mobs) if (!m.troop && m.health > 0) this.undead.push(m);
+    this.flames.length = 0;
+    for (const site of this.b.pyres.sites)
+      if (site.fire) for (const h of site.fire.cells.values()) if (h.until > time) this.flames.push(h);
     this.grid.update(this.undead);
     this.dirty = true;
   }
@@ -53,13 +59,27 @@ export class RescueRoutes {
 
   // Prefer a wide detour. Where isolated stragglers leave too little room,
   // the narrower mask still avoids melee reach and every concentration.
+  private avoidFire(nav: Navigation, mask: Uint8Array) {
+    if (this.flames.length) nav.avoiding(this.flames, 3.4, mask, true);
+    for (const t of this.b.pyres.buildings.burning.keys()) {
+      // A litter extends past its centre. Mark the full burning perimeter.
+      const { w,d } = size(t);
+      for (const side of [-1, 1]) {
+        const edge: Point[] = [];
+        for(let x=-w; x<=w; x+=2) edge.push(pointAt(t, x, side*d));
+        for(let z=-d; z<=d; z+=2) edge.push(pointAt(t, side*w, z));
+        nav.avoiding(edge, 2.6, mask, true);
+      }
+    }
+  }
   mask(nav: Navigation, narrow = false) {
     this.refresh();
-    if (!this.undead.length) return;
+    if (!this.undead.length && !this.flames.length && !this.b.pyres.buildings.burning.size) return;
     if (this.dirty || nav !== this.terrain || nav.revision !== this.revision) {
       this.revision = nav.revision;
       this.terrain = nav;
       this.wide = nav.avoiding(this.undead, 8.5, this.wide);
+      this.avoidFire(nav, this.wide);
       this.close = undefined;
       this.dirty = false;
     }
@@ -67,6 +87,7 @@ export class RescueRoutes {
     if (!this.close) {
       const dense = this.undead.filter((p) => this.swarmed(p));
       this.close = nav.avoiding(this.undead, 3.25);
+      this.avoidFire(nav, this.close);
       if (dense.length) nav.avoiding(dense, 9, this.close, true);
     }
     return this.close;

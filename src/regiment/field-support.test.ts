@@ -384,6 +384,28 @@ describe('Exposed stretcher crews', () => {
     b.bearers.burst(hostile, 5, 100);
     expect(camp.teams).toHaveLength(0);
   });
+  it('burns a loaded porter in standing flames, without double-dropping the patient', () => {
+    const { b, team, pair, body, hospital } = ambulance(true);
+    const p = pair[0];
+    const heat = (point: { x:number; z:number }) => point === p && b.men[0];
+    b.scorch(heat);
+    expect(p.hp).toBeLessThan(1.85);
+    expect(hospital.teams).toContain(team);
+    for (let i = 1; i < 15; i++) b.scorch(heat);
+    expect(hospital.teams.length).toBe(0);
+    expect(hospital.waiting.map(q => q.body)).toEqual([body]);
+    expect(pair[1].hp).toBe(1.85);
+  });
+  it('damages the rival litter when the ground catches fire', () => {
+    const { b, camp, post, clock } = battlefield();
+    b['damageMob'](post(0), 1000);
+    clock(.5);
+    b.bearers.update(STEP);
+    const t = camp.teams[0];
+    for (let i=0; i<12; i++) b.scorch(p => 'carrier' in p && p.carrier === t);
+    expect(camp.teams).toHaveLength(0);
+    expect(camp['waiting'].length).toBe(1);
+  });
   it('allows a zombie to attack a bearer but a regular infantryman ignores the same target', () => {
     for (const undead of [false, true]) {
       const { b, pair, post } = ambulance();

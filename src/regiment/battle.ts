@@ -3218,6 +3218,7 @@ export class Battle {
     };
     this.men.forEach(burn);
     this.allies.forEach(burn);
+    this.bearers.scorch(hot);
     for (const m of this.mobs) {
       if (m.health <= 0) continue;
       const heat = hot(m);
