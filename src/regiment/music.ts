@@ -15,8 +15,16 @@ import cadet from './music/cadet.mp3';
 import malbrough from './music/malbrough.mp3';
 import lune from './music/lune.mp3';
 import tambours from './music/tambours.mp3';
+import peupliers from './music/peupliers.mp3';
+import cantine from './music/cantine.mp3';
+import appel from './music/appel.mp3';
+import eclaireurs from './music/eclaireurs.mp3';
+import hussards from './music/hussards.mp3';
+import redoute from './music/redoute.mp3';
+import cendres from './music/cendres.mp3';
+import lettre from './music/lettre.mp3';
 import type { Dispatch } from './career';
-import type { Preferences } from './state';
+import type { Preferences, Session } from './state';
 
 const clock = (seconds: number) => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 // Indices are stored in the player's preferences. New pieces go at the end.
@@ -128,14 +136,40 @@ export const pieces = [
     bpm: 116,
     seconds: 77,
   },
+  { title: 'Sous les peupliers', author: 'Original · Camp waltz', source: peupliers, bpm: 86, seconds: 86 },
+  {
+    title: 'La veillée des cantinières',
+    author: 'Original · Country dance',
+    source: cantine,
+    bpm: 92,
+    seconds: 70,
+  },
+  { title: 'Premier appel', author: 'Original · Muster for horns', source: appel, bpm: 96, seconds: 92 },
+  {
+    title: 'Les éclaireurs',
+    author: 'Original · Side drum and fife',
+    source: eclaireurs,
+    bpm: 109,
+    seconds: 68,
+  },
+  {
+    title: 'La charge des hussards',
+    author: 'Original · Cavalry gallop',
+    source: hussards,
+    bpm: 119,
+    seconds: 67,
+  },
+  { title: 'La redoute', author: 'Original · Battle march', source: redoute, bpm: 122, seconds: 89 },
+  { title: 'La nuit des cendres', author: 'Original · Sarabande', source: cendres, bpm: 69, seconds: 96 },
+  { title: 'La lettre', author: 'Original · Homeward air', source: lettre, bpm: 78, seconds: 88 },
 ].map((p) => ({ ...p, time: clock(p.seconds) }));
 export const programme = {
-  title: 'Campaign',
-  author: 'Play all ' + pieces.length + ' in sequence',
+  title: 'Follow the campaign',
+  author: 'Music changes with the scene · ' + pieces.length + ' pieces',
   time: clock(pieces.reduce((n, p) => n + p.seconds, 0)),
 };
-const openings = [0, 11, 13, 2, 16, 1, 5, 8, 14, 0, 7, 12, 3, 4, 1, 6, 3, 7, 8, 5, 16, 2, 11, 13];
-const campPieces = [10, 14, 15, 6, 10, 13, 15, 12];
+const openings = [0, 11, 21, 2, 16, 1, 5, 22, 21, 0, 7, 1, 3, 22, 1, 21, 3, 7, 22, 5, 16, 2, 11, 21];
+const campPieces = [17, 14, 18, 6, 10, 13, 15, 8];
 export function openingCue(
   day: number,
   field?: Pick<Dispatch, 'chapter' | 'name' | 'index' | 'type'>,
@@ -153,11 +187,91 @@ export function openingCue(
   return openings[(day - 1) % openings.length] ?? 0;
 }
 
-// Pre-rendered instrumental performances use the audio clock. The field can
-// slow down, run at double speed or change frame rate without shifting pitch.
+// Order within the section is deliberate. A new posting changes the opening,
+// and a return to a section continues where that section left off. The score
+// is independent of the simulation's pseudo-random stream and game speed.
+const sets = {
+  Title: [0, 7, 12, 1, 11],
+  'Campaign map': [12, 11, 7, 14, 1],
+  Camp: campPieces,
+  Deployment: [19, 20, 7, 12, 11],
+  Battle: [22, 0, 5, 21, 16, 2, 1, 3],
+  'Army of the Orient': [9, 21, 12, 22, 5, 16],
+  'Dead March': [23, 4, 22, 16, 21],
+  'After action': [24, 7, 15, 10, 11],
+  Retreat: [4, 23, 24, 15],
+};
+export type Venue = keyof typeof sets;
+type Field = Parameters<typeof openingCue>[1];
+export type Programme = { where: Venue; tracks: readonly number[] };
+export function venue(
+  g: Pick<Session, 'b' | 'c' | 'panel' | 'fromCamp' | 'campReview'> &
+    Partial<Pick<Session, 'journalFrom' | 'registerFrom' | 'plateFrom'>>,
+  field?: Field,
+): Venue {
+  if (g.b.state === 'over' || g.panel === 'report' || g.c.status !== 'camp')
+    return g.c.status === 'defeat' ? 'Retreat' : 'After action';
+  if (g.b.state === 'fight') {
+    if (!g.b.plan.regiments.some((n) => n > 0)) return 'Dead March';
+    if (field?.chapter === 'egypt') return 'Army of the Orient';
+    return 'Battle';
+  }
+  const fromMap =
+    (g.panel === 'journal' && g.journalFrom === 'road') ||
+    (g.panel === 'army-roll' && g.registerFrom === 'road') ||
+    (g.panel === 'plate' && g.plateFrom === 'journal' && g.journalFrom === 'road');
+  if (g.panel === 'road' || g.panel === 'march' || g.panel === 'trace' || fromMap) return 'Campaign map';
+  if (g.panel === 'base' || g.fromCamp || g.campReview) return 'Camp';
+  return 'Deployment';
+}
+
+let last: { where: Venue; day: number; field?: Field; score: Programme } | undefined;
+export function programmeFor(where: Venue, day = 1, field?: Field): Programme {
+  if (last && last.where === where && last.day === day && last.field === field) return last.score;
+  const list = sets[where];
+  const rotate = Math.max(0, day - 1) % list.length;
+  let start = list[rotate];
+  if (where === 'Battle' || where === 'Camp') start = openingCue(day, field, where === 'Camp');
+  if (where === 'Army of the Orient') {
+    const overture = openingCue(day, field);
+    start = list.includes(overture) ? overture : list[(day + 1) % list.length];
+  }
+  if (where === 'Dead March') start = day % 2 ? 23 : 4;
+  if (where === 'After action') start = day % 3 ? 24 : 7;
+  if (where === 'Retreat') start = day % 2 ? 4 : 23;
+  if (where === 'Deployment' && field?.chapter === 'egypt') start = 19;
+  const alternatives = [...list.slice(rotate), ...list.slice(0, rotate)];
+  const tracks = [start, ...alternatives.filter((x) => x !== start)];
+  const score = { where, tracks };
+  last = { where, day, field, score };
+  return score;
+}
+
+export class Repertoire {
+  private heard = new Map<Venue, { score: Programme; index: number }>();
+  select(score: Programme, previous: number, step?: number) {
+    const { where, tracks } = score;
+    const recent = this.heard.get(where);
+    const same = recent && tracks[0] === recent.score.tracks[0];
+    const at = tracks.indexOf(step === undefined && same ? recent.index : previous);
+    let next = step !== undefined ? Math.max(0, at) + step : same && at >= 0 ? at + 1 : 0;
+    const wrap = (i: number) => tracks[((i % tracks.length) + tracks.length) % tracks.length];
+    if (step === undefined && wrap(next) === previous) next++;
+    const index = wrap(next);
+    this.heard.set(where, { score, index });
+    return index;
+  }
+}
+
+// Only the current performance and a fading tail are live. The audio clock
+// continues independently of frame rate, fast forward and the pause menu.
 export class Music {
   private serial = 0;
-  private opening = -1;
+  private score?: Programme;
+  private active?: Programme;
+  private order = new Repertoire();
+  private change?: ReturnType<typeof setTimeout>;
+  private request?: AbortController;
   private choice = -2;
   private level = -1;
   private bus: GainNode;
@@ -173,45 +287,59 @@ export class Music {
     this.bus.gain.value = 0;
     this.bus.connect(limiter);
   }
+  private disconnect(voice: { source: AudioBufferSourceNode; gain: GainNode }) {
+    voice.source.onended = null;
+    voice.source.disconnect();
+    voice.gain.disconnect();
+  }
   private release() {
     const old = this.current;
     this.current = undefined;
     if (!old) return;
     const at = this.ctx.currentTime;
-    old.source.onended = null;
-    old.gain.gain.cancelScheduledValues(at);
-    old.gain.gain.setTargetAtTime(0, at, 0.068);
-    old.source.stop(at + 0.36);
+    old.source.onended = () => this.disconnect(old);
+    old.gain.gain.setTargetAtTime(0, at, 0.18);
+    old.source.stop(at + 1.08);
   }
   private async cue(index: number) {
+    clearTimeout(this.change);
+    this.change = undefined;
+    this.request?.abort();
+    this.request = undefined;
+    this.active = index < 0 ? undefined : this.score;
     const generation = ++this.serial;
     this.failed = false;
-    this.index = index;
+    this.index = index < 0 ? -1 : index;
     if (index < 0) {
       this.release();
       return;
     }
     try {
-      const response = await fetch(pieces[index].source);
+      this.request = new AbortController();
+      const response = await fetch(pieces[index].source, { signal: this.request.signal });
       if (!response.ok) throw Error('Score unavailable');
       const raw = await response.arrayBuffer();
       if (this.serial !== generation) return;
+      this.request = undefined;
       const audio = await this.ctx.decodeAudioData(raw);
       if (this.serial !== generation) return;
+      const fade = this.current ? 0.18 : 0.075;
       this.release();
       const gain = this.ctx.createGain(),
         source = this.ctx.createBufferSource();
       const at = this.ctx.currentTime + 0.035;
       gain.gain.value = 0;
-      gain.gain.setTargetAtTime(1, at, 0.075);
+      gain.gain.setTargetAtTime(1, at, fade);
       source.buffer = audio;
       source.connect(gain);
       gain.connect(this.bus);
       source.loop = this.choice >= 0;
       source.onended = () => {
-        if (this.serial !== generation) return;
-        this.current = undefined;
-        void this.cue((index + 1) % pieces.length);
+        this.disconnect({ source, gain });
+        if (this.current?.source === source) this.current = undefined;
+        if (this.serial !== generation || this.change !== undefined || !this.score || this.choice !== -1)
+          return;
+        void this.cue(this.order.select(this.score, index, 1));
       };
       source.start(at);
       this.current = { source, gain };
@@ -221,23 +349,33 @@ export class Music {
       this.release();
     }
   }
-  step(delta: number, opening: number) {
+  step(delta: number, score: Programme) {
     const repeat = this.prefs.piece >= 0;
-    const current = this.index >= 0 ? this.index : repeat ? this.prefs.piece : opening;
-    const index = (current + delta + pieces.length) % pieces.length;
+    const index = repeat
+      ? (this.prefs.piece + delta + pieces.length) % pieces.length
+      : this.order.select(score, this.index, delta);
     if (repeat) this.prefs.piece = index;
     this.choice = this.prefs.piece;
-    this.opening = opening;
+    this.score = score;
     void this.cue(index);
   }
-  update(opening: number, paused: boolean, external = false) {
+  update(score: Programme, paused: boolean, external = false) {
     const p = this.prefs;
     const song = p.sound && p.music && !external ? p.piece : -2;
-    if (song !== this.choice || (opening !== this.opening && song === -1)) {
+    const previous = this.score;
+    this.score = score;
+    const switchScene = previous?.where !== score.where || previous.tracks[0] !== score.tracks[0];
+    if (song !== this.choice) {
       this.choice = song;
-      void this.cue(song === -1 ? opening : song);
+      void this.cue(song === -1 ? this.order.select(score, this.index) : song);
+    } else if (song === -1 && switchScene) {
+      // Flipping through the order book must not decode a whole performance.
+      // Commit a transition only if the player actually stays in the scene.
+      clearTimeout(this.change);
+      this.change = undefined;
+      if (!this.current || this.active?.where !== score.where || this.active.tracks[0] !== score.tracks[0])
+        this.change = setTimeout(() => void this.cue(this.order.select(score, this.index)), 550);
     }
-    this.opening = opening;
     const level = song === -2 ? 0 : ((paused ? 0.34 : 0.59) * p.musicLevel) / 100;
     if (this.level !== level) {
       this.level = level;

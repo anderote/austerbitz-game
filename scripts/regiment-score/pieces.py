@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import re
 from pathlib import Path
+from book_four import BOOK_FOUR, TRIPLE, perform
 from book_three import BOOK_THREE, band
 from book_two import BOOK_TWO, desert, nocturne
 from ensemble import Orchestra, midi, prepare
@@ -91,6 +92,7 @@ PIECES = {
     ),
     **BOOK_TWO,
     **BOOK_THREE,
+    **BOOK_FOUR,
 }
 
 
@@ -127,7 +129,7 @@ def arrange(slug, samples, out):
     material, bpm, ticks, sections = PIECES[slug]
     sections = sections.copy()
     score = bars(material, ticks)
-    beats = 3 if slug in ("bivouac", "malbrough") else 4 if ticks == 16 else 2
+    beats = 3 if slug in ("bivouac", "malbrough", *TRIPLE) else 4 if ticks == 16 else 2
     if slug == "ira":
         score = score + score[1:] + score[1:8] + [score[-1]]
         sections += [(22, "strings"), (29, "dance"), (34, "brass"), (43, "tutti")]
@@ -158,6 +160,9 @@ def arrange(slug, samples, out):
         def note(inst, n, beat, hold, volume):
             orc.play(inst, n, where + beat * q, max(0.07, hold * q), volume * phrase)
 
+        if slug in BOOK_FOUR:
+            perform(slug, note, changes, theme, style, last, i, beats, ticks)
+            continue
         if slug in BOOK_THREE:
             band(slug, note, changes, theme, style, last, i, beats, ticks)
             continue

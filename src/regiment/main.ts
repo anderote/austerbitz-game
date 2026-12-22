@@ -62,7 +62,7 @@ import { jobs as jobNames } from './regiment';
 import { specialists } from './attaches';
 import { fillPosts } from './staff';
 import { isDoctrine } from './defences';
-import { pieces, openingCue } from './music';
+import { pieces, programmeFor, venue } from './music';
 import { canShowLeg } from './arrival';
 import { anchor, deployLine, selectDuty, setDeployment } from './deployment';
 import { trainHere, updateTraining, dismissTraining } from './training';
@@ -2708,13 +2708,17 @@ function main() {
   function frame(now: number) {
     const dt = remembered ? Math.min(0.12, (now - remembered) / 1000) : 0;
     remembered = now;
-    sound.score(
-      openingCue(stageDay(g.c), scene(g.b.map)?.field, g.panel === 'base' || g.campReview || g.fromCamp),
-      g.frozen,
-    );
+    const dispatch = scene(g.b.map)?.field;
+    const score = programmeFor(venue(g,dispatch),stageDay(g.c),dispatch);
+    sound.score(score,g.frozen);
     if (g.panel === 'settings') {
       const label = el('playing');
       const title = sound.currentTrack;
+      if (!useRecordings(g.prefs)) {
+        const source=el('programme-name');
+        const description=g.prefs.piece<0?score.where+' · '+score.tracks.length+' pieces':'Repeat one';
+        if(source && source.textContent!==description)source.textContent=description;
+      }
       if (label && label.dataset.track !== (title ?? '')) {
         label.dataset.track = title ?? '';
         el('playing-caption').hidden = !title;

@@ -12,6 +12,7 @@
     "build:regiment:atlas": "node docs/regiment/build.mjs",
     "test:atlas": "node docs/regiment/verify.mjs",
     "test:browser": "node scripts/play-regiment.mjs",
+    "test:score": "node scripts/play-score.mjs",
     "test:school": "node scripts/play-school.mjs",
     "build:solo": "node scripts/pack-regiment.mjs --solo",
     "build:viewer": "node viewer/build.cjs",

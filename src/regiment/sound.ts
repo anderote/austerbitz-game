@@ -1,6 +1,6 @@
 import { FieldBand } from './field-band';
 import { library, RecordPlayer, useRecordings } from './recordings';
-import { Music, pieces } from './music';
+import { Music, pieces, programmeFor, type Programme } from './music';
 import { FieldAudio } from './samples';
 import type { Table } from './view';
 import type { Effect, Battle } from './battle';
@@ -137,7 +137,7 @@ export class Sound {
     for (const [i, n] of (win ? [196, 247, 294, 392] : [147, 138.59, 110, 73.42]).entries())
       this.voice(n, 0.16, 2.4, i * 0.31, 0.15, 'triangle');
   }
-  private opening = 0;
+  private opening = programmeFor('Title');
   stepMusic(delta: number) {
     this.prefs.music = this.prefs.sound = true;
     if (!this.prefs.musicLevel) this.prefs.musicLevel = 65;
@@ -158,7 +158,7 @@ export class Sound {
     if (!this.prefs.music) return 'Music off';
     return this.currentTrack ?? (this.orchestra?.failed ? 'Playback unavailable' : 'Ready');
   }
-  score(opening: number, paused: boolean) {
+  score(opening: Programme, paused: boolean) {
     this.opening = opening;
     this.paused = paused;
     this.orchestra?.update(opening, paused, this.records?.update(paused) ?? false);

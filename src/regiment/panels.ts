@@ -1059,7 +1059,7 @@ function page(g: Session): [string, string, string, Panel?] {
         'Presentation',
         `
       <section class="bandstand">
-      <header>${icon('horn')}<div><small><span id="playing-caption" hidden>Now playing · </span>${useRecordings(prefs) ? 'Chants et marches · Local recordings' : 'Campaign orchestra'}</small><strong id="playing" role="status">${prefs.music ? 'Orchestra' : 'Music off'}</strong></div>
+      <header>${icon('horn')}<div><small><span id="playing-caption" hidden>Now playing · </span>${useRecordings(prefs) ? 'Chants et marches · Local recordings' : '<span id="programme-name">Campaign orchestra</span>'}</small><strong id="playing" role="status">${prefs.music ? 'Orchestra' : 'Music off'}</strong></div>
       ${button('music', prefs.music ? 'sound' : 'mute', prefs.music ? 'On' : 'Off', 'Music on or off', 'minor')}
       </header>
       ${
@@ -1099,7 +1099,7 @@ function page(g: Session): [string, string, string, Panel?] {
           (
             v,
             i,
-          ) => `<button class="piece" data-track="${i ? safe(v.title) : ''}" data-action="piece:${i - 1}" aria-pressed="${prefs.piece === i - 1}" data-tip="${i ? 'Play this piece on repeat' : 'Hear the whole programme'}">
+          ) => `<button class="piece" data-track="${i ? safe(v.title) : ''}" data-action="piece:${i - 1}" aria-pressed="${prefs.piece === i - 1}" data-tip="${i ? 'Play this piece on repeat' : 'Rotate through music for the current scene'}">
       <span>${prefs.piece === i - 1 ? icon('play') : String(i).padStart(2, '0')}</span><div>${v.title}<small>${v.author}</small></div><time>${v.time}</time></button>`,
         )
         .join('')}

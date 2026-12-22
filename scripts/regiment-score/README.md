@@ -1,6 +1,8 @@
 # Austerbitz · Orchestra
 
-The built-in orchestra plays 17 stereo instrumental pieces with a combined running time of 23 minutes. Press **Shift + M** to open the programme. The player can follow the changing campaign programme or repeat any piece. The arrangements and performances were made for this game. All 17 masters are instrumental. The optional personal library stays separate from the game score.
+The built-in orchestra plays 25 stereo instrumental pieces lasting about 34 minutes. Press **Shift + M** and choose **Follow the campaign** for sets that change with the scene. Previous and Next stay within the current set. Pick any title to repeat it across scenes. The optional personal library has independent playback controls.
+
+Camp alternates songs, dances and quieter airs. Deployment features calls and marching tunes. Battle has its own set with special openings for named fields and separate music in Egypt and the Dead March. Title, campaign map, after-action reports and retreats also have their own selections. Returning to a scene advances its programme. A short delay avoids restarting music when you glance at another menu.
 
 | Piece | Musical source |
 | --- | --- |
@@ -21,6 +23,14 @@ The built-in orchestra plays 17 stereo instrumental pieces with a combined runni
 | Malbrough s’en va-t-en guerre | [Traditional song](https://catalogue.bnf.fr/ark%3A/12148/cb17319726n). The [melody](https://www.gmajormusictheory.org/Freebies/Level3/3MalbroughSEnVa/3MalbroughSEnVa.pdf) returns after a new minor variation. |
 | Au clair de la lune | [Traditional tune](https://www.partitions-domaine-public.fr/pdf/7/comptine-au-clair-de-la-lune.html), with a variation for solo cello and clarinet. |
 | Les tambours du régiment | Original quick march. The two halves of the band exchange four-bar calls. |
+| Sous les peupliers | Original waltz in F for camp, with a clarinet tune and a cello variation. |
+| La veillée des cantinières | Original country dance for fiddle and winds, with a B minor middle strain. |
+| Premier appel | Original company muster in C. The horns call and bassoons answer. |
+| Les éclaireurs | Original light column march in G minor. |
+| La charge des hussards | Original cavalry gallop in 6/8. |
+| La redoute | Original battle march in D minor, with a central horn chorale. |
+| La nuit des cendres | Original C minor sarabande for the dead. |
+| La lettre | Original air in G with a flute reprise over a violin counterline. |
 
 The orchestra uses [VS Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) instrument samples by Sam Gossner and Simon Dalzell, edited by Elan Hickler / Soundemote ([CC0](https://github.com/sgossner/VSCO-2-CE/blob/440300901dfe9275fd84e0b7763af1f8443ae62e/LICENSE)).
 
@@ -30,4 +40,4 @@ Both the website and the offline build use the committed masters in `src/regimen
 
 To change the arrangement, edit `pieces.py`, `book_two.py` or `book_three.py` and run `python3 scripts/regiment-score/pieces.py` with Python 3.10+, NumPy, SciPy, curl and ffmpeg with libmp3lame installed. The first run downloads only the specified samples into `~/.cache/last-regiment/vsco` and verifies their Git blob IDs. Use `--cache` or `--out` to select other locations. Keep the in-game beat, cue and duration metadata in `src/regiment/music.ts` consistent when changing tempo or score length.
 
-Pass track names to render selected pieces, for example `python3 scripts/regiment-score/pieces.py bivouac oignon`.
+Render the eight originals in `book_four.py` with `python3 -B scripts/regiment-score/pieces.py peupliers cantine appel eclaireurs hussards redoute cendres lettre`.

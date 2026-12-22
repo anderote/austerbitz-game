@@ -14,7 +14,7 @@ import { icon } from './insignia';
 import { parade, scenes } from './parade';
 import { fieldWindows } from './windows';
 import { Sound } from './sound';
-import { openingCue } from './music';
+import { programmeFor } from './music';
 import './title.css';
 import { selectChapter } from './chapter-select';
 
@@ -285,7 +285,7 @@ export function openTitle(portal = false) {
     el('change-view').onclick = () => scene(index + 1);
     scene(0);
     speed(moving);
-    const score = openingCue(1, undefined, true);
+    const score = programmeFor('Title');
     const draw = (now: number) => {
       requestAnimationFrame(draw);
       if (document.hidden) {
