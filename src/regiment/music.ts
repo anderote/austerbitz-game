@@ -23,6 +23,11 @@ import hussards from './music/hussards.mp3';
 import redoute from './music/redoute.mp3';
 import cendres from './music/cendres.mp3';
 import lettre from './music/lettre.mp3';
+import dniepr from './music/dniepr.mp3';
+import route from './music/route.mp3';
+import clochers from './music/clochers.mp3';
+import medyn from './music/medyn.mp3';
+import ponts from './music/ponts.mp3';
 import type { Dispatch } from './career';
 import type { Preferences, Session } from './state';
 
@@ -162,6 +167,23 @@ export const pieces = [
   { title: 'La redoute', author: 'Original · Battle march', source: redoute, bpm: 122, seconds: 89 },
   { title: 'La nuit des cendres', author: 'Original · Sarabande', source: cendres, bpm: 69, seconds: 96 },
   { title: 'La lettre', author: 'Original · Homeward air', source: lettre, bpm: 78, seconds: 88 },
+  { title: 'Au bord du Dniepr', author: 'Original · River dance', source: dniepr, bpm: 96, seconds: 84 },
+  { title: 'La route de Smolensk', author: 'Original · Column calls', source: route, bpm: 102, seconds: 96 },
+  {
+    title: 'Sous les clochers',
+    author: 'Original · Alarm in G minor',
+    source: clochers,
+    bpm: 112,
+    seconds: 88,
+  },
+  {
+    title: 'Les chasseurs de Medyn',
+    author: 'Original · Pursuit in 6/8',
+    source: medyn,
+    bpm: 123,
+    seconds: 64,
+  },
+  { title: 'Les ponts de la Bérézina', author: 'Original · Winter air', source: ponts, bpm: 74, seconds: 99 },
 ].map((p) => ({ ...p, time: clock(p.seconds) }));
 export const programme = {
   title: 'Follow the campaign',
@@ -175,6 +197,10 @@ export function openingCue(
   field?: Pick<Dispatch, 'chapter' | 'name' | 'index' | 'type'>,
   camp = false,
 ) {
+  if (field?.chapter === 'russia') {
+    if (camp) return [25, 17, 18, 10, 6, 15, 25, 13, 10, 24, 15, 29][field.index] ?? 25;
+    return [27, 5, 28, 4, 26, 27, 22, 28, 23, 4, 27, 29][field.index] ?? 26;
+  }
   if (camp) return field?.name === 'Borodino' ? 10 : (campPieces[(day - 1) % campPieces.length] ?? 10);
   if (field?.name === 'Jemappes') return 11;
   if (field?.name === 'Austerlitz') return 16;
@@ -202,6 +228,17 @@ const sets = {
   Retreat: [4, 23, 24, 15],
 };
 export type Venue = keyof typeof sets;
+// Arrangement for the eastbound march and the homeward column. Keep the
+// first 25 track numbers intact when loading a favourite from an older save.
+const russianSets: Partial<Record<Venue, number[]>> = {
+  'Campaign map': [26, 25, 7, 24, 29],
+  Camp: [25, 10, 17, 6, 15, 18, 13],
+  Deployment: [26, 19, 20, 11, 7],
+  Battle: [22, 27, 28, 16, 21, 5, 4],
+  'Dead March': [23, 27, 4, 22, 29],
+  'After action': [24, 29, 15, 25, 10],
+  Retreat: [29, 4, 23, 24],
+};
 type Field = Parameters<typeof openingCue>[1];
 export type Programme = { where: Venue; tracks: readonly number[] };
 export function venue(
@@ -228,18 +265,28 @@ export function venue(
 let last: { where: Venue; day: number; field?: Field; score: Programme } | undefined;
 export function programmeFor(where: Venue, day = 1, field?: Field): Programme {
   if (last && last.where === where && last.day === day && last.field === field) return last.score;
-  const list = sets[where];
-  const rotate = Math.max(0, day - 1) % list.length;
+  const east = field?.chapter === 'russia';
+  const list = (east && russianSets[where]) || sets[where];
+  const posting = east ? field.index + 1 : day;
+  const rotate = Math.max(0, posting - 1) % list.length;
   let start = list[rotate];
-  if (where === 'Battle' || where === 'Camp') start = openingCue(day, field, where === 'Camp');
+  if (where === 'Battle' || where === 'Camp') start = openingCue(posting, field, where === 'Camp');
   if (where === 'Army of the Orient') {
-    const overture = openingCue(day, field);
-    start = list.includes(overture) ? overture : list[(day + 1) % list.length];
+    const overture = openingCue(posting, field);
+    start = list.includes(overture) ? overture : list[(posting + 1) % list.length];
   }
   if (where === 'Dead March') start = day % 2 ? 23 : 4;
   if (where === 'After action') start = day % 3 ? 24 : 7;
   if (where === 'Retreat') start = day % 2 ? 4 : 23;
   if (where === 'Deployment' && field?.chapter === 'egypt') start = 19;
+  if (east) {
+    const i = field.index;
+    if (where === 'Campaign map') start = i < 3 ? 7 : i < 6 ? 26 : i < 9 ? 24 : 29;
+    if (where === 'Deployment') start = [26, 20, 19, 26, 20, 19, 26, 20, 19, 26, 11, 19][i] ?? 26;
+    if (where === 'Dead March') start = i === 5 ? 27 : i === 11 ? 29 : i % 2 ? 23 : 4;
+    if (where === 'After action') start = i === 11 ? 24 : i >= 8 ? 29 : i % 2 ? 24 : 15;
+    if (where === 'Retreat') start = i >= 8 ? 29 : 4;
+  }
   const alternatives = [...list.slice(rotate), ...list.slice(0, rotate)];
   const tracks = [start, ...alternatives.filter((x) => x !== start)];
   const score = { where, tracks };

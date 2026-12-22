@@ -133,8 +133,8 @@ describe('Campaign orchestra', () => {
     expect(settings().piece).toBe(pieces.length - 1);
     store(prefsName, { piece: pieces.length });
     expect(settings().piece).toBe(-1);
-    expect(programme.time).toBe('33:57');
-    expect(pieces).toHaveLength(25);
+    expect(programme.time).toBe('41:08');
+    expect(pieces).toHaveLength(30);
     expect(pieces[10].title).toBe('Au bivouac');
     expect(new Set(pieces.map((p) => p.source)).size).toBe(pieces.length);
   });

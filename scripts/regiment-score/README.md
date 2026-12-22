@@ -1,6 +1,6 @@
 # Austerbitz · Orchestra
 
-The built-in orchestra plays 25 stereo instrumental pieces lasting about 34 minutes. Press **Shift + M** and choose **Follow the campaign** for sets that change with the scene. Previous and Next stay within the current set. Pick any title to repeat it across scenes. The optional personal library has independent playback controls.
+The built-in orchestra plays 30 stereo instrumental pieces lasting about 41 minutes. Press **Shift + M** and choose **Follow the campaign** for sets that change with the scene. Previous and Next stay within the current set. Pick any title to repeat it across scenes. The optional personal library has independent playback controls.
 
 Camp alternates songs, dances and quieter airs. Deployment features calls and marching tunes. Battle has its own set with special openings for named fields and separate music in Egypt and the Dead March. Title, campaign map, after-action reports and retreats also have their own selections. Returning to a scene advances its programme. A short delay avoids restarting music when you glance at another menu.
 
@@ -31,6 +31,11 @@ Camp alternates songs, dances and quieter airs. Deployment features calls and ma
 | La redoute | Original battle march in D minor, with a central horn chorale. |
 | La nuit des cendres | Original C minor sarabande for the dead. |
 | La lettre | Original air in G with a flute reprise over a violin counterline. |
+| Au bord du Dniepr | An original dance for two winds at camp in Russia. |
+| La route de Smolensk | An original deployment call for horn and bassoon that grows into a march. |
+| Sous les clochers | An original alarm in G minor for Smolensk and Moscow. |
+| Les chasseurs de Medyn | An original pursuit in 6/8. A clarinet interlude separates the two cavalry charges. |
+| Les ponts de la Bérézina | An original winter air for the crossing. The drums fall silent at the last post. |
 
 The orchestra uses [VS Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) instrument samples by Sam Gossner and Simon Dalzell, edited by Elan Hickler / Soundemote ([CC0](https://github.com/sgossner/VSCO-2-CE/blob/440300901dfe9275fd84e0b7763af1f8443ae62e/LICENSE)).
 
@@ -39,5 +44,7 @@ The orchestra uses [VS Chamber Orchestra 2 Community Edition](https://github.com
 Both the website and the offline build use the committed masters in `src/regiment/music`. The game doesn't need a network connection, sample library or music rendering tools.
 
 To change the arrangement, edit `pieces.py`, `book_two.py` or `book_three.py` and run `python3 scripts/regiment-score/pieces.py` with Python 3.10+, NumPy, SciPy, curl and ffmpeg with libmp3lame installed. The first run downloads only the specified samples into `~/.cache/last-regiment/vsco` and verifies their Git blob IDs. Use `--cache` or `--out` to select other locations. Keep the in-game beat, cue and duration metadata in `src/regiment/music.ts` consistent when changing tempo or score length.
+
+Render the five Russian movements with `python3 -B scripts/regiment-score/pieces.py dniepr route clochers medyn ponts`. The two routes through 1812 use the same opening movement for each location and phase. The album keeps the track numbers of the earlier recordings so saved favourites still play.
 
 Render the eight originals in `book_four.py` with `python3 -B scripts/regiment-score/pieces.py peupliers cantine appel eclaireurs hussards redoute cendres lettre`.

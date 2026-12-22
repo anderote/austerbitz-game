@@ -66,6 +66,16 @@ describe('Regimental score', () => {
       expect(heard.size).toBe(score.tracks.length);
       expect(order.select(score, last, 1)).toBe(score.tracks[0]);
     }
+    expect(covered.size).toBe(25);
+    for (const field of continental.fields.filter((f) => f.chapter === 'russia')) {
+      for (const scene of venues) {
+        const score = programmeFor(scene, field.index + 1, field);
+        expect(new Set(score.tracks).size).toBe(score.tracks.length);
+        expect(score.tracks.length).toBeGreaterThanOrEqual(4);
+        expect(score.tracks).toEqual(programmeFor(scene, field.id + 1, field).tracks);
+        for (const index of score.tracks) covered.add(index);
+      }
+    }
     expect(covered.size).toBe(pieces.length);
     const marengo = continental.fields.find((f) => f.name === 'Marengo');
     expect(pieces[programmeFor('Battle', 83, marengo).tracks[0]].title).toBe('Marche de Marengo');
@@ -73,6 +83,18 @@ describe('Regimental score', () => {
     expect(pieces[programmeFor('Army of the Orient', 38, pyramids).tracks[0]].title).toBe(
       'Les sables de Rosette',
     );
+  });
+  it('reserves the eastern movements for the approach, the pursuit and the winter crossing', () => {
+    const first = (name: string, scene: Venue = 'Battle') => {
+      const f = continental.fields.find((f) => f.name === name)!;
+      return pieces[programmeFor(scene, f.id + 1, f).tracks[0]].title;
+    };
+    expect(first('Smolensk', 'Camp')).toBe('Au bord du Dniepr');
+    expect(first('Smolensk', 'Deployment')).toBe('La route de Smolensk');
+    expect(first('Moscow')).toBe('Sous les clochers');
+    expect(first('Medyn')).toBe('Les chasseurs de Medyn');
+    expect(first('Berezina')).toBe('Les ponts de la Bérézina');
+    expect(first('Borodino')).toBe('Veillée de Borodino');
   });
   it('advances only within the scene and crossfades once after a settled change', async () => {
     vi.useFakeTimers();

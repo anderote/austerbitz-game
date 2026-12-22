@@ -98,6 +98,27 @@ try {
   await click('music');
   await p.waitForFunction(() => window.voices.every((v) => !v.playing));
   assert.equal(await track.textContent(), 'Music off');
+  await click('music');
+  await p.goto('about:blank');
+  await p.goto(new URL('../dist/Austerbitz.html#russia', import.meta.url).href);
+  await p.locator('[data-action="chart-size"]:visible').waitFor({timeout:20000});
+  await click('chart-size');
+  count = await hear('Russia · map',0);
+  await click('camp');
+  count = await hear('Russia · Dnieper camp',count,{duration:84});
+  await click('camp-deploy');
+  count = await hear('Russia · on the road',count,{duration:96});
+  await click('begin');
+  await key(';');
+  count = await hear('Russia · Smolensk',count,{duration:88});
+  await key('Shift+M');
+  assert.equal(await track.textContent(),'Sous les clochers');
+  await click('piece:28');
+  count = await hear('Russia · Medyn',count,{duration:64,loop:true});
+  assert.equal(await track.textContent(),'Les chasseurs de Medyn');
+  await click('piece:29');
+  count = await hear('Russia · Berezina',count,{duration:99,loop:true});
+  assert.equal(await track.textContent(),'Les ponts de la Bérézina');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
