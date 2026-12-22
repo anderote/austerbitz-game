@@ -3,6 +3,7 @@ import type { FieldOrders } from './field-orders';
 import type { ForwardLines } from './forward-lines';
 import type { Detachment } from './columns';
 import type { Appearance } from './battle';
+import { country } from './geography';
 import { relieve } from './night-watch';
 import { Gunboat, Squadron } from './gunboats';
 import { bankWidth, crossings } from './world';
@@ -82,5 +83,65 @@ export class Withdrawal implements FieldAction {
         : 'The garrison has spotted the withdrawal'),
       true,
     );
+  }
+}
+
+export class Embarkation implements FieldAction {
+  readonly fleet: Squadron;
+  contact = 'Talks at the city wall';
+  private battery: Detachment[] = [];
+  constructor(private o: FieldOrders) {
+    const { b, sites: p } = o;
+    const berths = o.script.path.find((t) => t.berths)!.berths!;
+    const boats = Object.entries(berths).map(([cargo, key]) => {
+      const at = p[key];
+      const boat = new Gunboat(
+        cargo === 'flag' ? 'Colours boat' : cargo === 'wounded' ? 'Hospital boat' : 'Baggage boat',
+        false,
+        [[0, country(b.map)!.coast!.side(at.x)!.at(at.z, 12), at.z]],
+        Infinity,
+        0,
+        true,
+      );
+      boat.yaw = Math.PI;
+      boat.berth = cargo as import('./orders-book').Load;
+      return boat;
+    });
+    this.fleet = new Squadron(b, boats);
+  }
+  deploy(l: ForwardLines) {
+    const p = this.o.sites;
+    this.battery = l.guns;
+    for (const [i, u] of l.guns.entries()) {
+      l.post(u, { x: i % 2 ? -57 : -79, z: i % 2 ? -136 : -155 });
+      u.shoreBattery = true;
+    }
+    for (const [i, u] of l.foot.entries())
+      l.post(u, { x: [-51, 10, 44, -15][i % 4], z: -165 - 10 * Math.floor(i / 4) });
+    for (const u of l.horse) l.enter(u, p.east, 0, 45);
+  }
+  terms(agreed: boolean) {
+    this.contact = agreed
+      ? 'Passage guaranteed · The port is open'
+      : 'Cover the launches · Battery on the left';
+  }
+  embark(p: import('./procession').Party) {
+    const { b } = this.o;
+    const h = this.fleet.boats.find((v) => v.berth === p.cargo)!;
+    p.aboard = h;
+    if (!h.hull) {
+      p.hit(100);
+      return;
+    }
+    h.boarding = { at: b.time, from: { x: p.x, z: p.z } };
+    h.course.push([b.time + 4, h.x, h.z], [b.time + 26, b.roads.bounds.left - 8, h.z]);
+    b.message(h.name + ' casting off', true);
+  }
+  update() {
+    if (this.o.pact !== false) return;
+    const target =
+      this.fleet.boats.find((v) => v.hull && v.boarding && !v.passed) ??
+      this.fleet.boats.find((v) => v.hull && !v.passed);
+    if (target) for (const u of this.battery) u.avenue = target;
   }
 }

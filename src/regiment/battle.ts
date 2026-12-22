@@ -1468,16 +1468,17 @@ export class Battle {
       if (remaining.has(a)) a.time = Math.min(a.time, this.waveTime + delay + i * .012);
     this.spawns.push(...pending.sort((a,b) => a.time - b.time));
   }
-  answerTruce(accept: boolean,council=false) {
+  answerTruce(accept: boolean,engagement?:import('./engagements').Engagement) {
+    const council=engagement==='council', harbour=engagement==='embarkation';
     if (!accept) {
-      this.message(council?'Talks have broken down · The garrison is holding the gates':'Terms refused · The escorts stay with the train', true);
+      this.message(harbour?'Terms refused · The batteries are opening fire':council?'Talks have broken down · The garrison is holding the gates':'Terms refused · The escorts stay with the train', true);
       return;
     }
     // A negotiated corridor lasts for the rest of this action. Revoke
     // pursuit and any shot ordered while the envoy was still on his way.
     this.ceaseFire();
     const available = this.mobs.filter((m) => m.troop && m.health > 0 && !m.troop.unit.retreat);
-    const volunteers = council ? [] : available.filter(
+    const volunteers = council || harbour ? [] : available.filter(
       (m) =>
         m.z >= arena(this.map).front + 2 &&
         !m.troop!.unit.cavalry &&
@@ -1505,7 +1506,7 @@ export class Battle {
     this.message(
       this.joined
         ? this.joined + ' former opponents have joined the regiment.'
-        : council?'The gates are open · Take the keys at St Paul’s':'The living have agreed to stand down.',
+        : harbour?'Terms signed · Passage to the harbour is open':council?'The gates are open · Take the keys at St Paul’s':'The living have agreed to stand down.',
       true,
     );
   }

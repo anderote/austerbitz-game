@@ -1,6 +1,7 @@
 // Field types describe what actually wins a battle. Dispatches choose the places,
 // clock and sequence, so the same terrain can serve either side of a siege.
 export const engagements = {
+  embarkation: ["The last transports","Meet the envoy. Accept passage home or force the harbour under fire. Choose the first party to leave the town and see the colours safely out to sea."],
   sortie: ["Lift the siege","The heavy guns and hospital are away. Cover the last field pieces with Kléber. Pull your guard over a field bridge and cut it before taking the road to Haifa."],
   investment: ["The investment","The besiegers are threatened from behind. Overrun the mounted camp, secure the well and open the wall with cannon or pioneers."],
   triangle: ["Relief in square","Form the third point of a triangle around the horsemen attacking Kléber. Choose the camp or the eastern approaches."],
@@ -68,6 +69,7 @@ export type Engagement = keyof typeof engagements;
 
 // Stable dispatch names, independent of the date a field appears on an itinerary.
 export const practiceFields = [
+  ["alexandria-evacuation","Alexandria evacuation","cart"],
   ["acre","Acre","fort"],
   ["el-arish","El Arish","fort"],
   ["mount-tabor","Mount Tabor","horse"],

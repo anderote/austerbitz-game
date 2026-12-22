@@ -52,6 +52,45 @@ export function gunLaunch(a: Sculpt, enemy: boolean, tender: boolean) {
   if (enemy) a.box(-5.59, 3.06, 0.07, 0.32, 0.33, 0.04, 0xffefc8);
 }
 
+function loadTransport(cargo: Gunboat['berth'], material: T.Material) {
+  const a = new Sculpt();
+  if (cargo === 'train') {
+    for (const x of [-1, 0, 1]) {
+      a.box(x, 0.4, 0, 0.95, 0.79, 1.4, 0xb67632);
+      for (const f of [-0.32, 0.32]) a.box(x + f, 0.4, 0, 0.08, 0.83, 1.44, 0x533323);
+    }
+    a.box(-0.35, 1.03, 0.1, 1.25, 0.49, 0.86, 0xd6b279);
+    a.box(-0.35, 1.03, 0.1, 1.27, 0.52, 0.12, 0x68442c);
+  } else if (cargo === 'wounded') {
+    for (const side of [-1, 1]) {
+      a.box(0, 0.12, side * 0.49, 3.73, 0.13, 0.13, 0x694022);
+      a.box(0, 0.55, side * 0.7, 0.53, 0.77, 0.38, 0xd2c198);
+      a.box(0, 1.07, side * 0.7, 0.36, 0.37, 0.34, 0xc98545);
+      a.box(0, 1.27, side * 0.7, 0.39, 0.23, 0.41, 0xffedd3);
+    }
+    a.box(0, 0.19, 0, 2.8, 0.16, 1.02, 0xf4e8d1);
+    a.box(-0.19, 0.47, 0, 1.95, 0.44, 0.87, 0xfdf3dd);
+    a.box(1.05, 0.48, 0, 0.44, 0.4, 0.46, 0xc47e50);
+    for (const [w, d] of [
+      [0.23, 0.78],
+      [0.84, 0.23],
+    ])
+      a.box(0, 0.71, 0, w, 0.044, d, 0xb0221b);
+  } else {
+    a.beam(0.3, 0.1, 0, 0.5, 4.29, 0, 0.09, 0x6a461d);
+    a.box(0.5, 4.3, 0, 0.24, 0.37, 0.21, 0xffcb48);
+    for (const [i, col] of [0x264383, 0xfff3d8, 0xbd241c].entries())
+      a.box(0.12 - 0.7 * i, 3.17, 0, 0.72, 1.49, 0.09, col);
+    for (const x of [-0.63, 0.8]) {
+      a.box(x, 0.66, 0, 0.43, 1.33, 0.54, 0x1f3b70);
+      a.box(x, 0.8, 0, 0.46, 0.16, 0.59, 0xffffff);
+      a.box(x, 1.52, 0, 0.39, 0.45, 0.38, 0xc68049);
+      a.box(x, 1.97, 0, 0.42, 0.59, 0.45, 0x262126);
+    }
+  }
+  return new T.Mesh(a.geometry(), material);
+}
+
 export class GunboatView {
   private hulls = new Map<Gunboat, T.Mesh>();
   private fleet?: Squadron;
@@ -59,6 +98,7 @@ export class GunboatView {
     if (this.fleet !== fleet) {
       for (const mesh of this.hulls.values()) {
         mesh.removeFromParent();
+        for (const child of mesh.children) if (child instanceof T.Mesh) child.geometry.dispose();
         mesh.geometry.dispose();
       }
       this.hulls.clear();
@@ -66,7 +106,7 @@ export class GunboatView {
       if (fleet)
         for (const boat of fleet.boats) {
           const a = new Sculpt();
-          gunLaunch(a, boat.enemy, boat.tender);
+          gunLaunch(a, boat.enemy, boat.tender && !boat.berth);
           const mesh = new T.Mesh(a.geometry(), material);
           this.hulls.set(boat, mesh);
           scene.add(mesh);
@@ -77,6 +117,17 @@ export class GunboatView {
       const sunk = boat.submerged === undefined ? 0 : Math.min(1, (t - boat.submerged) / 5);
       mesh.visible = !boat.passed && sunk < 1;
       if (!mesh.visible) continue;
+      if (boat.boarding) {
+        if (!mesh.children.length) mesh.add(loadTransport(boat.berth, material));
+        // The stern is towards the quay. The load crosses the gangway
+        // during the four seconds before the crew gets under way.
+        const u = Math.max(0, Math.min(1, (t - boat.boarding.at) / 4));
+        mesh.children[0].position.set(
+          (boat.x - boat.boarding.from.x) * (1 - u) + 2.22 * u,
+          1.09 - 0.45 * u,
+          0,
+        );
+      }
       mesh.position.set(
         boat.x,
         seaLevel - 9 * sunk * sunk + 0.05 * Math.sin(boat.z * 0.4 + t * 1.82),

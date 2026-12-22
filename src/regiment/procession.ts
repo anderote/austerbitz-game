@@ -136,8 +136,9 @@ export class Party extends Footpath {
   approaching = false;
   departure = 0;
   delivered = false;
+  aboard?: import('./gunboats').Gunboat;
   get safe() {
-    return this.delivered || this.done;
+    return this.aboard ? this.aboard.passed : this.delivered || this.done;
   }
   get present() {
     return (

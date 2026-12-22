@@ -1,5 +1,5 @@
 import { Embabeh, Matariya, ElArish, Tabor } from './desert-command';
-import { Withdrawal } from './port-command';
+import { Withdrawal, Embarkation } from './port-command';
 import { Nile } from './nile';
 import { IslandDefence } from './island-defence';
 import { BeachDefence, Peninsula } from './shore-command';
@@ -25,6 +25,7 @@ export interface FieldAction {
   contact?: string;
   houses?: Feature[];
   secured?(stage:number): void;
+  embark?(party: import('./procession').Party): void;
   taken?(mark: OrderMark): void;
   terms?(agreed:boolean): void;
   update(): void;
@@ -32,6 +33,7 @@ export interface FieldAction {
 
 export function fieldAction(o: FieldOrders): FieldAction | undefined {
   switch (o.script.engagement) {
+    case 'embarkation': return new Embarkation(o);
     case 'sortie': return new Withdrawal(o);
     case 'investment': return new ElArish(o);
     case 'triangle': return new Tabor(o);

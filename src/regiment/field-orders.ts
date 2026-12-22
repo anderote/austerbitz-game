@@ -167,12 +167,16 @@ export class FieldOrders {
   private survivors = 0;
   get escapeTarget() { return Math.ceil(this.brought * .4); }
   get underFlag(){
-    return this.script.engagement==='council' && this.pact===undefined;
+    return (this.script.engagement==='council' || this.script.engagement==='embarkation') && this.pact===undefined;
   }
   get protectedCity(){
-    return this.underFlag || (this.script.engagement==='council' && !!this.pact);
+    return this.underFlag || (['council','embarkation'].includes(this.script.engagement ?? '') && !!this.pact);
   }
   get options() {
+    if(this.underFlag && this.script.engagement==='embarkation') return [
+      ['Sign the terms','The garrison yields Alexandria. The road to the ships will remain open.'],
+      ['Force a passage','Reject the terms. Protect your launches from the guns while the army embarks.'],
+    ] as const;
     if(this.underFlag) return [
       ['Accept terms','Respect local law, religious worship and property. The garrison will withdraw without a fight.'],
       ['Demand the guns','The gates will be contested. Drive out the defenders and take their guns by force.'],
@@ -383,7 +387,7 @@ export class FieldOrders {
     if (s.action === 'breach' && this.b.engineering.gate)
       return (this.b.engineering.gate.masonry?'Wall ':'Gate ')+Math.ceil(this.b.engineering.gate.remaining*100)+'% · Pioneers '+Math.floor(this.time)+'/'+s.seconds+' s';
     if (s.action === 'evacuate') return this.survivors + '/' + this.escapeTarget + ' in position · ' + Math.floor(this.time) + '/' + s.seconds + ' s';
-    if (this.decision && this.underFlag) return 'The council awaits your answer';
+    if (this.decision && this.underFlag) return this.script.engagement==='embarkation' ? 'The envoy awaits your answer' : 'The council awaits your answer';
     if (this.decision && this.options) return 'Issue one order';
     if (this.decision) return s.action === 'bell' ? 'Ring the bell' : 'Answer the envoy';
     if (s.action === 'cross') return this.crossing!.status;
@@ -412,6 +416,10 @@ export class FieldOrders {
       const total = this.parties.length;
       const arrived = this.parties.reduce((n, p) => n + Number(p.safe), 0);
       const entering = this.parties.filter(p=>p.approaching).length;
+      if (s.berths && this.parties.some(p=>p.aboard)) {
+        const afloat = this.parties.filter(p=>p.aboard && !p.settled).length;
+        if (afloat) return arrived+'/'+total+' clear · '+afloat+' sailing';
+      }
       const wait = this.parties.filter((p) => !p.released).length;
       return (
         arrived +
@@ -542,9 +550,13 @@ export class FieldOrders {
         guard.waypost = true;
         this.marks.push(guard);
       }
-      const goal = this.marker('Exit', this.sites[s.to], this.marks.length, 4.5);
-      goal.goal = true;
-      this.marks.push(goal);
+      const exits = s.berths ? Object.entries(s.berths).map(([load, station]) =>
+        [(load === 'wounded' ? 'Hospital' : load === 'train' ? 'Stores' : loads[load as keyof typeof loads])+' pier', this.sites[station]] as const) : [['Exit', this.sites[s.to]] as const];
+      for (const [label, at] of exits) {
+        const goal = this.marker(label, at, this.marks.length, 4.5);
+        goal.goal = true;
+        this.marks.push(goal);
+      }
     }
     if (run && !this.waiting) this.activate();
   }
@@ -798,7 +810,18 @@ export class FieldOrders {
     for (const p of this.parties) {
       if (p.settled) continue;
       done = false;
+      if (p.aboard) {
+        if (!p.aboard.hull) p.hit(100);
+        continue;
+      }
       if (p.approaching) continue;
+      if (step.berths && !p.released && p !== this.parties[0]) {
+        // Give the priority party the lead. Once it reaches the waterfront
+        // the two remaining parties can move down their own streets together.
+        const leader = this.parties[0];
+        if (!leader.settled && !leader.aboard &&
+            (leader.approaching || dist2(leader, leader.stops[0]) > 14 ** 2)) continue;
+      }
       p.released = this.guided.has(p.lane);
       p.waiting = !p.released || p.delay > this.until;
       if (p.waiting) continue;
@@ -814,7 +837,10 @@ export class FieldOrders {
         b.roads,
         p.strength > 0 && (!bearer || support >= 0) ? this.convoys.spaceFor(p,dt * (n > 2 && support < 0 ? 0.48 : 1)) : 0,
       );
-      if(p.done && !bearer) this.convoys.leave(p,b.roads);
+      if(p.done && !bearer) {
+        if (this.actionPlan?.embark) this.actionPlan.embark(p);
+        else this.convoys.leave(p,b.roads);
+      }
     }
     for (const m of this.marks) {
       if (m.goal) continue;
@@ -823,7 +849,7 @@ export class FieldOrders {
         continue;
       }
       if (this.guided.has(m.index)) {
-        const p = this.parties.find((t) => t.lane === m.index && !t.settled);
+        const p = this.parties.find((t) => t.lane === m.index && !t.settled && !t.aboard);
         if (p?.approaching) {
           m.name='Awaiting '+loads[p.cargo].toLowerCase();
           m.progress=0.4;
@@ -943,7 +969,7 @@ export class FieldOrders {
       if (prompt === 'horses' && !agree) this.cargo = 36;
     } else if (this.step!.action === 'accord') {
       this.pact = agree;
-      this.b.answerTruce(agree,this.script.engagement==='council');
+      this.b.answerTruce(agree, this.script.engagement);
       this.actionPlan?.terms?.(agree);
       if (agree) this.pension += 3;
       else this.b.resolve = Math.min(100, this.b.resolve + 8);

@@ -714,7 +714,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
   }
   const dispatch = b.orders;
   if(dispatch?.underFlag){
-    const {x,z}=dispatch.sites.seat;
+    const {x,z}=dispatch.marks[0] ?? dispatch.sites.seat;
     c.put('looseColour',x-1,h(x-1,z),z,0,idle(now,0),1.21,0,1,envoy);
   }
   if(dispatch?.script.engagement==='standards'){

@@ -95,3 +95,68 @@ describe('Perrée on the Nile', () => {
     material.dispose();
   });
 });
+
+describe('Alexandria embarkation', () => {
+  function port(post: number, accept: boolean) {
+    const b = new Battle(practiceField('#battle-alexandria-evacuation')!);
+    const o = b.orders!,
+      f = o.actionPlan!.fleet!;
+    o.pick(post);
+    b.state = 'fight';
+    b.wave = 1;
+    o.begin();
+    const halt = () => {
+      const { x, z } = o.marks[0],
+        s = b.squads[0];
+      s.at = { x, z };
+      s.order = { ...s.order, x, z };
+      for (const p of s.men) Object.assign(p, { x, z, moving: false });
+    };
+    const tick = () => {
+      b.time += 0.25;
+      o.update(0.25);
+    };
+    expect(o.underFlag).toBe(true);
+    const cart = o.traffic.find((p) => p.cargo === 'train')!;
+    expect(cart.approaching).toBe(true);
+    expect(cart.z).toBeCloseTo(b.roads.bounds.rear);
+    halt();
+    for (let i = 0; i < 27; i++) tick();
+    expect(o.respond(accept)).toBe(true);
+    expect(o.parties).toContain(cart);
+    halt();
+    return { b, o, f, tick };
+  }
+  it.each([0, 1, 2])('boards the chosen party first and counts only boats clear of the port %i', (post) => {
+    const { b, o, f, tick } = port(post, true);
+    expect(b.ceasefire).toBe(true);
+    const first = o.parties[0];
+    for (let t = 0; t < 400 && !first.aboard; t++) tick();
+    expect(first.cargo).toBe(['wounded', 'flag', 'train'][post]);
+    expect(first.aboard?.berth).toBe(first.cargo);
+    expect(first.safe).toBe(false);
+    expect(first.present).toBe(false);
+    expect(f.boats.filter((h) => !!h.boarding)).toHaveLength(1);
+    expect(f.hit(first.aboard!, 2, 120, false)).toBe(false);
+    for (let t = 0; t < 640 && !o.complete; t++) {
+      tick();
+      for (const h of f.boats) if (!h.passed && !water(h.x, h.z, b.map)) throw Error('Ship ran aground');
+    }
+    expect(f.return).toEqual({ total: 3, saved: 3 });
+    expect(o.escorts).toBe(3);
+    expect(o.complete).toBe(true);
+  });
+  it('loses the standard when the carrying boat is sunk, even with two survivors', () => {
+    const { o, f, tick } = port(1, false);
+    const flag = o.parties[0];
+    for (let t = 0; t < 400 && !flag.aboard; t++) tick();
+    expect(f.hit(flag.aboard!, 3, 120, false)).toBe(true);
+    tick();
+    expect(flag.survivors).toBe(0);
+    expect(flag.safe).toBe(false);
+    for (let t = 0; t < 600 && !o.failed; t++) tick();
+    expect(o.failed).toContain('lost');
+    expect(f.return).toEqual({ total: 3, saved: 2 });
+    expect(o.complete).toBe(false);
+  });
+});

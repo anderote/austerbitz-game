@@ -193,13 +193,45 @@ export function moorings(a: Sculpt, coast: Coast) {
     }
     for (const [i, [z, d, angle]] of (s.bay.boats ?? []).entries())
       a.local(s.at(z, d), seaLevel, z, angle, () => launch(a, i % 3 === 0));
+    for(const [berth,z] of (s.bay.jetties??[]).entries()) {
+      // Timber sheers and a working quay, on the water side of the
+      // collision line so wagons can still turn along the waterfront.
+      const mast = s.at(z, .36), tip=s.at(z,5.6), lash=0xe6ca8c;
+      const u=z+6.4;
+      a.box(mast,seaLevel+3.52,u,.39,7.9,.44,0x573320);
+      a.beam(mast,seaLevel+1.91,u,tip,seaLevel+6.18,u,.35,0x805535);
+      a.beam(mast,seaLevel+7.16,u,tip,seaLevel+6.18,u,.084,lash);
+      a.beam(tip,seaLevel+6.36,u,tip,seaLevel+3.74,u,.081,lash);
+      a.box(tip,seaLevel+3.56,u,.23,.39,.22,0x433825);
+      for(const sign of [-1,1])
+        a.beam(mast,seaLevel+4.1,u,mast,seaLevel+.95,u+sign*1.61,.19,0x8d5935);
+      if(berth===2) {
+        a.box(tip,seaLevel+2.65,u,1.61,1.42,1.43,0x925732);
+        for(const side of [-1,1]) a.box(tip+.61*side,seaLevel+2.64,u,.13,1.51,1.45,0x332922);
+      }
+      for(let n=0;n<4;n++){
+        const v=z-4-n*1.27,x=s.at(v,-.47);
+        a.box(x,seaLevel+1.87,v,.97,.8,1.2,n===1 ? 0xe5cc9f : 0xbb8946);
+        a.box(x,seaLevel+1.87,v,.99,.86,.14,0x4d3625);
+      }
+      // The lip of the deck meets the stern. Leave a clear loading lane
+      // between the two lines of piles for the stretcher and wagon crews.
+      for(let i=0;i<12;i++){
+        const x=s.at(z,i*.64-.52);
+        a.box(x,seaLevel+.98,z,.627,.22,3.35,i%3?0x95613c:0xae7747);
+        if(i%4===3)for(const sign of [-1,1]){
+          a.box(x,seaLevel+.84,z+1.5*sign,.33,1.68,.33,0x412a20);
+          a.box(x,seaLevel+1.42,z+1.5*sign,.37,.27,.37,0xe6cb94);
+        }
+      }
+    }
     if (s.bay.quay)
       for (let z = s.from; z < s.to; z += 1.5) {
         const x = s.at(z, -0.55),
           xx = s.at(z + 1.5, -0.55);
         a.beam(x, seaLevel + 0.44, z, xx, seaLevel + 0.44, z + 1.5, 1.13, 0x877563);
         a.beam(x, seaLevel + 1, z, xx, seaLevel + 1, z + 1.5, 1.04, 0xb6a17e);
-        if ((z - s.from) % 6 === 0) a.box(x, seaLevel + 1.72, z, 0.55, 0.85, 0.51, 0x332f29);
+        if ((z - s.from) % 6 === 0 && !s.bay.jetties?.some(q=>Math.abs(q-z)<2)) a.box(x, seaLevel + 1.72, z, 0.55, 0.85, 0.51, 0x332f29);
       }
   }
 }

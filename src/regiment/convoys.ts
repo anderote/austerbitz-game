@@ -21,7 +21,7 @@ export class Convoys {
     for (const [i, s] of script.path.entries()) {
       if (s.action !== 'escort' || script.path[i - 1]?.action === 'intercept') continue;
       const manifest = s.loads!.slice();
-      if (o.number === 34) {
+      if (s.berths) {
         const [first] = manifest.splice(o.posting, 1);
         manifest.unshift(first);
       }
@@ -48,12 +48,12 @@ export class Convoys {
         );
         occupied.push(spot);
         const gate = mobile
-          ? roadGate(b.roads, at, station === 'rear' ? 'rear' : station === 'far' ? 'front' : undefined)
+          ? roadGate(b.roads, at, s.berths || station === 'rear' ? 'rear' : station === 'far' ? 'front' : undefined)
           : spot;
         const party = new Party(
           cargo,
           gate,
-          mobile ? [spot] : this.stops(s),
+          mobile ? [spot] : this.stops(s, cargo),
           rank * (cargo === 'train' ? 2.2 : 2.6),
           lane,
         );
@@ -68,15 +68,17 @@ export class Convoys {
           departures[queue] += cargo === 'foot' ? 4.1 : 2.8;
           party.approaching = true;
           party.visible = party.departure === 0;
-          this.incoming.set(party, this.stops(s));
+          this.incoming.set(party, this.stops(s, cargo));
         } else party.visible = true;
         return party;
       });
       this.columns.set(s, column);
     }
   }
-  private stops(s: Instruction) {
+  private stops(s: Instruction, cargo?: Party['cargo']) {
     const sites = this.o.sites;
+    const berth = cargo && s.berths?.[cargo];
+    if (berth) return [sites[berth]];
     return s.via ? [sites[s.via], sites[s.to!]] : [sites[s.to!]];
   }
   activate(s: Instruction) {

@@ -12,6 +12,10 @@ export class Gunboat {
   hull = 100;
   submerged?: number;
   private leg = 0;
+  // A transport starts alongside its own pier and carries this load
+  // out to sea. The cargo remains at risk until the hull clears the map.
+  berth?: import('./orders-book').Load;
+  boarding?: { at: number; from: Point };
   constructor(
     readonly name: string,
     readonly enemy: boolean,
@@ -60,7 +64,7 @@ export class Squadron {
     readonly boats: Gunboat[],
   ) {}
   get convoy() {
-    return this.boats.filter((h) => !h.enemy && h.course.length > 1);
+    return this.boats.filter((h) => !h.enemy && (h.course.length > 1 || h.berth));
   }
   get return() {
     const convoy = this.convoy;
@@ -70,6 +74,7 @@ export class Squadron {
   // Batteries on the bank keep sighting the leading boat until their
   // own position comes under close assault. A sunk vessel draws no fire.
   rangeOn(crew: Point, range: number) {
+    let wharf: Gunboat | undefined;
     for (const boat of this.boats)
       if (
         !boat.enemy &&
@@ -77,8 +82,11 @@ export class Squadron {
         !boat.passed &&
         dist2(boat, crew) <= range ** 2 &&
         this.b.cover.clear(crew, boat, true)
-      )
-        return boat;
+      ) {
+        if (!boat.berth || boat.boarding) return boat;
+        if (!wharf || dist2(crew, boat) < dist2(crew, wharf)) wharf = boat;
+      }
+    return wharf;
   }
   hit(at: Point, r: number, power: number, friendly: boolean) {
     if (this.b.ceasefire || !water(at.x, at.z, this.b.map)) return false;

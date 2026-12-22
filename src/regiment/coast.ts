@@ -16,6 +16,7 @@ export type Bay = {
   ][];
   boats?: [z: number, off: number, yaw: number][];
   quay?: boolean;
+  jetties?: number[]; // z along a quay, for transports moored bow out
   silt?: boolean;
   beaches?: [number, number]; // centres of the two beaches used by the boats
 };

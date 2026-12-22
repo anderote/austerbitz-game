@@ -72,6 +72,7 @@ export type Instruction = {
   loads?: Load[];
   to?: Station;
   via?: Station;
+  berths?: Partial<Record<Load, Station>>;
   choice?: boolean;
   papers?: string; // cargo borne by the company during the next withdrawal
   commit?: boolean; // requires an order into the ring and a halt
@@ -358,15 +359,15 @@ const book: DispatchOrders[] = [
       {...take('Break out to Bilbeis','road','upper'),seconds:10,choice:true,labels:['Cairo road','Vizier’s camp'],brief:'Ride back to cut off the column bound for Cairo or carry the fight on to the vizier’s camp.'},
     ]
   },
-  choose(
-    [
-      ['west', 'Patients first'],
-      ['line', 'Colours first'],
-      ['east', 'Baggage first'],
-    ],
-    stand('Secure the chosen quay', 'seat', 8),
-    carry('Cover the embarkation', 'seat', ['wounded', 'flag', 'train'], 'rear'),
-  ),
+  {
+    engagement:'embarkation', victory:true,
+    posts:[['west','Patients first'],['line','Colours first'],['east','Baggage first']],
+    path:[
+      {action:'accord',name:'Receive the terms',at:['gate'],labels:['Flag of truce'],commit:true,seconds:6,brief:'Halt at the flag while the envoys meet. Accept British passage to France or risk a fighting withdrawal.'},
+      {...carry('Open the road to the transports','seat',['wounded','flag','train'],'span'),
+       berths:{wounded:'ford',flag:'span',train:'bridge'},brief:'Send a company to the assembly point. Guard the three piers until the colours and at least one other boat are clear of the harbour.'},
+    ]
+  },
   // Alps and Italy
   patrol(
     pull('Unhook the field kitchens', 'west', 'road', 'east'),
