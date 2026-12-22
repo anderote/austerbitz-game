@@ -11,6 +11,9 @@ export const issue: Uniform = { coat: 0, trim: 0, flag: 0, kit: -1 };
 export const braid = 1 << 14;
 export const enemyFlag = 1 << 15;
 export const darkLegs = 1 << 16;
+// The last two exact bits in the packed float belong to this wearer.
+export const medal=1<<22;
+export const scarred=1<<23;
 export function embroidery(gear: Company['gear'], standard: Standard = 'eagle') {
   return (
     gear.muskets +
@@ -140,6 +143,8 @@ export const dyes = `
        if(pennant==3)c=id==37?thread(dye.y):vec3(.98,.91,.74);
      }
    }
+   else if(id==40&&(k&${medal})==0)p=vec3(0.);
+   else if(id==41&&(k&${scarred})==0)p=vec3(0.);
    else if(id>=64){
      if(foreign||((id-64)&(1<<standard))==0)p=vec3(0.);
      else c=standard==2?vec3(.45,.112,.103):standard==3||standard==4?vec3(1.,.97,.93):vec3(1.,.744,.179);

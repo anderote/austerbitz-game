@@ -427,6 +427,8 @@ export class Session {
       ),
     );
   }
+  memorialSearch = '';
+  memorialPage = 0;
   person = 0;
   silkScope: 'Army' | 'Infantry' | 'Cavalry' | 'Artillery' = 'Army';
   bannerReview = false;

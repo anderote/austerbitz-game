@@ -1,3 +1,4 @@
+import { FieldStories } from './companions';
 import { gradeOf, suitOf, suitNames, type Silk, type Suit, type Worth, valueOfUnit } from './spoils';
 import { trophyCount, trophyBonus, colourTiming, fieldRole, colourRange, colourEscorts, checkEscorts, escortPost, freeRunners, assignment } from './colour-party';
 import { trained } from './attaches';
@@ -211,6 +212,7 @@ export class FieldKit {
 // Reserves exchange orders through the same movement checks as player commands.
 export class FieldDuty {
   readonly air: Conditions;
+  readonly stories:FieldStories;
   readonly citations = blankCitation();
   readonly carts: Cart[] = [];
   readonly drops: Recovery[] = [];
@@ -232,6 +234,7 @@ export class FieldDuty {
   private serial = 0;
   private tick = 0;
   constructor(readonly b: Battle) {
+    this.stories=new FieldStories(b);
     this.air = new Conditions(b);
     for (const s of b.squads) s.kit.serving = b.onField(s.id);
     const r = activeRank(b.c, 'wagons');
@@ -771,6 +774,7 @@ export class FieldDuty {
         const trophy = { ...f, day: b.c.night, company: s.id, man: man.man.id };
         this.citations.colours.push(trophy);
         this.prizes.set(trophy, man);
+        this.stories.standard(man,trophy.number);
         man.prize = true;
         s.heldColours++;
         const k = this.key(f);

@@ -1,3 +1,4 @@
+import { fieldNotes, memorial,servicePath } from './war-records';
 import { wardPower } from './baggage';
 import { carrierDescription, trophyCount, fieldRole, colourRange, trophyBonus } from './colour-party';
 import { researchBook } from './tradition-book';
@@ -476,6 +477,7 @@ function person(g: Session) {
     ${!duty || g.b.state === 'over' ? '' : !g.b.onField(m.company) ? '<p class="caption">In reserve at camp</p>' + (g.fighting ? '' : button('field-party', 'flag', 'Choose field party', 'Review the companies taking the field', 'minor')) : g.b.squads[m.company]?.men.some((p) => p.man.id === m.id && p.hp > 0) ? button('watch:' + m.id, 'eye', 'Find on field', 'Leave the book and follow this soldier · Esc to stop', 'minor') : '<p class="caption">Away from the line</p>'}
     ${row('light', m.trait[0].toUpperCase() + m.trait.slice(1), traits[m.trait])}
     ${row('guard', jobs[m.role], jobsInfo[m.role])}
+    ${servicePath(c,m)}
     ${personalDetails(c, m)}
     ${m.deeds.length ? '<h4>Service history</h4>' + m.deeds.map((d) => '<p>' + safe(d) + '</p>').join('') : ''}
     ${m.curse ? button('hospital', 'medic', 'Treat black fever', '', 'primary') : !m.fallen && !duty ? button('heal', 'medic', 'Treat now · 2 crowns', '', 'primary', !treatmentLeft(c) || c.stores < 2) : ''}
@@ -668,6 +670,7 @@ function report(g: Session) {
     ${c.guard && (waterloo || grand) ? button('guard-roll', 'crown', 'Inspect the Guard · Veterans and losses', '', 'plate-button') : ''}
     ${!g.practice && russianStop(c) >= 0 ? button('plate', 'scout', 'The Russian march · View strength map', 'See the full line of advance and retreat', 'plate-button') : ''}
     ${guardAction(g, r)}
+    ${fieldNotes(c,r.citations)}
     ${citationLine(c, r.citations)}
     ${requiem(c, r.curse)}
     ${companyBook(r)}
@@ -854,11 +857,7 @@ function page(g: Session): [string, string, string, Panel?] {
       return [
         'Roll of honour',
         'The fallen',
-        c.roster
-          .filter((m) => m.fallen && m.struck !== 'desertion')
-          .reverse()
-          .map((m) => rosterRow(g, m))
-          .join('') || '<p class="lead">No names have yet been entered.</p>',
+        memorial(g),
         'muster',
       ];
     case 'scout':

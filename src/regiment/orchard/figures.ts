@@ -889,6 +889,17 @@ function prop(s: Carve, f: Figure) {
 // are stripped into a material attribute before the rig reaches the GPU.
 export function additions(s: Carve, f: Figure, simple = false) {
   if (risen(f) || gun(f)) return;
+  if(!simple){
+    // The ribbon sits outside the cuirass. Use the same rig while aiming
+    // and on horseback so the medal stays fastened to the coat.
+    s.tag=Joint.Coat+32*40;
+    s.box(.114,1.359,-.196,.067,.085,.026,0xc83121);
+    s.box(.114,1.357,-.211,.017,.084,.011,0xffe5b2);
+    s.box(.114,1.295,-.216,.079,.079,.029,gilt,.785);
+    s.box(.114,1.295,-.234,.04,.04,.012,brass,.785);
+    s.tag=Joint.Head+32*41;
+    s.beam(.074,.156,-.106,.039,.083,-.136,.012,0x843627);
+  }
   s.tag = Joint.Coat + 32 * 11;
   if (f !== 'cuirassier') {
     s.profile(

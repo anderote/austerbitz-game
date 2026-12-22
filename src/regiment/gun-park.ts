@@ -264,6 +264,7 @@ export class GunPark {
       if (p.target) p.target.claims = Math.max(0, p.target.claims - 1);
       p.target = undefined;
       p.aim = 0;
+      b.duty?.stories.gun(p);
       p.reach = this.range(g.arm);
       p.recovery = p.reloadSpan = 2.2;
       p.path.length = 0;

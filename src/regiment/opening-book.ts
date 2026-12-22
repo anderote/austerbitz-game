@@ -7,6 +7,7 @@ import {
   type Entry,
   type OpeningRoll,
 } from './opening-roll';
+import { servicePath } from './war-records';
 import { jobs, gradeName, type Campaign, type Soldier } from './regiment';
 import { companyPortrait } from './insignia';
 import { award } from './service-book';
@@ -81,6 +82,7 @@ function serviceRecord(c: Campaign, book: OpeningRoll, entry: Entry) {
     <div class="entry-life">${metric(m.served, 'Battles')}${metric(m.kills, 'Slain')}${metric(m.wounds, 'Wounds')}${metric(m.xp, 'XP')}</div>
     ${m.personal?.medals?.length ? '<div class="medal-band">' + m.personal.medals.map(award).join('') + '</div>' : ''}
     ${m.personal?.scars?.length ? '<p class="old-wounds">' + m.personal.scars.map((k) => scars[k][0]).join(' · ') + '</p>' : ''}
+    ${servicePath(c,m,false)}
     ${notes ? '<ol class="entry-notes">' + notes + '</ol>' : '<p>There are no further entries in the service book.</p>'}`;
 }
 

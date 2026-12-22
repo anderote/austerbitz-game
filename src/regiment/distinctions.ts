@@ -1,3 +1,4 @@
+import { events, type Mention } from './companions';
 import type { Battle, Man, Squad } from './battle';
 import type { Campaign, Company, Soldier } from './regiment';
 import { battery, corps } from './units';
@@ -28,6 +29,7 @@ export const scars = {
 export type Scar = keyof typeof scars;
 const marks = Object.keys(scars) as Scar[];
 export const medals = {
+  cadence: ['Drummer’s Cross', 'Rallied twenty or more men in a company that was breaking.', '#ad6530'],
   valour: ['Cross of Valour', 'Mentioned in dispatches with at least 12 kills in one battle.', '#cb3528'],
   devotion: ['Medal of Devotion', 'Wounded on three occasions and still serving.', '#31649d'],
   campaign: ['Campaign Star', 'Survived twelve battles.', '#4e8358'],
@@ -70,6 +72,7 @@ export type Colours = {
   exchanged?: number;
 };
 export type Citation = {
+  mentions?: Mention[];
   medals: number;
   scars: number;
   taught: number;
@@ -80,6 +83,10 @@ export type Citation = {
   ribbons?: Partial<Record<number, Medal[]>>;
 };
 export type Personal = {
+  fields?: number[];
+  peer?: number;
+  since?: number;
+  rival?: true;
   scars?: Scar[];
   medals?: Medal[];
   detached?: number;
@@ -180,7 +187,7 @@ export const blankCitation = (): Citation => ({
   colours: [],
   heroes: [],
 });
-function award(c: Campaign, m: Soldier, medal: Medal, r: Citation) {
+export function award(c: Campaign, m: Soldier, medal: Medal, r: Citation) {
   const history = (m.personal ??= {});
   const given = (history.medals ??= []);
   if (given.includes(medal)) return;
@@ -209,7 +216,11 @@ export function inheritCommand(c: Campaign, s: Squad, r: Citation) {
     )
     .map((p) => p.man);
   const who = candidates.sort(
-    (a, b) => Number(b.role === 'sergeant') - Number(a.role === 'sergeant') || b.xp - a.xp || a.id - b.id,
+    (a, b) =>
+      Number(b === s.acting?.man) - Number(a === s.acting?.man) ||
+      Number(b.role === 'sergeant') - Number(a.role === 'sergeant') ||
+      b.xp - a.xp ||
+      a.id - b.id,
   )[0];
   if (!who) return;
   who.role = 'officer';
@@ -288,6 +299,7 @@ export function validService(c: Campaign) {
   const day = (n?: number) => n === undefined || (whole(n, c.night) && n > 0);
   const all = c.guard?.away.length ? [...c.roster, ...c.guard.away] : c.roster;
   const ids = new Set(all.map((m) => m.id));
+  const men = new Map(all.map((m) => [m.id, m]));
   const keys = (a: unknown[] | undefined, k: object, limit: number) =>
     a === undefined ||
     (Array.isArray(a) &&
@@ -306,7 +318,23 @@ export function validService(c: Campaign) {
       typeof p !== 'object' ||
       Array.isArray(p) ||
       !keys(p.scars, scars, 2) ||
-      !keys(p.medals, medals, 7) ||
+      !keys(p.medals, medals, Object.keys(medals).length) ||
+      (p.fields !== undefined &&
+        (!Array.isArray(p.fields) ||
+          p.fields.length % 2 !== 0 ||
+          p.fields.length > 2 * c.night ||
+          !p.fields.every(
+            (d, i, list) => whole(d, c.night) && d > 0 && (!i || d >= list[i - 1] + (i % 2 === 0 ? 1 : 0)),
+          ))) ||
+      (p.peer === undefined
+        ? p.since !== undefined || p.rival !== undefined
+        : p.peer === m.id ||
+          !p.since ||
+          !day(p.since) ||
+          men.get(p.peer)?.personal?.peer !== m.id ||
+          men.get(p.peer)?.personal?.since !== p.since ||
+          men.get(p.peer)?.personal?.rival !== p.rival ||
+          (p.rival !== undefined && p.rival !== true)) ||
       !day(p.detached) ||
       !day(p.met) ||
       !day(p.mentor) ||
@@ -343,7 +371,22 @@ export function validService(c: Campaign) {
             typeof a.ribbons === 'object' &&
             !Array.isArray(a.ribbons) &&
             Object.entries(a.ribbons).every(
-              ([key, v]) => a.heroes.includes(Number(key)) && keys(v, medals, 7),
+              ([key, v]) => a.heroes.includes(Number(key)) && keys(v, medals, Object.keys(medals).length),
+            ))) &&
+        (a.mentions === undefined ||
+          (Array.isArray(a.mentions) &&
+            a.mentions.length <= (c.wing ? 8 : 4) &&
+            a.mentions.every(
+              (t) =>
+                t &&
+                events.includes(t.kind) &&
+                ids.has(t.who) &&
+                (t.other === undefined || (t.other !== t.who && ids.has(t.other))) &&
+                whole(t.company, c.companies.length - 1) &&
+                whole(t.value) &&
+                whole(t.at) &&
+                whole(t.served) &&
+                whole(t.wounds),
             ))) &&
         Array.isArray(a.earned) &&
         a.earned.every((t) => typeof t === 'string' && t.length < 128) &&

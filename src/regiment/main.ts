@@ -17,6 +17,7 @@ import { currentVolume, volumes } from './war-eras';
 import { parade } from './parade';
 import { openTitle } from './front';
 import { loadLetters } from './lettering';
+import { memorialPage } from './war-records';
 import { guardRoll, openingRoll, russianChapter } from './opening-roll';
 import { firstRussian, scrollChart } from './russian-chart';
 import { itinerary, isCountry, countryRoute, waterlooDay } from './itinerary';
@@ -188,6 +189,12 @@ function main() {
   const sound = new Sound(g.prefs);
   document.addEventListener('input', (e) => {
     if (!(e.target instanceof HTMLInputElement)) return;
+    if (e.target.id==='memorial-query'&&g.panel==='memorial'){
+      g.memorialSearch=e.target.value;
+      g.memorialPage=0;
+      el('memorial-list').innerHTML=memorialPage(g);
+      return;
+    }
     if (e.target.id === 'record-seek') {
       sound.records?.seek(e.target.valueAsNumber / 1000);
       return;
@@ -1953,8 +1960,21 @@ function main() {
         g.toast(m.name + ' will teach in ' + c.companies[id].name);
         break;
       }
+      case 'memorial-page':
+        if(g.panel==='memorial'&&Number.isInteger(n)&&n>=0){
+          g.memorialPage=n;
+          el('memorial-list').innerHTML=memorialPage(g);
+          el('paper').scrollTop=0;
+        }
+        return;
       case 'person':
-        if (!c.roster.some((m) => m.id === n) || g.panel === 'person') return;
+        if (!c.roster.some((m) => m.id === n)) return;
+        if(g.panel==='person'){
+          g.person=n;
+          open('person');
+          el('paper').scrollTop=0;
+          return;
+        }
         returnRecord = markRecord(g, document.getElementById('paper'));
         g.person = n;
         g.prevPanel = g.panel || 'muster';

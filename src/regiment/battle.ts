@@ -458,6 +458,7 @@ export type Squad = {
   support: number;
   highGround?: string;
   sheltered?: boolean;
+  acting?:Man;
   officer: boolean;
   drums: number;
   medics: number;
@@ -731,6 +732,10 @@ export function squadStats(c: Campaign, s: Squad, weather: string, all: Squad[],
     }
   }
   const fire = lit(c, s.at);
+  if(s.acting){
+    if(officer||s.acting.hp<=0||s.acting.fled)s.acting=undefined;
+    else if(dist2(s.acting,s.at)<=commandRadius**2)s.kit.command=temperament(c,s.acting.man);
+  }
   if (!officer && sergeants && studied(c, 'drill')) officer = true;
   s.officer = officer;
   s.inspiring = inspiring;
@@ -3186,6 +3191,7 @@ export class Battle {
   }
   private rallyCompany(s: Squad) {
     if (s.fleeing || this.campLost || !s.men.length) return;
+    this.duty?.stories.rally(s);
     this.rallies++;
     s.attempts = 0;
     s.routing = 0;
@@ -3452,6 +3458,7 @@ export class Battle {
       role === 'officer' || role === 'bearer'
         ? (man.role === 'officer' ? 17 : 12) * (1 - bonus(co, 'courage'))
         : 3.5 * stress;
+    if (role==='officer') this.duty?.stories.relieve(s,p);
     if (role === 'bearer') {
       lowerColours(this, s, p);
       // If he returns from the ward he must recover the colours like anyone else.
@@ -6367,6 +6374,7 @@ export class Battle {
         mentorship(c, s, result.citations, companies[s.id]);
       }
     }
+    if (this.duty && result.citations) this.duty.stories.finish(result.citations,won);
     if (won && result.citations) for (const p of this.men) decorate(c, p, result.citations, star);
     result.stores += result.supply?.surplus ?? 0;
     c.stores += result.stores;

@@ -17,7 +17,7 @@ import {
   hitStart,
   period,
 } from './poses';
-import { braid, coloursOf, darkLegs, enemyFlag, type Uniform } from './wardrobe';
+import { braid, coloursOf, darkLegs, enemyFlag, medal, scarred, type Uniform } from './wardrobe';
 import { guardGroup } from '../guard';
 import { uniforms, type Rival } from '../career';
 import { wingBlue, wingTrim } from '../wings';
@@ -384,6 +384,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
         : u;
     const fixed = dress(team.uniform);
     const nco = dress(team.nco);
+    let honours: Uniform[]|undefined;
     for (const p of s.men) {
       if (p.hp <= 0) continue;
       const { x, z, man } = p;
@@ -394,7 +395,14 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
         s.id,
         co.pennant || b.c.standardRank ? 1 : section,
       );
-      const uniform = fieldRole(p) === 'sergeant' ? nco : fixed;
+      let uniform = fieldRole(p) === 'sergeant' ? nco : fixed;
+      const record=man.personal;
+      if(record?.medals?.length||record?.scars?.length){
+        const award=record.medals?.length?1:0;
+        const scar=record.scars?.some(s=>s==='eye'||s==='burn'||s==='cheek')?2:0;
+        const key=(uniform===nco?4:0)+award+scar;
+        if(award||scar)uniform=((honours??=[])[key]??={...uniform,kit:uniform.kit|(award?medal:0)|(scar?scarred:0)});
+      }
       if (gun(f)) {
         const rapid = f === 'rotary';
         const frame = rapid ? rotaryFrame(p.rotary, now) : batteryFrame(

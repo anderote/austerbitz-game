@@ -1,3 +1,4 @@
+import { fieldNotes } from './war-records';
 import { archiveIndex } from './campaign-journal';
 import { positions } from './imperial-reserve';
 import { rollWithGuard } from './guard';
@@ -241,7 +242,7 @@ export function bindReturns(g: Session, shade: HTMLElement, colour: (key: Standa
             ? returnLine(r) +
               guardAction(g, r) +
               requiem(g.c, r.curse) +
-              citationLine(g.c, r.citations) +
+              fieldNotes(g.c,r.citations) + citationLine(g.c, r.citations) +
               names(g, r.hurt, 'Wounded') +
               names(g, r.lost, 'In memoriam') +
               `<p class="caption">${r.record.slice(0, 5).map(safe).join('<br>')}</p>`

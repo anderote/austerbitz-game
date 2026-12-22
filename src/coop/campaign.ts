@@ -57,6 +57,7 @@ export function combine([a, b]: Campaign[]) {
   for (const m of other.roster) {
     m.id += offset;
     m.company += split;
+    if (m.personal?.peer !== undefined) m.personal.peer += offset;
     if (m.personal?.predecessor !== undefined) m.personal.predecessor += offset;
     c.roster.push(m);
   }
@@ -87,6 +88,7 @@ export function returns(originals: Campaign[], battle: Battle) {
       const copy = structuredClone(updated);
       copy.id = m.id;
       copy.company = m.company;
+      if(copy.personal?.peer!==undefined) copy.personal.peer-=offset;
       if (copy.personal?.predecessor !== undefined) copy.personal.predecessor -= offset;
       return copy;
     });
@@ -106,6 +108,8 @@ export function returns(originals: Campaign[], battle: Battle) {
       const x = r.citations;
       x.captains = ids(x.captains);
       x.heroes = ids(x.heroes);
+      if (x.mentions) x.mentions=x.mentions.filter(t=>company(t.company)&&local.has(t.who-offset))
+        .map(t=>({...t,who:t.who-offset,company:t.company-start,other:t.other===undefined?undefined:t.other-offset}));
       if (x.ribbons)
         x.ribbons = Object.fromEntries(x.heroes.map((i) => [i, x.ribbons![i + offset]]).filter(([, v]) => v));
       x.colours = x.colours
