@@ -386,10 +386,15 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     const fixed = dress(team.uniform);
     const nco = dress(team.nco);
     let honours: Uniform[]|undefined;
-    for (const p of s.men) {
-      if (p.hp <= 0) continue;
-      const { x, z, man } = p;
-      const y = h(x, z) + (p.lift ?? 0);
+    const relief=b.orders?.relief, landing=relief?.landing;
+    const division=landing && relief.waves.find(w=>w.id===s.id&&w.boats);
+    let passenger=0;
+    for (const p of division?.men ?? s.men) {
+      const aboard=division?.boats && landing?.passenger(division.boats,passenger++,b.time);
+      if (p.hp <= 0 || (aboard && landing && Math.abs(aboard.x)>landing.shore.edge+40)) continue;
+      const {man}=p;
+      const {x,z}=aboard??p;
+      const y = aboard ? aboard.y+(h(x,z)-aboard.y)*aboard.onLand : h(x,z)+(p.lift??0);
       if (!c.inside(x, y, z)) continue;
       const f = inSection(
         p.torchPost || (p.tossUntil ?? 0) > now ? 'torch' : p.disarmed ? 'crew' : troopModel(p.gun ?? co.arm, fieldRole(p), !!man.aide),
@@ -404,7 +409,10 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
         const key=(uniform===nco?4:0)+award+scar;
         if(award||scar)uniform=((honours??=[])[key]??={...uniform,kit:uniform.kit|(award?medal:0)|(scar?scarred:0)});
       }
-      if (gun(f)) {
+      if(aboard){
+        c.put(f,x,y,z,aboard.face,idle(now,man.id),sizeOf(man.id),0,1,uniform,undefined,
+          aboard.stride?period+stepFrame(aboard.stride):0);
+      } else if (gun(f)) {
         const rapid = f === 'rotary';
         const frame = rapid ? rotaryFrame(p.rotary, now) : batteryFrame(
           p.reloadSpan ? p.recovery - sub : 0,

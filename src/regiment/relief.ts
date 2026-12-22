@@ -1,3 +1,4 @@
+import { seaChart } from './shore-art';
 import { type Survey, type sheetFor } from './survey';
 import {
   bankWidth,
@@ -376,6 +377,7 @@ export function engraveRelief(p: Pen, s: GroundPlan, page: Sheet) {
   worldPen(p, page);
   roads(p, s, page.scale);
   watercourses(p, s, page.scale);
+  if (s.land.coast) seaChart(p, s.land.coast, true);
   villages(p, s, page.scale);
   p.restore();
 }

@@ -12,6 +12,7 @@ import { scene } from './road';
 import { fieldYard } from './camp-model';
 import { drawBase, campKey } from './rear-art';
 import { medicalTent } from './camp';
+import { BoatView } from './boat-view';
 import { sails } from './windmill';
 import { country } from './geography';
 import { arena, extent, landscape } from './world';
@@ -75,6 +76,7 @@ export class Table {
   private spans = new Map<Structure, [number, number]>();
   private charring = new Charring();
   private postFlag?: T.Mesh;
+  private boats = new BoatView();
   private mills: T.Mesh[] = [];
   private clock = 0;
   private darkness = 0;
@@ -477,6 +479,7 @@ export class Table {
   }
   draw(b: Battle, dt: number, selection?: Highlight) {
     this.change(b);
+    this.boats.update(this.scene,this.light.village,b.orders?.relief?.landing,b.time);
     this.changes(b);
     for(const f of b.pyres.buildings.cooled) {
       const span=this.set.structures.get(f);

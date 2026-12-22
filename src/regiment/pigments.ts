@@ -23,7 +23,16 @@ vec3 fieldColour(vec2 point){
   float clod=stipple(floor(p*6.6));
   float close=1.-smoothstep(.17,.375,pixel);
   vec2 offset=(vec2(fine,clod)-.5)*.167+(vec2(pigment,tuft)-.5)*.13;
-  vec3 base=texture2D(groundMap,(point+offset*close)/landSize+.5).rgb;
+  vec4 groundSample=texture2D(groundMap,(point+offset*close)/landSize+.5);
+  vec3 base=groundSample.rgb;
+  if(groundSample.a<.8){
+    vec2 ripple=p*vec2(.46,1.82);
+    float swell=sin(p.x*.48+p.y*.63+clock*.85+pigment*.64);
+    float gleam=mottling(ripple+vec2(clock*.38,-clock*.51));
+    float crest=step(.87,gleam+.088*swell);
+    return base+vec3(.077,.114,.131)*(gleam-.42+swell*.18)
+      +vec3(.34,.39,.32)*crest*step(.37,tuft);
+  }
   float green=smoothstep(-.032,.054,base.g-base.r)*smoothstep(.094,.21,base.g-base.b);
   float earth=smoothstep(.059,.17,base.r-base.g)*smoothstep(.04,.149,base.g-base.b);
   float brightness=(.44*pigment+.32*tuft+.24*fine-.5);

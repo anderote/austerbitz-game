@@ -201,7 +201,7 @@ export class FieldOrders {
     this.actionPlan = fieldAction(this);
     this.approaches = entryRoads(this);
     this.imperial = ImperialReserve.create(b, this);
-    if (script.engagement === 'relief') this.relief = new FieldRelief(b);
+    if (script.engagement === 'relief' || script.engagement==='landing') this.relief = new FieldRelief(b);
   }
   static create(b: Battle) {
     const script = orderBook(b.c);
@@ -327,10 +327,18 @@ export class FieldOrders {
     if (this.march && this.index === 1) return 'Secure ' + this.march.second.name;
     return this.step?.name ?? (this.canExtract ? 'Extraction ready' : 'Hold the field');
   }
+  // The landing is the operation. A fast charge can secure the exit in
+  // advance but must cover it until the last company has formed up.
+  private get lastBoat() {
+    if (this.relief?.landing && this.index === this.count - 1)
+      return this.relief.waves.at(-1);
+  }
   get summary() {
     const s = this.step;
     if (this.failed) return 'Hold the field to win';
     if (!s) return this.canExtract ? 'End battle or stay and fight' : 'Orders fulfilled · Repel the enemy';
+    if (this.lastBoat && this.time >= s.seconds)
+      return 'Cover the last boats · ' + Math.max(0,Math.ceil(this.lastBoat.due-this.b.time)) + ' s';
     if (this.script.engagement === 'holdout') {
       const m = this.marks[0];
       return (m.contested ? 'Contested' : m.guard < 0 ? 'Enter ring' : 'Holding') +
@@ -906,7 +914,8 @@ export class FieldOrders {
     }
     if (s.prompt === 'signal' && held && this.decision && !this.detachment.size) this.detachment.add(this.marks[0].guard);
     if (s.action==='bucket')this.chain?.pour(this.time/s.seconds);
-    if (this.time >= s.seconds && !this.decision) this.finishStep();
+    if (this.time >= s.seconds && !this.decision && !this.lastBoat &&
+        (!this.relief?.landing || held)) this.finishStep();
   }
   respond(agree: boolean) {
     if (!this.enabled || this.b.state !== 'fight' || !this.decision) return false;

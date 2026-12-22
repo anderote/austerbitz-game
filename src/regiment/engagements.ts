@@ -34,6 +34,8 @@ export const engagements = {
     'Protect the hospital and wagons through the last wave for the mission bonus. The depot provides basic walls and a guardhouse where your own are missing.',
   ],
   defence: ['Fortress defence', 'Defend the outer works. Expect a second attack from the flank.'],
+  landing: ['Land from the boats', 'Select an infantry company and assign it to a boat division. Two landings are due at 25 and 55 seconds. Cover the beach and fight inland.'],
+  neck: ['Fight up the peninsula', 'Take the hillocks. Block the road before the defenders can fall back, then drive the reserves off the redoubt.'],
   soundings: ['Over the ice', 'Mark the dry shelf and the far dyke. Bring the survey book back past the holes opened by the guns.'],
   parley: ['Frozen fleet', 'Secure the lock. Reach a Dutch ship and bring the port register to the repair yard with the company that collected it.'],
   ridge: ['Two fronts', 'Take a farm, then break the line on the Mont-Saint-Jean ridge. Watch the east road. Hold Plancenoit with the ridge to keep the Prussians off your flank.'],
@@ -55,6 +57,9 @@ export type Engagement = keyof typeof engagements;
 
 // Stable dispatch names, independent of the date a field appears on an itinerary.
 export const practiceFields = [
+  ['marsaxlokk','Marsaxlokk','flag'],
+  ['alexandria','Alexandria landing','shako'],
+  ['aboukir','Aboukir','horse'],
   ['den-helder','Den Helder','flag'],
   ['waal','Waal ice','horse'],
   ['waterloo','Waterloo','crown'],

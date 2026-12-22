@@ -1,3 +1,4 @@
+import { mediterranean } from './mediterranean';
 import { lowCountries } from './low-countries';
 import { russianFields } from './russian-fields';
 import type { Dispatch } from './career';
@@ -21,6 +22,7 @@ export type Study = {
   lanes?: Trace[];
   branches?: [Trace, Trace];
   channel?: number;
+  bays?: import('./coast').Bay[];
   boats?: number[]; // centres of pontoon crossings
   ice?: [x: number, z: number, halfWidth: number, halfDepth: number][];
   ships?: [x: number, z: number, scale: number, direction: 1 | -1][];
@@ -46,6 +48,7 @@ export type Study = {
 
 export const battlefields: Partial<Record<string, Study>> = {
   ...lowCountries,
+  ...mediterranean,
   Valmy: {
     note: 'The mill and La Lune face one another across a wet hollow. Keep the guns on the shoulder above it.',
     weather: 'Morning mist', tactic: 'barrage', formation: 'arc', pressure: 'CLCR',

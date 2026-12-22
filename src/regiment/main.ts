@@ -1667,7 +1667,7 @@ function main() {
       }
       case 'relief-order':
         if (!b.orders?.relief?.choose(n, g.id))
-          return g.toast('Select a deployed infantry or cavalry company outside the works');
+          return g.toast(b.orders?.relief?.landing ? 'Choose a deployed infantry company outside the works' : 'Select a deployed infantry or cavalry company outside the works');
         g.save();
         sound.bell();
         break;

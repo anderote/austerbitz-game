@@ -1,3 +1,4 @@
+import { coastalTower, moorings, seaColour } from './shore-art';
 import { groveTrees } from './groves';
 import { verges } from './verges';
 import { aqueduct, casilino, localHouse } from './regional-art';
@@ -391,6 +392,7 @@ export function surface(map: number) {
       dr += rng() * 0.1 - 0.05;
     }
   }
+  if (land?.coast) seaColour(ctx,land.coast,EXTENT,map);
   function ao(x: number, z: number, w: number, d: number, alpha = 0.42) {
     ctx.save();
     ctx.translate(x, z);
@@ -1156,7 +1158,8 @@ export function village(map: number, hasCamp = true) {
       ) {
         land.ao(x, z, w * 1.62, d * 1.65, 0.72);
         art.local(x, y, z, 0, () => {
-          if (f.kind === 'fort') citadel(art, f, place.season);
+          if (f.kind === 'fort' && local?.region === 'maltese' && scene(map).field?.type === 'Coast') coastalTower(art,w,d,f.height);
+          else if (f.kind === 'fort') citadel(art, f, place.season);
           else if (f.kind === 'wall') curtainWall(art, f, place.season);
           else if (f.kind === 'pyramid') pyramid(art, f);
           else if (sand) desertHouse(art, w, d, f.height, Math.floor(variants() * 60));
@@ -1278,6 +1281,8 @@ export function village(map: number, hasCamp = true) {
       }
     }
   }
+  const coast = place?.coast;
+  if (coast) moorings(art,coast);
   if (place?.district) verges(art, map, place.district, land.ao, trees);
   // Forest silhouettes and sparse trees frame the sight lines.
   for (let i = 0; i < 560; i++) {
@@ -1286,6 +1291,7 @@ export function village(map: number, hasCamp = true) {
         (rng() - 0.5) * (place ? bounds.rear - bounds.front + 100 : 166) +
         (place ? (bounds.rear + bounds.front) * 0.5 : 0);
     if (
+      (coast && coast.distance(x,z)<5) ||
       (Math.abs(x) < fringe + 1 && z > beyond && z < (place ? bounds.rear + 26 : 31)) ||
       (landscape(map) === 2 && z > 21 && z < 40)
     )
@@ -1303,6 +1309,7 @@ export function village(map: number, hasCamp = true) {
       x = side * (fringe + rng() * 4),
       z = -45 + rng() * 62;
     if (
+      (coast && coast.distance(x,z)<4) ||
       (z > 4 && x < 0) ||
       (landscape(map) === 2 && x > 0 && Math.abs(z + 5) < 5) ||
       (landscape(map) === 1 && z < 5)
@@ -1355,6 +1362,7 @@ export function village(map: number, hasCamp = true) {
     const x = (rng() - 0.5) * (bounds.right * 2 + 4),
       z = (rng() - 0.5) * (place ? 138 : 82) - (place ? 48 : 20);
     if (
+      (coast && coast.distance(x,z)<1.4) ||
       place?.district?.surfaceAt(x, z) ||
       place?.paving?.(x, z) ||
       (place?.lakes && lakeDepth(place.lakes, x, z) > 0)

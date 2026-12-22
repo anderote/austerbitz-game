@@ -352,6 +352,7 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
   for (const man of c.roster) if (!man.fallen) live[man.company]++;
   for (let i = 0; i < sizes.length; i++) sizes[i] = Math.max(1, sizes[i], live[i]);
   const taken = obstacles(c, map);
+  const coast = country(map)?.coast;
   for (const [i, co] of c.companies.entries()) {
     if (!detachment && !ids.includes(i) && (!party || party.ids.includes(i)) && live[i])
       taken.push(block(map, co.order, live[i]));
@@ -508,6 +509,7 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
         return false;
       candidate.x = x;
       candidate.z = z;
+      if (coast?.shores.some((s) => s.touches(x,z,candidate.w+1,candidate.d+1))) return false;
       return !taken.some((a) => conflicts(candidate, a));
     };
     let spot = free(ideal.x, ideal.z) ? candidate : undefined;

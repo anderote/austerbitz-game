@@ -7,6 +7,7 @@ export function frigate(
   a: Sculpt,
   winter = true,
   colours: [number, number, number] = [0xbc3a29, 0xfff6dc, 0x304b85],
+  vertical = false,
 ) {
   const iron = 0x26212a,
     timber = 0x654130,
@@ -170,7 +171,7 @@ export function frigate(
         0.99,
         0.558,
         0.11,
-        colours[j],
+        colours[vertical ? i : j],
         0.14,
         0,
         0.21,

@@ -30,6 +30,7 @@ import { clamp, Formation, Point, road, slot } from './world';
 import { barrier, corners, endpoint, pointAt, fortOutline, snapPost } from './engineering';
 import { strains } from './battle';
 import { country } from './geography';
+import { seaChart } from './shore-art';
 import { arena, chartFor, signalHills, heightsRadius, brook, bankWidth, bridgeKind, decks, fork, river, bridgeWidth } from './world';
 import { jobs, repairPrice, salvage, closestBuilding, fortifications } from './regiment';
 import { commandRadius, standards } from './quartermaster';
@@ -139,6 +140,7 @@ export class Field {
         for (const x of decks[b.map])
           a.fillRect(x - bridgeWidth(x) / 2, brook(x, b.map) - bank - 1.4, bridgeWidth(x), bank*2 + 2.8);
       }
+      if (land?.coast) seaChart(a, land.coast, false);
       if (land)
         for (const f of land.features) {
           if (f.kind === 'pyramid') {

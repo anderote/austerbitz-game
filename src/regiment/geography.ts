@@ -1,3 +1,4 @@
+import { Coast } from './coast';
 import { district, type District } from './district';
 import { settle, type Finish } from './settlements';
 import { marches, type MarchRoute } from './march-routes';
@@ -23,6 +24,7 @@ export type Feature = {
 export type Country = {
   march?: MarchRoute;
   district?: District;
+  coast?: Coast;
   lakes?: Sheet[];
   paving?: (x: number, z: number) => number;
   name: string;
@@ -85,6 +87,7 @@ for (const stage of grandBook) {
     form = f.type;
   const march = marches[f.name];
   const local = district(stage, theatres[f.id], isWinter(f), march);
+  const coast = local.study?.bays && new Coast(local.study.bays, theatres[f.id].right);
   const sand = local.season === 'desert';
   const bounds = { right: f.w / 2, front: theatres[f.id].rear - f.h };
   const features: Feature[] = [];
@@ -162,6 +165,7 @@ for (const stage of grandBook) {
   const clearings = march ? [march.first, march.lookout, march.junction, ...march.alternatives] : [];
   function place(q: Feature, gap = 1.6) {
     const { x, z, w, d } = q;
+    if (coast?.shores.some(s => s.touches(x,z,w,d))) return false;
     if (Math.abs(x) + w > bounds.right - 1 || z - d < bounds.front + 9 || z + d > -9) return false;
     // Surveyed inlets leave room for docks between curves. Check the
     // nearest point on the proposed lot against the shoreline ellipse.
@@ -314,6 +318,7 @@ for (const stage of grandBook) {
     paving: streetPlan(march || f.name === 'Capua' ? 'Town' : form, features, local.blocks),
     lakes: lakes.length ? lakes : undefined,
     district: local,
+    coast,
     season: local.season,
     relief,
     features,

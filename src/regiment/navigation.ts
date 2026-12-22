@@ -1,6 +1,6 @@
 import type { IceHole } from './ice';
 import { isPosition } from './defences';
-import { landmarks, type Feature } from './geography';
+import { country, landmarks, type Feature } from './geography';
 import { arena, bankWidth, channelFront, bridgeWidth, brook, decks, clamp, dist2, Point, water } from './world';
 import { corners, fortSize, postWall, local, touches, gateHalfWidth } from './engineering';
 import type { Building } from './regiment';
@@ -81,6 +81,15 @@ export class Navigation {
       for (let z = channelFront[map]; z <= -14; z += 0.5)
         for (let x = bounds.left - 3; x <= bounds.right + 3; x += 0.5)
           if (water(x, z, map, 0.48)) this.blocked[cell(x, z)] = 1;
+    // Interpolate once per half-metre row. All wet cells beyond this
+    // point belong to the same cove, up to the edge of the battlefield.
+    const coast = map !== undefined ? country(map)?.coast : undefined;
+    if (coast) for (const s of coast.shores) {
+      for (let z=bounds.front-2;z<=bounds.rear+2;z+=.5) {
+        const first=Math.ceil(2*(s.width(z)-.48))/2;
+        for(let u=first;u<=bounds.right+2;u+=.5) this.blocked[cell(s.side*u,z)]=1;
+      }
+    }
     for (const w of works) {
       if (w.life <= 0) continue;
       const points = corners(w);

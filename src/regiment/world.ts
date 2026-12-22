@@ -243,7 +243,10 @@ export function onBridge(x: number, map: number) {
 }
 // The bridge decks are the only breaks in the channel. Leave room
 // for a body's centre to pass between the kerbs, including on the bends.
+export const coasts = allStages.map((_, i) => country(i + mapOffset)?.coast);
 export function water(x: number, z: number, map: number, margin = 0) {
+  const coast = coasts[map - mapOffset];
+  if (coast && coast.distance(x,z) <= margin) return true;
   if (z < channelFront[map] || z > -14 || !river(map)) return false;
   const mid = crossing(x, map);
   if (Math.abs(x - mid) < bridgeWidth(mid) * 0.5 - 0.18 - margin) return false;
@@ -319,6 +322,7 @@ export function fieldPlot(
     (z > -28 && Math.abs(x) < 32) ||
     (river(map) && Math.abs(z - channel) < bankWidth[map] + 2.15) ||
     onLake(x, z, map) ||
+    (land?.coast && land.coast.distance(x,z)<8) ||
     land?.season === 'ash' ||
     land?.season === 'desert' ||
     Math.abs(x - lane) < 3.65 ||
@@ -387,6 +391,8 @@ export function ground(x: number, z: number, map: number) {
       }
     }
     const y = natural + ridge * (1 + 0.32 * Math.cos(x * 0.069 + z * 0.054));
+    const coast = coasts[map - mapOffset];
+    if (coast) return coast.height(x,z,y);
     return ice ? ice(x, z, y) : y;
   }
   const hill =

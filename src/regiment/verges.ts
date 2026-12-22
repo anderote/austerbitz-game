@@ -1,6 +1,6 @@
 import type { District } from './district';
 import { Surface } from './district';
-import { obstruction, wooded } from './geography';
+import { country, obstruction, wooded } from './geography';
 import { palm } from './landmark-art';
 import { type Sculpt, shade } from './mesh';
 import { mapOffset, scene } from './road';
@@ -19,8 +19,10 @@ export function verges(a: Sculpt, map: number, plan: District, ao: Shade, trees:
     sand = plan.season === 'desert';
   const cold = winter || (plan.frost && !plan.south);
   const floor = (x: number, z: number) => ground(x, z, map);
+  const coast = country(map)?.coast;
   const clear = (x: number, z: number) => {
     if (
+      (coast && coast.distance(x, z)<3) ||
       (plan.study?.ships && x>-95 && x<-27 && z>-95 && z<-37) ||
       x < left ||
       x > right ||

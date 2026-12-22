@@ -294,10 +294,14 @@ const book: DispatchOrders[] = [
     ),
   ),
   // Egypt
-  patrol(
-    take('Capture the cistern', 'west'),
-    carry('Receive four boatloads', ['left', 'right'], [...detachment, 'foot'], 'line'),
-  ),
+  {
+    engagement:'landing',victory:true,
+    path:[
+      {...stand('Take water for the column','west',12),labels:['Cistern'],brief:'The first boats are putting in by Marabout. Hold the cistern so that the crews can go forward.'},
+      {...take('Open a way into Alexandria','orchard','gate'),labels:['Sea wall','Rosetta Gate'],choice:true,seconds:8,brief:'March along the coast with Menou or turn inland towards the Rosetta Gate. Either opening will do.'},
+      {...link('Keep the column supplied','seat','west',22),labels:['Entry','Cistern'],brief:'Hold the entry and the cistern together until both companies form on the beach.'},
+    ],
+  },
   patrol(
     stand('Secure the landing', 'orchard'),
     carts('Escort the Nile flotilla', 'orchard', 4, 'right', 'gate'),
@@ -319,10 +323,14 @@ const book: DispatchOrders[] = [
       back('Reach the last boat'),
     ),
   ),
-  operation(
-    'wings',
-    patrol(take('Land on both beaches', 'east', 'west'), stand('Secure the coast road', 'upper', 24)),
-  ),
+  {
+    engagement:'neck',victory:true,
+    path:[
+      {...take('Break the outer line','west','east'),labels:['Sheikh hill','Well hill'],seconds:7,brief:'Send infantry up both hillocks. A mounted company between the hills can cut off the retreat.'},
+      {...stand('Cut the neck of the peninsula','line',13),labels:['Village track']},
+      {...stand('Storm the central redoubt','upper',19),labels:['Redoubt']},
+    ],
+  },
   patrol(
     stand('Open the ruins', 'line', 8),
     carry('Escort three messengers', 'right', ['guides', 'guides', 'guides'], 'left', 'line'),
@@ -930,10 +938,14 @@ const book: DispatchOrders[] = [
     ]
   },
   // Malta · 1798
-  patrol(
-    take('Find both landing parties', 'west', 'east'),
-    carry('Recover the boat crews', ['west', 'east'], detachment),
-  ),
+  {
+    engagement:'landing',victory:true,
+    path:[
+      {...take('Cover the two beaches','west','east'),labels:['South beach','Village landing'],seconds:9,brief:'Hold the two landing places in either order. Your chosen infantry companies are coming from the transports.'},
+      {...take('Get past the headland','gate','line'),labels:['St Lucian','Village road'],choice:true,seconds:8,brief:'Silence the signal gun outside the tower to delay their reserves or take the shorter road through the village.'},
+      {...stand('Open the way to Żejtun','upper',21),labels:['Inland road']},
+    ],
+  },
   raid('Take the signal colours', 'gate', 'rear'),
   operation(
     'heights',

@@ -350,7 +350,7 @@ export function orderRibbon(g: Session) {
     const arrivals = !waves.length
       ? ''
       : '<div class="arrival-plan">' +
-        (g.fighting ? '<span>Relief</span>' : '<span>Assign ' + ranks[g.id] + '</span>') +
+        (g.fighting ? (relief?.landing ? '<span>Boats</span>' : '<span>Relief</span>') : '<span>Assign ' + ranks[g.id] + '</span>') +
         waves
           .map((w, i) => {
             const label = '<b>' + ranks[w.id] + '</b> · <span id="relief-' + i + '"></span>';
@@ -360,7 +360,7 @@ export function orderRibbon(g: Session) {
                   'relief-order:' + i,
                   label,
                   g.c.companies[w.id].name +
-                    ' arrives at ' +
+                    (relief?.landing ? ' lands on the beach at ' : ' arrives at ') +
                     w.due +
                     ' s. Click to assign the selected company to this wave.',
                   'send',
@@ -415,7 +415,9 @@ export function orderRibbon(g: Session) {
                     ? 'Relief has arrived.'
                     : 'The whole detachment starts together.'
                   : relief && g.fighting
-                    ? 'The relief companies march from the rear when their clocks run out.'
+                    ? relief.landing
+                      ? 'Infantry land in two boat divisions at ' + relief.landing.shore.bay.name + '. They form just inland. Select them to give new orders.'
+                      : 'The relief companies march from the rear when their clocks run out.'
                     : o.rallying
                       ? 'Hold the exit together. The clock resets if you lose the centre or a company pulls back.'
                       : engagement[1]) +

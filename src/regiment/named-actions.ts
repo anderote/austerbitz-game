@@ -1,3 +1,4 @@
+import { BeachDefence, Peninsula } from './shore-command';
 import { IcePatrol, Roadstead } from './winter-river';
 import { Waterloo } from './waterloo';
 import { Pratzen } from './pratzen';
@@ -13,6 +14,7 @@ export interface FieldAction {
   deploy(lines: ForwardLines): void;
   // An army already in motion gets time to respond with its own reserves.
   reply?: number;
+  replyAfter?: number; // battle time at which a disrupted signal can get through
   contact?: string;
   houses?: Feature[];
   taken?(mark: OrderMark): void;
@@ -21,6 +23,10 @@ export interface FieldAction {
 
 export function fieldAction(o: FieldOrders): FieldAction | undefined {
   switch (o.script.engagement) {
+    case 'landing':
+      return new BeachDefence(o);
+    case 'neck':
+      return new Peninsula(o);
     case 'soundings':
       return new IcePatrol(o);
     case 'parley':

@@ -5,6 +5,9 @@ import type { District } from './district';
 // of the view clear for the roster. North remains in front of the column.
 type Frame = [x: number, z: number, span: number, yaw: number, pitch: number];
 const openings: Partial<Record<string, Frame>> = {
+  Marsaxlokk: [40,-34,205,.33,.655],
+  'Alexandria landing': [-28,-35,197,-.23,.598],
+  Aboukir: [-4,-42,215,.22,.62],
   Smolensk: [-5, -31, 188, 0.067, 0.515],
   Dorogobuzh: [-14, -35, 192, -0.305, 0.56],
   Vyazma: [-3, -29, 171, 0.21, 0.621],
