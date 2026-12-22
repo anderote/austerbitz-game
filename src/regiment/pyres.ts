@@ -440,6 +440,7 @@ export class Pyres {
       !s.routing &&
       !s.fleeing &&
       p.hp > 0 &&
+      !p.gun && !p.gunPost &&
       !p.fled &&
       !assignment(s, p) &&
       !escortPost(s.fallenColours, p) &&

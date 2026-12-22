@@ -1,5 +1,6 @@
 import '@fontsource/jersey-10/latin-400.css';
 import './style.css';
+import { shells, ammunition } from '../regiment/battery-orders';
 import { Battle, fireModes } from '../regiment/battle';
 import { Table } from '../regiment/view';
 import { battlePlan, type Point } from '../regiment/world';
@@ -266,11 +267,14 @@ function hud() {
   const s = (battle ? houses[seat] + ' · ' + speed + '× &nbsp; / &nbsp; ' : '') + note;
   if (status.innerHTML !== s) status.innerHTML = s;
 }
-let previous = '';
+let aim = '', previous = '';
 function drawOrders() {
   const b = battle!;
   const s = b.squads[selected],
     deploy = b.state === 'deploy';
+  const groupSquads = group.map(i => b.squads[i]);
+  const guns = groupSquads.filter(s => b.guns.calibre(s));
+  const shell = guns[0] && b.shell(guns[0]);
   const groups = slots(b);
   const html = `<div id="mission"><b>${b.plan.title} · ${deploy ? 'Deployment' : 'Wave ' + b.wave + '/' + b.plan.waveCounts.length}</b>
  <div>${b.fit} allied · ${b.remaining} enemy · ${Math.floor(b.time)} s</div>
@@ -301,6 +305,12 @@ function drawOrders() {
    .join('')}
  ${deploy ? '' : button('rally', b.rally > 0 ? 'Rally ' + Math.ceil(b.rally) : 'Rally army', '', b.rally > 0) + button('signal', 'Signal')}
  ${button('halt', 'Halt')}${button('pace', 'Run', '', false, !!s.quickMarch)}${button('brace', 'Brace', '', deploy)}${button('charge', 'Charge', '', deploy)}</div>
+ ${!deploy && (guns.length || b.pyres.equipped(groupSquads)) ? '<div class="row">' +
+    (guns.length ? button('aim-ground', aim === 'bombard' ? 'Cancel aim' : 'Attack ground', '', false, aim === 'bombard') +
+      button('shell', ammunition[shell].name, shells[(shells.indexOf(shell)+1)%shells.length]) +
+      button('spike', guns.some(s => s.spikeUntil) ? 'Cancel spike' : 'Spike guns · 4s') : '') +
+    (b.pyres.equipped(groupSquads) ? button('aim-torch', 'Torch', '', false, aim === 'torch') : '') +
+    (b.pyres.blueEquipped(groupSquads) ? button('aim-blue', 'Blue Flame', '', false, aim === 'blue') : '') + '</div>' : ''}
  <small>Tab for ink · Digits by type · F1–F9 by company · Shift for range · Tap ground to move · Right-drag to form a line · Drag to pan · Scroll to zoom · Q/E rotate · Shift queues</small></footer>`;
   // Don't replace the controls under a pointer when a clock or casualty count changes.
   const split = html.indexOf('<div id="buttons">');
@@ -323,6 +333,13 @@ document.addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement).closest('button');
   if (!btn) return;
   const { kind, key } = btn.dataset;
+  if (kind?.startsWith('aim-')) {
+    const mode = kind === 'aim-ground' ? 'bombard' : kind.slice(4);
+    aim = mode === aim ? '' : mode;
+    pinging = false;
+    return drawOrders();
+  }
+  aim = '';
   if (kind === 'choose') return window.regimentCamp?.choose('#title');
   if (kind === 'deploy') return window.regimentCamp?.prepare?.();
   if (kind === 'select' && battle && e.shiftKey) {
@@ -420,6 +437,7 @@ function join() {
       army = m.army;
       group = [selected];
       pin = undefined;
+      aim = '';
       pinging = false;
       tick = 0;
       camp.hidden = m.phase !== 'camp';
@@ -486,6 +504,15 @@ field.onpointerup = (e) => {
     drawOrders();
     return;
   }
+  const picked = table.pick(x, y);
+  if (aim && !drag) {
+    if (button === 0) send(aim === 'bombard' ? 'bombard' : 'torch', aim, picked);
+    aim = '';
+    drawOrders();
+    return;
+  }
+  if (!drag && !e.shiftKey && battle.state === 'fight' && battle.guns.at(picked) && !battle.guns.at(picked)!.spiked)
+    return send('recover-gun', '', picked);
   if (button === 0) {
     const flag = mine().find((i) => {
       const at = battle!.squads[i].at,
@@ -566,6 +593,8 @@ function frame(now: number) {
           (side(s.id) ? 'B' : 'A') + (s.id - (side(s.id) ? (battle.c.wing?.split ?? 9) : 0) + 1),
           group.includes(s.id) ? '#ffe276' : side(s.id) ? '#ffad99' : '#87deff',
         );
+    for (const g of battle.guns.pieces) if (!g.spiked) mark(g, '⚙', '#ffdb85');
+    for (const s of battle.squads) if (s.bombard && group.includes(s.id)) mark(s.bombard, '⊕', '#ffb175');
     for (const m of battle.orders?.marks ?? []) {
       ink.beginPath();
       for (let i = 0; i <= 48; i++) {

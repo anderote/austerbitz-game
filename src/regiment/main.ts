@@ -257,7 +257,7 @@ function main() {
     if (!insideHQ && name === 'identity' && g.panel !== 'person' && g.panel !== 'identity')
       g.coloursPage = 'trophies';
     if (!insideHQ && name === 'staff' && g.panel !== 'person' && g.panel !== 'staff') g.staffMode = 'promote';
-    if (name) g.reviewing = g.aimingTorch = false;
+    if (name) g.reviewing = g.aimOrder = false;
     // Drafts live only while comparing companies at these headquarters.
     // The confirmed party and the rolling save change together on Deploy.
     if (!name || name === 'road' || name === 'report') {
@@ -308,7 +308,7 @@ function main() {
     g.post = undefined;
     dismissTraining(g);
     if (g.selected.length) g.lastSelected = g.selected[0];
-    g.aimingTorch = false;
+    g.aimOrder = false;
     const chosen = add ? Array.from(new Set([...g.selected, ...ids])) : ids;
     if (add && ids.length === 1 && g.selected.includes(ids[0]))
       g.selected = g.selected.filter((i) => i !== ids[0]);
@@ -375,7 +375,7 @@ function main() {
     g.servicePage = 'officers';
     g.trade = [];
     g.trophyArchive = false;
-    g.aimingTorch = false;
+    g.aimOrder = false;
     g.salvageFocus = 0;
     g.fromCamp = false;
     g.campTab = damages(g.c).length ? 'repairs' : 'train';
@@ -982,15 +982,26 @@ function main() {
         )
           g.save();
         break;
+      case 'spike': {
+        if (!g.fighting || g.panel) return;
+        g.aimOrder = false;
+        const cancel = g.group.some(s => s.spikeUntil);
+        const count = g.group.filter(s => !!s.spikeUntil === cancel && b.guns.spike(s)).length;
+        g.toast(cancel ? 'Spiking cancelled' : count ? 'Spiking guns · 4 seconds · Press Spike again to cancel' : 'Halt the guns first');
+        break;
+      }
+      case 'ground':
       case 'blue-torch':
       case 'torch': {
         if (!g.fighting || g.panel) return;
-        const mode = key === 'blue-torch' ? 'blue' : true;
-        if (!b.pyres.equipped(g.group))
+        const mode = key === 'blue-torch' ? 'blue' : key === 'ground' ? 'ground' : 'torch';
+        if (mode === 'ground' && !g.group.some(s => b.guns.calibre(s)))
+          return g.toast('Select a company with a cannon');
+        if (mode !== 'ground' && !b.pyres.equipped(g.group))
           return g.toast('Select infantry equipped with torches under Gear');
         if (mode === 'blue' && !b.pyres.blueEquipped(g.group))
           return g.toast('Research Blue Flame under The outbreak');
-        g.aimingTorch = g.aimingTorch === mode ? false : mode;
+        g.aimOrder = g.aimOrder === mode ? false : mode;
         g.tool = null;
         g.placing = undefined;
         g.camp = false;
@@ -999,8 +1010,8 @@ function main() {
         return;
       }
       case 'escape':
-        if (g.aimingTorch) {
-          g.aimingTorch = false;
+        if (g.aimOrder) {
+          g.aimOrder = false;
           render();
           return;
         }
@@ -2484,7 +2495,7 @@ function main() {
         break;
       case 'defences':
       case 'build': {
-        g.aimingTorch = false;
+        g.aimOrder = false;
         detach(true);
         dismissTraining(g);
         g.post = undefined;
@@ -2498,7 +2509,7 @@ function main() {
       case 'work':
         if (value === 'aid' && aidLocked(c)) return;
         if (c.route && value === 'barracks') return;
-        g.aimingTorch = false;
+        g.aimOrder = false;
         g.tool = value as Tool;
         g.placing = undefined;
         break;
@@ -2769,7 +2780,14 @@ function main() {
     const was = g.fighting;
     if (!g.frozen) {
       show?.orders();
-      if (was) b.step(dt * g.prefs.speed);
+      if (was) {
+        const revision = b.guns.revision;
+        b.step(dt * g.prefs.speed);
+        if (b.guns.revision !== revision && !g.panel && g.fighting) {
+          if (g.aimOrder === 'ground' && !g.group.some(s => b.guns.calibre(s))) g.aimOrder = false;
+          hud(g);
+        }
+      }
       hintTime += dt;
       if (hintTime > 10) g.hint = false;
     }

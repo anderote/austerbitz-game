@@ -1,3 +1,4 @@
+import { gunName, gunArm, crewDuration } from './gun-park';
 import { burstScale } from './battery-orders';
 import { torchTarget } from './building-fire';
 import { dist2 } from './world';
@@ -830,7 +831,7 @@ export class Field {
       const camp = b.rivalCamp,
         { flag } = camp.site;
       const hovered = g.pointer && camp.at(g.pointer, 1.5);
-      if (hovered && !g.aimingTorch) {
+      if (hovered && !g.aimOrder) {
         const percent = Math.ceil(100 * hovered.life / hovered.max);
         const burning = b.pyres.buildings.burning.has(hovered);
         this.caption(view.screen(hovered.x, hovered.z, 4), depotName[hovered.section] + ' · ' + percent +
@@ -1262,14 +1263,26 @@ export class Field {
         s.wheel ||
         s.marching ||
         s.men.some((p) => p.moving || p.path.length || dist2(p, p.goal) > 0.16);
-      const target = s.marked ?? s.groundTarget;
+      const target = s.marked ?? s.groundTarget ?? s.bombard;
+      if (s.spikeUntil) this.caption({ x: pos.x, y: pos.y - 24 },
+        'Spiking · ' + Math.ceil(s.spikeUntil - b.time) + 's', '#ffc492', '#632219ee');
+      if (g.fighting && (active || warm) && s.bombard) {
+        const arm = b.guns.calibre(s);
+        if (arm) {
+          this.circle(s.bombard, impactRadius(arm) * burstScale(b.shell(s)), '#ffb451', [5, 3]);
+          this.circle(s.bombard, .55, '#ffc48b');
+        }
+      }
+      if (active && g.fighting && !g.watch) for (const p of s.men) {
+        if (p.gun && p.hp > 0 && !p.fled) this.symbol(this.view.screen(p.x,p.z,2.85), 'guns', '#a0f5bf');
+      }
       if (g.reviewing && g.fighting && !s.routing && target) {
         const at = this.view.screen(target.x, target.z, 0.7);
         this.caption(
           { x: at.x, y: at.y - 18 },
           ranks[id] +
             ' · ' +
-            (s.charge || s.steel?.mode === 'charge' ? 'Charge' : s.groundTarget?.incendiary ? 'Incendiary' : s.groundTarget ? 'Ice' : 'Attack'),
+            (s.charge || s.steel?.mode === 'charge' ? 'Charge' : s.bombard ? 'Attack ground' : s.groundTarget?.incendiary ? 'Incendiary' : s.groundTarget ? 'Ice' : 'Attack'),
           '#ffb18d',
           '#491d1eef',
         );
@@ -1392,9 +1405,37 @@ export class Field {
       const hover = g.pointer && dist2(g.pointer, tower) < 9;
       if (g.tactical || hover) this.circle(tower, towerRange(tower.rank), '#edcc84ab', [6, 6]);
     }
-    if (g.aimingTorch && g.pointer) {
+    for (const gun of b.guns.pieces) {
+      const hover = g.pointer && dist2(g.pointer, gun) < 2.35 ** 2;
+      if (gun.spiked && !hover && !g.reviewing) continue;
+      const tint = gun.spiked ? '#c7bbaa' : gun.crew ? 'man' in gun.crew ? '#a9ffbd' : '#ffa694' : '#ffdc85';
+      const point = this.view.screen(gun.x, gun.z, 2.25 + b.surface.pile(gun.x, gun.z));
+      if (hover || gun.working > 0) {
+        const order = gun.spiked ? 'Spiked' : gun.crew
+          ? ('man' in gun.crew ? 'Crewing' : 'Enemy crewing') + ' · ' + Math.floor(100 * gun.working / crewDuration) + '%'
+          : 'Right-click with infantry';
+        this.caption(point, gunName(gun.arm) + ' · ' + order, tint);
+      } else this.symbol(point, 'guns', tint);
+    }
+    if (g.aimOrder === 'ground' && g.pointer) {
       const point = g.pointer;
-      const blue = g.aimingTorch === 'blue';
+      const guns = g.group.filter(s => b.guns.calibre(s));
+      const firing = guns.filter(s => b.canBombard(s, point));
+      const tint = firing.length ? '#ffcf71' : '#ff8373';
+      for (const s of guns) {
+        let closest;
+        for (const p of s.men) if (p.hp > 0 && !p.fled && gunArm(p,g.c.companies[s.id].arm) &&
+          (!closest || dist2(p,point) < dist2(closest,point))) closest = p;
+        if (closest) this.circle(closest, b.gunReach(s,closest), '#ffe0a691', [7,6]);
+      }
+      const first = firing[0] ?? guns[0];
+      if (first) this.circle(point, impactRadius(b.guns.calibre(first)!) * burstScale(b.shell(first)), tint, [4, 3]);
+      this.circle(point, .55, tint);
+      this.caption(this.view.screen(point.x, point.z, 2.6),
+        firing.length ? b.rivalCamp?.at(point) ? 'Bombard enemy camp' : 'Attack ground' : 'Halt within range', tint);
+    } else if (g.aimOrder && g.pointer) {
+      const point = g.pointer;
+      const blue = g.aimOrder === 'blue';
       this.circle(point, blue ? blueRadius : 1.8, blue ? '#6befff' : '#ffd05f', [4, 3]);
       this.caption(
         this.view.screen(point.x, point.z, 2.1 + b.surface.pile(point.x, point.z)),
@@ -1405,7 +1446,7 @@ export class Field {
     }
     for (const site of b.pyres.sites) {
       if (site.phase === 'burning' || site.empty || b.fieldSecured) continue;
-      const hover = !g.aimingTorch && g.pointer && b.pyres.target(g.pointer) === site;
+      const hover = !g.aimOrder && g.pointer && b.pyres.target(g.pointer) === site;
       const frozen = site.frozen && site.phase === 'warning';
       const stirring = frozen && Number.isFinite(site.due);
       if (!g.tactical && !g.reviewing && !hover && !site.bearer && !site.toss && !stirring) continue;
@@ -1707,18 +1748,18 @@ export class Field {
       a.strokeRect(p.x, p.y, p.w, p.h);
     }
     if (g.tool && g.pointer) this.construction(g);
-    if (b.ice && !g.tool && !g.watch) {
+    if (b.ice && !g.tool && !g.watch && !g.aimOrder) {
       for (const s of g.group)
         if (s.groundTarget)
-          this.circle(s.groundTarget, impactRadius(g.c.companies[s.id].arm) * (s.groundTarget.incendiary ? burstScale('incendiary') : 0.88), '#ffcc68', [4, 3]);
+          this.circle(s.groundTarget, impactRadius(s.groundTarget.crew.gun ?? g.c.companies[s.id].arm) * (s.groundTarget.incendiary ? burstScale('incendiary') : 0.88), '#ffcc68', [4, 3]);
       const p = g.pointer;
       if (p && !g.hoverEnemy && !g.hoverMan && !g.preview.length && b.ice.intact(p.x, p.z)) {
         const batteries =
-          g.fighting && g.group.length && g.group.every((s) => impactRadius(g.c.companies[s.id].arm) > 0);
+          g.fighting && g.group.length && g.group.every((s) => b.guns.calibre(s));
         if (batteries)
           this.circle(
             p,
-            Math.min(4.3, impactRadius(g.c.companies[g.group[0].id].arm) * 0.88),
+            Math.min(4.3, impactRadius(b.guns.calibre(g.group[0])!) * 0.88),
             '#d5f7ff',
             [6, 4],
           );

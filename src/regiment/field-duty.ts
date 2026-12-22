@@ -551,7 +551,7 @@ export class FieldDuty {
       if (m.health <= 0 || m.troop?.unit.retreat || this.recaptured.has(m)) continue;
       if (flag.corrupt ? !m.echo : !m.troop || (m.troop.unit.rival ?? flag.enemy) !== flag.enemy) continue;
       if (
-        m.troop?.role === 'crew' ||
+        m.gun || m.gunPost || m.troop?.role === 'crew' ||
         m.troop?.role === 'standard' ||
         m.troop?.guidon ||
         m.echo?.role === 'flag'
@@ -607,7 +607,7 @@ export class FieldDuty {
     for (const q of b.friends.near(drop, range)) {
       if (
         q.wing ||
-        q.hp <= 0 ||
+        q.gun || q.gunPost || q.hp <= 0 ||
         q.fled ||
         q.torchPost ||
         (q.tossUntil ?? 0) > b.time ||
@@ -667,7 +667,7 @@ export class FieldDuty {
         checkEscorts(b, party);
         const { runner: q, drop } = party;
         if (
-          q.hp <= 0 ||
+          q.gun || q.gunPost || q.hp <= 0 ||
           q.fled ||
           s.routing ||
           s.fleeing ||
@@ -714,7 +714,7 @@ export class FieldDuty {
         if (
           q.wing ||
           (this.search.seconds > 0 && this.search.busy && q.man.company === this.search.company) ||
-          q.hp <= 0 ||
+          q.gun || q.gunPost || q.hp <= 0 ||
           q.fled ||
           (party && party.runner !== q) ||
           q.prize ||

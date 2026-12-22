@@ -1,6 +1,6 @@
 import { cardSpan, commandGroups, timeKey } from './command-keys';
 import { structureHeight, torchTarget } from './building-fire';
-import { armKeys, mounted, impactRadius } from './units';
+import { armKeys, mounted } from './units';
 import { fitMoves, offLimits } from './deployment';
 import { isPost, positions, admits } from './defences';
 import { hoverSkills } from './hover';
@@ -108,7 +108,7 @@ export function controls(
     view.pan(dx, dy);
   };
   function pointerAt(x: number, y: number) {
-    if (g.aimingTorch === true) {
+    if (g.aimOrder === 'torch' || g.aimOrder === 'ground') {
       // Pick roofs and walls too, particularly when the camera is near level.
       for (let height = 12; height > 0; height -= 0.5) {
         const at = view.pick(x, y, height);
@@ -134,9 +134,9 @@ export function controls(
     g.hoverEnemy = enemy(x, y);
     g.hoverGate = man || g.hoverEnemy ? undefined : gateAt(x, y);
     const next =
-      g.tool || g.aimingTorch || (g.pointer && g.b.pyres.target(g.pointer) && g.b.pyres.equipped(g.group))
+      g.tool || g.aimOrder || (g.pointer && g.b.pyres.target(g.pointer) && g.b.pyres.equipped(g.group))
         ? 'crosshair'
-        : g.hover >= 0 || g.hoverGate
+        : g.hover >= 0 || g.hoverGate || (g.pointer && g.b.guns.at(g.pointer))
           ? 'pointer'
           : g.hoverEnemy
             ? 'crosshair'
@@ -162,13 +162,31 @@ export function controls(
         legs: { id: number; order: Formation }[];
       }
     | undefined;
+  function bombard(aim: Point) {
+    const count = g.group.filter(s => g.b.attackGround(s.id, aim)).length;
+    if (!count) return g.toast('Halt within range and release any brace or spike order');
+    g.aimOrder = false;
+    g.camp = false;
+    g.ping = { x: aim.x, z: aim.z, time: performance.now() };
+    g.toast('Attack ground · Backspace to stop');
+    render();
+  }
   function issue(point: Point, queue = false, end?: Point, mob?: Mob, click?: PointerEvent) {
     const prior = lastMarch;
     lastMarch = undefined;
     if (!g.group.length) return g.toast('Select a company first');
     if (g.fighting && !end && !queue) {
       const pyres = g.b.pyres;
-      if (g.group.every(s => g.c.companies[s.id].shell === 'incendiary') && pyres.incendiaryTarget(point)) {
+      const gun = !mob && g.b.guns.at(point);
+      if (gun && !gun.spiked && g.group.some(s => g.b.guns.order(s, gun))) {
+        g.toast('Recover gun · Keep the carriage clear for 2½ seconds');
+        g.ping = { x: gun.x, z: gun.z, time: performance.now() };
+        render();
+        return;
+      }
+      const camp = !mob && g.b.rivalCamp?.at(point);
+      if (camp && g.group.every(s => g.b.guns.calibre(s))) return bombard(camp);
+      if (g.group.every(s => g.b.shell(s) === 'incendiary') && pyres.incendiaryTarget(point)) {
         const guns = g.group.filter(s => g.b.fireIncendiary(s.id, point));
         if (!guns.length) return g.toast('Need a stationary gun in range');
         g.ping = { ...point, time: performance.now() };
@@ -215,7 +233,7 @@ export function controls(
         !end &&
         !queue &&
         g.b.ice?.intact(point.x, point.z) &&
-        g.group.every((s) => impactRadius(g.c.companies[s.id].arm) > 0)
+        g.group.every((s) => g.b.guns.calibre(s))
       ) {
         for (const s of g.group) if (g.b.breakIce(s.id, point)) count++;
         if (!count) return g.toast('Need a stationary gun with clear range to the ice');
@@ -596,6 +614,11 @@ export function controls(
       if (!e.repeat) action('rotate', k === 'q' || (k === 'r' && e.shiftKey));
       return;
     }
+    if (g.fighting && k === 'b' && e.shiftKey) {
+      e.preventDefault();
+      if (!e.repeat) action('ground');
+      return;
+    }
     if (k === 't' && g.fighting && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       if (!e.repeat) action(e.shiftKey ? 'blue-torch' : 'torch');
@@ -750,7 +773,7 @@ export function controls(
           : 'turn'
         : e.altKey
           ? 'orbit'
-          : g.aimingTorch
+          : g.aimOrder
             ? 'torch'
             : g.tool
               ? 'work'
@@ -854,13 +877,14 @@ export function controls(
     const simple = !displaced && Math.hypot(x - d.x, y - d.y) < (e.pointerType === 'touch' ? 10 : 6);
     const aim = (g.pointer = pointerAt(x, y));
     if (d.mode === 'torch') {
-      if (!g.aimingTorch) return;
+      if (!g.aimOrder) return;
       if (e.button === 2) return action('escape');
       if (!simple) return;
-      const blue = g.aimingTorch === 'blue';
+      if (g.aimOrder === 'ground') return bombard(aim);
+      const blue = g.aimOrder === 'blue';
       const message = g.b.pyres.orderAt(aim, g.group, blue);
       if (message) return g.toast(message);
-      g.aimingTorch = false;
+      g.aimOrder = false;
       g.ping = { x: aim.x, z: aim.z, time: performance.now() };
       g.toast(blue ? 'Blue Flame ordered' : 'Torch ordered');
       render();

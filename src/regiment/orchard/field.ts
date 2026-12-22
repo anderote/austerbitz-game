@@ -364,6 +364,12 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
             : undefined;
   const h = (x: number, z: number) => ground(x, z, b.map);
   c.begin();
+  c.ink = 0;
+  for (const g of b.guns.pieces) {
+    const y = h(g.x, g.z) + b.surface.pile(g.x, g.z);
+    if (c.inside(g.x, y, g.z))
+      c.put('piece', g.x, y, g.z, g.face, 0, scalePiece(g.arm), 0, g.spiked ? .43 : .94, companies[0]?.uniform);
+  }
   if (b.base.length) followers(c, b, now);
   for (const s of b.squads) {
     c.ink = own && !own.includes(s.id) ? 3 : selected.includes(s.id) ? 2 : 1;
@@ -384,7 +390,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       const y = h(x, z) + (p.lift ?? 0);
       if (!c.inside(x, y, z)) continue;
       const f = inSection(
-        p.torchPost || (p.tossUntil ?? 0) > now ? 'torch' : troopModel(co.arm, fieldRole(p), !!man.aide),
+        p.torchPost || (p.tossUntil ?? 0) > now ? 'torch' : p.disarmed ? 'crew' : troopModel(p.gun ?? co.arm, fieldRole(p), !!man.aide),
         s.id,
         co.pennant || b.c.standardRank ? 1 : section,
       );
@@ -408,9 +414,9 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
           frame,
           p.moving ? p.walk : -1,
           uniform,
-          size,
+          p.gun ? scalePiece(p.gun) : size,
           1 + p.hit * 0.6,
-          batteryLead(co.arm, man.role),
+          batteryLead(p.gun ?? co.arm, man.role),
         );
       } else
         gait(
@@ -439,6 +445,12 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
       const { x, z } = p,
         y = h(x, z) + (p.lift ?? 0);
       if (!c.inside(x, y, z)) continue;
+      if (p.gun) {
+        companyPiece(c, b, x, y, z, p.face, 'piece',
+          batteryFrame(p.recovery - sub, p.reloadSpan ?? 0, p.shot, .37),
+          p.moving ? p.walk : -1, w.truce ? truce : allied, scalePiece(p.gun), 1 + p.hit * .6);
+        continue;
+      }
       const f = troopModel('line', fieldRole(p));
       gait(
         p,
@@ -487,7 +499,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
         ? (now * 1.5 + id * 0.37) % 1
         : -1;
     if (t) {
-      const f =
+      const f = m.gun ? 'piece' :
         t.guidon && t.unit.colours
           ? 'mountedColour'
           : t.role === 'standard' && !t.unit.colours
@@ -507,7 +519,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
           batteryFrame(t.salvos ? t.delay - sub : 0, t.reloadSpan ?? 5.4, t.shot, 0.28),
           moving ? m.step : -1,
           uniform,
-          1,
+          m.gun ? scalePiece(m.gun) : 1,
           1 + m.hit,
         );
         continue;

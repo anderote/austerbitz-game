@@ -1,3 +1,4 @@
+import { GunPark, gunArm, type Calibre, type Piece } from './gun-park';
 import { award, wardPower } from './baggage';
 import {
   chargeTarget as footTarget,
@@ -128,6 +129,8 @@ import {
   capacity,
   priceEach,
   impactRadius,
+  paceOf,
+  specialistArms,
   type Contract,
 } from './units';
 import {
@@ -241,6 +244,7 @@ export const strains = {
 export type Strain = keyof typeof strains;
 export const bountyMarks = { lost: 1, runner: 2, hollow: 3, brute: 5, captain: 10, marshal: 50 };
 export type Effect = Point & {
+  calibre?: Calibre;
   silent?: boolean;
   lift?: number;
   kind:
@@ -279,6 +283,8 @@ export function fallenDress(body: Corpse): FallenDress | undefined {
   return { ci, job, enemyRole, colours, heavy, light, coat, russian };
 }
 export type Mob = Point & {
+  gun?: Calibre;
+  gunPost?: Piece;
   former?: Soldier;
   dress?: FallenDress;
   treated?: boolean;
@@ -323,6 +329,9 @@ export type Mob = Point & {
   bridge?: number;
 };
 export type Man = Point & {
+  gun?: Calibre;
+  gunPost?: Piece;
+  disarmed?: boolean;
   impetus?: number;
   thrust?: Thrust;
   closeVariant?: number;
@@ -389,6 +398,10 @@ export type Squad = {
   charge?: Charge;
   steel?: CloseOrder;
   chargeReady?: number;
+  gunOrder?: Piece;
+  spikeUntil?: number;
+  bombard?: Point & { incendiary: boolean };
+  capturedShell?: Shell;
   groundTarget?: Point & { crew: Man; incendiary: boolean };
   marching: number;
   forming: number;
@@ -1059,6 +1072,7 @@ export class Battle {
   }
   readonly base: CampSite[];
   readonly hospital?: Hospital;
+  readonly guns = new GunPark(this);
   readonly bearers = new Bearers(this);
   readonly rescueRoutes = new RescueRoutes(this);
   readonly towers: CampSite[];
@@ -2846,6 +2860,7 @@ export class Battle {
       delete s.rallyHome;
       s.order = { ...to };
       this.relief.delete(s);
+      this.guns.cancel(s);
       this.cancelGroundTarget(s);
       if (!queue) {
         this.wardQueue.delete(s.id);
@@ -2918,6 +2933,7 @@ export class Battle {
     return { goals, routes };
   }
   private fallBack(s: Squad) {
+    this.guns.cancel(s);
     delete s.parties;
     this.pyres.cancel(s.id, false);
     s.melee = false;
@@ -3261,6 +3277,7 @@ export class Battle {
       p.hit = 0.32;
       this.effects.push({ kind: p.hp > 0 ? 'hit' : 'fall', x: p.x, z: p.z, angle, lift: p.lift });
       if (p.hp <= 0) {
+        this.guns.drop(p);
         p.wing.casualty(p);
         if (fieldRole(p) === 'bearer') lowerColours(this, p.wing, p);
         if (p.wing.fallenColours?.runner === p) abandonRun(p.wing.fallenColours);
@@ -3318,6 +3335,7 @@ export class Battle {
       this.effects.push({ kind: 'hit', x: p.x, z: p.z, lift: p.lift, angle, ci: s.id });
       return;
     }
+    this.guns.drop(p);
     // Sample the casualty, not the company centre. A runner can still be
     // crossing the field after his neighbours have settled.
     const phase = s.routing > 0 ? 'routed' : p.moving ? 'marching' : p.settle > 0 ? 'forming' : 'holding';
@@ -3402,6 +3420,8 @@ export class Battle {
       angle: impact ?? direction ?? p?.face,
     });
     if (z.health > 0) return;
+    const crew = !!z.gun;
+    this.guns.drop(z);
     if (!submerged) {
       this.corpses.push({
         id: z.id,
@@ -3413,7 +3433,7 @@ export class Battle {
         ci: -1,
         lift: z.lift,
         russian: !!z.troop,
-        enemyRole: z.troop?.role,
+        enemyRole: crew ? 'crew' : z.troop?.role,
         colours: z.troop?.unit.rival,
         light: z.troop?.unit.flankGuard,
         heavy: z.troop?.unit.cavalry ? z.troop.unit.number % 2 === 0 : z.troop?.unit.guard,
@@ -3598,15 +3618,16 @@ export class Battle {
     const t = z.troop!;
     t.shot = Math.max(0, t.shot - dt);
     if (t.unit.retreat || t.role === 'horse' || t.role === 'standard' || t.role === 'officer') return false;
-    const crew = t.role === 'crew';
-    const line = t.unit.drill;
+    if (z.gunPost) return false;
+    const crew = t.role === 'crew' || !!z.gun;
+    const line = z.gun ? undefined : t.unit.drill;
     if (line && (!line.halted || !t.station || dist2(z, t.station) > 1.25 ** 2)) {
       t.aim = 0;
       t.target = undefined;
       return t.shot > 0;
     }
     const service = enemySkill(t.unit.level);
-    const limit = crew ? 3 : (t.unit.salvos ?? 2);
+    const limit = z.gun ? Infinity : crew ? 3 : (t.unit.salvos ?? 2);
     if (t.salvos >= limit) {
       // The section withdraws together after its last volley.
       if (crew && !t.shot) t.unit.retreat = true;
@@ -3614,7 +3635,7 @@ export class Battle {
     }
     const air = this.duty?.air;
     const radius =
-      (crew ? 81 + this.enemyDrill * 12 : enemyBand(this.enemyDrill, t.unit.guard)) *
+      (z.gun ? this.guns.range(z.gun) : crew ? 81 + this.enemyDrill * 12 : enemyBand(this.enemyDrill, t.unit.guard)) *
       (air ? 1 - 0.22 * air.density(z) - 0.22 * air.fog : 1);
     if (t.target) {
       const p = t.target;
@@ -3676,7 +3697,7 @@ export class Battle {
         this.map,
         z,
         p,
-        crew ? 15.8 : (t.unit.guard ? 0.92 : 0.74) * (1 + this.enemyDrill * 0.38),
+        z.gun ? specialistArms[z.gun].power * 2.6 : crew ? 15.8 : (t.unit.guard ? 0.92 : 0.74) * (1 + this.enemyDrill * 0.38),
         (crew
           ? 0.65
           : rangeAccuracy(
@@ -3686,7 +3707,7 @@ export class Battle {
             )) -
           veil * 0.52,
         this.rng,
-        crew ? 3.35 : 0,
+        z.gun ? impactRadius(z.gun) : crew ? 3.35 : 0,
       );
       this.incoming.push(shot);
       this.combatNoise(z);
@@ -3694,6 +3715,7 @@ export class Battle {
       this.effects.push({
         kind: 'shot',
         actorId: z.id,
+        calibre: z.gun,
         x: z.x,
         z: z.z,
         lift: z.lift,
@@ -3707,7 +3729,7 @@ export class Battle {
       if (t.salvos >= limit) t.target = undefined;
       t.aim = 0;
       t.shot = 0.28;
-      t.delay = (crew ? 9.4 : 8.25) * (1 - service * 0.14) + this.rng() * 0.55;
+      t.delay = (z.gun ? this.guns.reload(z.gun) : crew ? 9.4 : 8.25) * (1 - service * 0.14) + this.rng() * 0.55;
       t.reloadSpan = t.delay;
     }
     return true;
@@ -3744,7 +3766,7 @@ export class Battle {
     this.bearers.burst(shot, size, shot.power);
     const victims = shot.undead ? this.hostiles.near(shot, size) : this.friends.near(shot, size);
     for (const p of victims) {
-      if ('health' in p ? p.health <= 0 || p.troop : p.hp <= 0) continue;
+      if ('health' in p ? p.health <= 0 || (!shot.picket && p.troop) : p.hp <= 0) continue;
       const d = dist2(shot, p);
       if (d >= size * size || !this.cover.clear(shot, p)) continue;
       const force = shot.power * (1 - Math.sqrt(d) / size);
@@ -4047,7 +4069,8 @@ export class Battle {
       }
       const recover = z.fromPile ? undefined : this.duty?.seek(z);
       const drill = z.troop?.unit.drill;
-      const formed = !recover && drill?.joined ? drill : undefined;
+      const formed = !recover && !z.gunPost && drill?.joined ? drill : undefined;
+      if (z.gunPost && dist2(z,z.gunPost) < 1.2**2 && !target) blocked = true;
       const place = recover ?? (formed ? placeInLine(z, formed) : undefined);
       const inRank = !!place && dist2(place, z) < 0.32 ** 2;
       const rest = !!(formed?.halted && inRank && (!target || near > 1.6 ** 2));
@@ -4128,6 +4151,7 @@ export class Battle {
           if (formed && near > 2.3 ** 2 && formed.motion !== 'close') target = undefined;
           const route =
             (!target && rear && !formed && raid(this.base, z)) ||
+            (!target && z.gunPost) ||
             raidCamp?.site ||
             (!target && z.call) ||
             z.wander ||
@@ -4382,9 +4406,11 @@ export class Battle {
   setShell(i: number, shell: Shell) {
     const s = this.squads[i],
       co = this.c.companies[i];
-    if (!s || this.state === 'over' || !impactRadius(co.arm) || !isShell(shell)) return false;
-    if ((co.shell ?? 'round') === shell) return true;
-    co.shell = shell;
+    if (!s || this.state === 'over' || !isShell(shell)) return false;
+    if (!impactRadius(co.arm) && !this.guns.calibre(s)) return false;
+    if (this.shell(s) === shell) return true;
+    if (impactRadius(co.arm)) co.shell = shell;
+    else s.capturedShell = shell;
     this.cancelGroundTarget(s);
     for (const p of s.men) this.release(p);
     squadStats(this.c, s, this.plan.weather, this.squads);
@@ -4425,10 +4451,41 @@ export class Battle {
     }
     return true;
   }
+  shell(s: Squad): Shell {
+    return s.capturedShell ?? this.c.companies[s.id].shell ?? 'round';
+  }
   private cancelGroundTarget(s: Squad) {
+    if (s.bombard) {
+      delete s.bombard;
+      for (const p of s.men) if (gunArm(p, this.c.companies[s.id].arm)) this.release(p);
+    }
     if (!s.groundTarget) return;
     s.groundTarget.crew.aim = 0;
     s.groundTarget = undefined;
+  }
+  gunReach(s: Squad, p: Man) {
+    const reach = p.gun ? this.guns.range(p.gun) * ammunition[this.shell(s)].reach : s.reach;
+    return reach + (p.lift ?? 0) * 1.8 + (p.man.trait === 'keen' ? 1.9 : 0) - (scar(p.man, 'eye') ? 1 : 0);
+  }
+  canBombard(s: Squad, to: Point) {
+    const r = arena(this.map);
+    if (this.state !== 'fight' || !s || s.routing || s.fleeing || s.spikeUntil || s.refit || s.steel ||
+        !Number.isFinite(to.x + to.z) || to.x < r.left || to.x > r.right || to.z < r.front || to.z > r.rear)
+      return false;
+    return s.men.some(p => p.hp > 0 && !p.fled && !p.moving && !p.path.length &&
+      dist2(p,p.goal) < 0.01 && gunArm(p,this.c.companies[s.id].arm) && dist2(p,to) <= sq(this.gunReach(s,p)));
+  }
+  // Keep the aim in world space even as a formation crosses it. Each piece
+  // still traverses and reloads separately and every round uses real cover.
+  attackGround(i: number, to: Point) {
+    const s = this.squads[i];
+    if (!this.canBombard(s,to)) return false;
+    if (s.fireMode === 'hold') this.setFire(i,'free');
+    this.cancelGroundTarget(s);
+    s.marked = undefined;
+    s.bombard = {x:to.x, z:to.z, incendiary:this.shell(s)==='incendiary'};
+    for (const p of s.men) if (gunArm(p,this.c.companies[i].arm)) this.release(p);
+    return true;
   }
   // Commit one crew to a fixed point. Other guns keep
   // acquiring enemies. The order uses the usual aim, reload and flight.
@@ -4436,7 +4493,7 @@ export class Battle {
     return !!this.ice?.intact(to.x, to.z) && this.aimAtPoint(i, to, false);
   }
   fireIncendiary(i: number, to: Point) {
-    return this.c.companies[i]?.shell === 'incendiary' && this.pyres.incendiaryTarget(to) &&
+    return !!this.squads[i] && this.shell(this.squads[i]) === 'incendiary' && this.pyres.incendiaryTarget(to) &&
       this.aimAtPoint(i, to, true);
   }
   private aimAtPoint(i: number, to: Point, incendiary: boolean) {
@@ -4445,17 +4502,16 @@ export class Battle {
       this.state !== 'fight' ||
       !s?.men.length ||
       s.routing > 0 ||
-      !impactRadius(this.c.companies[i].arm) ||
-      this.c.companies[i].shell === 'canister'
+      s.spikeUntil || !this.guns.calibre(s) ||
+      this.shell(s) === 'canister'
     )
       return false;
     let best: Man | undefined,
       delay = Infinity;
     for (const p of s.men) {
-      if (p.hp <= 0 || p.man.aide || !p.ranged || p.moving || p.path.length || dist2(p, p.goal) > 0.01)
+      if (p.hp <= 0 || !gunArm(p,this.c.companies[i].arm) || !p.ranged || p.moving || p.path.length || dist2(p, p.goal) > 0.01)
         continue;
-      const reach =
-        s.reach + (p.lift ?? 0) * 1.8 + (p.man.trait === 'keen' ? 1.9 : 0) - (scar(p.man, 'eye') ? 1 : 0);
+      const reach = this.gunReach(s,p);
       if (dist2(p, to) > sq(reach) || (!incendiary && !this.cover.clear(p, to, true))) continue;
       const wait = Math.max(p.recovery, p.settle, p.shot);
       if (wait < delay) {
@@ -4521,6 +4577,7 @@ export class Battle {
       s.charge = charge;
     }
     if (s.fireMode === 'hold') this.setFire(i, 'free');
+    this.guns.cancel(s);
     this.cancelGroundTarget(s);
     s.marked = m;
     for (const p of s.men) if (p.target !== m) this.release(p);
@@ -4580,6 +4637,7 @@ export class Battle {
     s.charge = undefined;
     this.standDown(s);
     s.kit.reserve = false;
+    this.guns.cancel(s);
     this.cancelGroundTarget(s);
     delete s.refit;
     this.wardQueue.delete(s.id);
@@ -4609,7 +4667,7 @@ export class Battle {
     return true;
   }
   private pickTarget(s: Squad, p: Man, nearOnly: boolean) {
-    const arm = this.c.companies[s.id].arm;
+    const arm = p.gun ?? this.c.companies[s.id].arm;
     const close = mounted(arm) ? 5.76 : 4.42;
     const limit = nearOnly ? close : p.reach * p.reach;
     const chosen = s.marked;
@@ -4757,14 +4815,15 @@ export class Battle {
     const front = s.order.station ? p.goal.look ?? s.order.angle : s.order.angle;
     const facing = (z.x - p.x) * Math.sin(front) - (z.z - p.z) * Math.cos(front);
     const massed = s.fireMode === 'volley';
-    const size = impactRadius(co.arm);
-    const shell = size ? (co.shell ?? 'round') : undefined;
+    const size = impactRadius(p.gun ?? co.arm);
+    const shell = size ? this.shell(s) : undefined;
+    const powerAtMuzzle = p.gun ? specialistArms[p.gun].power * (1 + .09 * p.xp) : projectilePower(this.c, s, power);
     const shot = launch(
       this.map,
       p,
       z,
-      projectilePower(this.c, s, power),
-      shotAccuracy(this.c, s, p, dist2(z, p), p.reach || s.reach, facing, veil, p.moving),
+      powerAtMuzzle,
+      p.gun ? .81 - veil * .55 - .23 * dist2(z,p) / sq(p.reach) : shotAccuracy(this.c, s, p, dist2(z, p), p.reach || s.reach, facing, veil, p.moving),
       this.rng,
       size,
       shell,
@@ -4774,7 +4833,7 @@ export class Battle {
     if (shell === 'canister') {
       const group = (shot.group = { counted: false });
       for (let i = 1; i < 9; i++) {
-        const piece = launch(this.map, p, z, projectilePower(this.c, s, power), 1, this.rng, size, shell, i);
+        const piece = launch(this.map, p, z, powerAtMuzzle, 1, this.rng, size, shell, i);
         piece.group = group;
         this.projectiles.push(piece);
       }
@@ -4792,7 +4851,7 @@ export class Battle {
     p.target = undefined;
     p.aim = 0;
     p.recovery =
-      s.cycle *
+      (p.gun ? this.guns.reload(p.gun) : s.cycle) *
       p.cadence *
       (this.c.route
         ? massed
@@ -4818,6 +4877,7 @@ export class Battle {
       angle: p.face,
       to: shot.end,
       ci: s.id,
+      calibre: p.gun,
       size,
     });
   }
@@ -5211,6 +5271,7 @@ export class Battle {
     const co = c.companies[s.id];
     if (s.charge) this.followCharge(s);
     else if (s.marked && s.marked.health <= 0) s.marked = undefined;
+    if (s.bombard && !this.guns.calibre(s)) this.cancelGroundTarget(s);
     if (
       s.groundTarget &&
       (s.groundTarget.crew.hp <= 0 ||
@@ -5439,7 +5500,7 @@ export class Battle {
             ? party.drop
             : !routing ? escort : undefined;
       const next =
-        fetching ??
+        p.gunPost ?? fetching ??
         (rider ? this.ride(p, s, s.reach + (s.surge ? 3 : 0)) : (p.path[0] ?? p.torchPost ?? p.goal));
       // Detached runners stay detached on the way home, even after
       // their objective disappears or another company picks it up.
@@ -5457,7 +5518,7 @@ export class Battle {
           ? fraction
           : Math.min(
               1,
-              (speed *
+              ((p.gun ? Math.min(speed, paceOf(p.gun)) : speed) *
                 dt *
                 (rider
                   ? s.charge || p.pursuit || routing || s.refit
@@ -5521,14 +5582,14 @@ export class Battle {
           if (s.groundTarget?.crew === p) this.cancelGroundTarget(s);
           if (p.sweep) this.release(p);
           if (p.target && (!mobile || !wasMoving || p.recovery > 0)) this.release(p);
-          p.settle = haltTime;
+          p.settle = p.gun ? 1.55 : haltTime;
           s.marching++;
           p.bearing = rider ? p.face : Math.atan2(sx, -sz);
           if (!rider && !p.target && !p.shot)
             p.face = turnToward(p.face, wheel?.turn ? wheel.angle : p.bearing, dt * 8);
         }
         // A footfall follows travelled distance even on slopes or in a queue.
-        if (rushing && p.ranged && !fetching) runUp(p, s, sx, sz, dt);
+        if (rushing && p.ranged && !p.gun && !fetching) runUp(p, s, sx, sz, dt);
         p.walk += Math.hypot(sx, sz) * (rider ? horseCadence((p.gallop ?? 0) > 0.48) : 3.72);
         if (rider) {
           const stride = Math.hypot(sx, sz) / dt;
@@ -5551,7 +5612,7 @@ export class Battle {
           const interval = p.rotary?.interval ?? s.cycle;
           const traverse = clamp(p.sweep.width / (3 * interval), .12, 1.4);
           p.face = turnToward(p.face, Math.atan2(next.x - p.x, p.z - next.z), dt * traverse);
-        } else if (!p.sweep && !p.shot && !p.target && s.groundTarget?.crew !== p)
+        } else if (!p.sweep && !p.shot && !p.target && s.groundTarget?.crew !== p && !(s.bombard && gunArm(p,co.arm)))
           p.face = turnToward(
             p.face,
             routing
@@ -5569,11 +5630,11 @@ export class Battle {
       p.lift = (p.lift ?? 0) + clamp(level - (p.lift ?? 0), -dt * 6, dt * 4.7);
       mx += p.x;
       mz += p.z;
-      const onMarch = p.moving && mobile;
+      const onMarch = p.moving && mobile && !p.gun;
       if (!p.moving || (foot && p.ranged))
         p.recovery = Math.max(0, p.recovery - (dt * (p.prize ? carrier.reload : 1) * (p.moving ? march.reload : 1)) / (s.melee && p.ranged ? 1.2 : 1));
       if (p.energy <= 0) p.energy += dt;
-      if (routing || (fetching && !escort && !party?.drop.colours) || p.torchPost || (p.tossUntil ?? 0) > this.time || p.hp <= 0) {
+      if (routing || p.gunPost || (s.spikeUntil && gunArm(p,co.arm)) || (fetching && !escort && !party?.drop.colours) || p.torchPost || (p.tossUntil ?? 0) > this.time || p.hp <= 0) {
         p.thrust = undefined;
         this.release(p);
         continue;
@@ -5588,23 +5649,25 @@ export class Battle {
         if (p.target) this.release(p);
         if (s.groundTarget) this.cancelGroundTarget(s);
       }
-      const eligible = !fetching && !s.steel && p.ranged && !(ranked && p.rearRank);
-      if (p.target && (!eligible || (ranked && !((p.fireEdges ?? 1) & edgeOf(s, p.target))))) this.release(p);
+      const eligible = !fetching && !s.steel && p.ranged && !p.disarmed && (!!p.gun || !(ranked && p.rearRank));
+      if (p.target && (!eligible || (ranked && !p.gun && !((p.fireEdges ?? 1) & edgeOf(s, p.target))))) this.release(p);
       if (eligible && stocked) {
         if (!p.recovery && (!p.settle || onMarch)) s.ready++;
         s.cool += Math.max(p.recovery, onMarch ? 0 : p.settle);
       }
-      p.reach =
+      p.reach = p.gun ? this.gunReach(s,p) :
         s.reach * (air && !mounted(co.arm) ? 1 - air.fog * 0.22 * (1 - 0.3 * (c.tech.optics ?? 0)) : 1) +
         (p.lift ?? 0) * 1.8 +
         (p.man.trait === 'keen' ? 1.9 : 0) -
         (scar(p.man, 'eye') ? 1 : 0);
       if (p.target && (p.target.health <= 0 || dist2(p, p.target) > sq(p.reach + 1.4))) this.release(p);
-      const pointTarget = s.groundTarget?.crew === p ? s.groundTarget : undefined;
+      const fixed = s.bombard && gunArm(p,co.arm) ? s.bombard : undefined;
+      const pointTarget = fixed ?? (s.groundTarget?.crew === p ? s.groundTarget : undefined);
       const canAim =
         stocked &&
+        (!fixed || dist2(fixed,p) <= sq(this.gunReach(s,p))) &&
         eligible &&
-        (!p.settle || onMarch) &&
+        (!p.settle || onMarch) && (!p.moving || onMarch) &&
         s.fireMode !== 'hold' &&
         !p.recovery &&
         (!p.shot || (p.combat && !foot)) &&
@@ -5626,7 +5689,7 @@ export class Battle {
           (enemy.troop ? 1 : 0.5 * (rider ? undeadContact(p) : 1));
         if (rushing) contact = true;
         if (!p.shot && p.energy > 0) {
-          if (foot && p.ranged) {
+          if (foot && p.ranged && !p.gun) {
             windUp(p, s, enemy, this.time);
             s.engagedUntil = this.time + 4;
           } else this.fire(s, p, enemy, true);
@@ -5674,17 +5737,17 @@ export class Battle {
         p.aim = Math.min(1, p.aim + (dt * (onMarch ? march.aim : 1)) / settle);
         if (p.aim >= 1 && Math.abs(diff) < (sweep ? turn : 0.19)) {
           // A building can itself be the obstruction. Let the flight resolve the first wall.
-          if (!pointTarget?.incendiary && !this.cover.clear(p, aim, !!impactRadius(co.arm))) {
-            if (pointTarget) this.cancelGroundTarget(s);
+          if (!fixed && !pointTarget?.incendiary && !this.cover.clear(p, aim, !!impactRadius(p.gun ?? co.arm))) {
+            if (pointTarget && !fixed) this.cancelGroundTarget(s);
             if (sweep) this.advanceSweep(p);
             else this.release(p);
             continue;
           }
-          const veil = air?.lane(p, aim, s.id + 1, !!impactRadius(co.arm)) ?? 0;
+          const veil = air?.lane(p, aim, s.id + 1, !!impactRadius(p.gun ?? co.arm)) ?? 0;
           if (veil < 0) {
             s.kit.blocked = 0.82;
             s.kit.screened++;
-            if (pointTarget) this.cancelGroundTarget(s);
+            if (pointTarget && !fixed) this.cancelGroundTarget(s);
             if (sweep) this.advanceSweep(p);
             else this.release(p);
             p.recovery = 0.35;
@@ -5697,7 +5760,7 @@ export class Battle {
             // lanes are still checked separately for every round.
             if (Math.abs(p.sweep!.step) <= 3) p.aim = 1;
           }
-          if (pointTarget) this.cancelGroundTarget(s);
+          if (pointTarget && !fixed) this.cancelGroundTarget(s);
           s.ready--;
           s.cool += p.recovery;
         } else s.firing++;
@@ -5858,6 +5921,7 @@ export class Battle {
       if (!this.c.route && this.incoming.length) this.friends.update(this.men);
       this.enemyShots(STEP);
       this.advanceShots(STEP);
+      if (this.clock % 4 === 0) this.guns.tick(4 * STEP);
       for (const s of this.squads)
         if (s.fallenColours && recoverColours(this, s, STEP)) this.commandChanged = true;
       // Identify the musicians and colour party once per command check.

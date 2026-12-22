@@ -19,7 +19,7 @@ export function flashPoint(b: Battle, e: Effect) {
   const co = e.ci == null ? undefined : b.c.companies[e.ci];
   const rapid = co?.arm === 'gatling';
   const shape = rapid ? rotary : e.size ? piece : wrists[co?.gear.muskets ?? 0];
-  const scale = e.size || rapid ? (co ? scalePiece(co.arm) : 1) : e.actorId == null ? 1 : sizeOf(e.actorId);
+  const scale = e.calibre ? scalePiece(e.calibre) : e.size || rapid ? (co ? scalePiece(co.arm) : 1) : e.actorId == null ? 1 : sizeOf(e.actorId);
   const a = e.angle ?? 0,
     dx = Math.sin(a),
     dz = -Math.cos(a);

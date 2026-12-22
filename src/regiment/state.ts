@@ -442,7 +442,7 @@ export class Session {
   servicePage = 'officers' as 'officers' | 'cadre' | 'ranks' | 'honours';
   instructor = 0;
   touchMode: 'group' | 'front' | null = null;
-  aimingTorch: boolean | 'blue' = false;
+  aimOrder: false | 'torch' | 'blue' | 'ground' = false;
   tool: Tool = null;
   post?: Post;
   defences = false;

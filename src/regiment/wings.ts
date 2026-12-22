@@ -1,4 +1,5 @@
 import { fieldRole, recoverColours, type FallenColours } from './colour-party';
+import { impactRadius, specialistArms, paceOf } from './units';
 import { rangeAccuracy } from './exchange';
 import { escapeRoute, march, spreadStep } from './maneuver';
 import type { Battle, Man, Mob } from './battle';
@@ -241,17 +242,17 @@ export class Wing {
       }
       this.men[keep++] = p;
       const fetching = this.fallenColours?.runner === p ? this.fallenColours : undefined;
-      const goal = fetching ?? p.path[0] ?? p.goal;
+      const goal = p.gunPost ?? fetching ?? p.path[0] ?? p.goal;
       const dx = goal.x - p.x,
         dz = goal.z - p.z;
       const wasMoving = p.moving;
       const posted = p.ranged;
-      const mobile = this.doctrine === 'Screen' && posted && !this.withdrawing;
+      const mobile = !p.gun && this.doctrine === 'Screen' && posted && !this.withdrawing;
       p.moving = dx * dx + dz * dz > 0.006;
       if (p.moving) {
         const stride = Math.min(
           1,
-          ((this.withdrawing ? 5.8 : mobile && this.engaged ? 3.7 * march.pace : 3.7) *
+          ((this.withdrawing ? 5.8 : p.gun ? paceOf(p.gun) : mobile && this.engaged ? 3.7 * march.pace : 3.7) *
             dt *
             pace(p.x, p.z, b.map) *
             (b.duty?.air.stride(p) ?? 1) *
@@ -279,7 +280,7 @@ export class Wing {
       x += p.x;
       z += p.z;
       p.recovery = Math.max(0, p.recovery - dt * (p.moving ? march.reload : 1));
-      if (fetching) {
+      if (fetching || p.gunPost) {
         this.release(p);
         continue;
       }
@@ -297,7 +298,7 @@ export class Wing {
           if (m.health <= 0 || m.troop?.unit.retreat) continue;
           const d = dist2(p, m),
             score = d + (d > 4.42 ? m.claims * 11 : 0);
-          if (score >= best || (d <= 4.42 ? !nav.clear(p, m) : !cover.clear(p, m))) continue;
+          if (score >= best || (d <= 4.42 ? !nav.clear(p, m) : !cover.clear(p, m, !!p.gun))) continue;
           best = score;
           enemy = m;
         }
@@ -327,18 +328,19 @@ export class Wing {
       p.face += clamp(delta, -dt * 7.7, dt * 7.7);
       p.aim = Math.min(1, p.aim + dt * aimRate * (p.moving ? march.aim : 1));
       if (p.aim < 1 || Math.abs(delta) > 0.17) continue;
-      const veil = b.duty?.air.lane(p, m, wingCode + this.id) ?? 0;
-      if (veil >= 0 && cover.clear(p, m)) {
-        b.duty?.air.cloud(p);
+      const veil = b.duty?.air.lane(p, m, wingCode + this.id, !!p.gun) ?? 0;
+      if (veil >= 0 && cover.clear(p, m, !!p.gun)) {
+        b.duty?.air.cloud(p, !!p.gun);
         const shot = countershot(
           b.map,
           p,
           m,
-          1.87 + b.enemyDrill * 0.83,
+          p.gun ? specialistArms[p.gun].power * 2.6 : 1.87 + b.enemyDrill * 0.83,
           rangeAccuracy(dist2(p, m), p.reach, 0.075 + b.enemyDrill * 0.12) -
             veil * 0.55 -
             (p.moving ? march.penalty : 0),
           b.rng,
+          p.gun ? impactRadius(p.gun) : 0,
         );
         shot.picket = true;
         shot.wing = this.id;
@@ -352,10 +354,12 @@ export class Wing {
           z: p.z,
           angle: p.face,
           to: shot.end,
+          size: shot.size,
+          calibre: p.gun,
         });
         p.combat = false;
         p.shot = 0.37;
-        p.recovery = (9.45 - b.enemyDrill * 0.95) * p.cadence;
+        p.recovery = (p.gun ? b.guns.reload(p.gun) : 9.45 - b.enemyDrill * 0.95) * p.cadence;
         p.reloadSpan = p.recovery;
         this.shots++;
       }

@@ -4,6 +4,7 @@ import { Battle, fireModes, type FireMode } from '../regiment/battle';
 import { deployLine } from '../regiment/deployment';
 import { levelForPower } from '../regiment/baggage';
 import { kitKeys, supply } from '../regiment/quartermaster';
+import { isShell } from '../regiment/battery-orders';
 import { service, spend } from '../regiment/growth';
 import { orders } from '../regiment/formation';
 import { initialSize } from '../regiment/units';
@@ -150,6 +151,20 @@ export function command(b: Battle, seat: number, a: Action) {
   ) {
     const squads = group.map((i) => b.squads[i]).filter((s) => s.men.length);
     return b.moveGroup(orders(squads, { x, z }, end, b.map), !!a.queue) > 0;
+  }
+  if (kind === 'shell' && isShell(key)) return group.map(i => b.setShell(i, key)).some(Boolean);
+  if (kind === 'spike') {
+    const cancel = group.some(i => b.squads[i].spikeUntil);
+    return group.map(i => !!b.squads[i].spikeUntil === cancel && b.guns.spike(b.squads[i])).some(Boolean);
+  }
+  if (typeof x === 'number' && typeof z === 'number' && Number.isFinite(x + z) && Math.abs(x) < 1000 && Math.abs(z) < 1000) {
+    if (kind === 'bombard') return group.map(i => b.attackGround(i, { x, z })).some(Boolean);
+    if (kind === 'recover-gun') {
+      const gun = b.guns.at({x, z});
+      return !!gun && group.some(i => b.guns.order(b.squads[i], gun));
+    }
+    if (kind === 'torch' && b.state === 'fight')
+      return !b.pyres.orderAt({x,z}, group.map(i => b.squads[i]), key === 'blue');
   }
   if (kind === 'accord') return b.orders?.respond(key === 'yes') ?? false;
   if (kind === 'rally') return b.soundRally();

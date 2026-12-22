@@ -725,7 +725,7 @@ export class People {
           const y = height(x, z) + (p.lift ?? 0);
           const dx = height(x + 0.5, z) - height(x - 0.5, z),
             dz = height(x, z + 0.5) - height(x, z - 0.5);
-          const size = crews && !man.aide ? 2.33 : riders ? 1.82 : 1.04;
+          const size = p.gun || (crews && !man.aide && !p.disarmed) ? 2.33 : riders ? 1.82 : 1.04;
           this.matrix.set(size, 0, 0, x, dx * size, 1, dz * size, y + 0.105, 0, 0, size, z, 0, 0, 0, 1);
           if (this.rings.count >= this.rings.instanceMatrix.count) break;
           this.rings.setColorAt(this.rings.count, chosen ? this.gold : this.white);

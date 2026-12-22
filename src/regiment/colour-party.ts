@@ -63,7 +63,7 @@ export function colourEscorts(b: Battle, s: Squad, runner: Man, flag: Point, ran
     if (!b.roads.clear(flag, post)) continue;
     let man: Man | undefined, best = Infinity;
     for (const q of s.men) {
-      if (q === runner || assignment(s, q) || q.hp <= 0 || q.fled || q.shot || q.thrust || q.torchPost || q.pursuit ||
+      if (q.gun || q.gunPost || q === runner || assignment(s, q) || q.hp <= 0 || q.fled || q.shot || q.thrust || q.torchPost || q.pursuit ||
           (q.tossUntil ?? 0) > b.time || fieldRole(q) !== 'private' || b.duty?.carryingPrize(q) ||
           escorts.some(e => e.man === q) || dist2(q, flag) > range ** 2) continue;
       const score = dist2(q, post);
@@ -132,7 +132,7 @@ export function colourRange(b: Battle, s: Squad | Wing) {
 }
 const reach = colourTiming.touch;
 function reachable(b: Battle, s: Squad | Wing, p: Man, flag: FallenColours, range: number) {
-  if (p.hp <= 0 || p.fled || p.torchPost || p.pursuit || (p.combat && p.shot > 0) || b.duty?.carryingPrize(p))
+  if (p.gun || p.gunPost || p.hp <= 0 || p.fled || p.torchPost || p.pursuit || (p.combat && p.shot > 0) || b.duty?.carryingPrize(p))
     return false;
   if (Math.abs((p.lift ?? 0) - flag.lift) > 1.2 || dist2(p, flag) > range * range) return false;
   // Never send a whole artillery piece, the captain, or another flag.
