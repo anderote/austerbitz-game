@@ -8,6 +8,7 @@ import { dist2 } from './world';
 // The three outposts, reverse slope and eastern march are part of one
 // mobilisation. A hurried breakthrough can beat the march on Plancenoit.
 export class Waterloo implements FieldAction {
+  readonly batteries = 2;
   readonly reply = 105;
   readonly houses: Feature[] = [];
   private readonly horses: Detachment[] = [];

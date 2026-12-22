@@ -1459,16 +1459,16 @@ export class Battle {
       if (remaining.has(a)) a.time = Math.min(a.time, this.waveTime + delay + i * .012);
     this.spawns.push(...pending.sort((a,b) => a.time - b.time));
   }
-  answerTruce(accept: boolean) {
+  answerTruce(accept: boolean,council=false) {
     if (!accept) {
-      this.message('Terms refused · The escorts stay with the train', true);
+      this.message(council?'Talks have broken down · The garrison is holding the gates':'Terms refused · The escorts stay with the train', true);
       return;
     }
     // A negotiated corridor lasts for the rest of this action. Revoke
     // pursuit and any shot ordered while the envoy was still on his way.
     this.ceaseFire();
     const available = this.mobs.filter((m) => m.troop && m.health > 0 && !m.troop.unit.retreat);
-    const volunteers = available.filter(
+    const volunteers = council ? [] : available.filter(
       (m) =>
         m.z >= arena(this.map).front + 2 &&
         !m.troop!.unit.cavalry &&
@@ -1496,7 +1496,7 @@ export class Battle {
     this.message(
       this.joined
         ? this.joined + ' former opponents have joined the regiment.'
-        : 'The living have agreed to stand down.',
+        : council?'The gates are open · Take the keys at St Paul’s':'The living have agreed to stand down.',
       true,
     );
   }
@@ -1508,7 +1508,7 @@ export class Battle {
     return this.securedUntil ? Math.max(0, Math.ceil((this.securedUntil - this.clock) * STEP)) : 0;
   }
   get ceasefire() {
-    return !!this.orders?.pact || !!this.blight?.unrest.truce;
+    return !!this.orders?.underFlag || !!this.orders?.pact || !!this.blight?.unrest.truce;
   }
   ceaseFire() {
     // Clear both sides' old orders once. The fighting continues and the
@@ -2599,7 +2599,8 @@ export class Battle {
     }
     const guns = Math.min(regulars, this.plan.guns[this.wave - 1] ?? 0);
     if (regulars) {
-      for (const group of gunSections(this.map, this.wave, guns, frontage))
+      const posts = this.wave===1 ? this.orders?.actionPlan?.batteries : undefined;
+      for (const group of gunSections(this.map, this.wave, guns, frontage,posts))
         this.spawns.push({ ...group, kind: 'lost' });
       for (const group of formColumns(
         this.map,
@@ -4646,6 +4647,7 @@ export class Battle {
     return reach + (p.lift ?? 0) * 1.8 + (p.man.trait === 'keen' ? 1.9 : 0) - (scar(p.man, 'eye') ? 1 : 0);
   }
   canBombard(s: Squad, to: Point) {
+    if(this.orders?.protectedCity)return false;
     const r = arena(this.map);
     if (this.state !== 'fight' || !s || s.routing || s.fleeing || s.spikeUntil || s.refit || s.steel ||
         !Number.isFinite(to.x + to.z) || to.x < r.left || to.x > r.right || to.z < r.front || to.z > r.rear)
@@ -4675,6 +4677,7 @@ export class Battle {
       this.aimAtPoint(i, to, true);
   }
   private aimAtPoint(i: number, to: Point, incendiary: boolean) {
+    if(this.orders?.protectedCity)return false;
     const s = this.squads[i];
     if (
       this.state !== 'fight' ||
@@ -6206,6 +6209,9 @@ export class Battle {
         continue;
       }
       this.unsteady = 0;
+      // A city standing down is not a defeated attack. Give the envoy
+      // time to finish the handover, with no further belligerents due.
+      if(this.orders?.protectedCity && !this.orders.complete && !this.orders.failed)continue;
       // Both detachments already exist on a marching field. Release the
       // second phase once, then use the normal enemy and reserve checks.
       if (this.orders?.march) {

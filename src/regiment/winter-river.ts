@@ -44,6 +44,7 @@ export class Roadstead implements FieldAction {
   }
 }
 export class IcePatrol implements FieldAction {
+  readonly batteries = 2;
   readonly reply = 75;
   private wing?: Detachment;
   private switched = false;

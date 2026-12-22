@@ -272,6 +272,12 @@ export function surveyPoint(s: Survey, p: Point) {
   const finish = feature?.finish;
   const description = finish
     ? {
+        curtain:'Stone curtain wall',
+        archLeft:'Gate pier',
+        archRight:'Gate pier',
+        bastion:'Bastion',
+        duomo:'Cathedral',
+        palace:'Palace',
         frigate: 'Ship in the ice',
         sluice: 'Lock gate',
         derrick:'Dockyard crane',

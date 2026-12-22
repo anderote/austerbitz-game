@@ -107,11 +107,12 @@ for (const [id, u] of Object.entries(uniforms))
     coat: u.coat,
     trim: u.facing,
     flag: u.flag,
-    kit: enemyFlag | 8 | (id === 'Prussian' ? darkLegs : 0),
+    kit: enemyFlag | 8 | (id === 'Prussian' ? darkLegs : id==='Maltese' ? 1<<11 : 0),
   };
 const allied = { coat: wingBlue, trim: wingTrim, flag: wingTrim, kit: 8 | (1 << 11) };
 const dressing = { coat: 0xe6d5ab, trim: 0xb92822, flag: 0xf6f6eb, kit: 0 };
 const truce = { ...rivals.Russian, flag: wingTrim };
+const envoy = { ...rivals.Maltese, flag: 0xfffff9, trim:0xfffee9, kit:enemyFlag|8 };
 const foreign = (id?: Rival) => rivals[id ?? 'Russian'];
 
 export function troopModel(arm: Arm, role: Job, aide = false): Figure {
@@ -710,6 +711,25 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
     const frame = a.walking ? carryStart + stepFrame(a.step) : liftStart + a.lower * (footfall - 1);
     c.put('medic', x + dx, front, z + dz, face, frame, 1, 0, 1, service);
     c.put('medic', x - dx, back, z - dz, face, frame, 1, 0, 1, service);
+  }
+  const dispatch = b.orders;
+  if(dispatch?.underFlag){
+    const {x,z}=dispatch.sites.seat;
+    c.put('looseColour',x-1,h(x-1,z),z,0,idle(now,0),1.21,0,1,envoy);
+  }
+  if(dispatch?.script.engagement==='standards'){
+    const guard=dispatch.rearGuard, spot=guard?.recovering?dispatch.marks[0]:dispatch.sites.crest;
+    const party=guard?.party;
+    if(!dispatch.complete){
+      for(let i=0;i<3;i++){
+        const m=party?.men[Math.floor((i+.5)*party.men.length/3)];
+        const u=m ? m.x+(party!.men.length<3?(i-1)*.7:0) : spot.x+(i-1)*2.15;
+        const v=m?.z??spot.z;
+        const y=h(u,v)+(m?.lift??0)+(m?.gallop!==undefined?.87:0);
+        c.put('looseColour',u,y,v,(m?.face??0)+.26*(i-1),
+          m?.moving?period+stepFrame(m.walk):idle(now,i),1,0,1,rivals.Maltese);
+      }
+    }
   }
   if (b.duty) {
     const standard = (f: Silk, x: number, y: number, z: number, face: number, walk = -1) => {

@@ -488,6 +488,7 @@ export class Pyres {
   // They share the throwing animation and fire simulation, never the rot budget.
   orderAt(point: Point, squads: readonly Squad[], blue = false) {
     const b = this.b;
+    if (b.orders?.protectedCity) return 'Hold fire under the flag of truce';
     const building = !blue && torchTarget(b, point);
     if (!building && (water(point.x, point.z, b.map) || b.ice?.open(point.x, point.z))) return 'Choose dry ground';
     if (blue) {
@@ -526,6 +527,7 @@ export class Pyres {
     return error;
   }
   order(site: Site, squads: readonly Squad[], point: Point = site) {
+    if (this.b.orders?.protectedCity) return 'Hold fire under the flag of truce';
     const b = this.b;
     if (
       b.state !== 'fight' ||

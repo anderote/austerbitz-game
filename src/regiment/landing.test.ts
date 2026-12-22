@@ -101,6 +101,19 @@ describe('The expedition by sea', () => {
     o.update(0.1);
     expect(o.complete).toBe(true);
   });
+  it.each([
+    ['marsaxlokk', 2],
+    ['alexandria', 2],
+    ['aboukir', 3],
+  ] as const)('covers distinct artillery positions at %s with the published guns', (name, count) => {
+    const b = fight(name);
+    b.begin();
+    const guns = b['spawns'].filter((q) => q.troop?.role === 'crew');
+    expect(guns).toHaveLength(b.plan.guns[0]);
+    expect(new Set(guns.map((q) => q.troop!.unit.post?.x)).size).toBe(count);
+    expect(guns.every((q) => !water(q.x, q.z, b.map))).toBe(true);
+    expect(b.pending + b.mobs.length).toBe(b.waveSize);
+  });
   it('delays reserves if the signal gun is taken', () => {
     const b = fight('marsaxlokk'),
       o = b.orders!;

@@ -98,6 +98,10 @@ export const dyes = `
      if(foreign||standard!=0)c=thread(dye.z)*(id==5?1.14:.91);
      else if(id==4)c=thread(dye.z);
      if(foreign&&id==5)c=thread(dye.y);
+     // Foreign standards have no company crest. The Order of St John
+     // uses a white cross reaching the edges of a red military colour.
+     if(foreign&&standard==1)
+       c=abs(p.x-.821)<.131||abs(p.y-1.761)<.131 ? vec3(1.,.96,.83) : thread(dye.z);
    }
    else if(id==7&&(k&${darkLegs})!=0)c=vec3(.26,.28,.32);
    else if(id==8&&boot>0) c=boot==1?vec3(.24,.19,.17):vec3(.116,.095,.095);

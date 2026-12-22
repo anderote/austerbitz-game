@@ -8,6 +8,7 @@ import { dist2 } from './world';
 // These are land batteries. The ships are transports or background
 // shipping. Guns at the headland can be taken and spiked like any other.
 export class BeachDefence implements FieldAction {
+  readonly batteries = 2;
   readonly reply = 55;
   replyAfter?: number;
   readonly houses: Feature[] = [];
@@ -79,6 +80,7 @@ export class BeachDefence implements FieldAction {
 }
 
 export class Peninsula implements FieldAction {
+  readonly batteries = 3;
   readonly reply = 46;
   private exposed: Detachment[] = [];
   private reserve?: Detachment;

@@ -240,6 +240,7 @@ export class FieldCommand {
   }
   get sign() {
     if (this.b.state === 'deploy') return this.plan.name;
+    if (this.b.orders?.underFlag) return 'The city is under a flag of truce';
     if (this.b.orders?.pact) return 'Truce in effect';
     const contact = this.b.orders?.movements?.contact ?? this.b.orders?.actionPlan?.contact;
     if (contact) return contact;
@@ -471,6 +472,7 @@ export class FieldCommand {
   }
   update() {
     const { b } = this;
+    if (b.orders?.underFlag) return;
     if (this.reserve.length && b.time >= this.nextLook) {
       this.nextLook = b.time + (b.duty?.air.fog ? 4 : 2);
       this.line = readLine(b, this.scouts.contacts);

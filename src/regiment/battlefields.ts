@@ -1,3 +1,4 @@
+import { malteseFields } from './maltese-fields';
 import { mediterranean } from './mediterranean';
 import { lowCountries } from './low-countries';
 import { russianFields } from './russian-fields';
@@ -43,12 +44,19 @@ export type Study = {
   strength?: number[];
   waves?: number;
   battery?: number;
+  // A built-up ward within a predominantly open field. Each row is
+  // centred on a frontage, with a pavement or a court between the rows.
+  terraces?: [x:number,z:number,doors:number,face:number][];
+  paving?: [x:number,z:number,halfWidth:number,halfDepth:number][];
+  // Flanked curtains, free passages through the gates and town landmarks.
+  masonry?: [x:number,z:number,type:'curtain'|'bastion'|'portal'|'duomo'|'palace', halfWidth?:number,face?:number][];
   aqueduct?: [x: number, z: number, span: number, arches: number, height: number];
 };
 
 export const battlefields: Partial<Record<string, Study>> = {
   ...lowCountries,
   ...mediterranean,
+  ...malteseFields,
   Valmy: {
     note: 'The mill and La Lune face one another across a wet hollow. Keep the guns on the shoulder above it.',
     weather: 'Morning mist', tactic: 'barrage', formation: 'arc', pressure: 'CLCR',
@@ -251,11 +259,6 @@ export const battlefields: Partial<Record<string, Study>> = {
     places:[['Hougoumont',-68,-35,'post'],['Château wood',-61,-18,'orchard'],['La Haye Sainte',-6,-76,'post'],['Orchard',-10,-60,'orchard'],['Sandpit',21,-79,'rock'],['Papelotte',69,-88,'post'],['Mont-Saint-Jean',-20,-128,'post'],['Plancenoit',135,-30,'hamlet'],['Village church',132,-46,'church'],['Bois de Paris',261,-87,'wood']],
     relief:[[0,-129,265,59,5.1,-.055,.13],[4,-58,172,46,-1.5,.07],[90,-86,58,44,-1.45],[3,2,170,56,1.7,.04],[132,-47,21,17,1.5,.09,.28]],
     orders:{left:[-60,-40],right:[68,-77],line:[-4,-67],road:[7,-115],gate:[132,-31],crest:[-19,-132],west:[-60,-40],east:[68,-77]},
-  },
-  Valletta: {
-    note:'The stone arches carry water towards the city. Pass beneath them and use the straight streets to reach the cisterns.',
-    tactic:'columns',formation:'column',pressure:'CLR',aqueduct:[-54,-42,12,9,8],
-    places:[['Wignacourt',-36,-42,'post']],
   },
   Capua: {
     note:'The Via Appia meets the Volturno at Ponte Casilino. Aim between the old gate towers or take a lighter crossing upstream.',

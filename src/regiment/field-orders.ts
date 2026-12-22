@@ -164,7 +164,19 @@ export class FieldOrders {
   private brought = 0;
   private survivors = 0;
   get escapeTarget() { return Math.ceil(this.brought * .4); }
-  get options() { return this.step?.prompt ? fieldDecisions[this.step.prompt] : undefined; }
+  get underFlag(){
+    return this.script.engagement==='council' && this.pact===undefined;
+  }
+  get protectedCity(){
+    return this.underFlag || (this.script.engagement==='council' && !!this.pact);
+  }
+  get options() {
+    if(this.underFlag) return [
+      ['Accept terms','Respect local law, religious worship and property. The garrison will withdraw without a fight.'],
+      ['Demand the guns','The gates will be contested. Drive out the defenders and take their guns by force.'],
+    ] as const;
+    return this.step?.prompt ? fieldDecisions[this.step.prompt] : undefined;
+  }
   escorts = 0;
   saved = 0;
   lost = 0;
@@ -241,7 +253,7 @@ export class FieldOrders {
   // Marching engagements and breakouts have their own reserve logic.
   get counterOrder() {
     const { wave, plan } = this.b;
-    if (!this.enabled || this.failed || !wave || wave >= plan.waveCounts.length || this.movements?.sleeping) return;
+    if (!this.enabled || this.failed || this.underFlag || this.pact || !wave || wave >= plan.waveCounts.length || this.movements?.sleeping) return;
     // The final train determines the moment to pull back. The pursuit
     // continues on its own timetable even when both bridges hold.
     if (this.crossing && wave > 1) return;
@@ -289,7 +301,7 @@ export class FieldOrders {
         ? 'The column can leave safely. End battle to take the win or stay and fight.'
         : 'Orders fulfilled. Defeat or rout the remaining enemy force.';
     if (this.rearGuard) return this.rearGuard.recovering
-      ? 'Halt a surviving company at the dropped papers for three seconds. Bring that same company back to the marked exit.'
+      ? 'Halt a surviving company at the dropped ' + this.rearGuard.papersName.toLowerCase() + ' for three seconds. Bring that same company back to the marked exit.'
       : this.rearGuard.instruction + ' and halt in the marked ring.';
     if (this.rallying)
       return (
@@ -369,6 +381,7 @@ export class FieldOrders {
     if (s.action === 'breach' && this.b.engineering.gate)
       return (this.b.engineering.gate.masonry?'Wall ':'Gate ')+Math.ceil(this.b.engineering.gate.remaining*100)+'% · Pioneers '+Math.floor(this.time)+'/'+s.seconds+' s';
     if (s.action === 'evacuate') return this.survivors + '/' + this.escapeTarget + ' in position · ' + Math.floor(this.time) + '/' + s.seconds + ' s';
+    if (this.decision && this.underFlag) return 'The council awaits your answer';
     if (this.decision && this.options) return 'Issue one order';
     if (this.decision) return s.action === 'bell' ? 'Ring the bell' : 'Answer the envoy';
     if (s.action === 'cross') return this.crossing!.status;
@@ -928,7 +941,8 @@ export class FieldOrders {
       if (prompt === 'horses' && !agree) this.cargo = 36;
     } else if (this.step!.action === 'accord') {
       this.pact = agree;
-      this.b.answerTruce(agree);
+      this.b.answerTruce(agree,this.script.engagement==='council');
+      this.actionPlan?.terms?.(agree);
       if (agree) this.pension += 3;
       else this.b.resolve = Math.min(100, this.b.resolve + 8);
     } else {

@@ -34,6 +34,11 @@ export const engagements = {
     'Protect the hospital and wagons through the last wave for the mission bonus. The depot provides basic walls and a guardhouse where your own are missing.',
   ],
   defence: ['Fortress defence', 'Defend the outer works. Expect a second attack from the flank.'],
+  standards: ['The three standards', 'Clear the two batteries, collect the captured colours at the ridge and escort the carrying company back to the boats.'],
+  beacons: ['Break the militia line', 'Take a coastal battery and the ridge. An early detachment across the Naxxar road can break the trench defenders.'],
+  council: ['Under a flag of truce', 'Approach a gate under truce. Negotiate or fight your way in. Post a guard in the cathedral square.'],
+  island: ['Cross the causeway', 'Secure the narrow island approach. Turn the ravelin on either flank and cut the landward gate off from the causeway.'],
+  capitulation: ['The water convoy', 'Cover the two roads beneath the aqueduct. Take the water wagons to Floriana and meet the delegation at the city gate.'],
   landing: ['Land from the boats', 'Select an infantry company and assign it to a boat division. Two landings are due at 25 and 55 seconds. Cover the beach and fight inland.'],
   neck: ['Fight up the peninsula', 'Take the hillocks. Block the road before the defenders can fall back, then drive the reserves off the redoubt.'],
   soundings: ['Over the ice', 'Mark the dry shelf and the far dyke. Bring the survey book back past the holes opened by the guns.'],
@@ -57,6 +62,11 @@ export type Engagement = keyof typeof engagements;
 
 // Stable dispatch names, independent of the date a field appears on an itinerary.
 export const practiceFields = [
+  ['st-pauls','St Paul’s Bay','flag'],
+  ['madliena','Madliena Heights','shako'],
+  ['mdina','Mdina','people'],
+  ['manoel','Fort Manoel','fort'],
+  ['valletta','Valletta','wagon'],
   ['marsaxlokk','Marsaxlokk','flag'],
   ['alexandria','Alexandria landing','shako'],
   ['aboukir','Aboukir','horse'],

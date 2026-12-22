@@ -7,6 +7,7 @@ import type { Trace } from './battlefields';
 // The front of the building can face either axis. Its world-space collision
 // rectangle is transposed too. All urban plots are checked against the road.
 export type Finish =
+  | 'curtain' | 'bastion' | 'archLeft' | 'archRight' | 'duomo' | 'palace'
   | 'cottage'
   | 'cloister'
   | 'tenement'
@@ -69,6 +70,7 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
     gap = 1.75,
   ) {
     const kind =
+      finish === 'curtain' || finish === 'bastion' || finish === 'archLeft' || finish === 'archRight' ||
       finish === 'derrick' || finish === 'sluice' || finish === 'pier' || finish === 'bank' || finish === 'gatehouse' || finish === 'fountain' ||
       finish === 'rampart' || finish === 'watchtower' || finish === 'palisade'
         ? 'wall'
@@ -152,6 +154,32 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
         nearby(x, z, (u, v) => building(u, v, 'cottage', 3.6, 2.7, 5.4 + i * 0.5, i % 2));
     }
     building(x - 10, z - 20, 'orchard', 10, 5, 0);
+  }
+  for (const [x,z,kind,w,face=0] of study?.masonry ?? []) {
+    if (kind === 'portal') {
+      // Two independent piers. Keep the road underneath open and place
+      // the whole gate together, even if a later road plan shifts inland.
+      const half = (side:number): Feature => ({
+        kind:'wall', x:x+side*7.5, z, w:3.15, d:2.34, height:9.1,
+        finish:side<0?'archLeft':'archRight',
+      });
+      const left=half(-1),right=half(1);
+      if(!street(left)&&!street(right)){
+        place(left,.01); place(right,.01);
+      }
+    } else if (kind==='curtain') {
+      const span = w ?? 8, count=Math.ceil(span/4.8), width=span/count;
+      for(let i=0;i<count;i++) {
+        const delta=(2*i+1-count)*width;
+        building(x+(face%2?0:delta),z+(face%2?-delta:0),kind,width-.04,1.44,5.5,face,0);
+      }
+    } else if (kind==='bastion') {
+      building(x,z,kind,w??4.73,w??4.73,6.84,face,0);
+    } else if(kind==='palace') {
+      nearby(x,z,(u,v)=>building(u,v,kind,w??8.3,4.3,9.4,face,.26));
+    } else {
+      nearby(x,z,(u,v)=>building(u,v,kind,6.4,7.9,19.8,face,.38));
+    }
   }
   if (study?.aqueduct) {
     const [start, z, span, n, height] = study.aqueduct;
@@ -341,6 +369,14 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
           if(x<0)place({kind:'wall',x:-10,z:-43,w:3.15,d:1.02,height:3.54},0.1);
         } else place({ kind: 'ruin', x, z, w: 4.7, d: 3.9, height: 4 });
         break;
+    }
+  }
+  for(const [x,z,n,face] of study?.terraces??[]){
+    const storey=roll()<.52 ? 6.75 : 9.62;
+    for(let i=0;i<n;i++){
+      const offset=(i-(n-1)/2)*7.84;
+      const u=x+(face%2?0:offset),v=z+(face%2?offset:0);
+      building(u,v,(i===0||roll()<.22)?'store':'tenement',3.80,3.33,storey+roll()*1.3,face,.15);
     }
   }
   if (land.blocks) {

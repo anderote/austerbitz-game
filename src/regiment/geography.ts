@@ -45,9 +45,9 @@ const countries: Country[] = new Array(marchLength);
 
 // Build this once per town. The two-metre cells let texture generation
 // and marching cost agree, without a building search for every footstep.
-function streetPlan(form: string, features: Feature[], blocks?: District['blocks']) {
+function streetPlan(form: string, features: Feature[], blocks?: District['blocks'], squares?: [number,number,number,number][]) {
   const city = form === 'City';
-  if (!city && form !== 'Town' && form !== 'Fortress') return;
+  if (!city && form !== 'Town' && form !== 'Fortress' && !squares?.length) return;
   const buildings = features.filter((f) => f.kind === 'house' || f.kind === 'ruin' || f.kind === 'fort');
   if (!buildings.some((f) => f.kind === 'house')) return;
   const curb = city ? 12 : 5;
@@ -67,6 +67,11 @@ function streetPlan(form: string, features: Feature[], blocks?: District['blocks
         else if (dx + dz < curb * 1.6 && !paving[at]) paving[at] = 1;
       }
     }
+  }
+  for(const [x,z,w,d] of squares??[]) {
+    for(let i=Math.max(0,Math.ceil((x-w-left)/2));i<width && i<=(x+w-left)/2;i++)
+      for(let j=Math.max(0,Math.ceil((-z-d)/2));j<depth && j<=(-z+d)/2;j++)
+        if(!paving[j*width+i])paving[j*width+i]=1;
   }
   const townEdge = blocks?.streets[blocks.streets.length - 1] ?? 0;
   return (x: number, z: number) => {
@@ -89,7 +94,7 @@ for (const stage of grandBook) {
   const local = district(stage, theatres[f.id], isWinter(f), march);
   const coast = local.study?.bays && new Coast(local.study.bays, theatres[f.id].right);
   const sand = local.season === 'desert';
-  const bounds = { right: f.w / 2, front: theatres[f.id].rear - f.h };
+  const bounds = local.study?.masonry ? theatres[f.id] : { right: f.w / 2, front: theatres[f.id].rear - f.h };
   const features: Feature[] = [];
   const heights: NonNullable<Country['heights']> = [];
   const relief =
@@ -241,7 +246,7 @@ for (const stage of grandBook) {
       // the schematic grid. Keep the atlas ice, ramparts and major rocks.
       if (local.study && !['A', 'X', '-', 'p', 'u'].includes(mark)) continue;
       if (
-        (['Jemappes', 'Borodino', 'Waterloo', 'Somosierra', 'Eylau', 'The Pyramids','Den Helder','Nijmegen'].includes(f.name) || local.study?.places?.some(p=>p[3]==='fort')) &&
+        (['Jemappes', 'Borodino', 'Waterloo', 'Somosierra', 'Eylau', 'The Pyramids','Den Helder','Nijmegen'].includes(f.name) || local.study?.places?.some(p=>p[3]==='fort') || local.study?.masonry?.some(p=>p[2]==='bastion')) &&
         mark === 'A'
       )
         continue;
@@ -301,7 +306,7 @@ for (const stage of grandBook) {
     }
   // Keep at least one defendable work and a stretch of its outer curtain
   // when a road, pond or hamlet displaced the schematic fort symbol.
-  if (form === 'Fortress') {
+  if (form === 'Fortress' && !local.study?.masonry?.some(p=>p[2]==='bastion')) {
     for (const kind of ['fort', 'wall'] as const) {
       for (let z = -50; z > bounds.front + 19 && !features.some((q) => q.kind === kind); z -= 18) {
         for (const x of [-39, 39, -66, 66, 0]) {
@@ -315,7 +320,7 @@ for (const stage of grandBook) {
   countries.push({
     name: f.name + ' · ' + form,
     march,
-    paving: streetPlan(march || f.name === 'Capua' ? 'Town' : form, features, local.blocks),
+    paving: streetPlan(march || f.name === 'Capua' ? 'Town' : form, features, local.blocks,local.study?.paving),
     lakes: lakes.length ? lakes : undefined,
     district: local,
     coast,

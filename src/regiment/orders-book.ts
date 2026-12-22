@@ -946,34 +946,47 @@ const book: DispatchOrders[] = [
       {...stand('Open the way to Żejtun','upper',21),labels:['Inland road']},
     ],
   },
-  raid('Take the signal colours', 'gate', 'rear'),
-  operation(
-    'heights',
-    patrol(stand('Occupy the watch post', 'crest', 21), link('Keep both beacons', 'crest', 'orchard', 16)),
-  ),
-  operation(
-    'assault',
-    choose(
-      [
-        ['orchard', 'Orchard gate'],
-        ['east', 'Hill gate'],
-      ],
-      stand('Open the council road', 'seat'),
-      carry('Escort the town council', 'seat', ['register', 'civilians', 'register'], 'rear', 'west'),
-    ),
-  ),
-  operation(
-    'defence',
-    patrol(
-      effect(pull('Clear the fallen masonry', 'line'), 'debris'),
-      carry('Bring the engineers through', 'line', ['sappers', 'wounded', 'sappers']),
-    ),
-  ),
-  patrol(
-    link('Secure both cistern roads', 'orchard', 'gate'),
-    carts('Deliver the water barrels', ['orchard', 'gate'], 4, 'rear', 'line'),
-    second(stand('Guard the harbour gate', 'line'), 3),
-  ),
+  {
+    engagement:'standards',victory:true,
+    path:[
+      {...take('Clear the northern batteries','gate','orchard'),seconds:7,labels:['St Paul’s','Mellieħa']},
+      {...stand('Collect three captured standards','crest',6),commit:true,papers:'Maltese standards',labels:['Ridge road'],brief:'Halt one company here to collect the three standards. It must take them back to the boats.'},
+      {...back('Return the standards to the boats','rear',5),labels:['Embarkation']},
+    ],
+  },
+  {
+    engagement:'beacons',victory:true,
+    path:[
+      {...take('Cut off an inlet battery','west','orchard'),choice:true,seconds:7,labels:['Qalet Marku','Madliena inlet'],brief:'Take either battery. Send another company ahead to the Naxxar road on the right to cut the retreat.'},
+      {...stand('Break through the trench','crest',11),labels:['Naxxar trench']},
+      {...link('Hold the summit and the captured battery','upper','seat',14),labels:['Signal post','Battery']},
+    ],
+  },
+  {
+    engagement:'council',victory:true,
+    posts:[['east','Main Gate'],['orchard','Greeks’ Gate']],
+    path:[
+      {action:'accord',name:'Meet the city council',at:['seat'],commit:true,seconds:6,brief:'Halt a company before the gate. Both sides will hold their fire until the talks end.'},
+      {...stand('Post a guard in the cathedral square','upper',12),commit:true,labels:['St Paul’s Square'],papers:'City keys',brief:'Halt a company by the cathedral to receive the keys and leave a guard.'},
+      {...back('Bring the keys to the delegation','line',5),labels:['Rabat']},
+    ],
+  },
+  {
+    engagement:'island',victory:true,
+    path:[
+      {...stand('Gain the island end of the causeway','line',9),labels:['Causeway']},
+      {...take('Turn the outer work','west','east'),choice:true,seconds:7,labels:['Sliema Creek','Lazaretto'],brief:'Take either flank. Send a fresh company to cover the crossing when the garrison comes out.'},
+      {...link('Cut off the fort','gate','line',16),labels:['Land gate','Causeway']},
+    ],
+  },
+  {
+    engagement:'capitulation',victory:true,
+    path:[
+      {...link('Secure both cistern roads','orchard','gate',10),labels:['West cistern','East cistern']},
+      {...carts('Bring water to Floriana','rear',3,'line','road'),brief:'Stay with the water train as it comes up the central street under the arches.'},
+      {action:'accord',name:'Meet the harbour delegation',at:['crest'],seconds:6,labels:['City Gate']},
+    ],
+  },
   // Ireland · 1798
   operation(
     'withdrawal',

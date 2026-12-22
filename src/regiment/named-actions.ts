@@ -1,3 +1,4 @@
+import { IslandDefence } from './island-defence';
 import { BeachDefence, Peninsula } from './shore-command';
 import { IcePatrol, Roadstead } from './winter-river';
 import { Waterloo } from './waterloo';
@@ -9,6 +10,7 @@ import type { ForwardLines } from './forward-lines';
 import { dist2 } from './world';
 
 export interface FieldAction {
+  readonly batteries?: number;
   assigned?(unit: Detachment): boolean;
   reinforce?(lines: ForwardLines): void;
   deploy(lines: ForwardLines): void;
@@ -18,11 +20,18 @@ export interface FieldAction {
   contact?: string;
   houses?: Feature[];
   taken?(mark: OrderMark): void;
+  terms?(agreed:boolean): void;
   update(): void;
 }
 
 export function fieldAction(o: FieldOrders): FieldAction | undefined {
   switch (o.script.engagement) {
+    case 'standards':
+    case 'beacons':
+    case 'council':
+    case 'island':
+    case 'capitulation':
+      return new IslandDefence(o);
     case 'landing':
       return new BeachDefence(o);
     case 'neck':

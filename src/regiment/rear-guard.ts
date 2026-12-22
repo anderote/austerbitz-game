@@ -68,7 +68,7 @@ export class RearGuard {
         contested: false,
       };
       o.marks = [this.mark];
-      o.b.message(this.papersName+' dropped · Halt a company here to recover the papers', true);
+      o.b.message(this.papersName+' dropped · Halt a company here to recover them', true);
     }
   }
   retrieve(dt: number, secured: boolean) {

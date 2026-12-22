@@ -11,6 +11,8 @@ export function detachedOrders(script?: DispatchOrders) {
     case 'march':
     case 'breakout':
     case 'ambush':
+    case 'standards':
+    case 'council':
     case 'parley':
     case 'colours':
     case 'withdrawal':

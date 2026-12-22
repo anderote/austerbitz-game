@@ -202,9 +202,12 @@ export function formColumns(
 }
 // Sections follow the lead echelon. Each has its own morale and lane,
 // distinct from the neighbouring regiments on either flank.
-export function gunSections(map: number, wave: number, total: number, frontage: number) {
+export function gunSections(map: number, wave: number, total: number, frontage: number, posts = 0) {
   const sections: Deployment[] = [];
-  const count = Math.ceil(total / 4);
+  // On a surveyed defence a section cannot span two gates. Split before
+  // mustering so each has a real post, morale and line of fire. Neither
+  // the number of guns nor the wave's manpower changes.
+  const count = Math.max(Math.ceil(total / 4), Math.min(4,total,posts));
   for (let i = 0; i < count; i++) {
     const size = Math.floor(total / count) + Number(i < total % count);
     const offset = ((i + 0.5) / count - 0.5) * 1.52 * frontage;

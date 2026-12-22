@@ -174,7 +174,9 @@ export const signalHills = [
       ...(country(i + mapOffset)?.heights ?? []),
     ].filter((hill, index) => {
       // The first two are deployment landmarks used by old fort saves.
-      const ice = country(i + mapOffset)?.lakes;
+      const local = country(i + mapOffset);
+      if(index >= 2 && local?.coast && local.coast.distance(hill.x,hill.z)<7) return false;
+      const ice = local?.lakes;
       return (
         index < 2 ||
         !ice ||
