@@ -13,6 +13,7 @@ export class Manoeuvres {
   private orders = new Map<EnemyLine, Order>();
   private demonstration?: EnemyLine;
   private lastWave = 0;
+  private changedSector = new WeakSet<EnemyLine>();
   private withdrew = false;
   private choice = 1;
   private diversion = false;
@@ -136,7 +137,7 @@ export class Manoeuvres {
   }
   apply(b: Battle, lines: EnemyLine[], targets: Contact[]) {
     this.prune(b);
-    if (b.orders?.pact || b.orders?.movements?.concealed) return;
+    if (b.orders?.pact || b.ceasefire || b.orders?.movements?.concealed) return;
     if (b.wave !== this.lastWave) {
       this.lastWave = b.wave;
       this.demonstration = undefined;
@@ -160,6 +161,33 @@ export class Manoeuvres {
       const q = this.orders.get(f);
       if (q) f.position = q.position;
     }
+    // An isolated formation can give ground to a rising. It must have
+    // room to retire, and cannot be reassigned endlessly by the same mob.
+    if (b.blight?.active)
+      for (const f of free) {
+        if (
+          this.changedSector.has(f) ||
+          f.alive < 6 ||
+          this.orders.has(f) ||
+          f.at.z < bounds.front + 24 ||
+          !b.rescueRoutes.swarmed(f.at)
+        )
+          continue;
+        for (const dir of [f.at.x < 0 ? 1 : -1, f.at.x < 0 ? -1 : 1]) {
+          const post = { x: f.at.x + dir * 22, z: f.at.z - 16 };
+          if (
+            Math.abs(post.x) > bounds.right - 16 ||
+            b.roads.solid(post) ||
+            b.rescueRoutes.swarmed(post) ||
+            targets.some((c) => !c.estimate && dist2(post, c) < 18 ** 2)
+          )
+            continue;
+          this.order(b, f, 'Change sector', post, 14);
+          this.changedSector.add(f);
+          this.announce(b, 'The dead have driven Regiment ' + f.unit.number + ' off its ground');
+          break;
+        }
+      }
     const fresh = free.filter((f) => !this.orders.has(f) && !f.battery && !f.engaged && f.alive >= 10);
     const riders = fresh.filter((f) => f.unit.cavalry);
     const foot = fresh.filter((f) => !f.unit.cavalry);

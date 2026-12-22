@@ -304,6 +304,7 @@ export type Mob = Point & {
   muster?: Muster;
   recycled?: boolean;
   call?: Call;
+  drawn?: Point & { until: number };
   dodge?: number;
   pressure?: number;
   echo?: Echo;
@@ -1486,6 +1487,27 @@ export class Battle {
   private securedUntil = 0;
   get victorySeconds() {
     return this.securedUntil ? Math.max(0, Math.ceil((this.securedUntil - this.clock) * STEP)) : 0;
+  }
+  get ceasefire() {
+    return !!this.blight?.unrest.truce;
+  }
+  ceaseFire() {
+    // Clear both sides' old orders once. The fighting continues and the
+    // normal acquisition, reload and line-of-sight tests still apply.
+    for (const s of this.squads)
+      if (s.marked?.troop || s.charge || s.steel?.mode === 'charge') this.halt(s.id);
+    const release = (p: Man) => {
+      if (p.target?.troop) this.release(p);
+      p.thrust = undefined;
+      p.pursuit = undefined;
+    };
+    for (const p of this.men) release(p);
+    for (const p of this.allies) release(p);
+    for (const m of this.mobs)
+      if (m.troop?.target && 'hp' in m.troop.target) {
+        m.troop.target = undefined;
+        m.troop.aim = 0;
+      }
   }
   private secureField() {
     // Only a cleared field starts the timed search for spoils.
@@ -3519,7 +3541,7 @@ export class Battle {
     direction?: number,
     turning = false,
   ) {
-    if (z.health <= 0) return;
+    if (z.health <= 0 || (z.troop && p && this.ceasefire)) return;
     z.health -= amount;
     const submerged = this.ice?.open(z.x, z.z, iceRim);
     z.hit = 0.2;
@@ -3735,7 +3757,7 @@ export class Battle {
     if (z.gunPost) return false;
     const crew = t.role === 'crew' || !!z.gun;
     const line = z.gun ? undefined : t.unit.drill;
-    if (line && (!line.halted || !t.station || dist2(z, t.station) > 1.25 ** 2)) {
+    if (line && !this.ceasefire && (!line.halted || !t.station || dist2(z, t.station) > 1.25 ** 2)) {
       t.aim = 0;
       t.target = undefined;
       return t.shot > 0;
@@ -3764,7 +3786,7 @@ export class Battle {
     }
     if (!t.target && this.clock % 4 === z.id % 4) {
       let closest = radius * radius;
-      for (const p of this.friends.near(z, radius)) {
+      if (!this.ceasefire) for (const p of this.friends.near(z, radius)) {
         if (p.hp <= 0 || Math.abs(p.z - z.z) > radius) continue;
         const d = dist2(z, p);
         if (d < closest && this.cover.clear(z, p, crew)) {
@@ -3795,7 +3817,7 @@ export class Battle {
     t.delay = Math.max(0, t.delay - dt);
     if (t.delay > 0 || t.stood < (crew ? 1.55 : 0.5)) return true;
     t.aim += dt / (crew ? 1.04 : (0.8 + t.row * 0.055 + (t.file % 3) * 0.05) * (1 - this.enemyDrill * 0.21));
-    if (line && t.aim >= 1 && this.time < line.nextVolley + t.row * 0.058 + (t.file % 3) * 0.036) {
+    if (line && !this.ceasefire && t.aim >= 1 && this.time < line.nextVolley + t.row * 0.058 + (t.file % 3) * 0.036) {
       t.aim = 1;
       return true;
     }
@@ -3825,6 +3847,7 @@ export class Battle {
       );
       this.incoming.push(shot);
       this.combatNoise(z);
+      if (crew) this.blight?.unrest.gunfire(z);
       this.returnFire++;
       this.effects.push({
         kind: 'shot',
@@ -3902,8 +3925,8 @@ export class Battle {
     this.effects.push({ kind: wet ? 'splash' : 'burst', x, z, size });
     if (wet) return;
     this.clearBlast(shot, size);
-    this.bearers.burst(shot, size, shot.power);
-    if(!shot.picket && shot.wing===undefined)this.duty?.shell(shot,size,shot.power);
+    if (!this.ceasefire || shot.feral || shot.cursed) this.bearers.burst(shot, size, shot.power);
+    if (!shot.undead && !shot.picket && shot.wing===undefined) this.duty?.shell(shot,size,shot.power);
     const victims = shot.undead ? this.hostiles.near(shot, size) : this.friends.near(shot, size);
     for (const p of victims) {
       if ('health' in p ? p.health <= 0 || (!shot.picket && p.troop) : p.hp <= 0) continue;
@@ -3918,7 +3941,9 @@ export class Battle {
   private enemyShots(dt: number) {
     let n = 0;
     for (const shot of this.incoming) {
-      const exposed = this.bearers.positions.along(shot, dt);
+      const safe = this.ceasefire && !shot.feral && !shot.cursed;
+      if (safe && !shot.undead) continue;
+      const exposed = safe ? [] : this.bearers.positions.along(shot, dt);
       const hit = shot.undead
         ? advance(shot, dt, this.map, this.hostiles.along(shot, dt), this.cover, !shot.picket, exposed)
         : advance(shot, dt, this.map, this.friends.along(shot, dt), this.cover, false, exposed);
@@ -3957,6 +3982,7 @@ export class Battle {
     from.permanent = true;
     this.surface.deposit(from, 1);
     this.pyres.deposit(from);
+    this.blight?.unrest.listen(from);
   }
   stirFromPile(from: Corpse) {
     if (from.horseOnly) return;
@@ -4060,6 +4086,7 @@ export class Battle {
   private updateMobs(dt: number) {
     const bounds = arena(this.map);
     const { mobs, men, c, crowd } = this;
+    const ceasefire = this.ceasefire;
     const blockers: (Man | Mob)[] = [];
     for (const [w, gate] of this.gates) updateGate(w, gate, dt, men, mobs, this.allies);
     const { leaders, defences } = this;
@@ -4112,8 +4139,9 @@ export class Battle {
           z.climbing ? (z.climbing.kind === 'rampart' ? 2.25 : z.climbing.kind === 'wire' ? 0.72 : 1.32) : 0,
         );
       }
-      const rear = !z.fromPile && c.route && this.hasCamp && z.z >= bounds.rear - 11;
-      const nearby = !z.fromPile && defences.at(z);
+      const neutral = z.troop && ceasefire;
+      const rear = !neutral && !z.fromPile && c.route && this.hasCamp && z.z >= bounds.rear - 11;
+      const nearby = !neutral && !z.fromPile && defences.at(z);
       let blocked = false;
       if (nearby)
         for (const w of nearby)
@@ -4162,7 +4190,7 @@ export class Battle {
           if (p.hp <= 0 || Math.abs(p.x - z.x) > sight) continue;
           const d = dist2(z, p);
           if (d < 5) blockers.push(p);
-          if (d < near && this.nav.clear(z, p)) {
+          if (!neutral && d < near && this.nav.clear(z, p)) {
             near = d;
             target = p;
           }
@@ -4208,13 +4236,15 @@ export class Battle {
         z.wander = target || z.call ? undefined :
           z.muster ?? wander(z, this.nav, this.clock, this.convoyZ, c.seed);
       }
-      const recover = z.fromPile ? undefined : this.duty?.seek(z);
+      if (z.drawn && (this.time > z.drawn.until || target || dist2(z,z.drawn) < 5 ** 2)) z.drawn = undefined;
+      const recover = z.fromPile || neutral ? undefined : this.duty?.seek(z);
       const drill = z.troop?.unit.drill;
       const formed = !recover && !z.gunPost && drill?.joined ? drill : undefined;
       if (z.gunPost && dist2(z,z.gunPost) < 1.2**2 && !target) blocked = true;
       const place = recover ?? (formed ? placeInLine(z, formed) : undefined);
       const inRank = !!place && dist2(place, z) < 0.32 ** 2;
-      const rest = !!(formed?.halted && inRank && (!target || near > 1.6 ** 2));
+      const rest = neutral ? !target && z.z > bounds.front + 6 :
+        !!(formed?.halted && inRank && (!target || near > 1.6 ** 2));
       let dx = 0,
         dz = 0;
       // A file being overrun must answer the immediate threat, even
@@ -4289,17 +4319,18 @@ export class Battle {
           // Until contact, the next destination is a place in the ranks.
           // Keep narrow crossings and obstacle detours under local control.
           if (recover && near > 1.8 ** 2) target = undefined;
-          if (formed && near > 2.3 ** 2 && formed.motion !== 'close') target = undefined;
+          if (!neutral && formed && near > 2.3 ** 2 && formed.motion !== 'close') target = undefined;
           const route =
             (!target && rear && !formed && raid(this.base, z)) ||
             (!target && z.gunPost) ||
             raidCamp?.site ||
             (!target && z.call) ||
             z.wander ||
-            (!target && this.skirt(z, place)) ||
+            (!target && this.skirt(z, place ?? z.drawn)) ||
+            (!target && z.drawn) ||
             place ||
             (z.troop ? columnPath(z, this.map) : undefined);
-          if (!this.hasCamp && !target && !z.fromPile && z.z > bounds.rear - 6) {
+          if (!neutral && !this.hasCamp && !target && !z.fromPile && z.z > bounds.rear - 6) {
             let d = Infinity;
             for (const s of this.squads)
               if (s.men.length && !s.routing && dist2(z, s.at) < d) {
@@ -4472,7 +4503,7 @@ export class Battle {
       if (!aiming && !z.troop?.target) z.face = turnToward(oldFace, z.face, (cavalry ? 5.2 : 9) * dt);
       const travel = Math.hypot(z.x - prevX, z.z - prevZ);
       z.step += travel * (cavalry ? horseCadence(travel > gallopSpeed * dt) : z.troop ? 3.72 : 2.9);
-      if (z.z >= this.convoyZ && (!this.hasCamp || z.fromPile)) {
+      if (z.z >= this.convoyZ && (!this.hasCamp || z.fromPile || neutral)) {
         // With no convoy here, turn stragglers back towards the nearest
         // standing company. Nobody escapes off an empty southern road.
         z.z = this.convoyZ - 1;
@@ -4669,14 +4700,14 @@ export class Battle {
   mark(i: number, m: Mob) {
     const s = this.squads[i];
     if (this.state !== 'fight' || !s?.men.length || s.routing > 0 || m.health <= 0) return false;
-    if (!this.mobs.includes(m)) return false;
+    if (!this.mobs.includes(m) || (m.troop && this.ceasefire)) return false;
     this.pyres.cancel(s.id);
     if (s.steel?.mode === 'charge') this.halt(i);
     this.standDown(s);
     if (mounted(this.c.companies[i].arm)) {
       const front = lineLimit(this.map, true);
       if (m.z < front) return false;
-      const charge = chargeGroup(m, this.mobs, front);
+      const charge = chargeGroup(m, this.ceasefire ? this.undeadTargets : this.mobs, front);
       // Use normal formation paths through terrain on the approach. As
       // soon as a rider has an open lane he can close on his own target.
       const dest = this.interceptOrder(s, m);
@@ -4978,6 +5009,7 @@ export class Battle {
     }
     p.reloadSpan = p.recovery;
     this.combatNoise(p);
+    if (size) this.blight?.unrest.gunfire(p);
     this.effects.push({
       kind: 'shot',
       actorId: p.man.id,
@@ -5147,14 +5179,14 @@ export class Battle {
       size: radius,
     });
     if (wet) return false;
-    if (!shot.deflected || incendiary)
+    if (!this.ceasefire && (!shot.deflected || incendiary))
       this.rivalCamp?.bombard(this, shot, radius, shot.power * ball.energy * (burst ? 7.2 : 5.5));
     if (incendiary) {
       this.combatNoise(shot);
       this.pyres.ignite(shot, radius, p);
     } else if (burst) this.clearBlast(shot, radius);
     if (!burst && this.surface.pile(shot.x, shot.z) > 0.32) ball.energy *= 0.47;
-    this.bearers.burst(shot, radius, shot.power * ball.energy * 0.43, 0.055 / 0.43);
+    if (!this.ceasefire) this.bearers.burst(shot, radius, shot.power * ball.energy * 0.43, 0.055 / 0.43);
     for (const other of this.c.route ? this.hostiles.near(shot, radius) : this.mobs) {
       if (other.health <= 0 || ball.touched.has(other.id)) continue;
       const d = dist2(shot, other);
@@ -5183,7 +5215,7 @@ export class Battle {
         this.c.route ? this.hostiles.along(shot, dt) : this.mobs,
         this.cover,
         false,
-        this.bearers.positions.along(shot, dt),
+        this.ceasefire ? [] : this.bearers.positions.along(shot, dt),
       );
       const incidental = contact && 'carrier' in contact;
       const hit = incidental ? undefined : contact;
@@ -6044,12 +6076,21 @@ export class Battle {
       this.bearers.update(STEP);
       this.updateMobs(STEP);
       this.chasers.clear();
-      if (this.c.route) this.hostiles.update(this.mobs);
+      if (this.c.route) {
+        if (this.ceasefire) {
+          // The same list serves the other side before movement. Restore
+          // the complete set of dead even if the last regular just fled.
+          const targets = this.undeadTargets;
+          targets.length = 0;
+          for (const m of this.mobs) if (!m.troop) targets.push(m);
+          this.hostiles.update(targets);
+        } else this.hostiles.update(this.mobs);
+      }
       this.autoRepair(STEP);
       if (this.base.length && this.evacuationAt === undefined && this.clock % 6 === 0) {
         const line = arena(this.map).rear;
         if (this.base.some(site => site.last >= 0 || this.pyres.buildings.burning.has(site)) ||
-            this.mobs.some(m => m.health > 0 && !m.troop?.unit.retreat && m.z > line - 18 && Math.abs(m.x) < 38))
+            this.mobs.some(m => m.health > 0 && !(m.troop && this.ceasefire) && !m.troop?.unit.retreat && m.z > line - 18 && Math.abs(m.x) < 38))
           this.evacuationAt = this.time;
       }
       for (const tower of this.towers)

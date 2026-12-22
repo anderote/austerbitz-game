@@ -1,3 +1,4 @@
+import { Unrest } from './unrest';
 import type { Appearance, Battle, Man, Mob } from './battle';
 import { arms, colours, type Campaign, type Soldier } from './regiment';
 import { mounted, battery } from './units';
@@ -36,6 +37,7 @@ export type Source = Point & {
   size: number;
   left: number;
   held: number;
+  sleeping?: number;
   sent?: number;
   next: number;
 };
@@ -51,13 +53,17 @@ export type Requiem = {
   cleansed: number;
   shades: number;
   lastShots: number;
+  sleepers?: number;
+  strays?: number;
+  ceasefire?: boolean;
 };
 export function validCurse(c: Campaign, r?: Requiem) {
   const int = (n: number) => Number.isSafeInteger(n) && n >= 0 && n < 1e7;
   return (
     r === undefined ||
     (!!r &&
-      [r.riders, r.flags, r.sealed, r.awoken, r.blighted, r.cleansed, r.shades, r.lastShots].every(int) &&
+      [r.riders, r.flags, r.sealed, r.awoken, r.blighted, r.cleansed, r.shades, r.lastShots, r.sleepers ?? 0, r.strays ?? 0].every(int) &&
+      (r.ceasefire === undefined || typeof r.ceasefire === 'boolean') &&
       Array.isArray(r.named) &&
       Array.isArray(r.quieted) &&
       new Set(r.named).size === r.named.length &&
@@ -173,6 +179,7 @@ export class Blight {
     lastShots: 0,
   };
   readonly sources: Source[] = [];
+  readonly unrest: Unrest;
   readonly unwell = new Map<number, { man: Man; due: number; warned: boolean }>();
   private readonly interred: Soldier[];
   private next = 0;
@@ -185,6 +192,7 @@ export class Blight {
   readonly isolation: number;
   constructor(private b: Battle) {
     const c = b.c;
+    this.unrest = new Unrest(b, this);
     this.day = phase(c);
     this.isolation = isolation(c);
     const forces = fieldStrength(c);
@@ -219,7 +227,7 @@ export class Blight {
     return this.sources.find((s) => s.phase === 'stirring' || s.phase === 'rising');
   }
   get pending() {
-    return this.sources.some((s) => s.phase === 'rising' || s.phase === 'stirring');
+    return !!this.unrest.wave || this.sources.some((s) => s.phase === 'rising' || s.phase === 'stirring');
   }
   get active() {
     return this.day > 4 || this.b.wave >= 2;
@@ -276,6 +284,8 @@ export class Blight {
       number: ++this.serial,
       wave,
       phase: 'quiet',
+      sleeping: kind === 'village' && this.day > 5 && (b.c.seed + b.map * 13) % 4 !== 0
+        ? 64 + Math.abs(b.c.seed + b.map * 29) % 50 : undefined,
       due: 0,
       size,
       left: size,
@@ -541,8 +551,9 @@ export class Blight {
     const dt = Math.min(0.25, b.time - this.next + 0.2);
     this.next = b.time + 0.2;
     this.watchWard();
+    this.unrest.update();
     for (const s of this.sources) {
-      if (s.phase === 'quiet' && b.wave >= s.wave && b.time >= this.round && !this.signal) {
+      if (s.phase === 'quiet' && b.wave >= s.wave && b.time >= this.round && !this.signal && this.unrest.disturbed(s)) {
         this.stir(s);
         this.round = b.time + 42;
       }

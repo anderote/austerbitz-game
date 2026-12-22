@@ -1666,6 +1666,14 @@ export class Field {
         '#0c3439ef',
       );
     }
+    const approaching = b.blight?.unrest.wave;
+    if (approaching && !g.tool) {
+      const at = this.view.screen(approaching.x, approaching.z, 4);
+      const warning = approaching.count ? 'Horde · ' + (approaching.total - approaching.count) :
+        'Horde · ' + Math.max(0, Math.ceil(approaching.due - b.time)) + 's';
+      this.circle(approaching, 7, '#f7a4ff', [6, 5]);
+      this.caption(at, warning, '#f7a4ff', '#371d45f0');
+    }
     const source = b.blight?.signal;
     if (source && !g.tool) {
       const at = this.view.screen(source.x, source.z, 4.2),

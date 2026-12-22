@@ -87,7 +87,7 @@ export class BuildingFire {
     // A stray incendiary cannot set the firing side's own works alight.
     if (!owner) for (const w of b.c.works) if (w.life > 0 && w.kind !== 'wire') light(w);
     if (!owner) for (const c of b.base) if (c.life > 0 && !c.walls) light(c);
-    if (b.rivalCamp && !(owner && b.rivalCamp.seized)) for (const t of b.rivalCamp.buildings) if (t.life > 0) light(t);
+    if (b.rivalCamp && !(owner && (b.rivalCamp.seized || b.ceasefire))) for (const t of b.rivalCamp.buildings) if (t.life > 0) light(t);
     for (const f of landmarks(b.map)) if (flammable(f) && !b.ruins.has(f)) light(f);
   }
   touches(p: Point) {

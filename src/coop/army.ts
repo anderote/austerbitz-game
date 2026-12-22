@@ -171,6 +171,7 @@ export function command(b: Battle, seat: number, a: Action) {
     if (kind === 'torch' && b.state === 'fight')
       return !b.pyres.orderAt({x,z}, group.map(i => b.squads[i]), key === 'blue');
   }
+  if (kind === 'parley' && (key==='yes' || key==='no')) return b.blight?.unrest.respond(key==='yes') ?? false;
   if (kind === 'accord') return b.orders?.respond(key === 'yes') ?? false;
   if (kind === 'rally') return b.soundRally();
   if (kind === 'signal') return group.map((i) => b.focus(i)).some(Boolean);

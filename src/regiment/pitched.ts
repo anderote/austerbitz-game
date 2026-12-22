@@ -12,6 +12,7 @@ export type Position = Point & {
     | 'Form line'
     | 'Rear guard'
     | 'Recover guns'
+    | 'Change sector'
     | 'Await bombardment'
     | 'Scouting'
     | 'Outflanking'

@@ -39,6 +39,10 @@ export function orderRibbon(g: Session) {
   const request = (!o.decision && field?.request) || undefined;
   const haunt = g.b.blight,
     source = o.decision ? undefined : haunt?.signal;
+  const unrest = haunt?.unrest;
+  const drift = unrest?.wave;
+  const offered = unrest?.offeredNow;
+  const truce = g.b.ceasefire;
   const fever = g.b.hasCamp ? (haunt?.unwell.size ?? 0) : 0;
   const info = details ? field?.sign : '';
   const incoming = g.b.reinforcements;
@@ -79,6 +83,7 @@ export function orderRibbon(g: Session) {
     details ? g.b.wings.map((w) => w.assignment).join(',') : '',
     request?.wing.id,
     source?.number,
+    offered, truce, drift?.wing,
     source?.sent,
     !!fever,
     available,
@@ -234,6 +239,14 @@ export function orderRibbon(g: Session) {
         ) +
         '</div>'
       : '';
+    const colours = offered
+      ? '<div class="reply">' +
+        cmd('cease-fire', 'Truce · <b id="parley-clock"></b>', 'Both armies hold their fire against each other for 30 seconds. The dead are still fair targets.', 'chosen') +
+        cmd('refuse-flag', 'Fight on', 'Decline the temporary truce.') + '</div>'
+      : truce ? '<div class="duty-line"><button disabled>Truce · Fire only at the dead · <b id="parley-clock"></b></button></div>' : '';
+    const drifting = drift ? '<div class="duty-line phantom">' +
+      cmd('find-invasion', (drift.wing < 0 ? 'West' : 'East') + ' road · Dead approaching <b id="stray-clock"></b>',
+        'Your guns or theirs have drawn a horde. Show the road.', 'focus') + '</div>' : '';
     const warning = source
       ? '<div class="duty-line phantom">' +
         cmd(
@@ -388,6 +401,7 @@ export function orderRibbon(g: Session) {
       response +
       dispatch +
       warning +
+      drifting + colours +
       (details
         ? '<div class="duty-sheet">' +
           (engagement
@@ -474,6 +488,14 @@ export function orderRibbon(g: Session) {
         ? 'Hold ' + Math.ceil(4 - request.held) + 's'
         : Math.max(0, Math.ceil(request.until - g.b.time)) + 's';
     if (clock.textContent !== t) clock.textContent = t;
+  }
+  if (unrest && (offered || truce)) {
+    const clock=el('parley-clock'), t=Math.max(0,Math.ceil((truce ? unrest.ceaseUntil : unrest.offerUntil) - g.b.time))+'s';
+    if (clock.textContent!==t)clock.textContent=t;
+  }
+  if (drift) {
+    const clock=el('stray-clock'), t=drift.count ? ' · '+(drift.total - drift.count) : ' · '+Math.max(0,Math.ceil(drift.due - g.b.time))+'s';
+    if (clock.textContent!==t)clock.textContent=t;
   }
   if (source) {
     const t = source.held

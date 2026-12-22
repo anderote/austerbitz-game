@@ -200,7 +200,7 @@ export class GunPark {
   private claim(g: Piece, dt: number) {
     const b = this.b;
     const friends = b.c.route ? b.friends.near(g, 15) : b.men;
-    const foes = b.c.route ? b.hostiles.near(g, 9) : b.mobs;
+    const foes = b.c.route && !b.ceasefire ? b.hostiles.near(g, 9) : b.mobs;
     let red = false,
       blue = false,
       undead = false;

@@ -79,6 +79,10 @@ export function requiem(c: Campaign, r?: Requiem) {
     ' last shots · ' +
     r.awoken +
     ' from local graves and villages</p>' +
+    (r.sleepers || r.strays || r.ceasefire ?
+      '<p>' + [r.sleepers ? r.sleepers + ' rose among the fallen' : '',
+        r.strays ? r.strays + ' drawn to the guns' : '',
+        r.ceasefire ? 'Temporary truce agreed' : ''].filter(Boolean).join(' · ') + '</p>' : '') +
     '<p>Black fever · ' +
     r.blighted +
     ' cases · ' +

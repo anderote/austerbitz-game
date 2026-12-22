@@ -5,10 +5,28 @@ import { grandOffset, mapOffset, roadBook } from './road';
 import { deploymentEdge, deployLine, offLimits } from './deployment';
 import { newMarch, oldForts } from './regiment';
 import { Battle } from './battle';
+import { Navigation } from './navigation';
+import { roadGate } from './carriageways';
+import { Surface } from './district';
 import { Sculpt } from './mesh';
 import { localHouse } from './regional-art';
 
 describe('The ground in 1812', () => {
+  it('continues both flank roads to a passable gate on every Russian field', () => {
+    for (const [i, stage] of roadBook.entries()) {
+      for (const map of [i + mapOffset, grandOffset + stage.field!.id]) {
+        const nav = new Navigation([], map);
+        const land = country(map).district!;
+        for (const side of ['left', 'right'] as const) {
+          const point = roadGate(nav, { x: 0, z: -40 }, side);
+          expect(point.x, stage.name).toBe(arena(map)[side]);
+          expect(nav.solid(point), stage.name).toBe(false);
+          const inside = point.x - Math.sign(point.x) * 0.75;
+          expect([Surface.Street, Surface.Lane], stage.name).toContain(land.surfaceAt(inside, point.z));
+        }
+      }
+    }
+  });
   it('uses one survey per stop for both ways of reaching Russia and preserves the home strip', () => {
     const sizes = new Set<string>(),
       profiles = new Set<string>(),

@@ -93,7 +93,7 @@ describe('The second rising', () => {
       v = c.roster[2];
     v.xp = 322;
     v.fallen = 3;
-    v.personal = { medals: ['valour', 'promise'] };
+    v.personal = { ...v.personal, medals: ['valour', 'promise'] };
     const b = fight(c),
       d = b.blight!;
     b.step(0.25);

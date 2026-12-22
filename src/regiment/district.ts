@@ -467,7 +467,9 @@ export function district(stage: MarchStage, bounds: Bounds, winter: boolean, mar
     forks,
     lanes,
     streams,
-    surfaceAt: routeSurface(bounds, lanes, streams, urban),
+    // The standalone Russian saves have a slightly wider home sector
+    // than the continental survey at Medyn. Paint to both sets of exits.
+    surfaceAt: routeSurface(f.chapter==='russia' && right<153 ? {...bounds, left:-153, right:153} : bounds, lanes, streams, urban),
     ...palette(f, region, winter, stage.weather === 'Falling ash'),
   };
 }

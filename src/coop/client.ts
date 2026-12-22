@@ -282,6 +282,8 @@ function drawOrders() {
  <div id="buttons">${button('overview', 'Map')}${button('art', table?.pixelArt ? 'Pixel art' : 'Original')}${button('ink', 'Team ink', '', false, table?.teamInk)}${button('focus', 'Focus')}${button('ping', 'Ping', '', false, pinging)}
  ${deploy ? button('ready', ready[seat] ? 'Cancel' : 'Start battle', '', false, true) : button('pause', paused[seat] ? 'Resume' : 'Pause')}
  ${b.orders?.decision ? button('accord', 'Accept terms', 'yes') + button('accord', 'Refuse', 'no') : ''}
+ ${b.blight?.unrest.offeredNow ? button('parley', 'Truce · 30s', 'yes') + button('parley', 'Fight on', 'no') :
+   b.ceasefire ? '<span>Truce · ' + Math.ceil(b.blight!.unrest.ceaseUntil-b.time) + 's</span>' : ''}
  ${b.canConclude ? button('conclude', 'Claim victory', '', false, true) : ''}</div>
  <footer><div class="row roster">${mine()
    .map((i) =>

@@ -1732,6 +1732,15 @@ function main() {
         view.focus(target, Math.min(1.15, view.zoom));
         break;
       }
+      case 'find-invasion': {
+        const entry=b.blight?.unrest.wave;
+        if (entry) view.focus(entry, Math.min(1.15, view.zoom));
+        break;
+      }
+      case 'cease-fire':
+      case 'refuse-flag':
+        if (!b.blight?.unrest.respond(key==='cease-fire'))return;
+        break;
       case 'agree':
       case 'decline':
         if (!b.orders?.respond(key === 'agree')) return;

@@ -497,6 +497,7 @@ export class Pyres {
       return error;
     }
     if (building) {
+      if (b.ceasefire && 'section' in building) return 'Truce · Fire only at the dead';
       if (!('height' in building || 'section' in building) || ('section' in building && b.rivalCamp?.seized))
         return 'Friendly position · Choose another target';
       if (this.buildings.burning.has(building) || this.sites.some(s => s.building === building))
@@ -591,7 +592,7 @@ export class Pyres {
         site.expires = now + 5 - 1.5 * b.weather.rain * (site.kit?.wet ?? 1);
         return;
       }
-      if (site.building) this.buildings.light(site.building, now, site.owner, site.kit);
+      if (site.building && !(b.ceasefire && 'section' in site.building)) this.buildings.light(site.building, now, site.owner, site.kit);
       const fire = new PyreFire(b, site.toss.to, undefined, site.kit);
       if (site.owner && site.kit) site.heat = { owner: site.owner, power: site.kit.power, wet: site.kit.wet };
       delete site.toss;
