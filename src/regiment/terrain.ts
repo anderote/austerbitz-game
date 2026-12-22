@@ -14,6 +14,7 @@ import { citadel, curtainWall, desertHouse, palm, pyramid, townhouse, outcrop } 
 import { scene, mapOffset } from './road';
 import { arena, river, decks, landscape, parcels } from './world';
 import * as T from 'three';
+import { bridgeOfBoats } from './fleet';
 import {
   clamp,
   ground,
@@ -415,7 +416,7 @@ export function surface(map: number) {
     let y = Math.abs(x) < 4.6 && run < 11.6 ? -0.47 * clamp((6.1 - run) / 1.4, 0, 1) : ground(x, z, map);
     if (river(map) && z > channelFront[map]-1 && z < -13) {
       const q = Math.abs(z-brook(x,map));
-      if(q < bankWidth[map] && decks[map].some(v=>Math.abs(v-x)<bridgeWidth(v)*.5+.7 && bridgeKind(map,v)==='timber'))
+      if(q < bankWidth[map] && decks[map].some(v=>Math.abs(v-x)<bridgeWidth(v)*.5+.7 && (bridgeKind(map,v)==='timber'||bridgeKind(map,v)==='pontoon')))
         y -= .51*clamp((bankWidth[map]-q)/1.1,0,1);
     }
     pos.setY(i,y);
@@ -783,6 +784,7 @@ export function village(map: number, hasCamp = true) {
     }
     const stone = style === 'stone';
     const start = art.indexCount;
+    if (style === 'pontoon') bridgeOfBoats(art,x,floor(x,z),z,w,span);
     const n = Math.ceil(span / (stone ? 0.73 : 0.42));
     for (let j = 0; j < n; j++) {
       const u = z - span / 2 + ((j + 0.5) * span) / n;

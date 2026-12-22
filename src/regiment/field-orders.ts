@@ -280,7 +280,7 @@ export class FieldOrders {
         ? 'The column can leave safely. End battle to take the win or stay and fight.'
         : 'Orders fulfilled. Defeat or rout the remaining enemy force.';
     if (this.rearGuard) return this.rearGuard.recovering
-      ? 'Halt a surviving company at the dropped papers for three seconds. Bring that same company back to the mill road.'
+      ? 'Halt a surviving company at the dropped papers for three seconds. Bring that same company back to the marked exit.'
       : this.rearGuard.instruction + ' and halt in the marked ring.';
     if (this.rallying)
       return (
@@ -929,7 +929,7 @@ export class FieldOrders {
     if (this.script.path[this.index+1]?.action === 'retire') {
       if (!this.detachment.size) for (const m of this.marks)
         if (m.guard >= 0 && !m.goal && !m.waypost) this.detachment.add(m.guard);
-      this.rearGuard = new RearGuard(this, s.prompt === 'signal', this.detachment);
+      this.rearGuard = new RearGuard(this, s.prompt === 'signal' || !!s.papers, this.detachment, s.papers);
     } else this.rearGuard = undefined;
     if (this.march && !this.index) this.march.dispatch(this.marks[0].guard);
     this.orders.push(this.march ? this.objective : s.name);

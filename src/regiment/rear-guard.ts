@@ -14,6 +14,7 @@ export class RearGuard {
     private o: FieldOrders,
     private papers: boolean,
     assigned: ReadonlySet<number>,
+    readonly papersName = 'Burial rolls',
   ) {
     const { b, marks } = o;
     const approach = marks.filter((p) => !p.goal && !p.waypost);
@@ -32,13 +33,13 @@ export class RearGuard {
     return this.papers && !this.exit ? this.units[0] : undefined;
   }
   get instruction() {
-    if (this.recovering) return 'Recover the burial rolls';
+    if (this.recovering) return 'Recover the ' + this.papersName.toLowerCase();
     if (!this.units.length) return 'Rally any surviving company';
     const ids = this.units
       .slice(0, 3)
       .map((s) => ranks[s.id] ?? String(s.id + 1))
       .join(' / ');
-    return (this.papers ? 'Return the rolls with ' : 'Withdraw ') + ids + (this.units.length > 3 ? '…' : '');
+    return (this.papers ? 'Return the ' + (this.papersName==='Burial rolls'?'rolls':this.papersName.toLowerCase()) + ' with ' : 'Withdraw ') + ids + (this.units.length > 3 ? '…' : '');
   }
   accepts(s: Squad) {
     return !s.fleeing && !!s.men.length && (!this.units.length || this.units.includes(s));
@@ -59,7 +60,7 @@ export class RearGuard {
       this.mark = {
         ...this.exit,
         ...o.b.roads.space(this.position),
-        name: 'Burial rolls',
+        name: this.papersName,
         guard: -1,
         progress: 0,
         enemyHeld: false,
@@ -67,7 +68,7 @@ export class RearGuard {
         contested: false,
       };
       o.marks = [this.mark];
-      o.b.message('The burial rolls have fallen! Send a company to recover them.', true);
+      o.b.message(this.papersName+' dropped · Halt a company here to recover the papers', true);
     }
   }
   retrieve(dt: number, secured: boolean) {

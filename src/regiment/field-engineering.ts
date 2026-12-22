@@ -55,7 +55,8 @@ export class FieldEngineering {
       this.gate = {kind:'wall', x:-19, z:-43, w:6.15,d:1.08,height:3.5,remaining:1,masonry:true};
     }
     for (const x of this.decks) {
-      if (bridgeKind(b.map, x) !== 'timber') continue;
+      const kind = bridgeKind(b.map,x);
+      if (kind !== 'timber' && kind !== 'pontoon') continue;
       const task =
         this.name === 'Berezina'
           ? x < 0
@@ -221,6 +222,8 @@ export class FieldEngineering {
         continue;
       if (f.kind !== 'house' && f.kind !== 'mill' && f.kind !== 'wall') continue;
       if (
+        f.finish === 'frigate' ||
+        f.finish === 'sluice' ||
         f.finish === 'watchtower' ||
         f.finish === 'bank' ||
         f.finish === 'pier' ||

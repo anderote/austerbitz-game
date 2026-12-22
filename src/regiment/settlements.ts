@@ -23,6 +23,9 @@ export type Finish =
   | 'watchtower'
   | 'palisade'
   | 'belfry'
+  | 'derrick'
+  | 'sluice'
+  | 'frigate'
   | 'granary';
 
 function intersects(f: Feature, line: Trace, pad: number) {
@@ -66,7 +69,7 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
     gap = 1.75,
   ) {
     const kind =
-      finish === 'pier' || finish === 'bank' || finish === 'gatehouse' || finish === 'fountain' ||
+      finish === 'derrick' || finish === 'sluice' || finish === 'pier' || finish === 'bank' || finish === 'gatehouse' || finish === 'fountain' ||
       finish === 'rampart' || finish === 'watchtower' || finish === 'palisade'
         ? 'wall'
         : finish === 'orchard'
@@ -83,6 +86,7 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
       face,
       variant: Math.floor(roll() * 256),
     };
+    if (finish==='sluice') return !routes.some((t)=>intersects(q,t,2.1)) && place(q,gap);
     return (finish === 'pier' || finish === 'bank' || !street(q)) && place(q, gap);
   }
   // Named landmarks take precedence over ordinary houses. Shift the
@@ -201,6 +205,22 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
       else building(u, v, 'rampart', 3.16, 1.46, 3.32 + tiers*1.4, 0, 0);
     }
   }
+  if (f.name==='Den Helder') {
+    // A rectangular repair yard and an open water gate. Its landward
+    // entrances straddle the actual roads so wagons can still turn.
+    for(const x of [-45,-91])for(const z of [-80,-51])
+      building(x,z,'bank',1.55,7.7,2.44,0,0);
+    for(const z of [-89,-42])for(const x of [-78,-52])
+      building(x,z,'bank',10.1,1.35,2.3,0,0);
+    for(const s of [-1,1]) building(-37,-64+s*7.8,'sluice',5.03,1.12,4.35,s===1?0:2,0);
+    building(-54,-78,'derrick',2.15,2.13,8.6);
+    building(-82,-78,'granary',5.4,3.9,7.4);
+    building(-53,-51,'store',4.2,3.2,6.3);
+    building(-82,-50,'shed',5.1,3.4,4.6);
+  } else if(f.name==='Den Bosch') {
+    for(const s of [-1,1]) building(33+s*6,-57,'sluice',5.4,1.15,4.35,s>0?1:3,.1);
+    for(const x of [-22,8,56]) building(x,-67,'bank',5.15,1.36,2.4,0,0);
+  }
   if (f.name === 'Smolensk') {
     for (const u of [-9.2,9.2]) building(u,-87,'watchtower',3.1,3.15,13.6,0,0);
     curtain(0, -87, 11, 2);
@@ -303,6 +323,12 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
         }
         break;
       }
+      case 'fort':
+        nearby(x,z,(x,z)=>{
+          const q: Feature = {kind:'fort', x,z,w:7.6,d:5.3,height:7.7};
+          return !street(q) && place(q, .65);
+        });
+        break;
       case 'rock':
         nearby(x, z, (x, z) => {
           const q: Feature = { kind: 'quarry', x, z, w: 6, d: 4, height: 3.4 };

@@ -2,6 +2,7 @@ import { russianLandmark } from './russian-art';
 import type { Feature } from './geography';
 import type { District, Region } from './district';
 import { Sculpt, shade } from './mesh';
+import { frigate } from './fleet';
 import { desertHouse } from './landmark-art';
 
 // Colours are sRGB bytes like the rest of the miniature scenery. Silhouettes,
@@ -199,6 +200,46 @@ export function localHouse(a: Sculpt, f: Feature, plan: District) {
   const w = (face % 2 ? f.d : f.w) - 0.21,
     d = (face % 2 ? f.w : f.d) - 0.21;
   const snow = season === 'winter' && !plan.frost;
+  if(finish==='derrick'){
+    a.box(0,.34,0,4.5,1.75,4.5,stone);
+    for(const s of [-1,1]){
+      a.box(0,1.34,s*1.61,4.05,.49,.49,0x75422d);
+      a.beam(0,1.5,s*1.61,0,5.6,0,.43,0x714630);
+      a.beam(1.73*s,1.49,0,0,4.73,0,.4,0x714630);
+    }
+    a.box(0,4.91,0,.73,8.7,.77,0x3f291f);
+    a.beam(-1.75,4.71,0,6.48,7.84,0,.59,0x815234);
+    a.beam(0,2.77,0,3.71,6.67,0,.31,0x5f3925);
+    a.beam(0,9.25,0,6.43,7.79,0,.12,iron);
+    a.beam(5.94,7.68,0,5.94,2.69,0,.104,iron);
+    a.box(5.94,2.65,0,.27,.53,.29,iron);
+    for(let i=0;i<3;i++)a.box(-1.44,4.69+i*.41,0,1.09,.4,1.42,0x776857);
+    a.box(-1.44,5.8,0,1.19,.15,1.49,snow?0xebe5d8:cream);
+    for(const s of [-1,1]){
+      a.beam(-.63,4,s*.85,.63,4,s*.85,.25,iron);
+      a.box(0,4,s*.82,1.07,.91,.32,0x936537);
+    }
+    return;
+  }
+  if (finish==='sluice') {
+    // Oak doors, iron gudgeons, a long counterweight and two turning posts.
+    a.box(0,.4,0,w*2.2,1.2,2.16,stone);
+    for(let j=-8;j<=8;j++)
+      a.box(j*w/8,1.8,0,w/8-.032,2.26,.65,j%3?0x71442d:0x573427);
+    for(const h of [1.12,2.72]) a.box(0,h,0,w*2.1,.22,.88,iron);
+    a.beam(-w+.35,1.16,.41,w-.35,2.7,.41,.27,0xa3734d);
+    a.box(-.03,3.11,0,w*2.21,.4,.65,0x3f302a);
+    for(const s of [-1,1]){
+      a.box(s*(w-.37),1.92,0,.72,4.32,.94,0x503227);
+      a.box(s*(w-.37),4.16,0,.84,.23,1.06,iron);
+      a.cone(s*(w-.37),4.21,0,.31,.14,.46,6,cream);
+      for(let h=1.4;h<=3.68;h+=1.05) a.box(s*(w-.37),h,0,.82,.26,1.09,iron);
+    }
+    a.box(-2.7,3.55,0,2.67,.54,.95,0x2d2526);
+    for(let i=0;i<3;i++)a.box(-3.65+.8*i,3.56,0,.24,.57,1.03,cream);
+    return;
+  }
+  if (finish === 'frigate') return a.local(0,0,0,0,()=>frigate(a),v/100);
   if (finish === 'cathedral' || finish === 'watchtower' || finish === 'rampart' || finish === 'palisade')
     return russianLandmark(a, f, snow);
   if (finish === 'bank') {

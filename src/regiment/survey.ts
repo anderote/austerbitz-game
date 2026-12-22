@@ -243,6 +243,9 @@ export function surveyPoint(s: Survey, p: Point) {
   const finish = feature?.finish;
   const description = finish
     ? {
+        frigate: 'Ship in the ice',
+        sluice: 'Lock gate',
+        derrick:'Dockyard crane',
         cloister: 'Ruined convent',
         cathedral: 'Cathedral',
         rampart: 'Brick curtain wall',
@@ -278,7 +281,7 @@ export function surveyPoint(s: Survey, p: Point) {
               ? 'Ford'
               : span === 'roman'
                 ? 'Roman bridge'
-                : 'Bridge'
+                : span === 'pontoon' ? 'Bridge of boats' : 'Bridge'
             : onLake(x, z, map)
               ? 'Ice'
               : movement === 0

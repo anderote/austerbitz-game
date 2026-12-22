@@ -1702,7 +1702,7 @@ export class Field {
     const dispatch = b.orders;
     if (dispatch && !dispatch.waiting && !g.tool) {
       const rolls=dispatch.rearGuard?.party;
-      if (rolls) this.caption(this.view.screen(rolls.at.x,rolls.at.z,3.2), 'Burial rolls', '#ffe8aa','#433121eb');
+      if (rolls) this.caption(this.view.screen(rolls.at.x,rolls.at.z,3.2), dispatch.rearGuard!.papersName, '#ffe8aa','#433121eb');
       if (dispatch.movements?.sleeping) {
         // Show the sentry's line of sight, including shadows behind houses.
         for (const m of b.mobs) {

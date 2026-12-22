@@ -227,6 +227,7 @@ export function crossing(x: number, map: number) {
 }
 export function bridgeKind(map:number,x:number) {
   const name = allStages[map-mapOffset]?.field?.name;
+  if (name && studyOf({name})?.boats?.includes(x)) return 'pontoon';
   if (name==='Capua' && x===0) return 'roman';
   if (name==='Lodi' && x!==0) return 'ford';
   if (name==='Vyazma' && x!==0 || name==='Maloyaroslavets' && x===66 ||
@@ -920,7 +921,7 @@ function basePlan(c: Campaign) {
   }
   // A night raid belongs to the player's own column. Autonomous wings
   // would fire at the sentries before the player could issue a quiet order.
-  const wings = inTrial(c, 'isolated') || orderBook(c)?.engagement === 'raid' ? [] : wingPosts(fieldIndex(c));
+  const wings = inTrial(c, 'isolated') || ['raid','parley'].includes(orderBook(c)?.engagement ?? '') ? [] : wingPosts(fieldIndex(c));
   const reserveShare = (i: number) => ridge && i > 0 ? 0.5 : 1;
   // Distribute the extra flank columns over alternating waves. The enemy
   // strength in the player's sector remains independent of these supports.

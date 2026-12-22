@@ -57,7 +57,7 @@ export type Rival = keyof typeof uniforms;
 function opposition(f: Dispatch): Rival {
   switch (f.chapter) {
     case 'holland':
-      return [2, 3].includes(f.index) ? 'British' : 'Dutch';
+      return f.index===5?'Coalition':[2, 3].includes(f.index) ? 'British' : 'Dutch';
     case 'ireland':
       return 'British';
     case 'malta':

@@ -1,3 +1,4 @@
+import { IcePatrol, Roadstead } from './winter-river';
 import { Waterloo } from './waterloo';
 import { Pratzen } from './pratzen';
 import type { Feature } from './geography';
@@ -19,6 +20,10 @@ export interface FieldAction {
 
 export function fieldAction(o: FieldOrders): FieldAction | undefined {
   switch (o.script.engagement) {
+    case 'soundings':
+      return new IcePatrol(o);
+    case 'parley':
+      return new Roadstead(o);
     case 'ridge':
       return new Waterloo(o);
     case 'pratzen':

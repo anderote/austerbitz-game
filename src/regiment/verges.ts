@@ -21,6 +21,7 @@ export function verges(a: Sculpt, map: number, plan: District, ao: Shade, trees:
   const floor = (x: number, z: number) => ground(x, z, map);
   const clear = (x: number, z: number) => {
     if (
+      (plan.study?.ships && x>-95 && x<-27 && z>-95 && z<-37) ||
       x < left ||
       x > right ||
       z > -13 ||

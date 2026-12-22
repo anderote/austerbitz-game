@@ -150,11 +150,24 @@ for (const stage of grandBook) {
   }
   if (f.name === 'Medyn') lakes.splice(0, lakes.length,
     {x:-57,z:-69,w:13,d:10},{x:61,z:-92,w:12,d:19});
+  if (local.study?.ice) {
+    lakes.splice(0,lakes.length,...local.study.ice.map(([x,z,w,d])=>({x,z,w,d})));
+  }
+  // Permanent hulls sit on the ice, where the land-plot check would
+  // correctly refuse a house. The masts are clear above small-arms fire.
+  for(const [x,z,ratio,dir] of local.study?.ships??[]) {
+    features.push({kind:'wall', finish:'frigate',x,z,w:13.8*ratio,d:3.85*ratio,height:4.64*ratio,
+      face:dir<0?2:0,variant:Math.round(ratio*100)});
+  }
   const clearings = march ? [march.first, march.lookout, march.junction, ...march.alternatives] : [];
   function place(q: Feature, gap = 1.6) {
     const { x, z, w, d } = q;
     if (Math.abs(x) + w > bounds.right - 1 || z - d < bounds.front + 9 || z + d > -9) return false;
-    if (lakes.some((l) => Math.abs(l.x - x) < l.w + w + 0.6 && Math.abs(l.z - z) < l.d + d + 0.6))
+    // Surveyed inlets leave room for docks between curves. Check the
+    // nearest point on the proposed lot against the shoreline ellipse.
+    if (lakes.some((l) => local.study?.ice
+      ? (Math.max(0, Math.abs(l.x-x) - w - .6)/l.w)**2 + (Math.max(0, Math.abs(l.z-z) - d - .6)/l.d)**2 < 1
+      : Math.abs(l.x - x) < l.w + w + 0.6 && Math.abs(l.z - z) < l.d + d + 0.6))
       return false;
     if (f.name === 'Smolensk' && z + d > -49 && Math.abs(x + 1) < w + 21) return false;
     const course = local.study?.riverZ;
@@ -224,7 +237,7 @@ for (const stage of grandBook) {
       // the schematic grid. Keep the atlas ice, ramparts and major rocks.
       if (local.study && !['A', 'X', '-', 'p', 'u'].includes(mark)) continue;
       if (
-        ['Jemappes', 'Borodino', 'Waterloo', 'Somosierra', 'Eylau', 'The Pyramids'].includes(f.name) &&
+        (['Jemappes', 'Borodino', 'Waterloo', 'Somosierra', 'Eylau', 'The Pyramids','Den Helder','Nijmegen'].includes(f.name) || local.study?.places?.some(p=>p[3]==='fort')) &&
         mark === 'A'
       )
         continue;

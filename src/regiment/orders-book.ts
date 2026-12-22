@@ -73,6 +73,7 @@ export type Instruction = {
   to?: Station;
   via?: Station;
   choice?: boolean;
+  papers?: string; // cargo borne by the company during the next withdrawal
   commit?: boolean; // requires an order into the ring and a halt
   special?:
     | 'balloon'
@@ -910,13 +911,24 @@ const book: DispatchOrders[] = [
     carry('Pass the pontoon party', 'far', ['sappers', 'sappers', 'train'], 'road', 'bridge'),
   ),
   patrol(pull('Recover the grain loads', 'west', 'east'), carts('Run the dike road', ['west', 'east'], 2)),
-  patrol(
-    effect(stand('Mark the frozen channel', 'line'), 'fog'),
-    second(
-      carry('Recover the ice patrol', ['orchard', 'gate'], ['guides', 'foot', 'guides'], 'rear', 'road'),
-    ),
-  ),
-  breakout('Open either ice road', 'Rally beyond the harbour'),
+  {
+    victory:true,engagement:'soundings',
+    posts:[['west','West shelf'],['east','East shelf']],
+    path:[
+      {...take('Mark the dry shelf','seat'),seconds:6,brief:'Choose a route between the ice sheets. Reach the first stake before the battery ranges in.'},
+      {...take('Sound the far channel','upper'),seconds:8,labels:['Tuil'],papers:'Survey book',brief:'Keep a company at the Tuil dyke to record the route. Artillery can shatter the ice.'},
+      {...back('Bring the survey book back','rear',5),labels:['Zaltbommel']},
+    ]
+  },
+  {
+    victory:true,engagement:'parley',
+    posts:[['west','Snelheid'],['east','Dolfijn']],
+    path:[
+      {...stand('Keep the sea lock open','line',7),labels:['Sea lock'],brief:'The crews will stay aboard under Dutch colours. Cover the gate against the pickets on shore.'},
+      {...take('Collect the signed register','seat'),seconds:6,commit:true,papers:'Port register',brief:'Send a company onto the ice and halt beside the chosen ship. A mounted party can make the trip quickly.'},
+      {...back('Return to the repair yard','rear',6),labels:['Nieuwe Werk']},
+    ]
+  },
   // Malta · 1798
   patrol(
     take('Find both landing parties', 'west', 'east'),
