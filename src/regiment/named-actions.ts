@@ -1,3 +1,4 @@
+import { Eylau, Jena } from './grand-actions';
 import { Embabeh, Matariya, ElArish, Tabor } from './desert-command';
 import { Withdrawal, Embarkation } from './port-command';
 import { Nile } from './nile';
@@ -12,7 +13,10 @@ import type { FieldOrders, OrderMark } from './field-orders';
 import type { ForwardLines } from './forward-lines';
 import { dist2 } from './world';
 
+export type FieldSignal = {title:string; options: [label:string, tip:string][]};
 export interface FieldAction {
+  readonly signal?: FieldSignal;
+  command?(choice:number): import('./world').Point | undefined;
   readonly fleet?:import('./gunboats').Squadron;
   readonly delay?:string;
   readonly batteries?: number;
@@ -21,6 +25,7 @@ export interface FieldAction {
   deploy(lines: ForwardLines): void;
   // An army already in motion gets time to respond with its own reserves.
   reply?: number;
+  unguarded?(post: import('./world').Point): boolean;
   replyAfter?: number; // battle time at which a disrupted signal can get through
   contact?: string;
   houses?: Feature[];
@@ -33,6 +38,8 @@ export interface FieldAction {
 
 export function fieldAction(o: FieldOrders): FieldAction | undefined {
   switch (o.script.engagement) {
+    case 'sectors': return o.number===52 ? new Jena(o) : undefined;
+    case 'holdout': return o.number===60 ? new Eylau(o) : undefined;
     case 'embarkation': return new Embarkation(o);
     case 'sortie': return new Withdrawal(o);
     case 'investment': return new ElArish(o);

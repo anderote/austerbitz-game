@@ -1,4 +1,5 @@
 import { continental } from './itinerary';
+import { majorFields } from './field-party';
 import { fullArmy } from './army-exercise';
 import { practicePage } from './practice-roll';
 import { fits } from './quartermaster';
@@ -64,7 +65,7 @@ export function practiceField(hash: string) {
   // Late campaigns assume years of recruitment. Give drilled armies the
   // same opening strength and Guard as their standalone campaign.
   const russia = field.chapter === 'russia';
-  const detached = field.id + 1 >= continental.firstRussian;
+  const detached = field.id + 1 >= continental.firstRussian || majorFields.has(field.name);
   const c = newExpedition(
     1812 + field.mapId,
     'regular',

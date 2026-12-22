@@ -110,7 +110,7 @@ export class ElArish implements FieldAction {
   readonly houses: Feature[] = [];
   private cavalry: Detachment[] = [];
   private guard?: Detachment;
-  private signal = false;
+  private signalled = false;
   private disarmed = false;
   contact = 'Horses picketed on the inland road';
   constructor(private o: FieldOrders) {}
@@ -142,10 +142,10 @@ export class ElArish implements FieldAction {
     const { b, sites: p } = this.o;
     if (
       !this.disarmed &&
-      !this.signal &&
+      !this.signalled &&
       (b.time >= 32 || b.squads.some((s) => s.men.length && dist2(s.at, p.right) < 23 ** 2))
     ) {
-      this.signal = true;
+      this.signalled = true;
       for (const [i, u] of this.cavalry.entries()) u.post = i % 2 ? p.right : { x: 33, z: -12 };
       b.message((this.contact = 'Horsemen turning the siege lines'), true);
     }

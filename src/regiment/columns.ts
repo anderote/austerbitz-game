@@ -126,12 +126,20 @@ export function formColumns(
   frontage = 43,
   pitched = false,
 ) {
+  return ranksOf(map,wave,day,front,total,horseCompanies(day,wave,total,pitched,map),frontage);
+}
+// The horse screen belongs to the main wave. Each supporting regiment
+// used to request the whole screen again, multiplying the advertised
+// cavalry by the number of flanks and filling field posts with riders.
+export function footColumn(map:number,wave:number,day:number,front:Sector,total:number) {
+  return ranksOf(map,wave,day,front,total,0,43);
+}
+function ranksOf(map:number,wave:number,day:number,front:Sector,total:number,horse:number,frontage:number) {
   const deployments: Deployment[] = [];
   if (total <= 0) return deployments;
   const width = arena(map).right;
   // The vanguard deploys as a continuous front. Smaller fast cavalry
   // formations take an outer lane. The next line follows behind the first.
-  const horse = horseCompanies(day, wave, total, pitched, map);
   const infantry = total - horse * horseStrength;
   const foot = Math.max(1, Math.ceil(infantry / 144)),
     count = foot + horse;
@@ -241,7 +249,7 @@ export function flankColumn(
   x: number,
   total: number,
 ) {
-  const ranks = formColumns(map, wave, day, 1, total);
+  const ranks = footColumn(map, wave, day, 1, total);
   const at = river(map) ? crossing(x, map) : x;
   for (const d of ranks) {
     const t = d.troop;

@@ -1619,6 +1619,14 @@ function main() {
       case 'headquarters':
         g.showOrders = !g.showOrders;
         break;
+      case 'field-signal': {
+        if (!g.fighting) return;
+        const at = b.orders?.actionPlan?.command?.(n);
+        if (!at) return g.toast('No formation can reach that post');
+        sound.bell();
+        g.ping = { ...at, time: performance.now() };
+        break;
+      }
       case 'guard-go':
       case 'guard-find': {
         const force = b.orders?.imperial;

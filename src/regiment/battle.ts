@@ -119,6 +119,7 @@ import { colours, occupiedBy, underCanvas, strength, freePlaces, markPrice, mobi
 import {
   columnPath,
   flankColumn,
+  footColumn,
   enemySkill,
   formColumns,
   gunSections,
@@ -2511,6 +2512,7 @@ export class Battle {
     // player reaches it. Never materialise a garrison on top of the advance.
     if (!defence && !o.index) targets.push(o.sites.upper);
     for (const post of targets) {
+      if (o.actionPlan?.unguarded?.(post)) continue;
       if (this.mobs.length + this.pending + pressure > 7500) continue;
       const occupied = this.mobs.filter(m => {
         const t = m.troop;
@@ -2527,7 +2529,7 @@ export class Battle {
         ? (Math.abs(offset) >= 20 ? Math.sign(offset) : 0)
         : Math.abs(post.x) > right * .12 ? Math.sign(post.x) : 0;
       const enter = opening ? undefined : approachRoad(this, defence ? { x, z } : post, wing);
-      const group: Appearance[] = formColumns(this.map, this.wave, phase(this.c), this.currentFront, count)
+      const group: Appearance[] = footColumn(this.map, this.wave, phase(this.c), this.currentFront, count)
         .map(a => {
           const t = a.troop;
           if (!groups.has(t.unit)) {
@@ -6078,6 +6080,7 @@ export class Battle {
       !this.pending &&
       !this.countdown &&
       this.waveSize > 0 &&
+      !(this.orders?.sustained && this.wave === 1 && this.mobs.length && age < (this.orders.actionPlan?.reply ?? 0)) &&
       this.mobs.length < Math.max(0, 7500 - this.plan.waveCounts[this.wave]) &&
       (this.orders?.script.engagement === 'breakout'
         ? (this.orders.rallying && this.orders.elapsed >= 12) || age >= 85

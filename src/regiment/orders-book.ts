@@ -1164,11 +1164,17 @@ function sectors(first: string, last: string) {
     { ...take(last, 'upper'), seconds: 12 }));
 }
 book[13] = holdout('Defend the Rivoli plateau', 'Cover the road to Verona', 120);
-book[59] = holdout('Hold the centre at Eylau', 'Cover the road behind the line', 180);
+book[59] = operation('holdout',patrol(
+  {...stand('Defend the churchyard','line',180),labels:['Churchyard'],brief:'Hold the cemetery through the squalls. Keep horsemen ready to break the grenadiers or ride down the guns.'},
+  {...stand('Keep the road out of Eylau open','road',195),labels:['Western road'],brief:'Pull back to the road as Prussian reserves join the fighting. Time only counts while the post is yours.'},
+));
 book[81] = holdout('Hold the centre at Eckmühl', 'Defend the road junction', 150);
 book[126] = holdout('Hold the forward line at the Nive', 'Protect the withdrawal road', 135);
 book[44] = sectors('Take both approaches to Elchingen', 'Secure the upper road');
-book[51] = sectors('Capture the two forward posts at Jena', 'Cut the Prussian reserve road');
+book[51] = operation('sectors',patrol(
+  {...take('Take the approaches to the Dornberg','west','east'), seconds:8,labels:['Lützeroda road','Closewitz'],brief:'Take the two approaches in either order. Send a supporting regiment through the woods or against the scattered Prussian left.'},
+  {...take('Break the line at Vierzehnheiligen','upper'),seconds:12,labels:['Village road'],brief:'Bring up the guns and occupy the village before the reserve forms across the road.'},
+));
 book[113] = sectors('Take the outposts at Lützen', 'Seize the reinforcement route');
 
 export const docket = (c: Campaign) =>

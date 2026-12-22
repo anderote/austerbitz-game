@@ -33,6 +33,7 @@ export function orderRibbon(g: Session) {
   const march = o.march;
   const waves = relief?.waves ?? [];
   const guard = o.imperial;
+  const signal = g.fighting && !o.complete && !o.failed && !o.decision ? o.actionPlan?.signal : undefined;
   const condition = guard?.state;
   const details = g.showOrders;
   const field = g.b.command;
@@ -79,6 +80,7 @@ export function orderRibbon(g: Session) {
     column,
     waves.map((w) => w.id).join(','),
     condition,
+    signal?.title,
     pair?.map((p) => p.s.id + '-' + p.hold).join(','),
     ...detailsFor.map((s) => s.id),
     details,
@@ -402,6 +404,9 @@ export function orderRibbon(g: Session) {
       counts +
       options +
       imperial() +
+      (signal ? '<div class="guard-order"><strong>' + safe(signal.title) +
+        '</strong><div class="posting">'+signal.options.map(([label,tip],i)=>cmd('field-signal:'+i,safe(label),tip)).join('')+
+        '</div></div>' : '') +
       response +
       dispatch +
       warning +

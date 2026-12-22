@@ -68,7 +68,12 @@ export class WeatherPattern {
       if (waterloo) this.label = 'Wet ground';
       else if (lift < 0.08) this.label = 'Clear skies';
     } else if (forecast === 'Whiteout' || forecast === 'Snowfall') {
-      const gale = 0.5 + 0.5 * Math.cos(t * 0.068 + this.shift);
+      const gusts = 0.5 + 0.5 * Math.cos(t * 0.068 + this.shift);
+      // At Eylau the centre loses sight of its supports just as the
+      // infantry advance. Later squalls still follow the day's weather.
+      const gale = this.field === 'Eylau' && t < 116
+        ? gusts * .25 + .75 * ease((t-27)/22) * (1-ease((t-81)/35)) + gusts*.75*ease((t-98)/18)
+        : gusts;
       this.precipitation = forecast === 'Whiteout' ? 0.26 + 0.74 * gale : 0.46 + 0.54 * gale;
       this.mist = forecast === 'Whiteout' ? 0.32 + 0.68 * this.precipitation : 0.22 * this.precipitation;
       this.visibilityLoss = forecast === 'Whiteout' ? 0.17 * this.precipitation : 0;
