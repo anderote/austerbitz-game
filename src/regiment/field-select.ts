@@ -37,7 +37,7 @@ const highlights = [
   'rivoli',
 ];
 const extra = [
-  ['endless', 'skull', 'Endless', '6,144 veterans on the Marchfeld · Survive unlimited waves'],
+  ['endless', 'skull', 'Endless', '6,144 troops on the Marchfeld · Survive unlimited waves'],
   ['tutorial', 'book', 'Tutorial', 'Learn by playing'],
   ['red-mill', 'camera', 'The Red Mill', 'Watch a battle or take command'],
   ['siege', 'fort', 'Quick siege', 'Pont des Cendres'],

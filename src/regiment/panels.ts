@@ -1,3 +1,4 @@
+import { endlessStartLevel } from './endless';
 import { bestLabel, timeHeld } from './endless-score';
 import { invasion } from './endless-waves';
 import { defences, killCoins, offerCamp } from './endless-camp';
@@ -942,7 +943,7 @@ function page(g: Session): [string, string, string, Panel?] {
         'Endless · The Marchfeld',g.fighting?'Wave '+b.wave+' · '+count(b.kills)+' kills':'Survival challenge',
         '<p class="lead">'+b.plan.report+'</p>'+
         row('award',bestLabel(),g.fighting?timeHeld(b.time)+' · Next attack · '+invasion(b.wave+1).name:'Advance as far as you can. Every new army hits harder.')+
-        row('people',count(b.fit)+' troops · '+b.squads.length+' companies','All companies start at maximum level with fully upgraded weapons.')+
+        row('people',count(b.fit)+' troops · '+b.squads.length+' companies','All companies start at level '+endlessStartLevel+' with fully upgraded weapons. Earn promotions in battle.')+
         row('flag',g.fighting?count(b.mobs.length)+' enemies on the field':'First attack · '+count(b.plan.waveCounts[0]),'Armies arrive from the centre and both flanks. Later waves mix regulars, cavalry, artillery and the dead.')+
         row('coin',count(c.stores)+' crowns',killCoins+' crowns per kill. Camp upgrades take effect immediately and last until defeat. Your campaign is safe.','camp','Field camp')];
       return [

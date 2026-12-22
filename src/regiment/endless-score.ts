@@ -33,5 +33,5 @@ export function bestLabel() {
   const score = personalBest();
   return score
     ? 'Best · Wave ' + score.wave + ' · ' + score.kills.toLocaleString('en') + ' kills'
-    : '6,144 veterans · Unlimited waves';
+    : '6,144 troops · Unlimited waves';
 }

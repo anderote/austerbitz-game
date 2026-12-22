@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Battle } from './battle';
-import { newMarch, troopCap, careerThresholds, validate } from './regiment';
+import { newMarch, troopCap, validate } from './regiment';
 import { practiceField } from './scenarios';
 import { buyCamp, offerCamp, killCoins } from './endless-camp';
 import { assaultLimit, addAssault, endlessPlan } from './endless-waves';
-import { progress, service, validTraining } from './growth';
+import { progress, service, validTraining, promotionSchedule } from './growth';
 import { arena } from './world';
 import { damageCamp } from './rear';
 import type { Campaign } from './regiment';
@@ -15,7 +15,7 @@ describe('Endless on the Marchfeld', () => {
     initial = practiceField('#endless')!;
   }, 20000);
   const deploy = () => new Battle(structuredClone(initial));
-  it('deploys every company at maximum level on a fresh practice field', () => {
+  it('starts all 50 companies at level 100 with matching training and room to advance', () => {
     const b = deploy(),
       c = b.c;
     expect(b.party).toBeUndefined();
@@ -23,12 +23,20 @@ describe('Endless on the Marchfeld', () => {
     expect(c.roster.length).toBe(troopCap(c));
     expect(c.companies).toHaveLength(50);
     expect(c.stores).toBe(100000);
-    expect(c.roster.every((m) => m.xp === careerThresholds.at(-1))).toBe(true);
+    expect(c.roster.every((m) => m.xp === 100)).toBe(true);
     expect(
       c.companies.every((co, i) => {
         const xp = service(c, i),
           p = progress(co, xp);
-        return p.level === p.cap && validTraining(co, xp);
+        return (
+          p.level === 100 &&
+          p.fraction === 0 &&
+          p.stats === 0 &&
+          p.perks === 0 &&
+          p.next === promotionSchedule(co)[100] &&
+          progress(co, p.next!).level === 101 &&
+          validTraining(co, xp)
+        );
       }),
     ).toBe(true);
     expect(new Set(b.base.map((s) => s.id))).toEqual(new Set(['west', 'east', 'guard', 'ward']));

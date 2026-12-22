@@ -1,12 +1,15 @@
 import { prepareCamp } from './endless-camp';
 import { carrying, projects, campLimit } from './baggage';
 import { deployLine } from './deployment';
-import { promotionSchedule, attributes, branches as trees } from './growth';
+import { attributes, branches as trees, promotionSchedule, progress, spend } from './growth';
 import { continental } from './itinerary';
 import { kitList, kitKeys, fits } from './quartermaster';
-import { careerThresholds, enlist, newMarch, recruit, freePlaces } from './regiment';
+import { enlist, newMarch, recruit, freePlaces } from './regiment';
 import { branches as science } from './studies';
 import { battery, mounted, type Contract } from './units';
+
+export const endlessStartLevel = 100;
+const skills = trees.flatMap((t) => t.nodes);
 
 // The entire establishment is present on the Marchfeld. This is a fresh
 // exercise and never transfers soldiers, kills or money to a campaign.
@@ -38,23 +41,18 @@ export function survivalArmy(seed = 1809) {
     const infantry = !battery(co.arm) && !mounted(co.arm);
     if (infantry) recruit(c, i, Math.ceil(freePlaces(c) / n--));
     for (const k of kitKeys) if (fits(co, k)) co.gear[k] = kitList[k].tiers.length - 1;
-    const schedule = promotionSchedule(co),
-      earned = schedule.length - 1;
-    co.past = schedule[earned];
-    const skills = trees.flatMap((t) => t.nodes);
+    // The level shown on cards is one-based. A battery has a different
+    // service threshold from infantry, even at the same level.
+    co.past = promotionSchedule(co)[endlessStartLevel - 1];
+    const budget = progress(co, co.past);
     const stats = attributes.filter((a) => a !== 'rank' || infantry);
-    const levels = Math.floor(earned / 3);
-    co.training = {
-      hero: battery(co.arm) ? 'fury' : mounted(co.arm) ? 'iron' : 'renewal',
-      perks: skills,
-      mastery: Object.fromEntries(
-        skills.map((k, j) => [k, Math.floor((levels + skills.length - 1 - j) / skills.length) - 1]),
-      ),
-      points: Object.fromEntries(stats.map((k, j) => [k, Math.floor((earned + j) / stats.length)])),
-    };
+    for (let j = 0; j < budget.stats; j++) spend(co, co.past, stats[j % stats.length]);
+    for (let j = 0; j < budget.perks; j++) spend(co, co.past, skills[j % skills.length]);
+    spend(co, co.past, battery(co.arm) ? 'fury' : mounted(co.arm) ? 'iron' : 'renewal');
   }
   for (const p of c.roster) {
-    p.xp = careerThresholds.at(-1)!;
+    // Personal service grades use XP separately from the company level.
+    p.xp = 100;
     p.morale = 100;
   }
   c.stores = 100000;

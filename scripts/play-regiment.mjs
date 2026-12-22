@@ -1385,7 +1385,16 @@ try {
     Object.fromEntries(Object.keys(localStorage).filter(k => k.startsWith('austerblitz.regiment.')).map(k => [k, localStorage[k]])));
   const filesBefore = await campaignFiles();
   assert.ok(Object.keys(filesBefore).length > 0);
-  await visit('endless');
+  await p.goto('about:blank');
+  await p.goto(new URL('../dist/Austerbitz.html', import.meta.url).href);
+  const endless = p.locator('#start-window #endless-mode');
+  await endless.waitFor();
+  assert.equal(await endless.getAttribute('href'), '#endless');
+  assert.match(await endless.innerText(), /Endless Mode[\s\S]*Level 100/);
+  await endless.click();
+  await boot();
+  await p.waitForFunction(() => document.querySelector('#level0')?.textContent === '100');
+  assert.deepEqual(await p.locator('#cards .level-tab').allTextContents(), Array(50).fill('100'));
   await click('camp');
   assert.equal(await p.locator('.field-camp [data-action^="raise-camp:"]').count(), 4);
   await click('raise-camp:0');
@@ -1412,6 +1421,7 @@ try {
   await action('begin').waitFor();
   await click('campaign');
   assert.match(await p.locator('#paper').innerText(), /100,000 crowns/);
+  assert.match(await p.locator('#paper').innerText(), /start at level 100/);
   assert.deepEqual(await campaignFiles(), filesBefore);
   assert.deepEqual(errors, []);
   console.log('Endless passed. Checked camp upgrades, pause, resuming, retirement, high score and a fresh army.');

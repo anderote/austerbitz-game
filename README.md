@@ -16,7 +16,7 @@ Open **Battles** to try any of the 180 [campaign fields](docs/BATTLE-DESIGN.md).
 
 The picker compares your deployed soldiers and their allies with the enemy's first wave. The live counter shows troops currently fighting. **History** gives the historical context, estimates where available and sources. These estimates guide the balance of the two armies. Each soldier you see in combat is simulated individually. Practice leaves your campaign untouched.
 
-**Endless** (`#endless`) starts all 6,144 veterans together on the Marchfeld with 100,000 crowns, full kit and maximum company levels. The first attack brings 4,200 enemies. Subsequent attacks grow to 6,000 each and continue until defeat or withdrawal. Each credited kill pays five crowns. Open **Camp** to improve the hospital, stretcher teams, towers and breastworks during the battle. The game records your best wave and kill count separately from campaign saves.
+Choose **Endless Mode** (`#endless`) on the main menu to deploy all 6,144 soldiers together on the Marchfeld with 100,000 crowns and full kit. All 50 companies start at level 100 and earn promotions in battle. The first attack brings 4,200 enemies. Subsequent attacks grow to 6,000 each and continue until defeat or withdrawal. Each credited kill pays five crowns. Open **Camp** to improve the hospital, stretcher teams, towers and breastworks during the battle. The game records your best wave and kill count separately from campaign saves.
 
 ## Headquarters
 

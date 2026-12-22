@@ -68,12 +68,17 @@ body.at-title {
 #front #play {
   background: var(--brass);
 }
+#front #endless-mode {
+  background: #b4d6ac;
+}
 #front :is(a, button):hover,
+#front #endless-mode:hover,
 #front #play:hover {
   background: #fff0ac;
 }
 #front :is(a, button):active,
 #front button[aria-pressed='true'],
+#front #endless-mode:active,
 #front #play:active {
   box-shadow: var(--pressed);
   background: var(--pale);
