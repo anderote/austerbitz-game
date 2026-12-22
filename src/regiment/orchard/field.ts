@@ -364,7 +364,7 @@ export function displayField(c: Stage, b: Battle, gore: boolean, section = 0, li
           : kind === 'marshal'
             ? marshalDress
             : undefined;
-  const h = (x: number, z: number) => ground(x, z, b.map);
+  const h = (x: number, z: number) => b.surface.floor(x, z);
   c.begin();
   c.ink = 0;
   for (const g of b.guns.pieces) {

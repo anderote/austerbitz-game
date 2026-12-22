@@ -113,6 +113,24 @@ export class Spatial<T extends Point> {
     }
     return false;
   }
+  // A volley only needs one visible enemy on the correct side. Stop
+  // scanning as soon as the first file has a shot, without collecting a
+  // potentially very large rectangle or changing an in-flight near list.
+  some(p: Point, radius: number, accept: (actor: T) => boolean) {
+    const lo = Math.max(this.minZ, cell(p.z - radius)),
+      hi = Math.min(this.maxZ, cell(p.z + radius));
+    const left = Math.max(this.minX, cell(p.x - radius)),
+      right = Math.min(this.maxX, cell(p.x + radius));
+    if (left > right) return false;
+    for (let z = lo; z <= hi; z++) {
+      const end = key(right, z);
+      for (let k = key(left, z); k <= end; k++) {
+        const bucket = this.cells[k];
+        if (bucket) for (let i = 0; i < bucket.length; i++) if (accept(bucket[i])) return true;
+      }
+    }
+    return false;
+  }
   near(p: Point, radius: number) {
     return this.query(p.x - radius, p.z - radius, p.x + radius, p.z + radius);
   }

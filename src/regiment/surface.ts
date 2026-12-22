@@ -1,4 +1,5 @@
-import { arena, clamp, ground, water, type Point } from './world';
+import { mapOffset } from './road';
+import { arena, channelFront, coasts, clamp, ground, river, water, type Point } from './world';
 import { fallStyle } from './falls';
 import type { Corpse } from './battle';
 
@@ -117,15 +118,28 @@ export class Surface {
     const top = a[k] + (a[k + 1] - a[k]) * u;
     return top + (a[l] + (a[l + 1] - a[l]) * u - top) * v;
   }
+  // Figure rendering already adds the soldier's lift, including mounds.
+  // Keep the immutable soil samples separate from the mutable sight grid.
+  // Drawing extra frames can never change simulation state or precision.
+  private soil?: Float32Array;
+  floor(x: number, z: number) {
+    // Resolve the much sharper banks and narrow bridge ramps exactly.
+    if (river(this.map) && z >= channelFront[this.map] - 3 && z < 12) return ground(x, z, this.map);
+    const coast = coasts[this.map - mapOffset];
+    if (coast && Math.abs(x) > coast.nearest - 14) return ground(x, z, this.map);
+    return this.read(x, z, (this.soil ??= new Float32Array(this.width * this.depth)));
+  }
   level(x: number, z: number) {
+    return this.read(x, z, (this.height ??= new Float32Array(this.width * this.depth)));
+  }
+  private read(x: number, z: number, a: Float32Array) {
     const u = x - this.left,
       v = z - this.front,
       i = Math.floor(u),
       j = Math.floor(v),
       w = this.width;
     if (i < 0 || j < 0 || i >= w - 1 || j >= this.depth - 1) return ground(x, z, this.map);
-    const a = (this.height ??= new Float32Array(w * this.depth)),
-      k = j * w + i;
+    const k = j * w + i;
     if (!a[k] || !a[k + 1] || !a[k + w] || !a[k + w + 1]) {
       this.sample(a, k, i, j);
       this.sample(a, k + 1, i + 1, j);

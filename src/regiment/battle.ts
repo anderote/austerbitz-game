@@ -5569,7 +5569,7 @@ export class Battle {
       const cycle =
         s.fireMode === 'volley' ? (s.volleyCount ?? 0) : Math.floor(this.time / Math.max(1, s.cycle));
       if (!s.threats || this.clock % 4 === s.id % 4 || s.edgeCos !== Math.cos(s.order.angle))
-        s.threats = threatenedEdges(s, this.mobs);
+        s.threats = threatenedEdges(s, this.mobs, c.route && !this.ceasefire ? this.hostiles : undefined);
       fusiliers = firingRanks(s, firingDepthForOrder(c, s), cycle, s.threats);
     } else {
       for (const p of s.men) if (p.ranged) fusiliers++;
@@ -5591,7 +5591,7 @@ export class Battle {
         (rifle
           ? s.men.some((p) => {
               if (!p.ranged || (ranked && p.rearRank) || p.recovery || p.settle) return false;
-              return this.hostiles.near(p, p.reach).some(
+              return this.hostiles.some(p, p.reach,
                 (m) =>
                   m.health > 0 &&
                   dist2(m, p) <= sq(p.reach) &&

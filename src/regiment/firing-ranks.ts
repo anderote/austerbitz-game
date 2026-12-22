@@ -1,4 +1,5 @@
-import type { Squad, Man } from './battle';
+import type { Spatial } from './spatial';
+import type { Squad, Man, Mob } from './battle';
 import { formationPitch, LINE_GAP, SPACING, type Point } from './world';
 
 // Cache each face's layers until soldiers move or the formation turns.
@@ -26,7 +27,7 @@ export function edgeOf(s: Squad, m: Point) {
   const z = dz * s.edgeCos! - dx * s.edgeSin!;
   return Math.abs(x) - Math.abs(z) > s.edgeBias! ? (x < 0 ? 4 : 8) : z > 0 ? 2 : 1;
 }
-export function threatenedEdges(s: Squad, enemies: Iterable<Point & { health: number }>) {
+export function threatenedEdges(s: Squad, enemies: Iterable<Point & { health: number }>, nearby?: Spatial<Mob>) {
   const angle = s.wheel?.angle ?? s.order.angle;
   s.edgeCos = Math.cos(angle);
   s.edgeSin = Math.sin(angle);
@@ -35,8 +36,9 @@ export function threatenedEdges(s: Squad, enemies: Iterable<Point & { health: nu
   const depth = ((Math.ceil(s.men.length / s.order.files) - 1) * LINE_GAP * pitch) / 2;
   s.edgeBias = width - depth;
   let mask = 0;
-  const reach = (s.reach + Math.hypot(width, depth) + 3) ** 2;
-  for (const m of enemies) {
+  const radius = s.reach + Math.hypot(width, depth) + 3;
+  const reach = radius ** 2;
+  for (const m of nearby ? nearby.near(s.at,radius) : enemies) {
     if (m.health <= 0 || (m.x - s.at.x) ** 2 + (m.z - s.at.z) ** 2 > reach) continue;
     mask |= edgeOf(s, m);
     if (mask === 15) break;

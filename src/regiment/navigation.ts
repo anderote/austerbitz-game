@@ -54,6 +54,10 @@ export class Navigation {
   private sweep?: { delta: Int32Array; start: Int32Array; end: Int32Array };
   private readonly grid: ReturnType<typeof gridFor>;
   private blocked: Uint8Array;
+  // One bit of information per eight-metre square. Long paths across
+  // open fields can skip all fine samples in empty squares.
+  private readonly occupied: Uint8Array;
+  private readonly across: number;
   private passage: Uint8Array;
   private cost: Float32Array;
   private prev: Int32Array;
@@ -66,6 +70,8 @@ export class Navigation {
     const bounds = (this.bounds = arena(map ?? 0));
     const { cols, size, cell } = (this.grid = gridFor(bounds));
     this.blocked = new Uint8Array(size);
+    this.across = Math.ceil(cols / 16);
+    this.occupied = new Uint8Array(this.across * Math.ceil(this.grid.rows / 16));
     this.passage = new Uint8Array(size);
     this.cost = new Float32Array(size);
     this.prev = new Int32Array(size);
@@ -119,8 +125,10 @@ export class Navigation {
           this.blocked[cell(x, z)] = 1;
         }
     }
-    for (let i = 0; i < size; i++)
+    for (let i = 0; i < size; i++) {
       if (i < cols || i >= size - cols || i % cols === 0 || i % cols === cols - 1) this.blocked[i] = 1;
+      if (this.blocked[i]) this.occupied[((i / cols) >> 4) * this.across + ((i % cols) >> 4)] = 1;
+    }
     if (holes) for (const hole of holes) this.cut(hole);
   }
   revision = 0;
@@ -131,7 +139,12 @@ export class Navigation {
     const r = radius + 0.65;
     for (let u = Math.ceil((x - r) * 2) / 2; u <= x + r; u += 0.5)
       for (let v = Math.ceil((z - r) * 2) / 2; v <= z + r; v += 0.5)
-        if ((u - x) ** 2 + (v - z) ** 2 <= r * r) this.blocked[this.grid.cell(u, v)] = 1;
+        if ((u - x) ** 2 + (v - z) ** 2 <= r * r) {
+          const i = this.grid.cell(u, v),
+            cols = this.grid.cols;
+          this.blocked[i] = 1;
+          this.occupied[((i / cols) >> 4) * this.across + ((i % cols) >> 4)] = 1;
+        }
     this.exits.clear();
     this.revision++;
   }
@@ -239,6 +252,27 @@ export class Navigation {
     const dx = b.x - a.x,
       dz = b.z - a.z,
       n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) * 5);
+    if (n > 48 && blocked === this.blocked) {
+      // Up to 32 fine samples span at most 6.4 m. Rounding and
+      // clamping are monotone along each axis, so the whole run lies
+      // inside the four coarse cells containing the box corners.
+      const stride = this.across,
+        tiles = this.occupied;
+      let start = cell(a.x, a.z);
+      for (let i = 1; i <= n; i += 32) {
+        const stop = Math.min(i + 31, n);
+        const end = cell(a.x + (dx * stop) / n, a.z + (dz * stop) / n);
+        const l = (start % cols) >> 4,
+          r = (end % cols) >> 4;
+        const t = ((start / cols) >> 4) * stride,
+          btm = ((end / cols) >> 4) * stride;
+        start = end;
+        if (!tiles[t + l] && !tiles[t + r] && !tiles[btm + l] && !tiles[btm + r]) continue;
+        for (let j = i; j <= stop; j++)
+          if (blocked[cell(a.x + (dx * j) / n, a.z + (dz * j) / n)]) return false;
+      }
+      return true;
+    }
     for (let i = 1; i <= n; i++) if (blocked[cell(a.x + (dx * i) / n, a.z + (dz * i) / n)]) return false;
     return true;
   }

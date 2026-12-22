@@ -30,7 +30,17 @@ const roadForms = [
 // spurs. The two near posts are also referenced by existing campaign saves.
 export function landscapeSampler(stage: MarchStage, land: Country, id: number, posts: Point[]) {
   const plan = land.district,
-    folds = plan?.study?.relief;
+    // Resolve optional entries once. These slopes are sampled for
+    // thousands of foot positions, projectiles and sight lines per frame.
+    folds = plan?.study?.relief?.map(([x, z, w, d, rise, slope = 0, top = 0]) => ({
+      x,
+      z,
+      w,
+      d,
+      rise,
+      slope,
+      top,
+    }));
   const kind = stage.field?.type ?? roadForms[id];
   const open = kind === 'Plain',
     wet = lowlands.includes(kind),
@@ -109,7 +119,8 @@ export function landscapeSampler(stage: MarchStage, land: Country, id: number, p
           break;
       }
     if (folds)
-      for (const [cx, cz, w, d, rise, slope = 0, top = 0] of folds) {
+      for (let i = 0; i < folds.length; i++) {
+        const { x: cx, z: cz, w, d, rise, slope, top } = folds[i];
         const dx = x - cx,
           dz = z - cz - dx * slope;
         if (Math.abs(dx) > w || Math.abs(dz) > d) continue;
