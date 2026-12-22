@@ -1,6 +1,10 @@
 // Field types describe what actually wins a battle. Dispatches choose the places,
 // clock and sequence, so the same terrain can serve either side of a siege.
 export const engagements = {
+  quarters: ["Hospital wards","Find a ward for the wounded. Keep the road and the ward clear at the same time, then lead the ambulances to Castle Square."],
+  reconnoitre: ["Behind the ridge","Choose the forest or the river road. Show the main body where to cross the ridge and stop the defenders cutting the approach."],
+  deppen: ["Between the lakes","Hold the gap while the outposts withdraw. Cover the approach to Deppen. Gather at least 40% of your men beyond the Passarge."],
+  redoubts: ["Into the redoubts","Assault either redoubt from the flank. Form square against the counterattack, then pull back in order."],
   guides: ["The forest guides","Find the missing guides ahead of the column, then race the rearguard to the river and lead in the advance guard."],
   shelf: ["Turn the flank","Choose the high road or the Saale. Keep a company behind as you advance on the Sandberg."],
   causeways: ["Force the crossing","Choose a bridge and take Halle before the reserve can clear the town. Turn its flank from the market."],
@@ -74,6 +78,10 @@ export type Engagement = keyof typeof engagements;
 
 // Stable dispatch names, independent of the date a field appears on an itinerary.
 export const practiceFields = [
+  ["warsaw-outskirts","Warsaw outskirts","medic"],
+  ["pultusk","Pułtusk","scout"],
+  ["guttstadt","Guttstadt","flag"],
+  ["heilsberg","Heilsberg","fort"],
   ["schleiz","Schleiz","people"],
   ["saalfeld","Saalfeld","horse"],
   ["halle","Halle","fort"],

@@ -1,7 +1,8 @@
-import { seaLevel, type Coast, type Shore, type Bay } from './coast';
+import { seaLevel, type Coast, type Shore, type Pond, type Bay } from './coast';
 import { frigate } from './fleet';
 import type { Sculpt } from './mesh';
 import { randomStream } from './world';
+import { country } from './geography';
 
 type Pen = CanvasRenderingContext2D;
 type Ensign = NonNullable<NonNullable<Bay['ships']>[number][4]>;
@@ -31,10 +32,44 @@ function stroke(p: Pen, width: number, c: string) {
 }
 
 // This is baked once in the same texture as the plough marks and roads.
+function millpond(p: Pen, pond: Pond, paper?: boolean, random = Math.random, winter = false) {
+  p.save();
+  p.beginPath();
+  p.moveTo(pond.at(pond.front, 0), pond.front);
+  for (let z = pond.front; z <= pond.rear; z += 0.5) p.lineTo(pond.at(z, 0), z);
+  for (let z = pond.rear; z >= pond.front; z -= 0.5) p.lineTo(pond.at(z, 1), z);
+  p.closePath();
+  p.lineJoin = 'round';
+  if (paper === undefined) {
+    stroke(p, 4.8, winter ? '#8f928759' : '#58643682');
+    stroke(p, 2.2, winter ? '#c8ccbd' : '#76754d');
+    stroke(p, 1, winter ? '#dadcd2' : '#776741');
+  }
+  p.fillStyle = paper === undefined ? (winter ? '#465d6b' : '#35585a') : paper ? '#8ab9bb' : '#417f9d';
+  p.fill();
+  p.clip();
+  if (paper === undefined) {
+    stroke(p, 12, winter ? '#48606d' : '#3d6057');
+    stroke(p, 5, winter ? '#64777e' : '#56705a');
+    stroke(p, 1.7, winter ? '#acb9c0' : '#75805c');
+    for (let i = pond.front; i < pond.rear; i += 0.25) {
+      const a = pond.at(i, 0),
+        d = pond.at(i, 1) - a;
+      p.fillStyle = random() < 0.68 ? '#c3eadd57' : '#cce6e176';
+      p.fillRect(a + random() * d, i, random() * 2.14 + 0.23, 0.061 + random() * 0.093);
+    }
+    p.globalCompositeOperation = 'destination-out';
+    p.fillStyle = 'rgba(0,0,0,.4)';
+    p.fillRect(pond.left - 1, pond.front - 1, pond.right - pond.left + 2, pond.rear - pond.front + 2);
+  } else stroke(p, paper ? 0.75 : 2, paper ? '#daeee0' : '#87c4d3');
+  p.restore();
+}
+
 // Reserve alpha below 0.8 for open water. It keeps ripples off the land
 // without another per-frame texture lookup or a transparent water mesh.
 export function seaColour(p: Pen, coast: Coast, extent: number, map: number) {
   const random = randomStream(8137 + map * 158);
+  for (const pond of coast.ponds) millpond(p, pond, undefined, random, country(map)?.season === 'winter');
   for (const s of coast.shores) {
     p.save();
     p.lineJoin = 'round';
@@ -64,7 +99,7 @@ export function seaColour(p: Pen, coast: Coast, extent: number, map: number) {
       [14, '#51aeb1'],
       [6, '#7cc6b9'],
     ] as const)
-      stroke(p, n, s.bay.silt ? (n>40 ? '#517d73' : n>10 ? '#759680' : '#acb481') : c);
+      stroke(p, n, s.bay.silt ? (n > 40 ? '#517d73' : n > 10 ? '#759680' : '#acb481') : c);
     for (let i = 0; i < 10500; i++) {
       const z = extent * (random() * 2 - 1);
       const d = (extent - s.width(z)) * random();
@@ -96,6 +131,7 @@ export function seaColour(p: Pen, coast: Coast, extent: number, map: number) {
 
 export function seaChart(p: Pen, coast: Coast, paper: boolean) {
   p.save();
+  for (const pond of coast.ponds) millpond(p, pond, paper);
   for (const s of coast.shores) {
     p.save();
     const e = s.edge + 510;
@@ -179,7 +215,34 @@ export function launch(a: Sculpt, loaded = false) {
     }
 }
 
-export function moorings(a: Sculpt, coast: Coast) {
+export function moorings(a: Sculpt, coast: Coast, winter = false) {
+  // Broken clumps of reeds, not a wall around the water. They remain
+  // inside the waterline so there is no hidden obstruction on either bank.
+  for (const pond of coast.ponds) {
+    const r = randomStream(94 + Math.abs(pond.front) * 3);
+    for (const side of [0, 1] as const) {
+      for (let z = pond.front + 1; z < pond.rear - 3; z += 2.5 + r() * 9.2) {
+        const n = 3 + Math.floor(r() * 13);
+        for (let i = 0; i < n; i++) {
+          const u = z + r() * 2.9;
+          if (pond.at(u, 1) - pond.at(u, 0) < 3.5) continue;
+          const x = pond.at(u, side) + (side ? -1 : 1) * (0.23 + r() * 1.03);
+          const h = 0.56 + r() * 1.24;
+          a.beam(
+            x,
+            seaLevel - 0.1,
+            u,
+            x + 0.42 * r() - 0.21,
+            seaLevel + h,
+            u + 0.25 * r(),
+            0.12,
+            winter ? 0x928263 : r() < 0.5 ? 0x58622d : 0x8c872e,
+          );
+          if (i % 4 === 0) a.box(x, seaLevel + h - 0.14, u, 0.17, 0.48, 0.18, 0x68402a);
+        }
+      }
+    }
+  }
   for (const s of coast.shores) {
     for (const [z, d, ratio, angle, ensign] of s.bay.ships ?? []) {
       a.local(
@@ -193,36 +256,40 @@ export function moorings(a: Sculpt, coast: Coast) {
     }
     for (const [i, [z, d, angle]] of (s.bay.boats ?? []).entries())
       a.local(s.at(z, d), seaLevel, z, angle, () => launch(a, i % 3 === 0));
-    for(const [berth,z] of (s.bay.jetties??[]).entries()) {
+    for (const [berth, z] of (s.bay.jetties ?? []).entries()) {
       // Timber sheers and a working quay, on the water side of the
       // collision line so wagons can still turn along the waterfront.
-      const mast = s.at(z, .36), tip=s.at(z,5.6), lash=0xe6ca8c;
-      const u=z+6.4;
-      a.box(mast,seaLevel+3.52,u,.39,7.9,.44,0x573320);
-      a.beam(mast,seaLevel+1.91,u,tip,seaLevel+6.18,u,.35,0x805535);
-      a.beam(mast,seaLevel+7.16,u,tip,seaLevel+6.18,u,.084,lash);
-      a.beam(tip,seaLevel+6.36,u,tip,seaLevel+3.74,u,.081,lash);
-      a.box(tip,seaLevel+3.56,u,.23,.39,.22,0x433825);
-      for(const sign of [-1,1])
-        a.beam(mast,seaLevel+4.1,u,mast,seaLevel+.95,u+sign*1.61,.19,0x8d5935);
-      if(berth===2) {
-        a.box(tip,seaLevel+2.65,u,1.61,1.42,1.43,0x925732);
-        for(const side of [-1,1]) a.box(tip+.61*side,seaLevel+2.64,u,.13,1.51,1.45,0x332922);
+      const mast = s.at(z, 0.36),
+        tip = s.at(z, 5.6),
+        lash = 0xe6ca8c;
+      const u = z + 6.4;
+      a.box(mast, seaLevel + 3.52, u, 0.39, 7.9, 0.44, 0x573320);
+      a.beam(mast, seaLevel + 1.91, u, tip, seaLevel + 6.18, u, 0.35, 0x805535);
+      a.beam(mast, seaLevel + 7.16, u, tip, seaLevel + 6.18, u, 0.084, lash);
+      a.beam(tip, seaLevel + 6.36, u, tip, seaLevel + 3.74, u, 0.081, lash);
+      a.box(tip, seaLevel + 3.56, u, 0.23, 0.39, 0.22, 0x433825);
+      for (const sign of [-1, 1])
+        a.beam(mast, seaLevel + 4.1, u, mast, seaLevel + 0.95, u + sign * 1.61, 0.19, 0x8d5935);
+      if (berth === 2) {
+        a.box(tip, seaLevel + 2.65, u, 1.61, 1.42, 1.43, 0x925732);
+        for (const side of [-1, 1]) a.box(tip + 0.61 * side, seaLevel + 2.64, u, 0.13, 1.51, 1.45, 0x332922);
       }
-      for(let n=0;n<4;n++){
-        const v=z-4-n*1.27,x=s.at(v,-.47);
-        a.box(x,seaLevel+1.87,v,.97,.8,1.2,n===1 ? 0xe5cc9f : 0xbb8946);
-        a.box(x,seaLevel+1.87,v,.99,.86,.14,0x4d3625);
+      for (let n = 0; n < 4; n++) {
+        const v = z - 4 - n * 1.27,
+          x = s.at(v, -0.47);
+        a.box(x, seaLevel + 1.87, v, 0.97, 0.8, 1.2, n === 1 ? 0xe5cc9f : 0xbb8946);
+        a.box(x, seaLevel + 1.87, v, 0.99, 0.86, 0.14, 0x4d3625);
       }
       // The lip of the deck meets the stern. Leave a clear loading lane
       // between the two lines of piles for the stretcher and wagon crews.
-      for(let i=0;i<12;i++){
-        const x=s.at(z,i*.64-.52);
-        a.box(x,seaLevel+.98,z,.627,.22,3.35,i%3?0x95613c:0xae7747);
-        if(i%4===3)for(const sign of [-1,1]){
-          a.box(x,seaLevel+.84,z+1.5*sign,.33,1.68,.33,0x412a20);
-          a.box(x,seaLevel+1.42,z+1.5*sign,.37,.27,.37,0xe6cb94);
-        }
+      for (let i = 0; i < 12; i++) {
+        const x = s.at(z, i * 0.64 - 0.52);
+        a.box(x, seaLevel + 0.98, z, 0.627, 0.22, 3.35, i % 3 ? 0x95613c : 0xae7747);
+        if (i % 4 === 3)
+          for (const sign of [-1, 1]) {
+            a.box(x, seaLevel + 0.84, z + 1.5 * sign, 0.33, 1.68, 0.33, 0x412a20);
+            a.box(x, seaLevel + 1.42, z + 1.5 * sign, 0.37, 0.27, 0.37, 0xe6cb94);
+          }
       }
     }
     if (s.bay.quay)
@@ -231,7 +298,8 @@ export function moorings(a: Sculpt, coast: Coast) {
           xx = s.at(z + 1.5, -0.55);
         a.beam(x, seaLevel + 0.44, z, xx, seaLevel + 0.44, z + 1.5, 1.13, 0x877563);
         a.beam(x, seaLevel + 1, z, xx, seaLevel + 1, z + 1.5, 1.04, 0xb6a17e);
-        if ((z - s.from) % 6 === 0 && !s.bay.jetties?.some(q=>Math.abs(q-z)<2)) a.box(x, seaLevel + 1.72, z, 0.55, 0.85, 0.51, 0x332f29);
+        if ((z - s.from) % 6 === 0 && !s.bay.jetties?.some((q) => Math.abs(q - z) < 2))
+          a.box(x, seaLevel + 1.72, z, 0.55, 0.85, 0.51, 0x332f29);
       }
   }
 }

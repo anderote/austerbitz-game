@@ -1,3 +1,4 @@
+import { Deppen, Friedland, Heilsberg, Mohrungen, Mosin, Vistula } from './passarge';
 import { Oschitz, Sandberg, Passendorf, OldTown } from './saale';
 import { Eylau, Jena, Raevsky } from './grand-actions';
 import { Embabeh, Matariya, ElArish, Tabor } from './desert-command';
@@ -39,6 +40,12 @@ export interface FieldAction {
 
 export function fieldAction(o: FieldOrders): FieldAction | undefined {
   switch (o.script.engagement) {
+    case 'quarters': return new Vistula(o);
+    case 'reconnoitre': return new Mosin(o);
+    case 'ambush': return o.number===59 ? new Mohrungen(o) : undefined;
+    case 'deppen': return new Deppen(o);
+    case 'redoubts': return new Heilsberg(o);
+    case 'relief': return o.number===63 ? new Friedland(o) : undefined;
     case 'guides': return new Oschitz(o);
     case 'shelf': return new Sandberg(o);
     case 'causeways': return new Passendorf(o);

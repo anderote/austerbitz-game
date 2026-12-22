@@ -50,6 +50,8 @@ export function waterloo(): Campaign {
 
 // Reuse the real campaign field, force limits and orders in an isolated drill.
 export function practiceField(hash: string) {
+  // Fieldbooks predating the transliteration split the letter ł.
+  if (hash === '#battle-pu-tusk') hash = '#battle-pultusk';
   const army = hash.match(/^(#battle-.+)-(army|imperial)$/);
   if (army) {
     const day = practicePage.get(army[1])?.field.id;

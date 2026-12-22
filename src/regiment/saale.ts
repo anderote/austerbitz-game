@@ -1,27 +1,12 @@
 import type { FieldAction } from './named-actions';
-import type { FieldOrders, OrderMark } from './field-orders';
+import type { OrderMark } from './field-orders';
 import type { ForwardLines } from './forward-lines';
 import type { Detachment } from './columns';
 import type { Feature } from './geography';
-import { crossing, dist2, river, type Point } from './world';
+import type { Point } from './world';
+import { Screen } from './field-screen';
 
-// October and November 1806. These plans use the first wave, including
-// its actual guns and horses. A lost or routed reserve cannot answer.
-abstract class Screen {
-  contact?: string;
-  constructor(protected o: FieldOrders) {}
-  protected turn(u: Detachment | undefined, target: Point) {
-    if (!u || u.retreat || u.lost >= u.size) return false;
-    u.post = target;
-    u.approach = target.x;
-    if (river(this.o.b.map)) u.center = crossing(target.x, this.o.b.map);
-    return true;
-  }
-  protected near(at: Point, r: number) {
-    return this.o.b.squads.some((s) => s.men.length && !s.routing && !s.fleeing && dist2(s.at, at) < r * r);
-  }
-}
-
+// October and November 1806.
 export class Oschitz extends Screen implements FieldAction {
   readonly reply = 83;
   private patrol?: Detachment;

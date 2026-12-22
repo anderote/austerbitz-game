@@ -1282,7 +1282,7 @@ export function village(map: number, hasCamp = true) {
     }
   }
   const coast = place?.coast;
-  if (coast) moorings(art,coast);
+  if (coast) moorings(art,coast,place.season === 'winter');
   if (place?.district) verges(art, map, place.district, land.ao, trees);
   // Forest silhouettes and sparse trees frame the sight lines.
   for (let i = 0; i < 560; i++) {

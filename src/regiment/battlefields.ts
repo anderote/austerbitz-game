@@ -1,3 +1,4 @@
+import { polishFields } from './polish-fields';
 import { prussianFields } from './prussian-fields';
 import { easternFields } from './eastern-fields';
 import { malteseFields } from './maltese-fields';
@@ -26,6 +27,7 @@ export type Study = {
   branches?: [Trace, Trace];
   channel?: number;
   bays?: import('./coast').Bay[];
+  ponds?: import('./coast').PondPlan[];
   ford?: number[];
   // Forward line in x order and company starts on its defended side.
   perimeter?: Trace;
@@ -71,6 +73,7 @@ export const battlefields: Partial<Record<string, Study>> = {
   ...mediterranean,
   ...easternFields,
   ...prussianFields,
+  ...polishFields,
   ...malteseFields,
   Valmy: {
     note: 'The mill and La Lune face one another across a wet hollow. Keep the guns on the shoulder above it.',

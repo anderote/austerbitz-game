@@ -314,7 +314,7 @@ export function surveyPoint(s: Survey, p: Point) {
       : undefined;
   const span = deck ? bridgeKind(map, crossing(x, map)) : undefined;
   const sea = s.land.coast;
-  const land = sea && sea.distance(x,z)<=0 ? (sea.side(x)?.bay.name ?? 'Open water') : base
+  const land = sea && sea.distance(x,z)<=0 ? (sea.ponds.find(p=>p.distance(x,z)<=0)?.name ?? sea.side(x)?.bay.name ?? 'Open water') : base
     ? stations[base.id]
     : work
       ? fortifications[work.kind].name

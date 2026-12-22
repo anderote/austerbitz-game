@@ -92,7 +92,7 @@ export const orderText: Record<Instruction['action'], string> = {
   bell: 'Send a company to the ferry, then ring the bell after the ledger arrives.',
 };
 const extra: Partial<Record<NonNullable<Instruction['special']>, string>> = {
-  square: 'Choose Square for the company in the hollow.',
+  square: 'Choose Square for the company holding this position.',
   colours: 'A bearer or captain must survive in each company.',
   musician: 'The signal travels faster with musicians.',
   balloon: 'The observation party can reveal the next reserve.',
@@ -1139,7 +1139,7 @@ export class FieldOrders {
       choice: this.choice,
       homes: this.chain?.standing,
       boats: this.actionPlan?.fleet?.return,
-      survivors: this.script.engagement === 'escape' ? { mustered: this.survivors, started: this.brought } : undefined,
+      survivors: this.script.path.some(s=>s.action==='evacuate') ? { mustered: this.survivors, started: this.brought } : undefined,
       given: this.count,
       met: this.failed ? Math.min(this.index, this.count - 1) : this.index,
       post: this.post,

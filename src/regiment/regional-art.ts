@@ -254,6 +254,24 @@ export function localHouse(a: Sculpt, f: Feature, plan: District) {
   if (finish === 'cathedral' || finish === 'watchtower' || finish === 'rampart' || finish === 'palisade')
     return russianLandmark(a, f, snow);
   if (finish === 'bank') {
+    // Turf over a timber revetment. The forward face is battered, with
+    // wicker gabions protecting the parapet at the ends of each run.
+    if(w<2 && d<1.2) {
+      for(let i=0;i<4;i++){
+        const h=H/4;
+        a.box(0,i*h+(i===0?h*.5-.6:h*.5),-i*.11,w*2+.12,h+(i===0?1.2:.05),d*2+.17-i*.16,[0x785338,0x956141,0x88663b,0x947244][i]);
+        a.box(0,(i+.5)*h,-d-.12-i*.034,w*2+.08,h*.84,.28,i%2?0x613721:0x744327);
+      }
+      a.box(0,H-.02,-.38,w*2+.08,.21,d*1.43,snow?0xe1e1d9:0x707634);
+      for(const sign of [-1,1]) {
+        a.box(sign*w*.72,H*.44,-d-.33,.22,H*1.22,.24,0x482c22);
+        const x=sign*(w-.41);
+        a.cone(x,H-.17,-.12,.41,.44,.74,7,0x99693a);
+        for(let i=0;i<3;i++)a.cone(x,H+i*.22,-.12,.46,.46,.08,7,0x553d26);
+        a.cone(x,H+.54,-.12,.38,.23,.14,7,snow?0xe5e1d9:0x744929);
+      }
+      return;
+    }
     a.box(0, (H - 1.2) * 0.5, 0, w * 2 + 0.41, H + 1.2, d * 2 + 0.24, 0x815736);
     a.box(0, H - 0.14, 0, w * 2 + 0.44, 0.28, d * 2 + 0.39, snow ? 0xe2e1d6 : 0x81804c);
     for (let i = 0; i < 3; i++)

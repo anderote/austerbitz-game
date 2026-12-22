@@ -296,9 +296,10 @@ export function district(stage: MarchStage, bounds: Bounds, winter: boolean, mar
     const near = study?.riverZ !== undefined ? study.riverZ + stage.width + 3 : -16;
     const far = study?.riverZ !== undefined ? study.riverZ - stage.width - 4 : -31;
     const approach = far - 23;
+    const entrance = Math.min(4,near + 35);
     main = [
-      ...main.filter((p) => p[1] > 4),
-      [along(main, 4), 4],
+      ...main.filter((p) => p[1] > entrance),
+      [along(main, entrance), entrance],
       [x, near],
       [x, far],
       [along(main, approach), approach],

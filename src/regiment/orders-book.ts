@@ -508,14 +508,22 @@ const book: DispatchOrders[] = [
     ],
   },
   // Poland
-  patrol(
-    take('Claim the lodgings', 'gate'),
-    second(carry('Guide the ambulances', 'rear', ['train', 'wounded', 'train'], 'gate')),
-  ),
-  patrol(
-    stand('Mark a dry route', 'crest'),
-    carts('Lead the train off the flats', 'left', 5, 'rear', 'crest'),
-  ),
+  {
+    engagement:'quarters', victory:true,
+    path:[
+      {...take('Choose a hospital ward','west','east'),choice:true,seconds:6,labels:['Church hospital','New ward'],brief:'The bridge is gone. Clear a church ward inland or take the street overlooking the Vistula. The mounted screen is watching both.'},
+      {...link('Secure the approach','line','seat',8),labels:['Royal road','Hospital ward'],brief:'Keep a company at the chosen ward. Another must hold the Royal road for the ambulances.'},
+      {...carry('Lead the ambulances into Warsaw','rear',['train','wounded','train'],'gate','line'),labels:['Southern road'],brief:'Collect the column at the southern gate. Stay close through the junction and bring it to the receiving station in Castle Square.'},
+    ],
+  },
+  {
+    engagement:'reconnoitre',victory:true,
+    path:[
+      {...take('Locate Bennigsen’s line','orchard','gate'),choice:true,seconds:5,labels:['Mosin wood','River road'],brief:'Probe along the edge of the wood or follow the higher ground by the river. Keep the guns on the road through the mud.'},
+      {...stand('Overrun the gun line','crest',9),labels:['Gołymin road'],brief:'The first Russian line is on the reverse slope. Approach along the ridge from the flank you chose.'},
+      {...link('Protect the return route','seat','line',13),labels:['Chosen approach','Zbroszki road'],brief:'Cavalry is coming up behind the batteries. Close the gap between the road and the first position.'},
+    ],
+  },
   ambush('Intercept the winter stores', 'right', 4),
   operation(
     'wings',
@@ -524,22 +532,30 @@ const book: DispatchOrders[] = [
       effect(second(relieve('Restore the missing wing')), 'fog'),
     ),
   ),
-  patrol(
-    take('Find the skirmishers', 'orchard', 'upper'),
-    second(carry('Follow the second bell', 'upper', ['guides', 'foot', 'foot'], 'east', 'gate')),
-  ),
-  patrol(
-    stand('Cover the earthworks', 'east'),
-    carry('Move the field hospital', 'east', rescue, 'west', 'line'),
-    second(stand('Close the breach', 'line'), 3),
-  ),
-  operation(
-    'relief',
-    patrol(
-      relieve('Reach the advance guard', 'gate'),
-      second(link('Open the relief corridor', 'line', 'east')),
-    ),
-  ),
+  {
+    engagement:'deppen',victory:true,
+    path:[
+      {...stand('Cover the gap between the lakes','line',24),labels:['Guttstadt road'],brief:'Send one company up to the gap. Move the slow guns towards Deppen now. Columns are working round the lakes.'},
+      {...stand('Guard the bridgehead','gate',15),labels:['Deppen bridge'],brief:'Withdraw towards the Passarge. Leave a rearguard on the village side of the bridge. Horsemen can use the ford on the right.'},
+      {action:'evacuate',name:'Rally 40% beyond the Passarge',at:['rear'],seconds:7,labels:['West bank'],brief:'Bring four of every ten soldiers who started the battle back across the river. Gather them at the rear road.'},
+    ],
+  },
+  {
+    engagement:'redoubts',victory:true,
+    path:[
+      {...take('Storm an earthwork','line','east'),choice:true,seconds:8,labels:['Redoubt No. 2','Redoubt No. 1'],brief:'Take either redoubt. There is a gap behind each parapet. Bring a second battalion up in support.'},
+      {...stand('Make square in the redoubt','seat',12),special:'square',labels:['Captured work'],brief:'Keep the captured ground. Russian cavalry will attack from the camp as soon as it falls.'},
+      {...link('Bring the storming party out','gate','road',9),labels:['Road between the works','Lawden road'],brief:'Fall back in two bodies. Hold the road between the works until the supports reach the junction below.'},
+    ],
+  },
+  {
+    engagement:'relief', victory:true,
+    path:[
+      {...stand('Stand with Lannes','gate',22),labels:['Posthenen'],brief:'Hold the village until the first supporting companies approach. During deployment you can choose your reinforcements for the 25 and 55 second arrivals.'},
+      {...take('Break the left wing','orchard','line'),seconds:7,labels:['Sortlack road','South bank'],brief:'Seize both roads south of the mill pond in either order. Direct the reserve to support Ney or advance the battery with Sénarmont.'},
+      {...link('Close the exits from Friedland','ford','bridge',12),labels:['Mill bridge','Sortlack bridge'],brief:'Get behind the Russian left. Hold the outer two bridges together before the Guard can bring up a fresh line.'},
+    ],
+  },
   // Portugal
   patrol(
     take('Mark the mountain road', 'upper', 'road'),

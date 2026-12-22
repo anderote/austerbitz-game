@@ -1,5 +1,5 @@
 import { mapOffset } from './road';
-import { arena, channelFront, coasts, clamp, ground, river, water, type Point } from './world';
+import { arena, channelFront, channelRear, coasts, clamp, ground, river, water, type Point } from './world';
 import { fallStyle } from './falls';
 import type { Corpse } from './battle';
 
@@ -124,7 +124,7 @@ export class Surface {
   private soil?: Float32Array;
   floor(x: number, z: number) {
     // Resolve the much sharper banks and narrow bridge ramps exactly.
-    if (river(this.map) && z >= channelFront[this.map] - 3 && z < 12) return ground(x, z, this.map);
+    if (river(this.map) && z >= channelFront[this.map] - 3 && z < channelRear[this.map] + 5) return ground(x, z, this.map);
     const coast = coasts[this.map - mapOffset];
     if (coast && Math.abs(x) > coast.nearest - 14) return ground(x, z, this.map);
     return this.read(x, z, (this.soil ??= new Float32Array(this.width * this.depth)));

@@ -92,7 +92,7 @@ for (const stage of grandBook) {
     form = f.type;
   const march = marches[f.name];
   const local = district(stage, theatres[f.id], isWinter(f), march);
-  const coast = local.study?.bays && new Coast(local.study.bays, theatres[f.id].right);
+  const coast = local.study?.bays || local.study?.ponds ? new Coast(local.study.bays ?? [], theatres[f.id].right,local.study.ponds) : undefined;
   const sand = local.season === 'desert';
   const bounds = local.study?.masonry ? theatres[f.id] : { right: f.w / 2, front: theatres[f.id].rear - f.h };
   const features: Feature[] = [];
@@ -170,7 +170,7 @@ for (const stage of grandBook) {
   const clearings = march ? [march.first, march.lookout, march.junction, ...march.alternatives] : [];
   function place(q: Feature, gap = 1.6) {
     const { x, z, w, d } = q;
-    if (coast?.shores.some(s => s.touches(x,z,w,d))) return false;
+    if (coast?.shores.some(s => s.touches(x,z,w,d)) || coast?.ponds.some(p=>p.touches(x,z,w,d))) return false;
     if (Math.abs(x) + w > bounds.right - 1 || z - d < bounds.front + 9 || z + d > -9) return false;
     // Surveyed inlets leave room for docks between curves. Check the
     // nearest point on the proposed lot against the shoreline ellipse.

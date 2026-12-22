@@ -1,5 +1,6 @@
 import type { FieldAction, FieldSignal } from './named-actions';
-import type { FieldOrders, OrderMark } from './field-orders';
+import { Screen } from './field-screen';
+import type { OrderMark } from './field-orders';
 import type { ForwardLines } from './forward-lines';
 import type { Detachment } from './columns';
 import type { Squad } from './battle';
@@ -8,11 +9,9 @@ import { dist2, type Point } from './world';
 
 // Signals use existing troops. Another order, a rout or a broken road
 // can change who reaches the objective, even after the signal has gone.
-abstract class GrandAction {
+export abstract class GrandAction extends Screen {
   signal?: FieldSignal;
-  contact?: string;
   protected used = false;
-  constructor(protected o: FieldOrders) {}
   protected help(where: Point) {
     const { b } = this.o;
     return b.wings

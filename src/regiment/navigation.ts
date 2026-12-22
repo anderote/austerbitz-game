@@ -1,7 +1,7 @@
 import type { IceHole } from './ice';
 import { isPosition } from './defences';
 import { country, landmarks, type Feature } from './geography';
-import { arena, bankWidth, channelFront, bridgeWidth, brook, decks, clamp, dist2, Point, water } from './world';
+import { arena, bankWidth, channelFront, channelRear, bridgeWidth, brook, decks, clamp, dist2, Point, water } from './world';
 import { corners, fortSize, postWall, local, touches, gateHalfWidth } from './engineering';
 import type { Building } from './regiment';
 
@@ -84,12 +84,18 @@ export class Navigation {
       }
     }
     if (map !== undefined)
-      for (let z = channelFront[map]; z <= -14; z += 0.5)
+      for (let z = channelFront[map]; z <= channelRear[map]; z += 0.5)
         for (let x = bounds.left - 3; x <= bounds.right + 3; x += 0.5)
           if (water(x, z, map, 0.48)) this.blocked[cell(x, z)] = 1;
     // Interpolate once per half-metre row. All wet cells beyond this
     // point belong to the same cove, up to the edge of the battlefield.
     const coast = map !== undefined ? country(map)?.coast : undefined;
+    if(coast)for(const p of coast.ponds){
+      for(let z=p.front;z<=p.rear;z+=.5){
+        const last=p.at(z,1)+.48;
+        for(let x=Math.ceil(2*(p.at(z,0)-.48))*.5;x<=last;x+=.5)this.blocked[cell(x,z)]=1;
+      }
+    }
     if (coast) for (const s of coast.shores) {
       for (let z=bounds.front-2;z<=bounds.rear+2;z+=.5) {
         const first=Math.ceil(2*(s.width(z)-.48))/2;

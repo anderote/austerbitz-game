@@ -6,6 +6,7 @@ import { continental } from './itinerary';
 export function foldTitle(title: string) {
   return title
     .toLowerCase()
+    .replaceAll('ł', 'l')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/['’]/g, '')

@@ -206,6 +206,12 @@ export const channelFront = bankWidth.map((w,map) => {
   const z=studyOf(allStages[map-mapOffset]?.field)?.riverZ;
   return z == null ? -32 : Math.floor(z-w-5);
 });
+// Narrow the expensive river checks to the actual cross section.
+// This matters when the channel lies behind an entire defending army.
+export const channelRear = bankWidth.map((w,map) => {
+  const z=studyOf(allStages[map-mapOffset]?.field)?.riverZ;
+  return z == null ? -14 : Math.min(-14,Math.ceil(z+w+5));
+});
 export const river = (map: number) => bankWidth[map] > 0;
 export const decks = crossings.map((spans, map) => {
   if (!river(map)) return [];
@@ -213,7 +219,8 @@ export const decks = crossings.map((spans, map) => {
   const field = allStages[map-mapOffset].field;
   // A handful of important crossings should not be bypassed by a row
   // of identical bridges. The auxiliary entries are ferries or fords.
-  if (studyOf(field)?.wings) return [...spans];
+  const layout=studyOf(field);
+  if (layout?.wings) return [...new Set([...spans, ...(layout.boats ?? [])])].sort((a, b) => a - b);
   if (field && field.name !== 'Berezina') {
     const reach = Math.floor(arena(map).right*.7);
     const flanks = field.type === 'Marsh' || reach < 68 ? [] :
@@ -250,13 +257,13 @@ export const coasts = allStages.map((_, i) => country(i + mapOffset)?.coast);
 export function water(x: number, z: number, map: number, margin = 0) {
   const coast = coasts[map - mapOffset];
   if (coast && coast.distance(x,z) <= margin) return true;
-  if (z < channelFront[map] || z > -14 || !river(map)) return false;
+  if (z < channelFront[map] || z > channelRear[map] || !river(map)) return false;
   const mid = crossing(x, map);
   if (Math.abs(x - mid) < bridgeWidth(mid) * 0.5 - 0.18 - margin) return false;
   return Math.abs(z - brook(x, map)) < bankWidth[map] + 0.1 + margin;
 }
 export function fordDepth(x: number, z: number, map: number) {
-  if (z > -14 || z < channelFront[map] || !river(map)) return 0;
+  if (z > channelRear[map] || z < channelFront[map] || !river(map)) return 0;
   const v = Math.abs(z - brook(x, map));
   if (v > bankWidth[map] + 1.2 || onBridge(x, map)) return 0;
   return clamp((bankWidth[map] + 1.2 - v) / 1.35, 0, 1);
@@ -374,7 +381,7 @@ export function ground(x: number, z: number, map: number) {
     const natural = campaigns[map - mapOffset](x, z),
       ice = frozen[map - mapOffset];
     // Ease out to channel level on the floodplain, well before the water.
-    if (river(map) && z >= channelFront[map]-26 && z < 12) {
+    if (river(map) && z >= channelFront[map]-26 && z < channelRear[map]+26) {
       const shore = Math.abs(z - brook(x, map)) - bankWidth[map];
       if (shore < 24) {
         const ramp = clamp(shore / 24, 0, 1);
