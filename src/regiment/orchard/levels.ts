@@ -190,8 +190,36 @@ export function reducedFigure(f: Figure, detail: Detail) {
       s.box(i * 0.183 + 0.093, 1.756, 0, 0.185, 1.18, 0.037, i < 3 ? 0x1e4e9c : i < 6 ? ivory : 0xd42e24);
   } else if (f === 'drum' || f === 'fallenDrum') {
     s.tag = Joint.Prop;
-    s.box(0, 0, 0, 0.41, 0.402, 0.41, 0xd38623);
+    if (small) s.box(0, 0, 0, .46, .386, .46, 0xd38623);
+    else s.profile(0xd38623, [[-.188, .233, .233], [.19, .233, .233]], 8);
+    s.box(0, .194, 0, .409, .035, .41, ivory);
+    s.box(0, .148, 0, .45, .061, .448, 0xbe2026);
+    if (f === 'drum') {
+      s.tag = Joint.Hat;
+      s.box(-.118, .553, -.098, .174, .25, .168, 0xffd263);
+      s.tag = Joint.Coat;
+      s.box(0, 1.191, .328, .174, .19, .049, 0xe9ab3c);
+      for (let j = 0; j < 2; j++) {
+        s.tag = Joint.LeftSleeve + j;
+        s.box(0, .447, 0, .187, .96, .213, 0xa6212c);
+        s.box(0, .319, 0, .197, .218, .219, 0xffd263);
+        if (!small) {
+          s.tag = Joint.LeftHand + j;
+          s.beam(0, 0, 0, j ? -.134 : .134, 0, -.28, .028, 0x543726);
+        }
+      }
+    }
   } else if (!dead || f === 'fallenMusket') longarm(s, detail);
+  if (f === 'sergeant') {
+    s.tag = Joint.Hat;
+    s.box(0, .368, 0, .329, .083, .354, 0xdea338);
+    s.box(-.116, .537, -.09, .161, .18, .135, 0xffdb6c);
+    s.tag = Joint.Coat;
+    s.box(0, 1.222, .314, .145, .13, .046, 0xdea338, .78);
+    s.beam(.24, .94, .072, .269, .33, .46, .061, 0x26202a);
+    for (let j = 0; j < 2; j++)
+      s.box(j ? .238 : -.238, 1.416, 0, .175, .108, .228, 0xffdb6c);
+  }
   if (!small) additions(s, f, true);
   return s.geometry();
 }

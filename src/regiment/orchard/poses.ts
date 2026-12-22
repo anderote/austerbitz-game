@@ -352,6 +352,7 @@ export function joints(
     m[Joint.LeftFoot + j] = pivot(v(), foot, -lift * 0.24, -side * 0.141);
     const shoulder = at(body, 0.213 * side, 1.364, 0);
     let hand: Vector3;
+    let stroke: Matrix4 | undefined;
     const beat = Math.sin(march ? gait * 2 : cycle * 5) * side;
     if (carrying) hand = v(side * 0.345, grip - drop * lower + (march ? carryBob(gait) : 0), 0);
     else if (kettle) hand = v(side * 0.466, 1.91 + 0.096 * beat, -0.308);
@@ -432,7 +433,15 @@ export function joints(
           0.161 * blow -
           (side === sideCut ? 0.15 : -0.11) * sweep,
       );
-    else if (music) hand = at(body, side * 0.183, 1.285 + 0.089 * beat, -0.236);
+    else if (music) {
+      // Work in the tilted drum's own frame. At the bottom of the stroke the
+      // 16 mm bead kisses the vellum at +.209, inside the rim. A short rebound
+      // leads each hand back up while the other stick is coming down.
+      const rise = .5 + .5 * beat;
+      const wrist = v(side * .216, .284 + .089 * rise, .202 - .037 * rise);
+      stroke = prop.clone().multiply(pivot(v(), wrist, -.212 + .986 * rise));
+      hand = at(stroke, 0, 0, 0);
+    }
     else if (flag) hand = at(prop, 0, right ? 0.443 : 0.116, 0);
     else {
       // Pick up the weight with the second hand before the shoulders turn.
@@ -469,16 +478,14 @@ export function joints(
     m[Joint.LeftSleeve + j] = link(shoulder, elbow);
     m[Joint.LeftCuff + j] = link(elbow, hand);
     if (sabre && right) continue;
-    m[Joint.LeftHand + j] = pivot(
+    m[Joint.LeftHand + j] = stroke ?? pivot(
       v(),
       hand,
       kettle
         ? 0.22 * (1 + beat)
-        : music
-          ? 0.26 * beat + 0.09
-          : (officer || horse) && right
-            ? 0.47 * wind - 1.55 * blow - 0.47 * sweep
-            : 0,
+        : (officer || horse) && right
+          ? 0.47 * wind - 1.55 * blow - 0.47 * sweep
+          : 0,
       right ? sideCut * 0.62 * sweep : 0,
       blow * 0.147 * side + (right ? sideCut * (0.94 * sweep - 0.57 * wind) : 0),
     );

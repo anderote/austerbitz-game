@@ -8,8 +8,9 @@ import { Joint, makeFigure, gun, infantryman, mounted } from './figures';
 import { figures } from './parade';
 import { batteryLead, troopModel } from './field';
 import { fallCount, fallFrames } from '../falls';
-import { level } from './levels';
-import { poseTable, period, footfall, fallStart } from './poses';
+import { level, reducedFigure } from './levels';
+import { at } from './bones';
+import { joints, poseTable, period, footfall, fallStart } from './poses';
 
 describe('Orchard study', () => {
   it('stages four battalions with six companies apiece and only overrides reach here', () => {
@@ -107,6 +108,39 @@ describe('Orchard study', () => {
           }),
         );
         expect(hits.size).toBeGreaterThan(2);
+      }
+    }
+  });
+  it('brings alternate sticks down on the skin from moving wrists without passing through it', () => {
+    for (const march of [false, true]) {
+      const lows = [1, 1], highs = [0, 0];
+      for (let i = 0; i < (march ? footfall : period); i++) {
+        const pose = joints('drum', i, march);
+        const drum = pose[Joint.Prop].clone().invert();
+        for (const j of [0, 1]) {
+          const tip = at(pose[Joint.LeftHand + j], j ? -.134 : .134, 0, -.28).applyMatrix4(drum);
+          const height = tip.y - .016;
+          lows[j] = Math.min(height, lows[j]);
+          highs[j] = Math.max(height, highs[j]);
+          expect(Math.hypot(tip.x, tip.z)).toBeLessThan(.224);
+          expect(height).toBeGreaterThanOrEqual(.208);
+        }
+      }
+      expect(Math.max(...lows)).toBeLessThan(march ? .238 : .214);
+      expect(Math.min(...highs)).toBeGreaterThan(.5);
+    }
+  });
+  it('keeps music and rank silhouettes in both reduced meshes', () => {
+    for (const level of ['middle', 'far'] as const) {
+      for (const f of ['drum', 'sergeant'] as const) {
+        const g = reducedFigure(f, level);
+        const p = g.getAttribute('position'), tags = g.getAttribute('tag');
+        let peak = 0;
+        for (let i = 0; i < tags.count; i++)
+          if (tags.getX(i) === Joint.Hat) peak = Math.max(peak, p.getY(i));
+        expect(peak).toBeGreaterThan(.6);
+        expect(p.array.every(Number.isFinite)).toBe(true);
+        g.dispose();
       }
     }
   });

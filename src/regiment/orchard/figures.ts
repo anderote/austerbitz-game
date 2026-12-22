@@ -1,4 +1,5 @@
 import { longarm } from './equipment';
+import { appointment } from './appointments';
 import { Carve, sides, type V } from './carve';
 import { shade } from '../mesh';
 import { embroideryMask, markCloth } from './wardrobe';
@@ -114,7 +115,7 @@ function face(s: Carve, f: Figure, bare = false) {
   const dead = risen(f),
     widow = f === 'widow',
     officer = staff(f),
-    old = f === 'guard' || f === 'fallenGuard' || officer;
+    old = f === 'guard' || f === 'fallenGuard' || officer || f === 'sergeant';
   const flesh = dead ? 0xb49878 : skin;
   s.tag = Joint.Head;
   // Origin at the base of the neck, with a projecting chin and brow.
@@ -239,7 +240,7 @@ function face(s: Carve, f: Figure, bare = false) {
     s.rod([-0.14, 0.173, -0.042], [-0.146, 0.393, -0.05], 0.032, 0.049, scarlet);
     return;
   }
-  if (f === 'guard' || f === 'fallenGuard') {
+  if (f === 'guard' || f === 'fallenGuard' || f === 'sapper' || f === 'mountedSapper') {
     const fur = 0x27212a;
     s.profile(
       black,
@@ -300,7 +301,7 @@ function face(s: Carve, f: Figure, bare = false) {
       s.beam(j * 0.135, 0.374, -0.083, 0, 0.371, -0.169, 0.013, brass);
     }
   }
-  const y = f === 'guard' || f === 'fallenGuard' ? 0.509 : 0.381;
+  const y = f === 'guard' || f === 'fallenGuard' || f === 'sapper' || f === 'mountedSapper' ? 0.509 : 0.381;
   s.rod([-0.085, y - 0.047, -0.123], [-0.099, y + 0.109, -0.114], 0.019, 0.046, red, 7);
   s.oval(-0.101, y + 0.113, -0.116, 0.047, 0.059, 0.042, scarlet);
   s.oval(-0.084, y - 0.021, -0.141, 0.026, 0.031, 0.025, gilt, 6);
@@ -743,13 +744,22 @@ function prop(s: Carve, f: Figure) {
         Math.cos(b) * 0.224,
         -h,
         Math.sin(b) * 0.224,
-        0.012,
+        0.017,
         ivory,
       );
+      // Leather tension slides cinch the ropes and brass pins secure the hoops.
+      if (h > 0) {
+        s.box(Math.cos(a) * .23, .079, Math.sin(a) * .23, .033, .063, .04, strap, 0, 0, -a);
+        s.box(Math.cos(a) * .24, .172, Math.sin(a) * .24, .023, .027, .026, gilt);
+      }
     }
+    for (const y of [-.15, .142]) s.profile(brass, [[y, .23, .23],[y+.016, .23, .23]], 12);
     for (let j = 0; j < 2; j++) {
       s.tag = Joint.LeftHand + j;
-      s.beam(0, 0.025, 0.058, j ? -0.09 : 0.09, -0.02, -0.237, 0.017, leather);
+      const x = j ? -.134 : .134;
+      s.rod([-x * .31, 0, .087], [x, 0, -.28], .014, .009, 0x633c21, 6);
+      s.rod([x * .87, 0, -.2436], [x, 0, -.28], .011, .01, 0xe8b777, 5);
+      s.oval(x, 0, -.28, .016, .016, .016, leather, 5);
     }
   } else if (f === 'fanion') {
     s.rod([0, -0.958, 0], [0, 1.934, 0], 0.029, 0.019, leather);
@@ -844,8 +854,10 @@ function prop(s: Carve, f: Figure) {
     s.box(0, 0.57, 0, 0.17, 0.135, 0.19, 0xdc6016);
   } else if (f === 'sapper') {
     s.rod([0, -0.438, 0], [0, 0.662, 0], 0.028, 0.022, leather);
-    s.box(0, 0.59, -0.047, 0.062, 0.128, 0.234, 0x53515a);
-    s.box(0, 0.59, -0.16, 0.026, 0.168, 0.04, 0xadb3ba);
+    s.box(0, 0.59, -0.031, 0.069, 0.134, 0.247, 0x434353);
+    s.box(0, 0.59, -0.146, 0.047, 0.188, 0.092, 0x7c848d);
+    s.box(0, 0.59, -0.206, 0.026, 0.233, 0.043, 0xd9e0e2);
+    s.rod([0, .444, 0], [0, .513, 0], .031, .031, brass);
     s.tag = Joint.Coat;
     s.box(0, 0.879, -0.161, 0.359, 0.49, 0.057, 0xba9057);
   } else if (f === 'cranker') {
@@ -931,7 +943,10 @@ export function infantry(f: Figure, equipped = true, camp = false, shirt?: numbe
   face(s, f, camp);
   limbs(s, f, shirt);
   if (equipped || f === 'medic') prop(s, f);
-  if (equipped) additions(s, f);
+  if (equipped) {
+    additions(s, f);
+    appointment(s, f);
+  }
   return s;
 }
 function mount(s: Carve) {
