@@ -100,6 +100,10 @@ export function fieldReturns(c: Campaign, r: AfterAction, practice: boolean) {
         ['Withdrawn', k.extracted],
       ]
     : [];
+  if(k?.prisoners)command.push(['Prisoners',k.prisoners]);
+  if(k?.screens)command.push(['Rear guards',k.screens]);
+  if(k?.gunsLost)command.push(['Guns abandoned',k.gunsLost]);
+  if(k?.gunsSaved)command.push(['Guns withdrawn',k.gunsSaved]);
   if (k?.volleys) command.push(['Volleys', k.volleys]);
   if (k?.captured) command.push(['Posts lost', k.captured], ['Retaken', k.retaken ?? 0]);
   if (k?.allied) command.push(['Allies relieved', k.allied]);

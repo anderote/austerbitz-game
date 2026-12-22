@@ -3,6 +3,7 @@ import { Battle, type Appearance } from './battle';
 import { newGrand, newCampaign, validate } from './regiment';
 import { formColumns } from './columns';
 import { arena } from './world';
+import { EnemyLine } from './enemy-drill';
 import { readLine, methods } from './field-command';
 
 const rehearsal = () => {
@@ -33,6 +34,14 @@ describe('Commanders', () => {
     const before = cmd['assignedTo'];
     for (const s of b.squads) s.at.x = -s.at.x;
     b.time = cmd['decideAt'] + 0.01;
+    // Only the eyes of the forward companies can reveal this move.
+    const scouts = b.squads.map((s) => {
+      const f = new EnemyLine(entries[0].troop!.unit);
+      f.alive = 60;
+      Object.assign(f.at, { x: s.at.x, z: -11 });
+      return f;
+    });
+    cmd.scouts.observe(b, scouts);
     cmd.update();
     expect(cmd.lastAttack).toBeLessThan(0);
     expect(before).toBeGreaterThan(0);

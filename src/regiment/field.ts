@@ -1182,6 +1182,10 @@ export class Field {
         else this.caption(p, 'Field guns  ·  ' + (t.unit.size - t.unit.lost), '#ffbd71');
       }
     }
+    for(const flag of b.command?.manoeuvres.whiteFlags??[]) {
+      const p=view.screen(flag.x,flag.z,3.8);
+      this.caption(p,'⚐  No. '+flag.number+' · '+flag.men+' surrendered','#fffde3','#353542ec');
+    }
     const hovered = g.hoverEnemy?.troop?.unit.drill;
     if ((g.tactical || g.reviewing) && b.command) {
       for (const line of b.command.army.lines)

@@ -1,18 +1,20 @@
-import type { Appearance, Battle, Squad } from './battle';
+import { Manoeuvres } from './field-manoeuvres';
+import type { Appearance, Battle, Mob } from './battle';
+import { formations, Reconnaissance } from './reconnaissance';
 import { EnemyArmy } from './enemy-drill';
 import { enemySkill, type Detachment } from './columns';
 import type { Wing } from './wings';
 import type { Rival } from './career';
 import { scene, stageDay } from './road';
 import { arena, clamp, crossing, dist2, river, type Point } from './world';
-import { battery, mounted } from './units';
+import { battery } from './units';
 
 // Fictional field officers. An officer always uses the same playbook, even on
 // a different field. Missions and the player's deployment change its outcome.
 export const methods = {
   rush: {
     name: 'Forced march',
-    description: 'Reserves follow the first break in the line.',
+    description: 'Commits horse early. Reserves follow the first break in the line.',
     share: 0.17,
     delay: 7,
     withdraw: 0.61,
@@ -40,7 +42,7 @@ export const methods = {
   },
   siege: {
     name: 'Deliberate advance',
-    description: 'Keeps formed troops firing longer and protects battered units.',
+    description: 'Uses guns to soften the line and screens battered formations as they withdraw.',
     share: 0.23,
     delay: 17,
     withdraw: 0.43,
@@ -76,6 +78,7 @@ const officers: Record<Rival, Officer[]> = {
     ['Zorin', 'rush'],
     ['Malakhov', 'wheel'],
     ['Yeliseyev', 'probe'],
+    ['Turov', 'feint'],
   ],
   Austrian: [
     ['von Ried', 'probe'],
@@ -123,6 +126,8 @@ const officers: Record<Rival, Officer[]> = {
 export function opponent(b: Battle): Officer {
   if (!b.plan.regiments.some(Boolean)) return ['The Hollow Marshal', 'echo'];
   const choices = officers[scene(b.map)?.rival ?? 'Russian'];
+  const field = b.orders?.movements?.field;
+  if (field !== undefined) return officers.Russian[[0, 4, 1, 2, 3, 1, 0, 2, 3, 4, 1, 0][field]];
   const at = b.orders?.number ?? stageDay(b.c);
   return choices[(at + Math.floor(at / 7)) % choices.length];
 }
@@ -130,6 +135,10 @@ export type Lane = { x: number; weight: number; losses: number };
 export const direction = (x: number) => (Math.abs(x) < 13 ? 'centre' : x < 0 ? 'left' : 'right');
 export type Request = Point & { wing: Wing; until: number; held: number; sent?: number };
 export type CommandReport = {
+  prisoners?: number;
+  screens?: number;
+  gunsLost?: number;
+  gunsSaved?: number;
   captured?: number;
   retaken?: number;
   volleys?: number;
@@ -151,18 +160,15 @@ export function validCommand(r?: CommandReport) {
       r.commander.length < 80 &&
       typeof r.method === 'string' &&
       Object.hasOwn(methods, r.method) &&
-      [r.captured, r.retaken, r.volleys].every((v) => v === undefined || int(v)) &&
+      [r.prisoners, r.screens, r.gunsLost, r.gunsSaved, r.captured, r.retaken, r.volleys].every(
+        (v) => v === undefined || int(v),
+      ) &&
       [r.commits, r.shifted, r.extracted, r.allied, r.paid, r.declined].every(int))
   );
 }
-function numbers(s: Squad) {
-  let n = 0;
-  for (const p of s.men) if (p.hp > 0) n += p.moving ? 0.53 : 1;
-  return n;
-}
-// Only a few coarse observations per decision. Neither orders still in the
-// queue nor the player's inventory or camera are available to the commander.
-export function readLine(b: Battle) {
+// The commander's own officers remember previous sightings. No future
+// orders or live head count at a distant position can influence a decision.
+export function readLine(b: Battle, contacts = formations(b)) {
   const edge = Math.min(b.plan.frontage * 0.89, arena(b.map).right - 30, 71);
   const lanes: Lane[] = Array.from({ length: 7 }, (_, i) => ({
     x: Math.round(((i - 3) * edge) / 3),
@@ -177,21 +183,17 @@ export function readLine(b: Battle) {
       q.losses += weak * f;
     }
   };
-  for (const s of b.squads) {
-    const arm = b.c.companies[s.id].arm;
-    register(
-      s.at,
-      s.routing ? 0 : numbers(s) * (battery(arm) ? 8 : mounted(arm) ? 1.4 : 1),
-      battery(arm) ? 40 : 25,
-      s.routing ? 65 : Math.max(0, 45 - s.morale),
-    );
+  for (const p of contacts) {
+    const strength = p.routing ? 0 : p.weight * (p.estimate ? 0.67 : 1);
+    register(p, strength, p.guns ? 40 : 25, p.routing ? 65 : 0);
   }
-  for (const w of b.wings) if (w.state !== 'Routing') register(w.at, w.men.length, 23);
   for (const d of b.c.works) if (d.life > 0) register(d, Math.min(64, d.life * 0.14), 14);
   return lanes;
 }
 
 export class FieldCommand {
+  readonly scouts = new Reconnaissance();
+  readonly manoeuvres: Manoeuvres;
   readonly army = new EnemyArmy(this);
   readonly commander: string;
   readonly method: Method;
@@ -211,6 +213,7 @@ export class FieldCommand {
   request?: Request;
   constructor(private readonly b: Battle) {
     [this.commander, this.method] = opponent(b);
+    this.manoeuvres = new Manoeuvres(this.method);
     this.report = {
       commander: this.commander,
       method: this.method,
@@ -239,6 +242,7 @@ export class FieldCommand {
     if (this.b.orders?.pact) return 'Truce in effect';
     const contact = this.b.orders?.movements?.contact;
     if (contact) return contact;
+    if (this.seen && this.manoeuvres.activity) return this.manoeuvres.activity;
     if (this.waiting) {
       if (this.b.orders?.revealed) return this.waiting + ' in reserve · ' + direction(this.aim());
       return 'Reserve gathering';
@@ -255,13 +259,15 @@ export class FieldCommand {
     this.army.muster(entries, b.rivalCamp?.site.flag);
     this.lastAttack = undefined;
     this.flank = b.currentFront === 1 ? ((b.map + b.wave) % 2 === 0 ? 1 : -1) : b.currentFront - 1;
-    this.line = readLine(b);
+    if (!b.time) this.scouts.survey(b);
+    this.line = readLine(b, this.scouts.contacts);
     this.nextLook = b.time + 2;
     this.decideAt = b.time + plan.delay + Math.min(4, Math.max(0, -arena(b.map).front - 105) * 0.02);
     const formations = new Map<Detachment, Appearance[]>(),
       dead: Appearance[] = [];
     for (const a of entries) {
-      if (a.emerge || a.guard || a.kind === 'marshal' || b.orders?.movements?.assigned(a.troop?.unit)) continue;
+      if (a.emerge || a.guard || a.kind === 'marshal' || b.orders?.movements?.assigned(a.troop?.unit))
+        continue;
       const t = a.troop;
       if (!t) {
         if (a.kind !== 'captain' && Math.abs(a.goal) <= b.plan.frontage) dead.push(a);
@@ -354,6 +360,13 @@ export class FieldCommand {
     this.reserve = [];
   }
 
+  leaveGun(m: Mob) {
+    if (!m.gun && m.troop?.role !== 'crew') return;
+    this.b.guns.drop(m);
+    if (m.troop?.role === 'crew') m.troop.role = 'line';
+    this.report.gunsLost = (this.report.gunsLost ?? 0) + 1;
+  }
+
   private review() {
     if (!this.detachments.size || this.b.orders?.pact) return;
     // These units disengage on their commander's order, before a rout. A
@@ -370,6 +383,7 @@ export class FieldCommand {
         continue;
       const lead = this.b.mobs.find((m) => m.health > 0 && m.troop?.unit === u);
       if (!lead || lead.z > 4 || lead.z < -62) continue;
+      if (u.drill) this.manoeuvres.cover(this.b, u.drill, this.army.lines);
       u.retreat = true;
       this.detachments.delete(u);
       this.report.extracted++;
@@ -456,7 +470,7 @@ export class FieldCommand {
     const { b } = this;
     if (this.reserve.length && b.time >= this.nextLook) {
       this.nextLook = b.time + (b.duty?.air.fog ? 4 : 2);
-      this.line = readLine(b);
+      this.line = readLine(b, this.scouts.contacts);
     }
     if (this.reserve.length && b.time >= this.decideAt) this.commit();
     if (this.lastAttack !== undefined && this.hiddenUntil > 0 && this.seen) {
@@ -466,6 +480,7 @@ export class FieldCommand {
     if (b.time < this.nextReview) return;
     const dt = Math.min(0.5, b.time - this.nextReview + 0.4);
     this.nextReview = b.time + 0.4;
+    this.manoeuvres.prune(b);
     this.review();
     this.assist(dt);
   }

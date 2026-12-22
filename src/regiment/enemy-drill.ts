@@ -5,7 +5,7 @@ import { enemySkill, type Detachment, type Trooper } from './columns';
 import type { FieldCommand } from './field-command';
 import type { OrderMark } from './field-orders';
 import type { Party } from './procession';
-import { battery, enemyHorsePace } from './units';
+import { enemyHorsePace } from './units';
 import { arena, bankWidth, bridgeWidth, brook, clamp, dist2, river, type Point } from './world';
 
 // All movement remains in Battle. The guide is a moving place on the ground,
@@ -30,6 +30,9 @@ export type Contact = Point & {
   routing: boolean;
   guns: boolean;
   assigned: number;
+  observed?: number;
+  shots?: number;
+  estimate?: boolean;
 };
 type Prize = Point & { name: string; mark?: OrderMark; party?: Party };
 const spacing = (unit: Detachment) => (unit.cavalry ? 2.36 : 1.43);
@@ -191,35 +194,6 @@ export function placeInLine(z: Mob, line: EnemyLine) {
   return p;
 }
 
-function opponents(b: Battle) {
-  const result: Contact[] = [];
-  for (const s of b.squads) {
-    if (!s.men.length) continue;
-    const guns = battery(b.c.companies[s.id].arm);
-    result.push({
-      x: s.at.x,
-      z: s.at.z,
-      id: s.id,
-      weight: s.men.length * (guns ? 12 : 1),
-      routing: !!s.routing,
-      guns,
-      assigned: 0,
-    });
-  }
-  for (const w of b.wings)
-    if (w.men.length)
-      result.push({
-        x: w.at.x,
-        z: w.at.z,
-        id: -1 - w.id,
-        weight: w.men.length,
-        routing: w.state === 'Routing',
-        guns: false,
-        assigned: 0,
-      });
-  return result;
-}
-
 // Use the actual live order marks, even in custom campaigns. An escort
 // becomes a moving objective when it leaves its departure point.
 function objectives(b: Battle) {
@@ -253,7 +227,7 @@ export class EnemyArmy {
     const foot: EnemyLine[] = [];
     for (const a of entries) {
       const t = a.troop;
-      if (!t || t.unit.drill || (t.role === 'crew' && !camp)) continue;
+      if (!t || t.unit.drill) continue;
       const f = (t.unit.drill = new EnemyLine(t.unit));
       f.battery = t.role === 'crew';
       if (camp && !f.battery && !t.unit.cavalry && !t.unit.flankGuard && !t.unit.post) {
@@ -328,7 +302,8 @@ export class EnemyArmy {
       ready.push(f);
     }
     if (!ready.length || b.orders?.pact) return;
-    const opponentsNow = opponents(b);
+    this.command.scouts.observe(b, ready);
+    const opponentsNow = this.command.scouts.contacts;
     const orders = b.orders!;
     const changed = this.revision !== orders.index || this.waiting !== orders.waiting;
     if (
@@ -339,9 +314,17 @@ export class EnemyArmy {
       this.revision = orders.index;
       this.waiting = orders.waiting;
       this.rethink = b.time + (b.duty?.air.fog ? 3 : 1.5);
+      for (const t of opponentsNow) t.assigned=0;
       this.detail(b, ready, opponentsNow);
     }
-    for (const f of ready) this.direct(b, f, opponentsNow);
+    for (const f of ready) {
+      if(this.command.manoeuvres.trapped(f,opponentsNow,ready)) {
+        this.command.manoeuvres.surrender(b,f,this.ranks.get(f)!);
+        this.ranks.delete(f);
+        continue;
+      }
+      if(!f.unit.retreat) this.direct(b, f, opponentsNow);
+    }
     this.intervals(ready);
   }
 
@@ -464,7 +447,8 @@ export class EnemyArmy {
         f.order = 'breakthrough';
       else f.order = 'line';
     }
-    if (b.rivalCamp) coordinate(b, ready, targets);
+    if (b.rivalCamp||ready.some(f=>f.battery)) coordinate(b, ready, targets);
+    this.command.manoeuvres.apply(b,ready,targets);
   }
   // Stay in line until a crossing is necessary. Do not make the whole
   // regiment chase a moving target from one bridge to the next.
@@ -519,7 +503,7 @@ export class EnemyArmy {
     let nearest = Infinity;
     for (const p of targets) {
       const d = dist2(p, at);
-      if (d < nearest && d < 32 * 32 && !p.routing) {
+      if (!p.estimate && d < nearest && d < 32 * 32 && !p.routing) {
         nearest = d;
         target = p;
       }
@@ -593,7 +577,7 @@ export class EnemyArmy {
       (f.order !== 'breakthrough' || dist < 14) &&
       (!mark || range < 31 || dist < 15);
     const fire =
-      !fast && !f.battery && contact && !target?.routing && !close && !passed && age < (pitched ? 155 : 108);
+      !fast && !f.battery && contact && !target?.estimate && !target?.routing && !close && !passed && age < (pitched ? 155 : 108);
     if (fire && first && !sit) {
       f.engaged = b.time;
       f.until =

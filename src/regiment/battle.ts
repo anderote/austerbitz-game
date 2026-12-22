@@ -3047,7 +3047,14 @@ export class Battle {
   private escape(z: Mob, dt: number) {
     const bounds = arena(this.map);
     const troop = z.troop!;
-    if (!troop.retreating) this.duty?.scatter(z);
+    if (!troop.retreating) {
+      this.duty?.scatter(z);
+      // An intact team can limber up. A crew being overrun runs on foot.
+      if ((z.gun || troop.role==='crew') && !this.orders?.pact &&
+          (this.friends.near(z,14).some(p=>p.hp>0 && !p.fled && dist2(p,z)<14**2 && this.cover.clear(z,p))
+            || this.rescueRoutes.swarmed(z)))
+        this.command?.leaveGun(z);
+    }
     troop.retreating += dt;
     troop.target = undefined;
     troop.aim = troop.shot = troop.stood = 0;
@@ -3059,6 +3066,12 @@ export class Battle {
     if (z.z <= bounds.front || !path) {
       // A sealed pocket has no legal path to the edge. Surrender in place.
       if (!path && z.z > bounds.front && troop.retreating < 2) return;
+      if(this.command && z.z>bounds.front && !this.orders?.pact){
+        this.command.leaveGun(z);
+        this.command.report.prisoners=(this.command.report.prisoners??0)+1;
+      } else if(this.command && (z.gun||troop.role==='crew')){
+        this.command.report.gunsSaved=(this.command.report.gunsSaved??0)+1;
+      }
       this.routed++;
       z.health = 0;
       return;
@@ -5890,10 +5903,13 @@ export class Battle {
     const captured = o.index >= this.wave;
     // If a siege force has already broken, let its relief column march
     // while the last files retreat instead of leaving an empty approach.
-    // Keep the six-second warning if the last defenders break early.
-    const relieved = o.script.engagement === 'assault' && this.mobs.length <= 12 &&
-      this.readyForReserves(this.waveTime);
     const limit = trigger.action === 'escort' || trigger.action === 'cross' ? 105 : 85;
+    if (o.script.engagement === 'assault' && !captured && !this.counterDue &&
+        this.mobs.length > 0 && this.mobs.length <= 12 && this.waveTime < limit &&
+        this.readyForReserves(this.waveTime)) return false;
+    // If the field has emptied, keep the six-second warning even before the deadline.
+    const relieved = o.script.engagement === 'assault' && !this.mobs.length &&
+      this.readyForReserves(this.waveTime);
     const nextWave = this.plan.waveCounts[this.wave];
     const roomForWave = this.mobs.length + nextWave <= Math.max(5800, nextWave);
     if (
