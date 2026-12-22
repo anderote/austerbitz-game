@@ -41,6 +41,7 @@ export class RescueRoutes {
   }
 
   swarmed(p: Point) {
+    if (this.b.mobs.length < 5) return false;
     this.refresh();
     if (this.undead.length < 5) return false;
     return this.grid.crowded(p, 9, 5, 14, 10, living);
@@ -71,6 +72,10 @@ export class RescueRoutes {
     }
   }
   mask(nav: Navigation, narrow = false) {
+    // The hospital dispatches after a volley, before Battle compacts the
+    // mob list. A survey made earlier in this tick can still contain the
+    // patient as the last threat at the pickup.
+    if (this.undead.length <= 16 && this.undead.some(m => !living(m))) this.survey = -1;
     this.refresh();
     if (!this.undead.length && !this.flames.length && !this.b.pyres.buildings.burning.size) return;
     if (this.dirty || nav !== this.terrain || nav.revision !== this.revision) {

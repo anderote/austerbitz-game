@@ -119,6 +119,8 @@ describe('Recovering our own risen', () => {
     const z = turn(b, p);
     expect(b.lost).toContain(p.man.id);
     expect(h.waiting).toHaveLength(0);
+    // Optional posts and other units can survey the threat before the volley.
+    expect(b.rescueRoutes.mask(b.roads, true)).toBeDefined();
     z.health = 1;
     b.setFire(s.id, 'free');
     for (let i = 0; i < 50 && z.health > 0; i++) b.step(0.25);
