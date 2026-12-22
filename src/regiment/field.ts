@@ -8,7 +8,7 @@ import { FieldReview } from './field-review';
 import { impactRadius } from './units';
 import { radius as rotRadius, severeRot, thawRadius } from './pyres';
 import { towerRange, standing, stations } from './baggage';
-import { lineLimit, flankStart, flankRear } from './deployment';
+import { lineLimit, deploymentEdge } from './deployment';
 import { positions, isPost, isPosition, postTitle } from './defences';
 import { medicalTent } from './camp';
 import { scoutNotes } from './staff-duty';
@@ -72,7 +72,8 @@ export class Field {
       a.translate(atlas.cx, atlas.cz);
       a.scale(atlas.scale, atlas.scale);
       a.fillStyle =
-        !land || land.season === 'winter' ? '#49514a' : land.season === 'summer' ? '#4b653f' : '#726543';
+        !land || land.season === 'winter' ? '#49514a' : land.season==='desert' ? '#946d46' :
+        land.district?.urban ? '#65554b' : land.district?.marsh ? '#385c4c' : land.season === 'summer' ? '#4b653f' : '#726543';
       a.fillRect(-range, front, range * 2, line - front);
       a.fillStyle = '#4c443b';
       a.fillRect(-range, line, 2 * range, 27);
@@ -85,6 +86,25 @@ export class Field {
         a.moveTo(-range, i);
         a.lineTo(range, i);
         a.stroke();
+      }
+      const routes=land?.district;
+      if(routes) {
+        for(const water of [true,false]){
+          a.strokeStyle=water?'#78afd1':routes.urban?'#b5a392':'#a58f70';
+          a.lineWidth=water?3.15:routes.city?2.16:1.8;
+          a.beginPath();
+          for (const trace of water?routes.streams:routes.lanes){
+            a.moveTo(...trace[0]);
+            for(let i=1;i<trace.length;i++)a.lineTo(...trace[i]);
+          }
+          a.stroke();
+        }
+        const span=routes.study?.aqueduct;
+        if(span){
+          const [x,z,w,n]=span;
+          a.fillStyle='#d5a57c';
+          a.fillRect(x,z-.85,w*n,1.7);
+        }
       }
       a.strokeStyle = '#9d8868';
       a.lineWidth = 2;
@@ -186,10 +206,12 @@ export class Field {
       ctx.fillStyle = '#ac342e88';
       ctx.fillRect(-range, front, range * 2, lineLimit(b.map, true) - front);
       if (!g.fighting) {
-        const from = lineLimit(b.map, false);
         ctx.fillStyle = '#648df15c';
-        ctx.fillRect(-flankStart, from, flankStart * 2, flankRear - from);
-        ctx.fillRect(-range, flankRear, range * 2, limits.rear - flankRear);
+        ctx.beginPath();
+        ctx.moveTo(-range, limits.rear);
+        for (const [x,z] of deploymentEdge(b.map,range)) ctx.lineTo(x,z);
+        ctx.lineTo(range,limits.rear);
+        ctx.fill();
       }
     }
     if (b.ice) {
@@ -351,8 +373,8 @@ export class Field {
         for (const { ride: p } of b.duty.carts) ctx.fillRect(p.x - 1.8, p.z - 1.8, 3.6, 3.6);
       }
       ctx.fillStyle = intercept ? '#ff7660' : '#69f7e2';
-      for (const p of b.orders.parties)
-        if (!p.settled && !p.waiting) ctx.fillRect(p.x - 1.5, p.z - 1.5, 3, 3);
+      for (const p of b.orders.traffic)
+        if (p.present) ctx.fillRect(p.x - 1.5, p.z - 1.5, 3, 3);
     }
     if (b.sortie.marked) {
       const pt = b.sortie.target;
@@ -423,8 +445,7 @@ export class Field {
   private zones(g: Session) {
     const { map } = g.b,
       { front, left, right, rear } = arena(map);
-    const red = lineLimit(map, true),
-      blue = lineLimit(map, false);
+    const red = lineLimit(map, true);
     const band = (path: number[][], line: string, fill: string) => {
       const poly: XY[] = [];
       for (let i = 0; i < path.length; i++) {
@@ -451,19 +472,15 @@ export class Field {
       band(
         [
           [left, rear],
-          [left, flankRear],
-          [-flankStart, flankRear],
-          [-flankStart, blue],
-          [flankStart, blue],
-          [flankStart, flankRear],
-          [right, flankRear],
+          ...deploymentEdge(map),
           [right, rear],
         ],
         '#86d7ff',
         g.tactical ? '#467cdb26' : '#467cdb17',
       );
     if (!g.fighting) {
-      const x = clamp(this.view.pick(this.view.w / 2, this.view.h / 2).x, -flankStart + 9, flankStart - 9);
+      const x = clamp(this.view.pick(this.view.w / 2, this.view.h / 2).x, left + 9, right - 9);
+      const blue = lineLimit(map, false, x);
       this.caption(this.view.screen(x, blue - 1.2, 0.45), 'French deployment', '#bde4ff');
       this.caption(this.view.screen(x, red - 1.2, 0.45), 'Enemy arrival', '#ffb29f');
     }

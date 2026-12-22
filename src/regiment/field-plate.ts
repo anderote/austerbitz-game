@@ -3,7 +3,7 @@ import { markPaper } from './map-marks';
 import { sheetFor, type Survey } from './survey';
 import { engraveRelief, worldPen } from './relief';
 import { ground, signalHills, type Point, randomStream, clamp } from './world';
-import { lineLimit, flankStart } from './deployment';
+import { deploymentEdge } from './deployment';
 import { corners } from './engineering';
 
 type Pen = CanvasRenderingContext2D;
@@ -207,19 +207,11 @@ function deployment(p: Pen, s: Survey, page: Page) {
     map,
     bounds: { left, right, rear },
   } = s;
-  const k = page.scale,
-    flank = lineLimit(map, false, flankStart + 1),
-    limit = lineLimit(map, false);
-  const edge = Math.min(right, flankStart);
+  const k = page.scale;
   p.save();
-  worldPen(p, page);
+  worldPen(p,page);
   p.beginPath();
-  p.moveTo(left, flank);
-  p.lineTo(-edge, flank);
-  p.lineTo(-edge, limit);
-  p.lineTo(edge, limit);
-  p.lineTo(edge, flank);
-  p.lineTo(right, flank);
+  for(const [x,z] of deploymentEdge(map)) p.lineTo(x,z);
   p.setLineDash([7 / k, 4 / k]);
   p.lineWidth = 1.9 / k;
   p.strokeStyle = blue;
@@ -380,7 +372,14 @@ function inscriptions(p: Pen, s: Survey, page: Page) {
       p.fillRect(x - 2, y - 6, 4, 12);
     }
   }
+  const places=s.land.district?.study?.places;
+  for(const [xName,x,z,kind] of places??[]){
+    if(!xName)continue;
+    const water=/(ice|pond|brook|Adda|river|Alpone|Volturno|Russbach)/i.test(xName);
+    label({x,z},xName,water?'#305565':'#4f3827',false,kind==='post' && !water);
+  }
   for (const q of signalHills[s.map]) {
+    if(places?.some(([,x,z])=>Math.hypot(q.x-x,q.z-z)<32)) continue;
     const { x, y } = toPaper(q);
     if (taken.some((box) => Math.abs(x - box.x) < box.a + 5 && Math.abs(y - box.y) < box.b + 5)) continue;
     const height = ground(q.x, q.z, s.map).toFixed(1);

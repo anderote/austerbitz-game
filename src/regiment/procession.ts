@@ -1,3 +1,4 @@
+import { carriageRoute } from './carriageways';
 import type { Navigation } from './navigation';
 import type { Load } from './orders-book';
 import { dist2, type Point } from './world';
@@ -21,13 +22,35 @@ export class Footpath implements Point {
   private subgoal = 0;
   constructor(
     from: Point,
-    readonly stops: Point[],
+    public stops: Point[],
     public speed: number,
+    private readonly wheels = false,
   ) {
     this.x = from.x;
     this.z = from.z;
     this.trail.push({ x: this.x, z: this.z });
     this.turn(stops[0]);
+  }
+  // Turn an existing party around at its current location. Keep the same
+  // people, trail, wheel rotation, casualties and orders of precedence.
+  redirect(stops: Point[]) {
+    this.done = false;
+    this.stops = stops;
+    this.subgoal = 0;
+    this.moving = this.blocked = false;
+    this.path = [];
+    this.nav = undefined;
+    this.turn(stops[0]);
+  }
+  ahead(nav: Navigation, seconds: number) {
+    if (this.done || !this.stops[this.subgoal]) return { x: this.x, z: this.z };
+    const shadow = new Footpath(this, this.stops.slice(this.subgoal), this.speed, this.wheels);
+    shadow.nav = this.nav;
+    shadow.cut = this.cut;
+    shadow.path = this.path.slice(this.index);
+    shadow.blocked = this.blocked;
+    shadow.advance(nav, seconds);
+    return { x: shadow.x, z: shadow.z };
   }
   private turn(p?: Point) {
     if (p && dist2(p, this) > 0.0001) this.angle = Math.atan2(p.x - this.x, this.z - p.z);
@@ -42,7 +65,7 @@ export class Footpath implements Point {
       this.z = start.z;
     }
     const target = nav.space(this.stops[this.subgoal]);
-    const steps = nav.via(this, target);
+    const steps = this.wheels ? carriageRoute(nav, this, target) : nav.via(this, target);
     if (!steps) {
       this.blocked = true;
       this.retry = 2;
@@ -109,6 +132,20 @@ export class Footpath implements Point {
 }
 export class Party extends Footpath {
   waiting = true;
+  visible = false;
+  approaching = false;
+  departure = 0;
+  delivered = false;
+  get safe() {
+    return this.delivered || this.done;
+  }
+  get present() {
+    return (
+      !this.done &&
+      this.strength > 0 &&
+      (this.visible || (!this.approaching && (!this.waiting || this.delay === 0)))
+    );
+  }
   released = false;
   distress = false;
   guard = -1;
@@ -123,7 +160,12 @@ export class Party extends Footpath {
     readonly lane = 0,
     headcount = 0,
   ) {
-    super(start, stops, cargo === 'train' ? 3.65 : cargo === 'wounded' ? 3.2 : cargo === 'guides' ? 5 : 4.15);
+    super(
+      start,
+      stops,
+      cargo === 'train' ? 3.65 : cargo === 'wounded' ? 3.2 : cargo === 'guides' ? 5 : 4.15,
+      true,
+    );
     this.number =
       headcount ||
       (cargo === 'foot'
@@ -142,7 +184,7 @@ export class Party extends Footpath {
     return this.strength <= 0 ? 0 : Math.max(1, Math.round((this.number * this.strength) / 100));
   }
   get settled() {
-    return this.done || this.strength <= 0;
+    return this.safe || this.strength <= 0;
   }
   hit(damage: number) {
     this.strength = Math.max(0, this.strength - damage);

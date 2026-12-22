@@ -5,6 +5,7 @@ import { scene } from './road';
 import { FieldRelief } from './field-relief';
 import { ImperialReserve, type Commitment } from './imperial-reserve';
 import type { Battle, Squad } from './battle';
+import { Convoys } from './convoys';
 import { Party } from './procession';
 import { Crossing } from './crossing';
 import { passage, shortfall, type Evacuation } from './passage';
@@ -98,6 +99,10 @@ export class FieldOrders {
   readonly sites: Record<Station, Point>;
   marks: OrderMark[] = [];
   parties: Party[] = [];
+  private convoys!: Convoys;
+  get traffic(){
+    return this.crossing?.parties ?? this.convoys.traffic;
+  }
   readonly crossing?: Crossing;
   readonly march?: FieldMarch;
   readonly relief?: FieldRelief;
@@ -330,7 +335,8 @@ export class FieldOrders {
     if (s.action === 'escort') {
       if (!this.parties.length) return 'Escort ' + s.loads!.length + ' ' + loads[s.loads![0]].toLowerCase();
       const total = this.parties.length;
-      const arrived = this.parties.reduce((n, p) => n + Number(p.done), 0);
+      const arrived = this.parties.reduce((n, p) => n + Number(p.safe), 0);
+      const entering = this.parties.filter(p=>p.approaching).length;
       const wait = this.parties.filter((p) => !p.released).length;
       return (
         arrived +
@@ -339,6 +345,7 @@ export class FieldOrders {
         ' safe' +
         (this.parties.some((p) => p.blocked)
           ? ' · Road blocked'
+          : entering ? ' · '+entering+' on approach'
           : wait
             ? ' · ' + wait + ' waiting'
             : this.parties.some((p) => p.distress)
@@ -398,6 +405,7 @@ export class FieldOrders {
       return false;
     this.posting = posting;
     applyPosting(this.sites, this.number, this.script, posting);
+    this.convoys=new Convoys(this);
     this.prepare(false);
     return true;
   }
@@ -469,30 +477,8 @@ export class FieldOrders {
     this.flash = b.time + 4;
     if (this.index > 0 && !this.march) b.message('Headquarters · ' + s.name);
     if (s.action === 'intercept') this.marks[0].name = 'Lead wagon';
-    if (s.action === 'escort') {
-      const manifest = s.loads!.slice();
-      if (this.number === 34) {
-        const [first] = manifest.splice(this.posting, 1);
-        manifest.unshift(first);
-      }
-      const route = s.via ? [this.sites[s.via], this.sites[s.to!]] : [this.sites[s.to!]];
-      this.parties = manifest.map((type, i) => {
-        const lane = i % s.at.length;
-        return new Party(
-          type,
-          this.sites[s.at[lane]],
-          route,
-          Math.floor(i / s.at.length) * (type === 'train' ? 1.7 : 2.2),
-          lane,
-        );
-      });
-    } else if (s.action === 'intercept') {
-      this.parties = [0, 4, 8].map((delay) => {
-        const p = new Party('train', this.sites[s.at[0]], [this.sites[s.to!]], delay);
-        p.speed = 1.85;
-        return p;
-      });
-    } else if (s.action === 'cross') this.parties = this.crossing!.parties;
+    if (s.action === 'escort' || s.action === 'intercept') this.parties=this.convoys.activate(s);
+    else if (s.action === 'cross') this.parties=this.crossing!.parties;
     if (s.special === 'fire' || s.special === 'debris') {
       const origin = this.number === 10 ? this.sites.far : this.sites[this.posting ? 'orchard' : 'gate'];
       this.fires.push({ ...origin, radius: 5 });
@@ -521,10 +507,7 @@ export class FieldOrders {
   destination(mark: OrderMark): Point {
     const p = this.parties[0];
     if (this.step?.action === 'intercept' && p && mark.guard < 0) {
-      const lead = new Party('train', p, p.stops, 0);
-      lead.speed = p.speed;
-      lead.advance(this.b.roads, 12);
-      return { x: lead.x, z: lead.z };
+      return p.ahead(this.b.roads, 12);
     }
     if (this.script.engagement === 'colours' && p?.released && p.guard >= 0) return p.stops[0];
     return { x: mark.x, z: mark.z };
@@ -700,6 +683,7 @@ export class FieldOrders {
     this.time = secured ? this.time + dt : Math.max(0, this.time - dt);
     marker.progress = this.time / this.step!.seconds;
     if (lead.done) {
+      this.convoys.intercept(this.parties);
       this.failed = 'The column escaped';
       this.parties = [];
       this.marks = [];
@@ -707,6 +691,7 @@ export class FieldOrders {
     } else if (marker.progress >= 1) {
       // Start the return journey where the interception happened.
       this.sites[this.step!.at[0]] = { x: lead.x, z: lead.z };
+      this.convoys.intercept(this.parties,this.script.path[this.index+1]);
       this.finishStep();
     }
   }
@@ -726,6 +711,7 @@ export class FieldOrders {
     for (const p of this.parties) {
       if (p.settled) continue;
       done = false;
+      if (p.approaching) continue;
       p.released = this.guided.has(p.lane);
       p.waiting = !p.released || p.delay > this.until;
       if (p.waiting) continue;
@@ -739,8 +725,9 @@ export class FieldOrders {
       if (b.ice?.open(p.x, p.z)) p.hit(65);
       p.advance(
         b.roads,
-        p.strength > 0 && (!bearer || support >= 0) ? dt * (n > 2 && support < 0 ? 0.48 : 1) : 0,
+        p.strength > 0 && (!bearer || support >= 0) ? this.convoys.spaceFor(p,dt * (n > 2 && support < 0 ? 0.48 : 1)) : 0,
       );
+      if(p.done && !bearer) this.convoys.leave(p,b.roads);
     }
     for (const m of this.marks) {
       if (m.goal) continue;
@@ -750,6 +737,11 @@ export class FieldOrders {
       }
       if (this.guided.has(m.index)) {
         const p = this.parties.find((t) => t.lane === m.index && !t.settled);
+        if (p?.approaching) {
+          m.name='Awaiting '+loads[p.cargo].toLowerCase();
+          m.progress=0.4;
+          continue;
+        }
         if (p) {
           m.name = loads[p.cargo];
           m.x = p.x;
@@ -762,16 +754,16 @@ export class FieldOrders {
       }
     }
     if (!done) return;
-    const safe = this.parties.filter((p) => p.done);
+    const safe = this.parties.filter((p) => p.safe);
     this.escorts += safe.length;
     for (const p of this.parties) {
-      this.saved += p.done ? p.survivors : 0;
+      this.saved += p.safe ? p.survivors : 0;
       this.lost += p.loss;
-      this.carts += Number(p.cargo === 'train' && p.done);
+      this.carts += Number(p.cargo === 'train' && p.safe);
     }
     if (
       safe.length < Math.ceil(this.parties.length * 0.5) ||
-      this.parties.some((p) => !p.done && ['drummer', 'register', 'relic', 'flag'].includes(p.cargo))
+      this.parties.some((p) => !p.safe && ['drummer', 'register', 'relic', 'flag'].includes(p.cargo))
     ) {
       this.failed = 'The escort was lost';
     } else {
@@ -858,6 +850,7 @@ export class FieldOrders {
   }
   update(dt: number) {
     if (this.enabled) {
+      this.convoys.step(dt,this.b.roads);
       this.imperial?.update();
       this.relief?.update();
     }

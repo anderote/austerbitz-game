@@ -91,6 +91,8 @@ export function stageWave(o: FieldOrders, entries: Appearance[]) {
     if (!units.has(t.unit) && units.size < posts.length) units.set(t.unit, posts[units.size]);
     const post = units.get(t.unit);
     if (!post) continue;
+    t.unit.axis = undefined;
+    t.unit.approach = post.x;
     const column = kind === 'ambush';
     const direction = post.x < 0 ? 1 : -1;
     const x = column ? post.x - direction * t.row * 1.43 : post.x + t.flank;

@@ -225,6 +225,9 @@ export class FieldCommand {
   get plan() {
     return methods[this.method];
   }
+  get heldBack() {
+    return this.reserve.length ? new Set(this.reserve) : undefined;
+  }
   get waiting() {
     return this.reserve.length;
   }
@@ -327,6 +330,7 @@ export class FieldCommand {
           const lane = lanes[routes.size % lanes.length];
           const start = clamp(Math.round(goal + lane * 23), -edge, edge);
           routes.set(u, start);
+          u.axis = undefined;
           u.approach = start;
           u.center = river(b.map) ? crossing(start, b.map) : start;
         }

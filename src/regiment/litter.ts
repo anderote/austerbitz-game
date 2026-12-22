@@ -71,8 +71,8 @@ export function fieldLitters(b: Battle) {
     for (const team of b.rivalCamp.teams)
       result.push(litterPose({ ...team, rival: b.rivalCamp.rival }, height));
   if (b.orders)
-    for (const u of b.orders.parties) {
-      if (u.cargo !== 'wounded' || u.settled || (u.waiting && u.delay > 0)) continue;
+    for (const u of b.orders.traffic) {
+      if (u.cargo !== 'wounded' || !u.present) continue;
       result.push(
         litterPose(
           {

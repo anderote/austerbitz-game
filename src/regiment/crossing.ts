@@ -1,3 +1,4 @@
+import { roadGate } from './carriageways';
 import { passage } from './passage';
 import type { Battle } from './battle';
 import { Party } from './procession';
@@ -30,21 +31,21 @@ export class Crossing {
         const place = b.roads.space({ x: x + (lane ? -3.1 : 3.1), z: z + (bank ? -6 : 6) });
         this.crews.push({ x: place.x, z: place.z, bank, lane, health: 100, guard: -1, attack: 0 });
       }
-      const exit = b.roads.space({ x: x + (lane ? -19 : 19), z: 23 });
+      const exit = roadGate(b.roads, {x,z:23}, 'rear');
       this.outlets.push(exit);
       const head = b.roads.space({ x, z: -12 });
       const deck = { x, z };
-      const add = (kind: Load, i: number, count: number, start: number, gap: number, offset = 0) => {
-        const from = b.roads.space({ x: x + offset, z: -49 - start });
+      const from = roadGate(b.roads,{x:x*4,z:b.roads.bounds.front}, 'front');
+      const add = (kind: Load, i: number, count: number, gap: number) => {
         const party = new Party(kind, from, [deck, head, exit], i * gap, lane, count);
         party.speed = lane ? 3.85 : 4.45;
         this.parties.push(party);
       };
       if (lane === 0) {
         // Forty files of sixty. The wounded travel between the wagons.
-        for (let i = 0; i < 40; i++) add('foot', i, 60, (i % 3) * 1.2, 2.55);
+        for (let i = 0; i < 40; i++) add('foot', i, 60, 2.55);
       } else {
-        for (let i = 0; i < 48; i++) add(i % 2 === 0 ? 'train' : 'wounded', i, 0, 4, 2.02);
+        for (let i = 0; i < 48; i++) add(i % 2 === 0 ? 'train' : 'wounded', i, 0, 2.02);
       }
     }
   }

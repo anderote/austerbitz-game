@@ -12,6 +12,8 @@ import {
   LINE_GAP,
   bankWidth,
   brook,
+  crossing,
+  bridgeKind,
   dist2,
   fieldIndex,
   wingPosts,
@@ -118,7 +120,7 @@ function plot(map: number, number: number, day: number, c?: Campaign, plan?: Ret
       ...rivalSite(map, nav).flag,
       kind: 'outpost',
       name: 'Enemy baggage',
-      detail: 'Hold for 8s to cut enemy evacuation',
+      detail: 'Hold for 8s or destroy the wagons or wards to cut evacuation',
     });
   if (support !== 'detached')
     posts.push({ x: ward.x, z: ward.z, kind: 'ward', name: 'Hospital', detail: 'Behind the line' });
@@ -234,31 +236,65 @@ export function surveyPoint(s: Survey, p: Point) {
     high = heights(p, map);
   const deck = onBridge(x, map) && Math.abs(z - brook(x, map)) < bankWidth[map] + 1;
   const rear = z > bounds.rear;
+  const historic = s.land.district?.study?.places?.find(
+    ([name, u, v]) => name && Math.hypot(u - x, v - z) < 9,
+  );
+  const finish = feature?.finish;
+  const description = finish
+    ? {
+        pier: 'Aqueduct pier',
+        bank: 'Earthwork',
+        gatehouse: 'Gate tower',
+        granary: 'Granary',
+        tenement: 'Town house',
+        market: 'Market',
+        store: 'Shop',
+        cottage: 'Dwelling',
+        belfry: 'Bell tower',
+        fountain: 'Fountain',
+        shed: 'Barn',
+        orchard: 'Orchard',
+      }[finish]
+    : feature?.design === 'chapel'
+      ? 'Church'
+      : undefined;
+  const span = deck ? bridgeKind(map, crossing(x, map)) : undefined;
   const land = base
     ? stations[base.id]
     : work
       ? fortifications[work.kind].name
       : feature
-        ? terrainNames[feature.kind]
+        ? (description ?? terrainNames[feature.kind])
         : rear
           ? 'Camp'
           : deck
-            ? 'Bridge'
+            ? span === 'ford'
+              ? 'Ford'
+              : span === 'roman'
+                ? 'Roman bridge'
+                : 'Bridge'
             : onLake(x, z, map)
               ? 'Ice'
               : movement === 0
                 ? 'River'
                 : movement === 1.22
-                  ? 'Road'
+                  ? s.land.district?.urban && s.land.paving?.(x, z)
+                    ? 'Paved street'
+                    : 'Road'
                   : movement === 0.63
                     ? 'Woods'
-                    : movement === 0.84
-                      ? 'Cropland'
-                      : movement < 1
-                        ? 'Riverbank'
-                        : 'Open ground';
+                    : movement === 0.51
+                      ? 'Stream'
+                      : movement === 0.69
+                        ? 'Marsh'
+                        : movement === 0.84
+                          ? 'Cropland'
+                          : movement < 1
+                            ? 'Riverbank'
+                            : 'Open ground';
   const title =
-    post?.name ?? (company ? company.code + ' · ' + company.name : (ally?.name ?? high?.name ?? land));
+    post?.name ??
+    (company ? company.code + ' · ' + company.name : (ally?.name ?? historic?.[0] ?? high?.name ?? land));
   const blocked = !!feature || movement === 0;
   const sector = rear ? 'Rear area' : offLimits(map, false, p) ? 'Beyond deployment' : 'Deployment zone';
   const detail =

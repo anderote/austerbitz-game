@@ -843,6 +843,7 @@ export class FieldDuty {
         0.6 * activeRank(this.b.c, 'wheels') +
         activeRank(this.b.c, 'wagons') * 0.4 +
         0.7 * commissioned(this.b.c, 'drivers'),
+      true,
     );
   }
   private convey(dt: number) {

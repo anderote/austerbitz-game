@@ -1,3 +1,5 @@
+import { district, type District } from './district';
+import { settle, type Finish } from './settlements';
 import { marches, type MarchRoute } from './march-routes';
 import { siteFeature, fieldSites, type Silhouette } from './field-sites';
 import type { Sheet } from './ice';
@@ -9,6 +11,9 @@ import { mapOffset, grandBook, customOffset } from './road';
 type Location = [number, number];
 export type Feature = {
   design?: Silhouette;
+  finish?: Finish;
+  face?: number;
+  variant?: number;
   x: number;
   z: number;
   w: number;
@@ -18,6 +23,7 @@ export type Feature = {
 };
 export type Country = {
   march?: MarchRoute;
+  district?: District;
   lakes?: Sheet[];
   paving?: (x: number, z: number) => number;
   name: string;
@@ -243,7 +249,7 @@ const countries: Country[] = [
 
 // Build this once per town. The two-metre cells let texture generation
 // and marching cost agree, without a building search for every footstep.
-function streetPlan(form: string, features: Feature[]) {
+function streetPlan(form: string, features: Feature[], blocks?: District['blocks']) {
   const city = form === 'City';
   if (!city && form !== 'Town' && form !== 'Fortress') return;
   const buildings = features.filter((f) => f.kind === 'house' || f.kind === 'ruin' || f.kind === 'fort');
@@ -266,7 +272,12 @@ function streetPlan(form: string, features: Feature[]) {
       }
     }
   }
+  const townEdge = blocks?.streets[blocks.streets.length - 1] ?? 0;
   return (x: number, z: number) => {
+    if (blocks && z < blocks.near && z > blocks.far && x >= blocks.streets[0] - 7 && x <= townEdge + 7) {
+      const tile = paving[Math.floor(-z / 2) * width + Math.floor((x - left) / 2)];
+      if (tile || city || Math.abs(z - blocks.square) < 14) return tile === 2 ? 2 : 1;
+    }
     const i = Math.floor((x - left) / 2),
       j = Math.floor(-z / 2);
     return i >= 0 && j >= 0 && i < width && j < depth ? paving[j * width + i] : 0;
@@ -277,25 +288,13 @@ function streetPlan(form: string, features: Feature[]) {
 // Keep the near bank, home line and arrival line free of scenery traps.
 for (const stage of grandBook) {
   const f = stage.field!,
-    winter = isWinter(f),
-    sand = f.chapter === 'egypt' || f.type === 'Desert',
-    dry = f.y < 43;
-  const form = f.type,
-    base = stage.weather === 'Falling ash' ? 5 : winter ? 9 : f.index % 2 === 0 ? 0 : 2;
-  const landscape = countries[base],
-    // Keep the authored landmark grid fixed when the manoeuvre margin grows.
-    bounds = { right: f.w / 2, front: theatres[f.id].rear - f.h },
-    features: Feature[] = [];
+    form = f.type;
+  const march = marches[f.name];
+  const local = district(stage, theatres[f.id], isWinter(f), march);
+  const sand = local.season === 'desert';
+  const bounds = { right: f.w / 2, front: theatres[f.id].rear - f.h };
+  const features: Feature[] = [];
   const heights: NonNullable<Country['heights']> = [];
-  const season = sand
-    ? 'desert'
-    : winter
-      ? 'winter'
-      : stage.weather === 'Falling ash'
-        ? 'ash'
-        : dry
-          ? 'harvest'
-          : landscape.season;
   const relief =
     form === 'Plain'
       ? 0.22
@@ -333,17 +332,41 @@ for (const stage of grandBook) {
         d: Math.min(-z - 18.5, d * (along ? 0.792 : 0.428)),
       });
     }
-  const march = marches[f.name];
+  if (f.name === 'Austerlitz') {
+    // Keep Telnitz and its approach on dry ground. The ponds lie south
+    // and east of the Goldbach villages, across the line of retreat.
+    lakes.splice(
+      0,
+      lakes.length,
+      { x: 139, z: -32, w: 38, d: 12 },
+      { x: 207, z: -46, w: 36, d: 22 },
+      { x: 248, z: -65, w: 17, d: 13 },
+    );
+  }
   const clearings = march ? [march.first, march.lookout, march.junction, ...march.alternatives] : [];
+  function place(q: Feature, gap = 1.6) {
+    const { x, z, w, d } = q;
+    if (Math.abs(x) + w > bounds.right - 1 || z - d < bounds.front + 9 || z + d > -9) return false;
+    if (lakes.some((l) => Math.abs(l.x - x) < l.w + w + 0.6 && Math.abs(l.z - z) < l.d + d + 0.6))
+      return false;
+    if (stage.width && z + d > -31 && z - d < -14) return false;
+    if (Math.abs(x - stage.dispatch[0]) < w + 6 && Math.abs(z - stage.dispatch[1]) < d + 6) return false;
+    if (z + d > -18 && Math.abs(x) < 68 && q.kind !== 'grove') return false;
+    if (features.some((o) => Math.abs(o.x - x) < o.w + w + gap && Math.abs(o.z - z) < o.d + d + gap))
+      return false;
+    if (clearings.some((p) => Math.abs(p.x - x) < w + 11 && Math.abs(p.z - z) < d + 11)) return false;
+    features.push(q);
+    return true;
+  }
+  if (march) {
+    for (const [x, z, w] of march.walls) place({ kind: 'wall', x, z, w, d: 1.25, height: 2.95 });
+    for (const [x, z, w, d] of march.woods) place({ kind: 'grove', x, z, w, d, height: 0 });
+  }
+  const plots = settle(stage, local, place);
   function put(kind: Feature['kind'], x: number, z: number, w: number, d: number, height: number) {
-    if (Math.abs(x) + w > bounds.right - 1 || z - d < bounds.front + 9 || z + d > -9) return;
-    if (lakes.some((l) => Math.abs(l.x - x) < l.w + w + 0.6 && Math.abs(l.z - z) < l.d + d + 0.6)) return;
-    if (stage.width && z + d > -31 && z - d < -14) return;
-    if (Math.abs(x - stage.dispatch[0]) < w + 6 && Math.abs(z - stage.dispatch[1]) < d + 6) return;
-    if (z + d > -18 && Math.abs(x) < 68) return;
-    if (features.some((o) => Math.abs(o.x - x) < o.w + w + 2 && Math.abs(o.z - z) < o.d + d + 2)) return;
-    if (clearings.some((p) => Math.abs(p.x - x) < w + 11 && Math.abs(p.z - z) < d + 11)) return;
-    features.push({ kind, x, z, w, d, height });
+    const q: Feature = { kind, x, z, w, d, height };
+    if (kind !== 'grove' && kind !== 'mill' && !march && plots.street(q)) return;
+    place(q);
   }
   const sites = fieldSites(stage);
   if (march) {
@@ -371,18 +394,14 @@ for (const stage of grandBook) {
       }
     }
   }
-  for (const s of sites) {
-    if (s.z + s.d > -9 || s.z - s.d < bounds.front + 9 || Math.abs(s.x) + s.w > bounds.right - 1) continue;
-    if (stage.width && s.z + s.d > -31 && s.z - s.d < -14) continue;
-    if (Math.abs(s.x - stage.dispatch[0]) < s.w + 5.6 && Math.abs(s.z - stage.dispatch[1]) < s.d + 5.6)
-      continue;
-    if (lakes.some((l) => Math.abs(l.x - s.x) < l.w + s.w + 0.6 && Math.abs(l.z - s.z) < l.d + s.d + 0.6))
-      continue;
-    features.push(s);
-  }
-  if (march) {
-    for (const [x, z, w] of march.walls) put('wall', x, z, w, 1.25, 2.95);
-    for (const [x, z, w, d] of march.woods) put('grove', x, z, w, d, 0);
+  for (const site of sites) {
+    if (local.urban && !local.study && !site.design) continue;
+    if (plots.street(site)) {
+      plots.nearby(site.x, site.z, (x, z) => {
+        const other = { ...site, x, z };
+        return !plots.street(other) && place(other, 0.5);
+      });
+    } else place(site, 0.5);
   }
   if (!f.id) put('mill', -16, -38, 3.4, 3.2, 10);
   for (let r = 0; r < 5; r++)
@@ -392,6 +411,14 @@ for (const stage of grandBook) {
       const x = ((j - 3) * f.w) / 7 + ((n % 9) - 4),
         z = bounds.front + 25 + (r / 4) * (-bounds.front - 42) + (n % 5) - 2;
       const bank = stage.width ? Math.min(-39, z) : Math.min(-25, z);
+      // On surveyed fields the named relief and occupied places replace
+      // the schematic grid. Keep the atlas ice, ramparts and major rocks.
+      if (local.study && !['A', 'X', '-', 'p', 'u'].includes(mark)) continue;
+      if (
+        ['Jemappes', 'Borodino', 'Waterloo', 'Somosierra', 'Eylau', 'The Pyramids'].includes(f.name) &&
+        mark === 'A'
+      )
+        continue;
       switch (mark) {
         case '^':
           if (z < -57)
@@ -421,8 +448,13 @@ for (const stage of grandBook) {
         }
         case 'H':
         case '#':
-          for (let k = 0; k < (mark === '#' ? 5 : form === 'Village' ? 3 : 2); k++)
-            put('house', x + ((k % 3) - 1) * 11.5, bank - Math.floor(k / 3) * 11.7, 4.35, 3.6, 5.6);
+          if (local.urban) break;
+          if (mark === '#' || form === 'Village') plots.hamlet(x, bank);
+          else if (form === 'Farms' || form === 'Plain') plots.farm(x, bank, n % 2 ? 1 : -1);
+          else {
+            plots.building(x - 5, bank, 'cottage', 4.35, 3.6, 5.6);
+            plots.building(x + 6, bank - 3, 'shed', 4.3, 3, 5.25, n % 2);
+          }
           break;
         case 'u':
           put('ruin', x, bank, 4.8, 3.8, 3.6);
@@ -441,26 +473,32 @@ for (const stage of grandBook) {
           break;
       }
     }
+  // Keep at least one defendable work and a stretch of its outer curtain
+  // when a road, pond or hamlet displaced the schematic fort symbol.
+  if (form === 'Fortress') {
+    for (const kind of ['fort', 'wall'] as const) {
+      for (let z = -50; z > bounds.front + 19 && !features.some((q) => q.kind === kind); z -= 18) {
+        for (const x of [-39, 39, -66, 66, 0]) {
+          if (features.some((q) => q.kind === kind)) break;
+          if (kind === 'fort') put(kind, x, z, 7.6, 5.3, 7.7);
+          else put(kind, x, z, 8, 1.25, 2.95);
+        }
+      }
+    }
+  }
   countries.push({
     name: f.name + ' · ' + form,
     march,
-    paving: streetPlan(march ? 'Town' : form, features),
+    paving: streetPlan(march || f.name === 'Capua' ? 'Town' : form, features, local.blocks),
     lakes: lakes.length ? lakes : undefined,
-    season,
+    district: local,
+    season: local.season,
     relief,
     features,
     heights,
-    surface: sand
-      ? [219, 183, 114]
-      : winter
-        ? [198, 213, 221]
-        : dry
-          ? [185, 166, 94]
-          : form === 'Marsh'
-            ? [117, 147, 103]
-            : landscape.surface,
-    track: sand ? [186, 132, 74] : landscape.track,
-    sky: sand ? [0.97, 0.84, 0.66] : landscape.sky,
+    surface: local.surface,
+    track: local.track,
+    sky: local.sky,
   });
 }
 // Short lists per depth band keep collision checks local on big city maps.

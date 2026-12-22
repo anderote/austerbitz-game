@@ -75,6 +75,9 @@ describe('Restless ground', () => {
     expect(validate(c)).toBe(true);
     const b = new Battle(c);
     b.plan.regiments[0] = b.plan.waveCounts[0] = 0;
+    // The new curved line puts the torch target inside the allied wing's
+    // musket range. Isolate the fire so a volley cannot steal the kill.
+    b.wings.length = b.allies.length = 0;
     b.begin();
     b.countdown = 400;
     const s = b.squads[0], p = s.men[5];

@@ -1,10 +1,12 @@
+import { throughRoad } from './carriageways';
+import { studyOf } from './battlefields';
 import { medicalTent } from './camp';
 import { marches } from './march-routes';
 import type { DispatchOrders, Station } from './orders-book';
 import type { Navigation } from './navigation';
 import { landmarks } from './geography';
 import { scene } from './road';
-import { arena, clamp, signalHills, river, brook, crossings, type Point } from './world';
+import { arena, clamp, signalHills, river, brook, road, crossings, type Point } from './world';
 
 // Both the printed reconnaissance and the live orders must resolve each post
 // against the same water, buildings and works. A posting can move two posts.
@@ -114,7 +116,7 @@ export function orderSites(field: number, number: number, nav: Navigation, scrip
       sites.road = forward(side * 14, -16);
       break;
     case 'sectors': {
-      const width = Math.min(52, right * .29);
+      const width = Math.min(52, right * 0.29);
       sites.west = forward(-width, depth + 8);
       sites.east = forward(width, depth - 4);
       sites.upper = forward(side * 9, depth - 49);
@@ -146,9 +148,9 @@ export function orderSites(field: number, number: number, nav: Navigation, scrip
       break;
     }
     case 'ambush': {
-      const side = right * 0.76;
-      sites.left = make(-side, depth + 9);
-      sites.right = make(side, depth - 7);
+      const { west, east } = throughRoad(nav, depth);
+      sites.left = west;
+      sites.right = east;
       break;
     }
     case 'wings':
@@ -197,6 +199,24 @@ export function orderSites(field: number, number: number, nav: Navigation, scrip
       if (number === 121) sites.far = make(0, depth - 16);
       break;
   }
+  // The same landmarks drive the paper plan, the initial brief and live rings.
+  // Keep alternate duties, moving convoys and custom plans on their own sites.
+  const study = studyOf(scene(field).field);
+  if (study?.orders && script.engagement !== 'ambush' && script.engagement !== 'camp') {
+    for (const [key, [x, z]] of Object.entries(study.orders)) sites[key as Station] = make(x, z);
+  }
+  // Crossing orders have a near and a far bank. Never send a wagon
+  // over a bridge twice because the generic forward line moved upfield.
+  if (river(field))
+    for (const step of script.path) {
+      if (step.action !== 'escort' || !(step.via === 'span' || step.via === 'bridge' || step.via === 'ford'))
+        continue;
+      if (step.to === 'far' && step.at.includes('line')) {
+        sites.line = make(road(8, field), 8);
+        sites.far = make(road(sites.far.z, field), sites.far.z);
+      }
+      if (step.at.includes('far') && step.to === 'road') sites.road = make(road(6, field), 6);
+    }
   return sites;
 }
 export function applyPosting(

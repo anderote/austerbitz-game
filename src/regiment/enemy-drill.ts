@@ -58,6 +58,7 @@ export class EnemyLine {
   mark?: OrderMark;
   party?: Party;
   holdSince = 0;
+  arrivedAt = 0;
   engaged = 0;
   joined = 0;
   facing = 0;
@@ -528,7 +529,24 @@ export class EnemyArmy {
     const occupied = !!mark && (dist2(at, mark) < 4.1 ** 2 || (f.occupied >= 8 && dist2(at, mark) < 7 ** 2));
     const fast = u.cavalry;
     let turn = false;
-    if (f.position) {
+    // A real contact, assigned objective or defence of camp overrides the
+    // approach. Do not march back to an abandoned waypoint after fighting.
+    let axis = u.axis;
+    if (axis) {
+      const protectedOrder = f.position && f.position.task !== 'Form line' && f.position.task !== 'Screen';
+      if (dist < 41 || age > axis.limit || f.stalled > 3 || f.contacts || f.engaged ||
+          mark || escort || u.post || protectedOrder || f.passage) {
+        u.axis = axis = undefined;
+      } else if (at.z >= axis.z || dist2(at,axis)<5**2) {
+        if (!f.arrivedAt) f.arrivedAt=b.time;
+        if (b.time-f.arrivedAt >= axis.wait) u.axis = axis = undefined;
+      }
+    }
+    if (axis) {
+      goal.x=axis.x;
+      goal.z=axis.z;
+      turn=axis.wheel;
+    } else if (f.position) {
       goal.x = f.position.x;
       goal.z = f.position.z;
     } else if (u.post) {
@@ -559,7 +577,7 @@ export class EnemyArmy {
     }
     goal.x = clamp(goal.x, bounds.left + f.halfWidth + 2, bounds.right - f.halfWidth - 2);
     const range = separation(goal, at);
-    const sit = (!!f.position && range < 3) || (!!u.post && range < 3) || occupied || (!!escort && range < 2);
+    const sit = (!!axis && !!f.arrivedAt) || (!!f.position && range < 3) || (!!u.post && range < 3) || occupied || (!!escort && range < 2);
     if (sit && !f.holdSince) f.holdSince = b.time;
     if (!sit) f.holdSince = 0;
     if (sit) f.passage = undefined;
@@ -602,8 +620,8 @@ export class EnemyArmy {
       f.motion = 'guard';
       // The centre stays on the flag, facing pressure. Surviving files
       // turn in place instead of chasing men out of the objective.
-      guide.x = goal.x;
-      guide.z = goal.z;
+      guide.x = axis ? at.x : goal.x;
+      guide.z = axis ? at.z : goal.z;
       if (!f.nextVolley) f.nextVolley = b.time + 0.85;
     } else if (dress) {
       f.motion = b.time < f.engaged + 0.84 ? 'form' : 'volley';

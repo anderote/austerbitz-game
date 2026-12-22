@@ -60,7 +60,7 @@ export class Navigation {
   private heap: number[] = [];
   private rank: number[] = [];
   readonly bounds: ReturnType<typeof arena>;
-  constructor(works: Building[], map?: number, holes?: IceHole[], ruins?: ReadonlySet<Feature>) {
+  constructor(works: Building[], readonly map?: number, holes?: IceHole[], ruins?: ReadonlySet<Feature>) {
     const bounds = (this.bounds = arena(map ?? 0));
     const { cols, size, cell } = (this.grid = gridFor(bounds));
     this.blocked = new Uint8Array(size);

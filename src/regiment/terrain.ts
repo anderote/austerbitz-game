@@ -1,3 +1,6 @@
+import { verges } from './verges';
+import { aqueduct, casilino, localHouse } from './regional-art';
+import { Surface } from './district';
 import { tower, type MillSite } from './windmill';
 import { lakeDepth } from './ice';
 import type { Building } from './regiment';
@@ -19,6 +22,7 @@ import {
   bankWidth,
   fieldPlot,
   bridgeWidth,
+  bridgeKind,
   fork,
   signalHills,
   existingForts,
@@ -61,9 +65,17 @@ export function surface(map: number) {
   const water =
     landscape(map) === 1 ? [111, 129, 128] : landscape(map) === 2 ? [88, 139, 173] : [103, 153, 185];
   const sand = land?.season === 'desert';
-  const cobbles = sand ? [191, 149, 99] : land?.season === 'winter' ? [149, 150, 154] : [148, 133, 117];
+  const local = land?.district;
+  const cobbles = sand
+    ? [191, 149, 99]
+    : land?.season === 'winter'
+      ? [149, 150, 154]
+      : local?.south
+        ? [154, 136, 119]
+        : [128, 120, 115];
   const fields =
-    land?.season === 'summer'
+    local?.crops ??
+    (land?.season === 'summer'
       ? [
           [184, 185, 92],
           [141, 113, 70],
@@ -89,7 +101,7 @@ export function surface(map: number) {
               [147, 124, 108],
               [202, 166, 105],
               [152, 165, 134],
-            ];
+            ]);
   const channels = Array.from({ length: res }, (_, i) => (river(map) ? brook(i / s - EXTENT, map) : -1000));
   for (let j = 0; j < res; j++) {
     const z = j / s - EXTENT;
@@ -106,10 +118,11 @@ export function surface(map: number) {
       const d = Math.abs(x - track);
       const side = x < 0 ? left : right;
       const lane = Math.abs(x - side);
-      const paved = land?.paving?.(x, z) ?? 0;
-      const plot = fieldPlot(x, z, map, channels[i], track, side, paved);
+      const route = local?.surfaceAt(x, z) ?? Surface.Land;
+      const paved = route === Surface.Street ? 3 : (land?.paving?.(x, z) ?? 0);
+      const plot = fieldPlot(x, z, map, channels[i], track, side, paved, route);
       const cross = Math.min(
-        Math.abs(z - 12 - Math.sin(x * 0.22) * 1.5),
+        local ? (route >= Surface.Lane ? 0.4 : Infinity) : Math.abs(z - 12 - Math.sin(x * 0.22) * 1.5),
         land ? Math.abs(z - bounds.rear + 1.8 - Math.sin(x * 0.18) * 0.38) : Infinity,
       );
       const verge = (medium - 0.48) * 1.75 + (noiseFine - 0.5) * 0.5;
@@ -166,7 +179,8 @@ export function surface(map: number) {
         const r = z * 1.34,
           u = x * 0.84 + (Math.floor(r) & 1) * 0.5;
         const grout = u - Math.floor(u) < 0.17 || r - Math.floor(r) < 0.15;
-        joint = (paved === 2 ? 17 : 0) + (grout ? -21 : 2) + Math.floor(noiseFine * 3) * 4;
+        const colour = (Math.floor(u) * 11 + Math.floor(r) * 7) & 7;
+        joint = (paved === 2 ? 13 : paved === 3 ? -6 : 0) + (grout ? -30 : 3) + colour * 1.8;
       }
       const tone =
         Math.round(
@@ -191,7 +205,9 @@ export function surface(map: number) {
       for (let k = 0; k < 3; k++) {
         const raw = snow[k] * (1 - t) + dirt[k] * t;
         const paving = paved ? cobbles[k] + joint : raw;
-        const base = paved ? paving + (raw - paving) * Math.max(t * 0.57, d < 1.6 ? 0.9 : 0) : raw;
+        const base = paved
+          ? paving + (raw - paving) * (local?.urban ? t * 0.19 : Math.max(t * 0.49, d < 1.6 ? 0.75 : 0))
+          : raw;
         const shade =
           !district || paved || bare > 0.48
             ? 0
@@ -201,8 +217,15 @@ export function surface(map: number) {
               : type === 'Pass' || type === 'Ridge'
                 ? Math.max(0, wide + 0.23 * medium - 0.45) * [19, 22, 6][k]
                 : 0;
-        const field =
-          (plot ? raw * (1 - groundCover) + fields[plot - 1][k] * groundCover : base) + tone - shade;
+        const mud = local?.marsh && !paved && z < -11 && d > 2.6 && lane > 1.85 && route < Surface.Lane;
+        const stream = route === Surface.Stream && d > 2.55 && lane > 1.95;
+        const field = stream
+          ? [77, 116, 119][k] + tone
+          : route === Surface.Bank && d > 2.5 && lane > 2
+            ? (local?.frost ? [142, 151, 122] : [102, 124, 73])[k] + tone + patch * 12
+            : mud && wide + 0.32 * patch > 0.69
+              ? [78, 112, 106][k] + tone * 0.82
+              : (plot ? raw * (1 - groundCover) + fields[plot - 1][k] * groundCover : base) + tone - shade;
         data.data[4 * (j * res + i) + k] =
           frozen > 0
             ? frozen < 0.12 + noiseFine * 0.071 || drift
@@ -222,6 +245,53 @@ export function surface(map: number) {
   ctx.putImageData(data, 0, 0);
   ctx.translate(res / 2, res / 2);
   ctx.scale(s, s);
+  if (local) {
+    for (const water of local.streams) {
+      ctx.beginPath();
+      for (const [x, z] of water) ctx.lineTo(x, z);
+      for (const [width, ink] of [
+        [6.6, '#4e632d5c'],
+        [4.1, '#434838cc'],
+        [3.55, '#cbc09596'],
+        [3.18, '#6893a2c4'],
+        [1.9, '#346c7f77'],
+      ] as const) {
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = width;
+        ctx.stroke();
+      }
+      // Paint light riffles over the ford and the deeper thread of water.
+      const marks = randomStream(map + 33);
+      for (let j = 1; j < water.length; j++) {
+        const [x, z] = water[j - 1],
+          [u, v] = water[j],
+          len = Math.hypot(x - u, z - v);
+        for (let k = 0; k < len; k += 0.64) {
+          const px = x + ((u - x) * k) / len,
+            pz = z + ((v - z) * k) / len;
+          const track = Math.min(Math.abs(px - road(pz, map)), Math.abs(px - fork(pz, map, px < 0 ? -1 : 1)));
+          if (track < 2.58) {
+            ctx.fillStyle = '#ddc78b96';
+            ctx.fillRect(px - 0.46, pz - 1.83, 0.97, 3.65);
+          }
+          ctx.fillStyle = marks() < 0.3 ? '#4d6456dd' : '#effafa85';
+          ctx.fillRect(px, pz + 3 * (marks() - 0.5), 0.33 + 0.87 * marks(), 0.14);
+        }
+      }
+    }
+    // Paired wagon ruts follow each secondary road, including cross streets.
+    ctx.lineJoin = 'round';
+    for (const line of local.lanes) {
+      ctx.beginPath();
+      for (const [x, z] of line) ctx.lineTo(x, z);
+      ctx.lineWidth = local.urban ? 3.9 : 2.28;
+      ctx.strokeStyle = local.urban ? '#49372751' : '#704b2e67';
+      ctx.stroke();
+      ctx.lineWidth = local.urban ? 3.32 : 1.62;
+      ctx.strokeStyle = local.urban ? '#e2c69754' : '#edca8a94';
+      ctx.stroke();
+    }
+  }
   if (land?.lakes) {
     const rnd = randomStream(1721 + map);
     ctx.save();
@@ -316,7 +386,15 @@ export function surface(map: number) {
   const geo = new T.PlaneGeometry(EXTENT * 2, EXTENT * 2, grid, grid);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) pos.setY(i, ground(pos.getX(i), pos.getZ(i), map));
+  // The walking surface includes the stone deck. The underlying river bed
+  // stays low and uninterrupted so daylight shows through all five arches.
+  const span = bridgeKind(map, 0) === 'roman' ? brook(0, map) : Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      z = pos.getZ(i),
+      run = Math.abs(z - span);
+    pos.setY(i, Math.abs(x) < 4.6 && run < 11.6 ? -0.47 * clamp((6.1 - run) / 1.4, 0, 1) : ground(x, z, map));
+  }
   geo.computeVertexNormals();
   const tex = new T.CanvasTexture(texture);
   tex.flipY = false;
@@ -661,7 +739,22 @@ export function village(map: number, hasCamp = true) {
     const z = brook(x, map);
     const w = bridgeWidth(x);
     const span = 2 * bankWidth[map] + 4;
-    const stone = landscape(map) === 2 && w === 6;
+    const style = bridgeKind(map, x);
+    if (style === 'roman') {
+      casilino(art, z, w);
+      continue;
+    }
+    if (style === 'ford') {
+      for (let j = 0; j < 22; j++) {
+        const v = x + (rng() - 0.5) * w,
+          u = z + (rng() - 0.5) * span;
+        art.box(v, floor(v, u) + 0.01, u, 0.4 + rng() * 0.38, 0.15, 0.44, 0xa89472, 0, 0, rng());
+      }
+      for (const sign of [-1, 1])
+        art.box(x + sign * w * 0.49, 0.48, z + sign * span * 0.42, 0.17, 1.6, 0.17, timber);
+      continue;
+    }
+    const stone = style === 'stone';
     const n = Math.ceil(span / (stone ? 0.73 : 0.42));
     for (let j = 0; j < n; j++) {
       const u = z - span / 2 + ((j + 0.5) * span) / n;
@@ -733,7 +826,7 @@ export function village(map: number, hasCamp = true) {
   // Broken gun platforms with a survey staff and a half ring of snowy masonry.
   for (const h of signalHills[map]) {
     land.ao(h.x, h.z, 7.1, 6.4, 0.26);
-    if (!existingForts[map].includes(signalHills[map].indexOf(h)))
+    if (!place?.district && !existingForts[map].includes(signalHills[map].indexOf(h)))
       for (let i = -9; i <= 9; i++) {
         if (i === 3 || i === 4 || i === -6) continue;
         const a = i * 0.155,
@@ -747,6 +840,12 @@ export function village(map: number, hasCamp = true) {
           if (i % 3 === 1) art.box(0, ht + 0.13, 0, 0.54, 0.25, 0.39, 0x766b68, 0.08, 0.14);
         });
       }
+    if (
+      place?.district &&
+      (existingForts[map].includes(signalHills[map].indexOf(h)) ||
+        place.features.some((f) => Math.abs(h.x - 7.2 - f.x) < f.w + 1 && Math.abs(h.z - f.z) < f.d + 1))
+    )
+      continue;
     const x = h.x - 7.2,
       z = h.z + 0.55,
       y = floor(x, z);
@@ -965,9 +1064,11 @@ export function village(map: number, hasCamp = true) {
   const structures = new Map<Feature, [number, number]>();
   const trees: { building?: Feature; x: number; z: number; start: number; end: number }[] = [];
   const site = millSite(map);
-  if (site && !place?.features.some(f => f.kind === 'mill' && f.x === site.x && f.z === site.z))
+  if (site && !place?.features.some((f) => f.kind === 'mill' && f.x === site.x && f.z === site.z))
     mill(site.x, site.z);
   if (place) {
+    const local = place.district;
+    if (local?.study?.aqueduct) aqueduct(art, local, floor);
     for (const f of place.features) {
       const { x, z, w, d } = f,
         y = floor(x, z);
@@ -977,6 +1078,27 @@ export function village(map: number, hasCamp = true) {
         structures.set(f, [first, art.vertexCount]);
         trees.push({ building: f, x, z, start, end: art.indexCount });
       };
+      if (f.finish === 'pier') {
+        land.ao(x, z, w * 2, d * 2, 0.73);
+        continue;
+      }
+      if (
+        local &&
+        ((f.kind === 'house' && (!f.design || f.design === 'house' || f.design === 'barn')) ||
+          (f.finish && f.kind === 'wall'))
+      ) {
+        land.ao(x, z, w * 1.65, d * 1.72, 0.77);
+        const house = f.finish
+          ? f
+          : {
+              ...f,
+              finish: f.design === 'barn' ? ('shed' as const) : ('cottage' as const),
+              variant: Math.floor(variants() * 256),
+            };
+        art.local(x, y, z, (f.face ?? 0) * Math.PI * 0.5, () => localHouse(art, house, local));
+        record();
+        continue;
+      }
       if (f.design) {
         land.ao(x, z, w * 1.85, d * 1.86, 0.69);
         art.local(x, y, z, 0, () => drawSite(art, f, winter));
@@ -1016,26 +1138,37 @@ export function village(map: number, hasCamp = true) {
       if (f.kind === 'grove') {
         land.ao(x, z, w * 1.33, d * 1.38, 0.32);
         // Extend the canopy across the same footprint that slows the column.
-        const cols = place.march ? Math.max(4, Math.ceil(w / 2.6)) : 5;
-        const rows = place.march ? Math.max(2, Math.ceil(d / 2.5)) : 2;
+        const cols = place.march || local ? Math.max(2, Math.ceil(w / 2.44)) : 5;
+        const rows = place.march || local ? Math.max(2, Math.ceil(d / 2.65)) : 2;
         for (let j = 0; j < cols * rows; j++) {
           const u =
               x +
-              (place.march
-                ? ((((j % cols) + 0.5) / cols) * 2 - 1) * w + (rng() - 0.5) * 2.4
+              (place.march || local
+                ? ((((j % cols) + 0.5) / cols) * 2 - 1) * w +
+                  (rng() - 0.5) * (f.finish === 'orchard' ? 0.3 : 2.4)
                 : ((j % 5) - 2) * w * 0.43 + rng() - 0.5),
             v =
               z +
-              (place.march
-                ? (((Math.floor(j / cols) + 0.5) / rows) * 2 - 1) * d + (rng() - 0.5) * 2.4
+              (place.march || local
+                ? (((Math.floor(j / cols) + 0.5) / rows) * 2 - 1) * d +
+                  (rng() - 0.5) * (f.finish === 'orchard' ? 0.3 : 2.4)
                 : ((j < 5 ? -1 : 1) * 0.53 + rng() * 0.22) * d);
-          const h = 3.5 + 3.5 * rng(),
+          if (
+            local &&
+            (Math.abs(u - road(v, map)) < 2.6 ||
+              Math.abs(u - fork(v, map, u < 0 ? -1 : 1)) < 1.85 ||
+              local.surfaceAt(u, v) >= Surface.Lane)
+          )
+            continue;
+          const orchard = f.finish === 'orchard';
+          const h = orchard ? 2.95 + 1.52 * rng() : 3.5 + 3.5 * rng(),
             base = floor(u, v);
           const tree = { x: u, z: v, start: art.indexCount, end: 0 };
           trees.push(tree);
           if (
             sand ||
             place.name === 'Pine valley' ||
+            (local?.region === 'alpine' && !orchard) ||
             (winter && place.name !== 'Birch glades' && j % 2 === 0)
           ) {
             pine(u, v, h);
@@ -1050,7 +1183,8 @@ export function village(map: number, hasCamp = true) {
             const high = base + h * (0.58 + k * 0.12);
             art.beam(u, base + h * 0.36, v, u + dx, high, v + dz, 0.13, winter ? 0x958278 : 0x6d4536);
             const leaf =
-              place.season === 'summer' ? [0x3a6232, 0x5c7c37, 0x94a348] : [0x815326, 0xb45e25, 0xdf9c2e];
+              local?.leaves ??
+              (place.season === 'summer' ? [0x3a6232, 0x5c7c37, 0x94a348] : [0x815326, 0xb45e25, 0xdf9c2e]);
             if (!winter) {
               art.tag = 4;
               art.cone(u + dx * 0.76, high - 0.94, v + dz * 0.73, 1.45, 1.1, 1.7, 7, leaf[k], k);
@@ -1066,6 +1200,19 @@ export function village(map: number, hasCamp = true) {
                 k,
               );
               art.tag = 0;
+              if (orchard && local?.spring) {
+                for (const dx2 of [-0.64, 0.52])
+                  art.box(
+                    u + dx * 0.7 + dx2,
+                    high + 0.47,
+                    v + dz * 0.8,
+                    0.61,
+                    0.43,
+                    0.56,
+                    k % 2 ? 0xf2dbb4 : 0xefb5a2,
+                    0.13,
+                  );
+              }
             } else {
               art.box(u, base + h * (0.24 + k * 0.11), v, 0.28, 0.18, 0.32, 0x524e47);
               art.beam(u + dx, high, v + dz, u + dx * 0.88, high + h * 0.27, v + dz * 0.91, 0.08, 0x7e6959);
@@ -1116,6 +1263,7 @@ export function village(map: number, hasCamp = true) {
       }
     }
   }
+  if (place?.district) verges(art, map, place.district, land.ao, trees);
   // Forest silhouettes and sparse trees frame the sight lines.
   for (let i = 0; i < 560; i++) {
     const x = (rng() - 0.5) * (place ? bounds.right * 2 + 57 : 162),
@@ -1162,7 +1310,19 @@ export function village(map: number, hasCamp = true) {
     if (!plot) continue;
     const stubble = plot === 3 || plot === 1,
       y = floor(x, z);
-    const color = stubble ? (rng() < 0.5 ? 0xc18639 : 0xd5ad66) : plot === 4 ? 0x7c8553 : 0x986f4f;
+    const color = winter
+      ? 0xb1aa96
+      : place?.district?.spring
+        ? stubble
+          ? 0x8dba48
+          : 0x5e9434
+        : stubble
+          ? rng() < 0.5
+            ? 0xc18639
+            : 0xd5ad66
+          : plot === 4
+            ? 0x7c8553
+            : 0x986f4f;
     const h = 0.1 + rng() * (stubble ? 0.41 : 0.24);
     for (let j = -1; j <= 1; j++) {
       const u = x + j * 0.09;
@@ -1179,7 +1339,12 @@ export function village(map: number, hasCamp = true) {
   for (let i = 0; i < 1720; i++) {
     const x = (rng() - 0.5) * (bounds.right * 2 + 4),
       z = (rng() - 0.5) * (place ? 138 : 82) - (place ? 48 : 20);
-    if (place?.paving?.(x, z) || (place?.lakes && lakeDepth(place.lakes, x, z) > 0)) continue;
+    if (
+      place?.district?.surfaceAt(x, z) ||
+      place?.paving?.(x, z) ||
+      (place?.lakes && lakeDepth(place.lakes, x, z) > 0)
+    )
+      continue;
     if (Math.abs(x - road(z, map)) < 2.45 || Math.abs(z - brook(x, map)) < bankWidth[map]) continue;
     const y = floor(x, z);
     if (i % 5 === 0) {

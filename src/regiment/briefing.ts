@@ -1,3 +1,5 @@
+import { fieldIntelligence } from './battle-tactics';
+import { country } from './geography';
 import { enemyGrade } from './columns';
 import { supportNames, supportNotes } from './field-support';
 import type { Session } from './state';
@@ -56,6 +58,9 @@ export function missionBrief(g: Session) {
     w = right - left,
     h = rear - front;
   const intel = intelligence(c, plan);
+  const district=country(map)?.district;
+  const terrainNote=district?.study?.note;
+  const tactic=district && !o?.march && plan.regiments.some(n=>n>0) && (district.tactic!=='barrage'||plan.guns.some(n=>n>0)) ? fieldIntelligence[district.tactic] : undefined;
   const line = g.partyLine ? proposedLine(c, g.partyLine, picks) : undefined;
   const companies = picks.map((i) => ({ i, post: line?.[i] ?? c.companies[i].order }));
   const marks = o?.marks.filter((m) => !m.goal && !m.waypost) ?? [];
@@ -112,6 +117,8 @@ export function missionBrief(g: Session) {
  <div class="brief-head"><strong>${icon('flag')} ${safe(stage.name)}</strong><span>${stage.field?.type ?? stage.region} · ${w} × ${h} m · ${plan.weather}</span></div>
  <div class="brief-grid" style="--brief-ratio:${w / h}">${terrain}
  <div class="brief-text"><b>${mission}</b><div>${orders}</div>
+ ${terrainNote ? '<div class="brief-tactic">'+safe(terrainNote)+'</div>' : ''}
+ ${tactic ? '<div class="brief-sites">'+safe(tactic)+'</div>' : ''}
  ${kind ? '<div class="brief-tactic">' + engagements[kind][1] + '</div>' : ''}
  ${plan.limitedReserves ? '<div class="brief-tactic">Two reserve waves follow the garrison. Their numbers are upper limits and shrink with your losses.</div>' : ''}
  ${sites ? '<div class="brief-sites">' + sites + (range !== undefined ? ' &nbsp; · &nbsp; Nearest post ' + range + ' m' : '') + '</div>' : ''}

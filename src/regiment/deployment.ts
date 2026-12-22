@@ -2,10 +2,21 @@ import { marches } from './march-routes';
 import { fieldParty } from './field-party';
 import { orderBook, alternateDuty } from './orders-book';
 import { corners } from './engineering';
-import { landmarks } from './geography';
+import type { Trace } from './battlefields';
+import { country, landmarks } from './geography';
 import type { Campaign, Arm } from './regiment';
 import { battery, initialSize, mounted } from './units';
-import { arena, clamp, fieldIndex, initialOrders, room, type Formation, type Point } from './world';
+import {
+  arena,
+  clamp,
+  fieldIndex,
+  initialOrders,
+  room,
+  river,
+  crossings,
+  type Formation,
+  type Point,
+} from './world';
 import { mapOffset, grandBook, scene, workshop } from './road';
 
 // Northern edge of the French line, shift of the centre, then the depth
@@ -39,24 +50,170 @@ for (const stage of grandBook) {
 export function setLine(map: number, river: boolean) {
   fields[map - mapOffset] = [river ? -17 : -25, 0, 3, 3, 3, 3];
 }
-export const flankStart = 80;
-export const flankRear = -1;
 export const arrivalDepth = 22;
-export function lineLimit(map: number, fighting: boolean, edge = 0) {
+const boundaries = new Map<number, Trace>();
+
+// Frontage is signed, in map space. The same polyline drives the blue overlay,
+// works, formation previews and the most advanced file allowed on either wing.
+function profile(map: number): Trace | undefined {
+  const district = country(map)?.district;
+  if (!district) return;
+  const cached = boundaries.get(map);
+  if (cached) return cached;
+  const width = arena(map).right;
+  const advance = Math.min(39, -fields[map - mapOffset][0] + 3);
+  let trace: Trace;
+  if (river(map)) {
+    const [lo, mid, hi] = crossings[map];
+    // Leave the banks and the decks themselves neutral. Each approach has
+    // room for a short column, with a deeper wedge at the principal span.
+    trace = [
+      [-width, 3],
+      [lo - 17, -8],
+      [lo, -13],
+      [lo + 8, -11],
+      [mid, -15],
+      [hi - 8, -10],
+      [hi, -13],
+      [hi + 17, -6],
+      [width, 4],
+    ];
+    trace = trace
+      .filter(([x], i) => i === 0 || i === trace.length - 1 || (x > -width && x < width))
+      .sort((a, b) => a[0] - b[0]);
+  } else {
+    const w = Math.min(142, width * 0.87);
+    switch (district.formation) {
+      case 'left':
+      case 'right': {
+        const sign = district.formation === 'left' ? 1 : -1;
+        trace = [
+          [-width, 1],
+          [-w * 0.86, -advance * 0.74],
+          [-w * 0.45, -advance - 5],
+          [w * 0.25, -19],
+          [w * 0.68, -13],
+          [width, 3],
+        ];
+        if (sign < 0) trace = trace.reverse().map(([x, z]) => [-x, z]);
+        break;
+      }
+      case 'wings':
+        trace = [
+          [-width, 1],
+          [-w * 0.79, -advance],
+          [-w * 0.43, -advance + 3],
+          [-w * 0.24, -10],
+          [w * 0.25, -10],
+          [w * 0.47, -advance],
+          [w * 0.75, -advance],
+          [width, 2],
+        ];
+        break;
+      case 'steps':
+        trace = [
+          [-width, 2],
+          [-w * 0.74, -12],
+          [-w * 0.38, -12],
+          [-w * 0.32, -advance],
+          [w * 0.13, -advance],
+          [w * 0.2, -20],
+          [w * 0.81, -20],
+          [width, 2],
+        ];
+        if (district.hand < 0) trace = trace.reverse().map(([x, z]) => [-x, z]);
+        break;
+      case 'column':
+      case 'bridgehead':
+        trace = [
+          [-width, 6],
+          [-w * 0.55, -3],
+          [-22, -advance],
+          [22, -advance],
+          [w * 0.55, -3],
+          [width, 6],
+        ];
+        break;
+      case 'arc':
+        trace = [
+          [-width, 2],
+          [-w * 0.75, -17],
+          [-w * 0.38, -advance + 2],
+          [0, -advance - 5],
+          [w * 0.38, -advance + 2],
+          [w * 0.75, -17],
+          [width, 2],
+        ];
+        break;
+      default:
+        trace = [
+          [-width, 0],
+          [-w * 0.84, -advance + 5],
+          [w * 0.84, -advance + 5],
+          [width, 0],
+        ];
+    }
+  }
+  boundaries.set(map, trace);
+  return trace;
+}
+function heightAt(trace: Trace, x: number) {
+  const last = trace[trace.length - 1];
+  if (x <= trace[0][0]) return trace[0][1];
+  if (x >= last[0]) return last[1];
+  for (let k = 1; k < trace.length; k++) {
+    const [u, v] = trace[k];
+    if (x > u) continue;
+    const [a, b] = trace[k - 1];
+    return b + ((v - b) * (x - a)) / (u - a);
+  }
+  return last[1];
+}
+export function deploymentEdge(map: number, extent = arena(map).right): Trace {
+  const trace = profile(map);
+  if (!trace) {
+    const z = lineLimit(map, false);
+    return extent <= 80
+      ? [
+          [-extent, z],
+          [extent, z],
+        ]
+      : [
+          [-extent, -1],
+          [-80, -1],
+          [-80, z],
+          [80, z],
+          [80, -1],
+          [extent, -1],
+        ];
+  }
+  return [
+    [-extent, heightAt(trace, -extent)],
+    ...trace.filter(([x]) => Math.abs(x) < extent),
+    [extent, heightAt(trace, extent)],
+  ];
+}
+export function lineLimit(map: number, fighting: boolean, x = 0, halfWidth = 0) {
   const bounds = arena(map);
   if (map < mapOffset) return bounds.front;
   if (fighting) return bounds.front + arrivalDepth;
-  return edge > flankStart ? flankRear : fields[map - mapOffset][0];
+  const trace = profile(map);
+  if (!trace) return Math.abs(x) + halfWidth > 80 ? -1 : fields[map - mapOffset][0];
+  if (!halfWidth) return heightAt(trace, x);
+  const left = x - halfWidth,
+    right = x + halfWidth;
+  let z = Math.max(heightAt(trace, left), heightAt(trace, right));
+  for (const [u, v] of trace) if (u > left && u < right) z = Math.max(z, v);
+  return z;
 }
 export function offLimits(map: number, fighting: boolean, p: Point) {
-  return p.z < lineLimit(map, fighting, Math.abs(p.x));
+  return p.z < lineLimit(map, fighting, p.x) - 1e-6;
 }
 export function limitOrder(map: number, fighting: boolean, f: Formation, n: number) {
   if (map < mapOffset) return f;
   const bounds = arena(map);
-  const r = room(f, n, map),
-    edge = Math.abs(f.x) + (bounds.right - r.right);
-  const z = lineLimit(map, fighting, edge) + (r.front - bounds.front);
+  const r = room(f, n, map);
+  const z = lineLimit(map, fighting, f.x, bounds.right - r.right) + (r.front - bounds.front);
   if (z > r.rear && f.files < Math.min(60, n)) {
     const wider = { ...f, files: f.files + 1 };
     const fit = room(wider, n, map);
@@ -206,16 +363,70 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
     opening?.at.some((k) => k === 'bridge' || k === 'ford' || k === 'span') || opening?.via === 'span';
   const wings = engagement === 'wings' || engagement === 'ambush';
   const deployed = ids.filter((i) => live[i]);
+  const district = country(map)?.district;
+  const local = district && !c.wing && !c.coop && c.deployment !== 'reserve' && !march && !wings;
+  const front = c.wing
+    ? -17
+    : c.route?.custom
+      ? -15
+      : district
+        ? engagement === 'assault' || scene(map)?.name === 'Valmy'
+          ? -7
+          : -35
+        : -3;
+  const frame = (x: number, w: number) => Math.max(front, lineLimit(map, false, x, w));
   for (const i of ids) {
     const co = c.companies[i];
     if (!co) continue;
     const origin = anchor(map, c.wing ? i % 6 : i, co.arm, c.deployment);
-    const ideal = detachment && !c.wing && map >= mapOffset ? detachmentAnchor(c, map, ids, i, origin) : origin;
+    const ideal =
+      detachment && !c.wing && map >= mapOffset ? detachmentAnchor(c, map, ids, i, origin) : origin;
     if (!c.route && !c.wing) {
       chosen.set(i, ideal);
       continue;
     }
-    if (opening && !engagement && map >= mapOffset && deployed.length <= 12) {
+    if (local) {
+      const layout = district.formation;
+      const n = live[i] ? deployed.indexOf(i) : deployed.length + ids.indexOf(i);
+      const file = n % 4;
+      const side = n % 2 ? 1 : -1;
+      const flank = layout === 'left' ? -1 : layout === 'right' ? 1 : 0;
+      // Form a real echelon or advance guard. Keep intact companies and
+      // use the usual fit pass for town walls, deployed works and reserves.
+      if (layout === 'bridgehead' || layout === 'column') {
+        const [left, mid, right] = crossings[map];
+        const funnel = layout === 'column';
+        const width = funnel ? 3 : 4;
+        const row = Math.floor(n / width);
+        ideal.x = funnel ? [0, -21, 21][n % width] : [mid - 11, mid + 11, left - 5, right + 5][file];
+        ideal.z = (funnel ? -12 : 11) + row * (funnel ? 15 : 12) + (n % width === 0 ? 0 : 3);
+        ideal.files = Math.min(ideal.files, funnel ? 11 : 15);
+        ideal.angle = funnel ? -0.11 * Math.sign(ideal.x) : 0;
+      } else if (layout === 'wings') {
+        ideal.x = side * (Math.min(82, bounds.right * 0.55) + [0, 0, -26, -26, 26, 26][n % 6]);
+        ideal.z = -19 + 14 * Math.floor(n / 6);
+        ideal.angle = -side * 0.2;
+      } else {
+        const lean = layout === 'steps' ? district.hand : flank;
+        ideal.x += lean * Math.min(31, bounds.right * 0.17);
+        if (n < 8) {
+          if (layout === 'arc') ideal.angle = -clamp(ideal.x / 168, -0.36, 0.36);
+          else if (flank) ideal.angle = -flank * 0.19;
+          ideal.z =
+            frame(ideal.x, 12) +
+            (engagement === 'holdout' ? 8 : 16) +
+            (n === 4 || n === 5 ? 15 : 0) +
+            (n === 6 || n === 7 ? 4 : 0);
+        } else if (battery(co.arm)) {
+          if (scene(map).name === 'Valmy' && n === 8) {
+            // Cover the mill from the forward shoulder, with a clear gap
+            // for dispatch riders and wagons on the centre road.
+            ideal.x = -22;
+            ideal.z = -4;
+          } else ideal.z -= 6;
+        }
+      }
+    } else if (opening && !engagement && map >= mapOffset && deployed.length <= 12) {
       // Approach a bridge from a recessed column. Elsewhere vary the axis
       // of approach, leaving hand-placed deployments and reserves intact.
       const side = map % 2 ? 1 : -1;
@@ -249,17 +460,18 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
       ideal.z = 6 + Math.floor(iWing / 4) * 14;
       ideal.angle = engagement === 'ambush' ? -side * 0.38 : 0;
     }
-    if(c.wing){
-      const right=i>=c.wing.split;
-      const line=c.wing.active.filter(id=>(id>=c.wing!.split)===right);
-      const k=line.indexOf(i),width=Math.max(2,Math.min(5,Math.ceil(bounds.right/28)));
-      ideal.x=(right?1:-1)*(14+26*(k%width));
-      ideal.z=6+14*Math.floor(k/width);
+    if (c.wing) {
+      const right = i >= c.wing.split;
+      const line = c.wing.active.filter((id) => id >= c.wing!.split === right);
+      const k = line.indexOf(i),
+        width = Math.max(2, Math.min(5, Math.ceil(bounds.right / 28)));
+      ideal.x = (right ? 1 : -1) * (14 + 26 * (k % width));
+      ideal.z = 6 + 14 * Math.floor(k / width);
       if (!c.route) {
-        ideal.files=10;
-        ideal.x=(right?1:-1)*(12+19*(k%3));
-        ideal.z= -5+11*Math.floor(k/3);
-        chosen.set(i,ideal);
+        ideal.files = 10;
+        ideal.x = (right ? 1 : -1) * (12 + 19 * (k % 3));
+        ideal.z = -5 + 11 * Math.floor(k / 3);
+        chosen.set(i, ideal);
         continue;
       }
     } else if (c.coop) {
@@ -275,8 +487,7 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
       if (
         Math.abs(x) + candidate.w > bounds.right ||
         z + candidate.d > bounds.rear ||
-        z - candidate.d <
-          Math.max(c.wing ? -17 : c.route?.custom ? -15 : -3, lineLimit(map, false, Math.abs(x) + candidate.w))
+        z - candidate.d < frame(x, candidate.w)
       )
         return false;
       candidate.x = x;
@@ -286,7 +497,11 @@ export function deployLine(c: Campaign, selection?: number[], detachment = false
     let spot = free(ideal.x, ideal.z) ? candidate : undefined;
     if (!spot) {
       let best = Infinity;
-      for (let z = c.wing ? -14 : c.route?.custom ? -11 : 2; z <= bounds.rear; z++)
+      for (
+        let z = district ? Math.ceil(front + candidate.d) : c.wing ? -14 : c.route?.custom ? -11 : 2;
+        z <= bounds.rear;
+        z++
+      )
         for (let x = Math.ceil(bounds.left + 1); x < bounds.right; x++) {
           const cost = (x - ideal.x) ** 2 + 1.45 * (z - ideal.z) ** 2;
           if (cost >= best || !free(x, z)) continue;

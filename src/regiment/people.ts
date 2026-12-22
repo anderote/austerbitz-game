@@ -652,8 +652,8 @@ export class People {
         }
       }
     const file = { x: 0, z: 0, angle: 0 };
-    for (const unit of o.parties) {
-      if (unit.settled || (unit.waiting && unit.delay > 0)) continue;
+    for (const unit of o.traffic) {
+      if (!unit.present) continue;
       const face = unit.angle,
         walk = unit.distance * 3.5,
         moving = unit.moving ? 1 : 0;

@@ -2,6 +2,7 @@ import { type Survey, type sheetFor } from './survey';
 import {
   bankWidth,
   bridgeWidth,
+  bridgeKind,
   brook,
   decks,
   fieldPlot,
@@ -129,6 +130,25 @@ function hatch(p: Pen, s: GroundPlan, page: Sheet) {
 function roads(p: Pen, s: GroundPlan, k: number) {
   const { front, rear } = s.bounds,
     m = s.map;
+  const plan = s.land.district;
+  function traces(lines: [number, number][][], edge: string, main: string, width: number) {
+    p.beginPath();
+    for (const line of lines) {
+      p.moveTo(...line[0]);
+      for (let i = 1; i < line.length; i++) p.lineTo(...line[i]);
+    }
+    p.lineJoin = 'round';
+    p.lineWidth = width + 1 / k;
+    p.strokeStyle = edge;
+    p.stroke();
+    p.lineWidth = width;
+    p.strokeStyle = main;
+    p.stroke();
+  }
+  if (plan) {
+    traces(plan.streams, '#344e538c', '#759da6', 3.1);
+    traces(plan.lanes, '#865c3688', plan.urban ? '#f4e5ca' : '#ecce98', plan.urban ? 4.5 : 2.8);
+  }
   for (const side of [0, -1, 1]) {
     p.beginPath();
     for (let z = front; z <= rear + 7; z += 0.75) p.lineTo(side ? fork(z, m, side) : road(z, m), z);
@@ -209,7 +229,15 @@ function watercourses(p: Pen, s: GroundPlan, k: number) {
     const z = brook(x, map),
       w = bridgeWidth(x),
       d = bank + 1.25;
-    p.fillStyle = '#dcc18b';
+    const bridge = bridgeKind(map, x);
+    if (bridge === 'ford') {
+      p.fillStyle = '#c5d4bc';
+      p.fillRect(x - w / 2, z - d, w, d * 2);
+      p.fillStyle = '#75665b';
+      for (let i = -3; i <= 3; i++) p.fillRect(x + (i % 2) * w * 0.2 - 0.7, z + i * d * 0.29 - 0.48, 1.42, 1);
+      continue;
+    }
+    p.fillStyle = bridge === 'roman' ? '#e2c9af' : '#dcc18b';
     p.fillRect(x - w / 2, z - d, w, d * 2);
     p.strokeStyle = '#774f33';
     p.lineWidth = 0.9 / k;
@@ -234,6 +262,18 @@ function watercourses(p: Pen, s: GroundPlan, k: number) {
 
 function villages(p: Pen, s: GroundPlan, k: number) {
   const rand = randomStream(s.map + 3526);
+  const span = s.land.district?.study?.aqueduct;
+  if (span) {
+    const [x, z, w, n] = span;
+    p.strokeStyle = '#723b2a';
+    p.lineWidth = 1.25 / k;
+    for (const dz of [-0.96, 0.96]) {
+      p.beginPath();
+      p.moveTo(x, z + dz);
+      p.lineTo(x + w * n, z + dz);
+      p.stroke();
+    }
+  }
   for (const f of s.land.features) {
     const { x, z, w, d, kind } = f;
     p.save();

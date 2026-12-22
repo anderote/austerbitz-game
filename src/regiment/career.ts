@@ -1,3 +1,4 @@
+import { pressure, studyOf } from './battlefields';
 import { marches } from './march-routes';
 import atlas from './dispatches.json';
 import countries from './countries.json';
@@ -110,8 +111,8 @@ function weather(f: Dispatch): Weather {
   if (f.chapter === 'ireland') return f.index === 2 ? 'Morning mist' : f.index % 2 ? 'Rain' : 'Clear skies';
   if (f.chapter === 'malta') return 'Clear skies';
   if (f.chapter === 'dalmatia' && f.index === 1) return 'Morning mist';
-  if (f.type === 'City' && f.id > outbreak && f.id < grandLength) return 'Falling ash';
-  if (f.type === 'Marsh' || f.id % 7 === 2 || ['Waterloo', 'Ligny', 'Quatre Bras'].includes(f.name))
+  if (['Moscow', 'Smolensk', 'The suburbs'].includes(f.name)) return 'Falling ash';
+  if (f.type === 'Marsh' || f.id % 7 === 2)
     return 'Rain';
   return f.id % 4 === 2 ? 'Morning mist' : 'Clear skies';
 }
@@ -145,6 +146,7 @@ const period: Record<string, number> = {
 };
 export function assembleStages(russian: MarchStage[]): MarchStage[] {
   return allFields.map((f): MarchStage => {
+    const study = studyOf(f);
     const chapter = theatre(f),
       old = f.chapter === 'russia' ? russian[f.index] : undefined;
     const shape = f.layout.join(''),
@@ -196,11 +198,12 @@ export function assembleStages(russian: MarchStage[]): MarchStage[] {
         (f.id === 0
           ? 'The regiment makes its first stand on the mill ridge. Keep the enemy off the road while the baggage train moves out.'
           : dispatch[3]),
-      columns: old?.columns ?? columns,
-      weather: old?.weather ?? weather(f),
+      columns: (old?.columns ?? columns).map(([n, sector, living], i) =>
+        [n, study ? pressure(study.pressure[i % study.pressure.length]) : sector, living]),
+      weather: study?.weather ?? old?.weather ?? weather(f),
       landscape: old?.landscape ?? (snow ? 1 : river ? 2 : 0),
-      bridges: old?.bridges ?? [-31 + shift, shift, 32 + shift],
-      width: old?.width ?? (river ? 1.75 + (seed % 6) * 0.22 : 0),
+      bridges: study?.wings ?? old?.bridges ?? [-31 + shift, shift, 32 + shift],
+      width: f.name === 'Capua' ? 4.1 : f.name === 'Lodi' ? 3.55 : old?.width ?? (river ? 1.75 + (seed % 6) * 0.22 : 0),
       forts: old?.forts ?? (f.type === 'Fortress' ? [0, 1] : shape.includes('A') ? [seed % 2] : []),
       hills: old?.hills ?? [
         [-26 + shift, -7, 'West post'],
@@ -218,11 +221,17 @@ export function assembleStages(russian: MarchStage[]): MarchStage[] {
 
 // The original dimensions anchor roads and landmarks in existing campaigns.
 // Extra playable ground is placed on the flanks and beyond the approaches.
-export function fieldSize({ w, h }: Pick<Dispatch, 'w' | 'h'>) {
-  return { width: w + 4 * Math.round(w * 0.025), depth: h + 2 * Math.round(h * 0.045) };
+export function fieldSize(f: Pick<Dispatch, 'w' | 'h' | 'name' | 'type'>) {
+  const study = studyOf(f);
+  const { w, h } = f;
+  return {
+    width: w + 4 * Math.round(w * 0.025) + (study?.width ?? 0),
+    depth: h + 2 * Math.round(h * 0.045) + (study?.depth ?? (f.type === 'Pass' && h >= 315 ? 38 : 0)),
+  };
 }
-export const theatres = allFields.map(({ w, h }) => {
-  const { width, depth } = fieldSize({ w, h });
+export const theatres = allFields.map((field) => {
+  const { w } = field;
+  const { width, depth } = fieldSize(field);
   const rear = w < 235 ? 80 : w < 290 ? 64 : 52;
   return { left: -width / 2, right: width / 2, rear, front: rear - depth };
 });

@@ -22,6 +22,7 @@ import {
 import { towerRange } from './baggage';
 import { Pyres, type Victim } from './pyres';
 import { carrier, trophyCount, trophyDamage, trophySpirit, fieldRole, lowerColours, recoverColours, abandonRun, relieveRunner, assignment, escortPost, type Escort, type FallenColours } from './colour-party';
+import { drawUp } from './battle-tactics';
 import { stageWave } from './opening-lines';
 import { rallyPlaces } from './rally';
 import { edgeOf, firingRanks, threatenedEdges } from './firing-ranks';
@@ -2588,6 +2589,7 @@ export class Battle {
       this.command?.muster(this.spawns);
       this.blight?.muster(this.spawns);
       if (this.orders) stageWave(this.orders, this.spawns);
+      drawUp(this, this.spawns, this.command?.heldBack);
     }
     this.spawns.sort((a, b) => a.time - b.time);
     this.effects.push({ kind: 'rush', x: (front - 1) * 23, z: -41 });

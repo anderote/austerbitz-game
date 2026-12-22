@@ -1,3 +1,4 @@
+import type { Axis } from './battle-tactics';
 import { scene } from './road';
 import type { EnemyLine } from './enemy-drill';
 import { guardFiles, guardSection } from './opposition';
@@ -16,6 +17,7 @@ import {
 } from './world';
 
 export type Detachment = {
+  axis?: Axis;
   post?: Point;
   drill?: EnemyLine;
   level?: number;

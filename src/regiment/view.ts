@@ -132,6 +132,13 @@ export class Table {
       this.z = -5;
       this.pitch = 0.704;
       this.zoom = this.w / this.h < 0.83 ? 0.72 : 0.5;
+      const plan=country(this.map)?.district;
+      if (plan) {
+        this.z=plan.pass?-21:plan.urban?-17:-15;
+        this.pitch=plan.urban?.775:plan.pass?.728:.692;
+        this.yaw=plan.urban?plan.hand*.33:plan.formation==='column'?-.096:plan.hand*.184;
+        if(this.w/this.h>=.83) this.zoom=plan.pass?.523:plan.urban?.449:.461;
+      }
       if (scene(this.map)?.name === 'Berezina') {
         this.z = -21;
         this.pitch = 0.67;

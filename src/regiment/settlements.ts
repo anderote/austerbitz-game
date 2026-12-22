@@ -1,0 +1,330 @@
+import type { Feature } from './geography';
+import { along, type District } from './district';
+import type { MarchStage } from './road';
+import { siteFeature } from './field-sites';
+import type { Trace } from './battlefields';
+
+// The front of the building can face either axis. Its world-space collision
+// rectangle is transposed too. All urban plots are checked against the road.
+export type Finish =
+  | 'cottage'
+  | 'tenement'
+  | 'store'
+  | 'shed'
+  | 'market'
+  | 'fountain'
+  | 'pier'
+  | 'gatehouse'
+  | 'orchard'
+  | 'bank'
+  | 'belfry'
+  | 'granary';
+
+function intersects(f: Feature, line: Trace, pad: number) {
+  const w = f.w + pad,
+    d = f.d + pad;
+  for (let i = 1; i < line.length; i++) {
+    const [x, z] = line[i - 1],
+      [u, v] = line[i];
+    if (
+      Math.min(x, u) > f.x + w ||
+      Math.max(x, u) < f.x - w ||
+      Math.min(z, v) > f.z + d ||
+      Math.max(z, v) < f.z - d
+    )
+      continue;
+    // Separating axis perpendicular to the road segment.
+    if (Math.abs((u - x) * (f.z - z) - (v - z) * (f.x - x)) <= Math.abs(u - x) * d + Math.abs(v - z) * w)
+      return true;
+  }
+  return false;
+}
+
+export function settle(stage: MarchStage, land: District, place: (f: Feature, gap?: number) => boolean) {
+  const f = stage.field!,
+    type = f.type,
+    study = land.study;
+  const routes = [land.main, ...land.forks, ...land.lanes];
+  let seed = (f.id + 1) * 2477;
+  const roll = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const street = (q: Feature) =>
+    routes.some((t) => intersects(q, t, land.urban ? 3.1 : 2.15)) ||
+    land.streams.some((t) => intersects(q, t, 1.85));
+  function building(
+    x: number,
+    z: number,
+    finish: Finish,
+    w: number,
+    d: number,
+    height: number,
+    face = 0,
+    gap = 1.75,
+  ) {
+    const kind =
+      finish === 'pier' || finish === 'bank' || finish === 'gatehouse' || finish === 'fountain'
+        ? 'wall'
+        : finish === 'orchard'
+          ? 'grove'
+          : 'house';
+    const q: Feature = {
+      kind,
+      x,
+      z,
+      w: face % 2 ? d : w,
+      d: face % 2 ? w : d,
+      height,
+      finish,
+      face,
+      variant: Math.floor(roll() * 256),
+    };
+    return (finish === 'pier' || finish === 'bank' || !street(q)) && place(q, gap);
+  }
+  // Named landmarks take precedence over ordinary houses. Shift the
+  // foundation to the nearest bank if its survey point is on the road.
+  function nearby(x: number, z: number, tryLot: (x: number, z: number) => boolean) {
+    if (tryLot(x, z)) return true;
+    for (const r of [5, 9, 13, 17, 21]) {
+      for (const [dx, dz] of [
+        [1, 0],
+        [-1, 0],
+        [0, -1],
+        [0, 1],
+        [0.72, 0.72],
+        [0.72, -0.72],
+        [-0.72, 0.72],
+        [-0.72, -0.72],
+      ])
+        if (tryLot(Math.round(x + r * dx), Math.round(z + r * dz))) return true;
+    }
+    return false;
+  }
+  function farm(x: number, z: number, side: number) {
+    if (!building(x - 7 * side, z - 5, 'cottage', 4.25, 3.3, 5.65) && study)
+      nearby(x, z, (u, v) => building(u, v, 'cottage', 4.15, 3.13, 5.64));
+    building(x + 7 * side, z, 'shed', 5.15, 3.4, 5.35, -side);
+    building(x - 2 * side, z - 14, 'shed', 5.65, 2.7, 4.7);
+    building(x - 14 * side, z + 7, 'orchard', 7, 6, 0);
+    // A broken return wall leaves the court accessible from the road.
+    const wall = {
+      x: x - 7 * side,
+      z: z + 7,
+      w: 4.7,
+      d: 0.53,
+      height: 1.94,
+      kind: 'wall' as const,
+      finish: 'bank' as const,
+    };
+    if (!street(wall)) place(wall);
+  }
+  function hamlet(x: number, z: number) {
+    const step = 10 + roll() * 3,
+      bend = roll() * 4;
+    let count = 0;
+    for (const j of [-1, 1])
+      for (let i = -2; i <= 2; i++) {
+        const u = x + i * step + (j > 0 ? 3 : 0),
+          v = z + j * 8 + Math.sin(i * 0.74) * bend;
+        if (
+          building(
+            u,
+            v,
+            roll() < 0.2 ? 'shed' : 'cottage',
+            3.5 + roll(),
+            2.8 + roll(),
+            5.1 + roll() * 2,
+            j < 0 ? 0 : 2,
+          )
+        )
+          count++;
+      }
+    if (study && count < 3) {
+      for (let i = 0; i < 3; i++)
+        nearby(x, z, (u, v) => building(u, v, 'cottage', 3.6, 2.7, 5.4 + i * 0.5, i % 2));
+    }
+    building(x - 10, z - 20, 'orchard', 10, 5, 0);
+  }
+  if (study?.aqueduct) {
+    const [start, z, span, n, height] = study.aqueduct;
+    for (let i = 0; i <= n; i++) building(start + span * i, z, 'pier', 1.26, 1.42, height, 0, 1);
+  }
+  if (f.name === 'Capua') {
+    for (const s of [-1, 1]) {
+      building(s * 7.4, -36, 'gatehouse', 3.15, 3.15, 6.6);
+      building(s * 16.1, -36, 'bank', 5.25, 1.2, 2.7, 0, 0.1);
+      for (let i = 0; i < 4; i++) {
+        const z = -44 - i * 9.62;
+        building(
+          along(land.main, z) + s * 10,
+          z,
+          i === 0 ? 'store' : 'tenement',
+          4.57,
+          3.58,
+          7.7 + roll() * 2.9,
+          -s,
+          0.1,
+        );
+        building(
+          s * (21 + i * 10),
+          -44,
+          i === 1 ? 'store' : 'tenement',
+          4.66,
+          3.68,
+          6.45 + roll() * 3.7,
+          0,
+          0.1,
+        );
+      }
+    }
+    building(-31, -54, 'belfry', 2.61, 2.58, 13.5);
+    building(37, -54, 'orchard', 14, 6, 0);
+  }
+  if (f.name === 'Lodi') {
+    // The Adda leaves the bridge approach open on the near bank.
+    for (const s of [-1, 1]) {
+      building(s * 19, -42, 'orchard', 9, 4.2, 0);
+      building(s * 42, -57, 'cottage', 4.6, 3.1, 5.3);
+    }
+  }
+  const plots = study?.places?.slice() ?? [];
+  const priority = (kind: string) =>
+    kind === 'church' || kind === 'tower' || kind === 'granary'
+      ? 0
+      : kind === 'hamlet' || kind === 'farm'
+        ? 2
+        : 1;
+  plots.sort((a, b) => priority(a[3]) - priority(b[3]));
+  for (const [, x, z, kind] of plots) {
+    switch (kind) {
+      case 'farm':
+        farm(x, z, land.hand);
+        break;
+      case 'hamlet':
+        hamlet(x, z);
+        break;
+      case 'church':
+        nearby(x, z, (x, z) => {
+          const chapel = siteFeature('chapel', x, z);
+          return !street(chapel) && place(chapel);
+        });
+        break;
+      case 'mill':
+        place({ kind: 'mill', x, z, w: 3.9, d: 3.3, height: 10 });
+        break;
+      case 'granary':
+        nearby(x, z, (u, v) => building(u, v, 'granary', 6.1, 3.8, 9.8));
+        break;
+      case 'tower':
+        nearby(x, z, (u, v) => building(u, v, 'belfry', 2.55, 2.55, 13.1));
+        break;
+      case 'grove':
+      case 'orchard':
+      case 'garden':
+        if (!building(x, z, 'orchard', kind === 'grove' ? 16 : 8.5, kind === 'grove' ? 9 : 5.1, 0)) {
+          nearby(x, z, (u, v) => building(u, v, 'orchard', 7.36, 4.68, 0));
+          if (kind === 'grove') nearby(x, z, (u, v) => building(u, v, 'orchard', 6.7, 4.85, 0));
+        }
+        break;
+      case 'wood':
+        for (const [dx, dz] of [
+          [0, 0],
+          [-15, -15],
+          [14, 14],
+          [17, -18],
+          [-5, 24],
+        ])
+          place({ kind: 'grove', x: x + dx, z: z + dz, w: 9.7, d: 7.45, height: 0 }, 0.25);
+        break;
+      case 'earthwork': {
+        const major = f.name === 'Borodino' && x < 0;
+        // Stepped earth faces point towards the French. The rear stays open.
+        const run = major ? 4 : 3;
+        for (let i = -run; i <= run; i++) {
+          const bx = x + i * 3.17,
+            bz = z + 3.7 - Math.abs(i) * 1.11;
+          building(bx, bz, 'bank', 1.56, 0.99, major ? 2.21 : 1.68, 0, 0);
+        }
+        break;
+      }
+      case 'rock':
+        nearby(x, z, (x, z) => {
+          const q: Feature = { kind: 'quarry', x, z, w: 6, d: 4, height: 3.4 };
+          return !street(q) && place(q);
+        });
+        break;
+      case 'ruin':
+        place({ kind: 'ruin', x, z, w: 4.7, d: 3.9, height: 4 });
+        break;
+    }
+  }
+  if (land.blocks) {
+    const { near, far, streets, crossings, square } = land.blocks;
+    const centre = streets[(streets.length - 1) / 2];
+    const cuts = [near, ...crossings, far];
+    // Build the market first. Open porticoes face the through street and
+    // leave a clear intersection wide enough to wheel a field gun.
+    for (const sign of [-1, 1]) {
+      building(
+        centre + sign * 10,
+        square - 7,
+        sign < 0 ? 'fountain' : 'market',
+        sign < 0 ? 2.1 : 3.2,
+        2.2,
+        sign < 0 ? 2.8 : 3.6,
+      );
+      for (const m of [8, 16])
+        building(centre + sign * m, square + 7, 'market', 2.72, 2.2, 3.2 + roll() * 0.5, 2, 0.6);
+    }
+    // Lots share a party wall or a narrow rear alley. End lots sometimes
+    // face the cross street. Set each block to a different cornice height.
+    for (const roadX of streets)
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < cuts.length - 1; j++) {
+          const first = cuts[j] - (j ? 3.65 : 0.55),
+            last = cuts[j + 1] + 3.65,
+            len = first - last;
+          const count = Math.max(1, Math.round(len / (land.city ? 9.6 + 1.1 * roll() : 10 + 3.9 * roll())));
+          const slot = len / count,
+            levels = land.city ? (roll() < 0.45 ? 2 : 3) : roll() < 0.3 ? 1 : 2;
+          const kerb = 4.12 + 0.7 * roll();
+          for (let i = 0; i < count; i++) {
+            const z = first - slot * (i + 0.5);
+            if ((!land.city && roll() < 0.32) || (land.city && roll() < 0.06)) continue;
+            const w = slot * 0.5 - (land.city ? 0.12 : 0.72 + roll() * 0.88);
+            const d = land.city ? 3.65 + roll() * 0.86 : 3.2 + roll() * 1.1;
+            const x = roadX + side * (kerb + d + roll() * 0.22);
+            const market = Math.abs(x - centre) < 23 && Math.abs(z - square) < 16;
+            if (market) continue;
+            const corner = i === 0 || i === count - 1;
+            const face = corner && roll() < 0.55 ? (i === 0 ? 0 : 2) : -side;
+            const high =
+              (levels + (corner && land.city && roll() < 0.47 ? 1 : 0)) * 2.96 +
+              (land.south ? 1.33 : 2.29) +
+              roll() * 1.24;
+            const shop = roll() < (corner ? 0.53 : 0.23);
+            const type = f.name === 'Zaragoza' && roll() < 0.1 ? 'ruin' : shop ? 'store' : 'tenement';
+            if (type === 'ruin') {
+              const q: Feature = { kind: 'ruin', x, z, w: d, d: w, height: 3.72 };
+              if (!street(q)) place(q, 0.12);
+            } else if (w >= 2.84) {
+              building(x, z, type, face % 2 ? w : d, face % 2 ? d : w, high, face, 0.12);
+            }
+          }
+        }
+      }
+    if (!stage.width)
+      for (const side of [-1, 1]) {
+        building(centre + side * 23, -21, 'market', 3.25, 2.33, 3.38);
+        building(centre + side * 47, -25, 'store', 4.6, 3.8, 7.5, -side);
+      }
+  } else if (!study && !land.pass && !land.marsh && type !== 'Ice' && type !== 'Snow') {
+    const forward = stage.width ? -54 : -32 - (f.id % 5) * 3;
+    const x = land.hand * (38 + ((f.id * 17) % 31));
+    if (type === 'Farms' || type === 'Village' || type === 'Plain') farm(x, forward, land.hand);
+    if (type === 'Village' || type === 'Crossing') hamlet(-x, forward - 12);
+    if (['Ridge', 'Plateau', 'Forest', 'Coast'].includes(type)) {
+      building(x, forward, 'cottage', 4.2, 3.28, 5.8);
+      building(x - 12, forward - 2, 'orchard', 6, 5, 0);
+    }
+  }
+  return { farm, hamlet, street, building, nearby };
+}

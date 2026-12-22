@@ -1,5 +1,5 @@
 import type { Campaign } from './regiment';
-import { proposedLine, flankStart, lineLimit } from './deployment';
+import { proposedLine, deploymentEdge } from './deployment';
 import { engraveRelief } from './relief';
 import { country } from './geography';
 import { corners } from './engineering';
@@ -29,10 +29,9 @@ export function formationChoices(
   const map = fieldIndex(c);
   const extent = Math.ceil(Math.max(108, ...all.map((f) => Math.abs(f.x) + 15)));
   const rear = Math.ceil(Math.max(40, ...all.map((f) => f.z + 8)));
-  const limit = lineLimit(map, false),
-    edge = lineLimit(map, false, flankStart + 1);
-  const front = Math.min(-12, limit - 6, edge - 6);
-  const boundary = `M${-extent} ${edge}H${-flankStart}V${limit}H${flankStart}V${edge}H${extent}`;
+  const edge = deploymentEdge(map,extent);
+  const front = Math.min(-12, ...edge.map(([,z])=>z-6));
+  const boundary = 'M'+edge.map(([x,z])=>x+' '+z).join('L');
   const works = c.works
     .filter((w) => w.life > 0)
     .map(

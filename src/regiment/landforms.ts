@@ -1,3 +1,4 @@
+import { along as traceX } from './district';
 import type { Country } from './geography';
 import type { Point } from './world';
 import type { MarchStage } from './road';
@@ -27,6 +28,8 @@ const roadForms = [
 // has one dominant shape, with the surveyed points on its map forming smaller
 // spurs. The two near posts are also referenced by existing campaign saves.
 export function landscapeSampler(stage: MarchStage, land: Country, id: number, posts: Point[]) {
+  const plan = land.district,
+    folds = plan?.study?.relief;
   const kind = stage.field?.type ?? roadForms[id];
   const open = kind === 'Plain',
     wet = lowlands.includes(kind),
@@ -63,41 +66,61 @@ export function landscapeSampler(stage: MarchStage, land: Country, id: number, p
       wave *
       (0.7 * fold + 0.56 * Math.cos(v * 0.049 - phase) + 0.3 * Math.sin(u * 0.027 - v * 0.059 + phase * 0.5));
     let y = roll;
-    switch (kind) {
-      case 'Pass': {
-        const trough = x + side * range * 0.09 + bend * Math.sin(0.029 * z + phase);
-        y += height * ease((Math.abs(trough) - 19) / width);
-        break;
+    if (folds && kind !== 'Pass') y *= 0.52;
+    else
+      switch (kind) {
+        case 'Pass': {
+          const trough = plan
+            ? x - traceX(plan.main, z)
+            : x + side * range * 0.09 + bend * Math.sin(0.029 * z + phase);
+          y += height * (plan ? 1.48 : 1) * ease((Math.abs(trough) - 17) / width);
+          if (plan) y += 4.2 * ease(-z / 230);
+          break;
+        }
+        case 'Ridge':
+          y += height * shoulder(along / width) + 1.45 * shoulder((along + 113) / (width * 1.4));
+          break;
+        case 'Plateau':
+          y +=
+            height *
+            ease((14 - along) / 47) *
+            ease((along + 146) / 54) *
+            ease((range * 0.44 - Math.abs(u + side * 20)) / 53);
+          break;
+        case 'Forest':
+          y += 1.25 * shoulder((u + side * 24 + fold * 10) / 51) + 0.48 * Math.cos(v * 0.065);
+          break;
+        case 'Fortress':
+          y += 1.55 * shoulder((z + 40) / 40) * shoulder(x / (range * 0.36));
+          break;
+        case 'Desert':
+          y += 0.62 * Math.cos(v * 0.086 + u * 0.023 + fold);
+          break;
+        case 'Coast':
+          y += 1.48 * ease(0.52 + (side * x) / (range * 0.68));
+          break;
+        case 'Snow':
+        case 'Farms':
+          y += 0.74 * Math.sin(0.033 * u + v * 0.022 + phase);
+          break;
+        case 'Plain':
+          y += (0.32 * side * x) / range;
+          break;
       }
-      case 'Ridge':
-        y += height * shoulder(along / width) + 1.45 * shoulder((along + 113) / (width * 1.4));
-        break;
-      case 'Plateau':
-        y +=
-          height *
-          ease((14 - along) / 47) *
-          ease((along + 146) / 54) *
-          ease((range * 0.44 - Math.abs(u + side * 20)) / 53);
-        break;
-      case 'Forest':
-        y += 1.25 * shoulder((u + side * 24 + fold * 10) / 51) + 0.48 * Math.cos(v * 0.065);
-        break;
-      case 'Fortress':
-        y += 1.55 * shoulder((z + 40) / 40) * shoulder(x / (range * 0.36));
-        break;
-      case 'Desert':
-        y += 0.62 * Math.cos(v * 0.086 + u * 0.023 + fold);
-        break;
-      case 'Coast':
-        y += 1.48 * ease(0.52 + (side * x) / (range * 0.68));
-        break;
-      case 'Snow':
-      case 'Farms':
-        y += 0.74 * Math.sin(0.033 * u + v * 0.022 + phase);
-        break;
-      case 'Plain':
-        y += (0.32 * side * x) / range;
-        break;
+    if (folds)
+      for (const [cx, cz, w, d, rise, slope = 0, top = 0] of folds) {
+        const dx = x - cx,
+          dz = z - cz - dx * slope;
+        if (Math.abs(dx) > w || Math.abs(dz) > d) continue;
+        const q = Math.sqrt((dx / w) ** 2 + (dz / d) ** 2);
+        y += rise * ease((1 - q) / (1 - top));
+      }
+    if (plan?.marsh && z < 0) {
+      const path = Math.min(
+        Math.abs(x - traceX(plan.main, z)),
+        Math.abs(x - traceX(plan.forks[x < 0 ? 0 : 1], z)),
+      );
+      y += 0.75 * ease((6 - path) / 4) * ease(-z / 18);
     }
     // Smoothly combine nearby knolls, so adding another landmark never
     // creates accidental high spikes or a flat side clipped by a map edge.
@@ -109,7 +132,7 @@ export function landscapeSampler(stage: MarchStage, land: Country, id: number, p
       if (Math.abs(dx) > h.width || Math.abs(dz) > h.length) continue;
       rise += h.gain * shoulder(dx / h.width) * shoulder(dz / h.length);
     }
-    y += rise / (1 + 0.14 * rise);
+    y += ((folds?.length ? 0.28 : 1) * rise) / (1 + 0.14 * rise);
     return y;
   };
 }
@@ -120,25 +143,29 @@ export function farmland(stage: MarchStage, id: number) {
   const form = stage.field?.type ?? roadForms[id];
   const width = form === 'Farms' ? 26 : form === 'Plain' ? 56 : form === 'Village' ? 21 : 37;
   const rate =
-    (
-      {
-        Plain: 52,
-        Forest: 12,
-        Farms: 86,
-        Coast: 29,
-        Ridge: 56,
-        Marsh: 0,
-        Plateau: 38,
-        Village: 56,
-        Fortress: 29,
-        Pass: 0,
-        Ice: 0,
-        City: 13,
-        Snow: 22,
-        Town: 25,
-        Desert: 0,
-      } as Record<string, number>
-    )[form] ?? 39;
+    stage.name === 'Valmy'
+      ? 39
+      : stage.name === 'Wagram'
+        ? 90
+        : ((
+            {
+              Plain: 52,
+              Forest: 12,
+              Farms: 86,
+              Coast: 29,
+              Ridge: 56,
+              Marsh: 0,
+              Plateau: 38,
+              Village: 56,
+              Fortress: 29,
+              Pass: 0,
+              Ice: 0,
+              City: 13,
+              Snow: 22,
+              Town: 25,
+              Desert: 0,
+            } as Record<string, number>
+          )[form] ?? 39);
   const tilt = (((id * 43) % 29) - 14) * 0.038 + 0.11;
   const depth = width * 0.48 + (id % 5) * 1.9;
   const xOffset = 1733 + id * 13,
@@ -163,7 +190,27 @@ export function farmland(stage: MarchStage, id: number) {
     const bend = (Math.sin((z - 8) * 0.039 + id * 0.87) - Math.sin(id * 0.87)) * across;
     return bend * 0.81 + Math.sin(z * 0.081 + id * 3) * 2.08;
   };
-  return { plot, tilt, track };
+  function edges(
+    left: number,
+    right: number,
+    front: number,
+    near: number,
+    mark: (x: number, z: number, row: number, col: number) => void,
+  ) {
+    if (!rate) return;
+    const spread = Math.abs(tilt) * right + 4;
+    for (
+      let row = Math.ceil((front + zOffset - spread) / depth);
+      row < (near + zOffset + spread) / depth;
+      row++
+    )
+      for (let x = Math.floor(left); x <= right; x += 2) {
+        const z = row * depth - zOffset + tilt * x - Math.sin(x * 0.039 + id) * 2.4 + 0.73;
+        if (z >= front && z <= near && (plot(x, z - 2.4) || plot(x, z + 2.4)))
+          mark(x, z, row, Math.floor(x / 39));
+      }
+  }
+  return { plot, tilt, track, edges };
 }
 
 export function freezeLakes(land: Country) {

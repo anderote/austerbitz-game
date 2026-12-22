@@ -1,3 +1,5 @@
+import { along, Surface } from './district';
+import { pressure, studyOf } from './battlefields';
 import { fieldSupport } from './field-support';
 import { orderBook } from './orders-book';
 import { marches } from './march-routes';
@@ -77,8 +79,9 @@ export const mapIndex = (night: number) => (night > 7 ? (night - 8) % 3 : night 
 export function road(z: number, map: number) {
   const plots = parcels[map - mapOffset];
   if (plots) {
-    const track = plots.track(z);
-    if (!river(map)) return track;
+    const plan = country(map)?.district;
+    const track = plan ? along(plan.main,z) : plots.track(z);
+    if (!river(map) || (plan && !country(map)?.march)) return track;
     const mid = crossings[map][1];
     const u = clamp((Math.abs(z - brook(mid, map)) - 5) / 25, 0, 1);
     return mid + (track - mid) * u * u * (3 - 2 * u);
@@ -182,32 +185,42 @@ export function heights(p: Point, map: number) {
   return signalHills[map].find((h) => dist2(p, h) <= sq(heightsRadius));
 }
 export function brook(x: number, map: number) {
+  const plan = country(map)?.district;
+  if (plan) {
+    if (plan.study?.wings) return -22.6 + Math.sin(x*.051 + map)*1.2 + Math.sin(x*.024)*1.28;
+    return -22.6 + 2.57*Math.sin(x*(.039+(map%4)*.012)+map) + .96*Math.sin(x*.104-map*.73);
+  }
   return -22.6 + 2.65 * Math.sin(0.118 * x + 2.3 * map) + 1.28 * Math.sin(0.212 * x - 0.35 * map);
 }
 export const crossings = [[-29, -1, 24], [-23, 3, 31], [-30, -3, 20], ...allStages.map((s) => s.bridges)];
 export const bankWidth = [2.1, 1.85, 2.48, ...allStages.map((s) => s.width)];
 export const river = (map: number) => bankWidth[map] > 0;
-export const decks = crossings.map((spans, map) =>
-  !river(map)
-    ? []
-    : map < mapOffset
-      ? spans
-      : [-260, -204, -154, -110, -66, ...spans, 66, 110, 154, 204, 260].filter(
-          (x) => Math.abs(x) < arena(map).right - 7,
-        ),
-);
-export function crossing(x: number, map: number) {
-  if (map >= mapOffset && river(map) && Math.abs(x) > (Math.abs(crossings[map][x < 0 ? 0 : 2]) + 66) * 0.5) {
-    const stops = decks[map];
-    let candidate = 66;
-    for (let i = (stops.length + 3) / 2; i < stops.length; i++) {
-      if (Math.abs(x) < (candidate + stops[i]) / 2) break;
-      candidate = stops[i];
-    }
-    return Math.sign(x) * candidate;
+export const decks = crossings.map((spans, map) => {
+  if (!river(map)) return [];
+  if (map < mapOffset) return spans;
+  const field = allStages[map-mapOffset].field;
+  // A handful of important crossings should not be bypassed by a row
+  // of identical bridges. The auxiliary entries are ferries or fords.
+  if (studyOf(field)?.wings) return [...spans];
+  if (field && field.name !== 'Berezina') {
+    const reach = Math.floor(arena(map).right*.7);
+    const flanks = field.type === 'Marsh' || reach < 68 ? [] :
+      field.type === 'Crossing' ? [reach,-reach] : [reach*(map%2?-1:1)];
+    return [...spans,...flanks].sort((a,b)=>a-b);
   }
-  const [a, b, c] = crossings[map];
-  return x < (a + b) / 2 ? a : x < (b + c) / 2 ? b : c;
+  return [-260,-204,-154,-110,-66,...spans,66,110,154,204,260].filter(x=>Math.abs(x)<arena(map).right-7);
+});
+export function crossing(x: number, map: number) {
+  const stops = decks[map]?.length ? decks[map] : crossings[map];
+  for (let i=1;i<stops.length;i++) if (2*x < stops[i-1]+stops[i]) return stops[i-1];
+  return stops[stops.length-1];
+}
+export function bridgeKind(map:number,x:number) {
+  const name = allStages[map-mapOffset]?.field?.name;
+  if (name==='Capua' && x===0) return 'roman';
+  if (name==='Lodi' && x!==0) return 'ford';
+  if (name==='Berezina' || name==='Lodi' || name==='Arcole') return 'timber';
+  return landscape(map)===2 && Math.abs(x)<5 ? 'stone' : 'timber';
 }
 export const bridgeWidth = (mid: number) => (Math.abs(mid) < 5 ? 6 : Math.abs(mid) > 50 ? 7.6 : 4.5);
 export function onBridge(x: number, map: number) {
@@ -247,6 +260,18 @@ export function fork(z: number, map: number, side: number) {
       return (1 - t) * (road(z, map) + 2 * side) + t * path[0][0];
     }
   }
+  const plan = country(map)?.district;
+  if (plan) {
+    const path = plan.forks[side===-1 ? 0 : 1];
+    if (river(map)) {
+      const bank = brook(x,map);
+      if (z < bank-5) return along(path,z);
+      const mix = clamp((z-bank-5)/27,0,1);
+      return x+(road(z,map)+2*side-x)*mix;
+    }
+    const mix = clamp((z+9)/18,0,1);
+    return (1-mix)*along(path,z) + mix*(road(z,map)+side*2);
+  }
   if (map >= mapOffset && map < customOffset && !river(map)) {
     const away = clamp((7 - z) / 65, 0, 1);
     return (
@@ -266,12 +291,14 @@ export function fieldPlot(
   lane = road(z, map),
   side = fork(z, map, x < 0 ? -1 : 1),
   paving?: number,
+  surface?: Surface,
 ) {
   // City plans can provide street surfaces. Keep the optional method call
   // in the body so the offline bundler retains its receiver.
   const land = country(map);
   if (
     (paving ?? land?.paving?.(x, z)) ||
+    (surface ?? land?.district?.surfaceAt(x, z)) ||
     z > (map >= mapOffset ? 37 : 10) ||
     z < arena(map).front - 11 ||
     Math.abs(x) > arena(map).right + 3 ||
@@ -297,12 +324,18 @@ export function onLake(x: number, z: number, map: number) {
 export function pace(x: number, z: number, map: number) {
   if (onLake(x, z, map)) return 0.76;
   if (water(x, z, map)) return 0;
-  if (wooded(x, z, map)) return 0.63;
+  const plan = country(map)?.district;
+  if ((!plan || country(map)?.march) && wooded(x, z, map)) return 0.63;
   const ice = fordDepth(x, z, map);
   if (ice > 0) return 1 - ice * (landscape(map) === 1 ? 0.49 : 0.43);
   const lane = road(z, map),
     side = fork(z, map, x < 0 ? -1 : 1);
-  if (Math.abs(x - lane) < 2.2 || Math.abs(x - side) < 1.67) return 1.22;
+  const surface = plan?.surfaceAt(x,z);
+  if (Math.abs(x - lane) < 2.2 || Math.abs(x - side) < 1.67 || (surface && surface >= Surface.Lane)) return 1.22;
+  if (plan && wooded(x,z,map)) return .63;
+  if (surface===Surface.Stream) return .51;
+  if (surface===Surface.Bank) return .73;
+  if (plan?.marsh && z < -14) return .69;
   return (z < -28 || Math.abs(x) > 32) && fieldPlot(x, z, map, brook(x, map), lane, side) > 0 ? 0.84 : 1;
 }
 export const parcels = allStages.map((stage, i) => farmland(stage, i));
@@ -330,6 +363,11 @@ export function ground(x: number, z: number, map: number) {
           const bank = clamp((1.45 - shore) / 2.4, 0, 1);
           const side = clamp((Math.abs(x - mid) - bridgeWidth(mid) * 0.5 + 0.24) / 1.9, 0, 1);
           y -= bank * bank * (3 - 2 * bank) * (0.04 + 0.48 * side * side * (3 - 2 * side));
+        }
+        if (Math.abs(x)<3.5 && allStages[map-mapOffset].field?.name==='Capua') {
+          const t = clamp((11.4-Math.abs(z-brook(0,map)))/5.5,0,1);
+          const edge = clamp((3.5-Math.abs(x))/.64,0,1);
+          y += (1.47-y)*t*edge;
         }
         return ice ? ice(x, z, y) : y;
       }
@@ -764,6 +802,7 @@ function basePlan(c: Campaign) {
   // The dead close on both armies during the retreat. Preserve the older
   // campaign's order of battle and its repeatable endless mode.
   const hundred = !endless && stage.field?.chapter === 'belgium' && !!c.route?.itinerary;
+  const survey = studyOf(stage.field);
   const original = hundred
     ? baseColumns.map(([size, sector], i): Column => {
         const living =
@@ -920,7 +959,7 @@ function basePlan(c: Campaign) {
       ? 'The dead have reached ' + stage.name + '. Hold the road for five waves while the wagons pass.'
       : stage.text,
     weather: inTrial(c, 'blackout') ? ('Freezing fog' as const) : stage.weather,
-    fronts: columns.map(([, sector]) => sector),
+    fronts: columns.map(([, sector], i) => survey && !endless ? pressure(survey.pressure[i % survey.pressure.length]) : sector),
     waveCounts: counts,
     total: counts.reduce((a, b) => a + b, 0),
     frontage,
