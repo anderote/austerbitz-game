@@ -285,7 +285,7 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
         ? 2
         : 1;
   plots.sort((a, b) => priority(a[3]) - priority(b[3]));
-  for (const [, x, z, kind] of plots) {
+  for (const [name, x, z, kind] of plots) {
     switch (kind) {
       case 'farm':
         farm(x, z, land.hand);
@@ -299,6 +299,15 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
       case 'mosque':
         nearby(x,z,(u,v)=>building(u,v,'mosque',5.32,4.36,12.2,0,.6));
         break;
+      case 'pyramid': {
+        const variant = name === 'Menkaure' ? 3 : name === 'Khafre' ? 2 : 1;
+        const w = variant === 3 ? 10.6 : variant === 2 ? 18.7 : 21;
+        nearby(x,z,(u,v)=>{
+          const q: Feature = {kind:'pyramid',x:u,z:v,w,d:w,height:w*1.29,variant};
+          return !street(q) && place(q,1);
+        });
+        break;
+      }
       case 'obelisk':
         nearby(x,z,(u,v)=>building(u,v,'obelisk',1.85,1.85,18,0,.4));
         break;

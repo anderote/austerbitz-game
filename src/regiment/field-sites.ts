@@ -54,10 +54,6 @@ const plans: Record<string, Sketch[]> = {
     ['chapel', -11, -33],
     ['house', 7, -31],
   ],
-  'The Pyramids': [
-    ['obelisk', -38, -24],
-    ['obelisk', 37, -24],
-  ],
   Austerlitz: [
     ['chapel', 38, -26],
     ['house', 25, -25],
@@ -130,7 +126,7 @@ export function fieldSites(stage: MarchStage): Feature[] {
       ['house', dir * 54, z - 4],
       ['chapel', dir * 51, z - 12],
     ];
-    if (f.chapter === 'egypt') sketch = f.type === 'Desert' ? [['obelisk', dir * 26, z]] : [];
+    if (f.chapter === 'egypt') sketch = [];
     else if (f.type === 'Village' || f.type === 'Town' || f.type === 'City') sketch = village;
     else if (f.type === 'Farms') sketch = farms;
     else if (f.type === 'Fortress')

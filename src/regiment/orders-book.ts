@@ -310,7 +310,14 @@ const book: DispatchOrders[] = [
       {...stand('Hold the landing','line',17),labels:['Landing stage'],brief:'Keep the landing open until the surviving boats are through. Losing both means fighting out every wave.'},
     ],
   },
-  breakout('Seize either track', 'Regroup on the desert road'),
+  {
+    engagement:'squares', victory:true,
+    path:[
+      {...stand('Form square on the right','line',15),special:'square',labels:['Desaix’s square'],brief:'Set a company to Square and hold the desert flank. Face another company across the gap to rake the charge.'},
+      {...take('Cut off the Mamluks','orchard','gate'),choice:true,seconds:8,labels:['Inner trench','Giza road'],brief:'Choose one. Take the trench to silence the guns or cut the road to drive off the horsemen.'},
+      {...link('Join Bon at the Nile','upper','crest',12),labels:['River works','Village exit'],brief:'Clear the waterside guns and shut the way out of Embabeh. Hold both rings at once.'},
+    ]
+  },
   patrol(
     take('Secure the well', 'gate'),
     carry('Move the hospital', 'gate', [...rescue, 'train'], 'left', 'line'),
@@ -335,10 +342,15 @@ const book: DispatchOrders[] = [
       {...stand('Storm the central redoubt','upper',19),labels:['Redoubt']},
     ],
   },
-  patrol(
-    stand('Open the ruins', 'line', 8),
-    carry('Escort three messengers', 'right', ['guides', 'guides', 'guides'], 'left', 'line'),
-  ),
+  {
+    engagement:'pincer',victory:true,
+    posts:[['west','Reynier · Matariya'],['east','Friant · Desert flank']],
+    path:[
+      {...stand('Lead the dawn attack','seat',10),brief:'One wing attacks. The other approaches when your advance draws in the Ottoman reserve.'},
+      {...link('Close the jaws','gate','crest',12),labels:['Matariya','Obelisk road'],brief:'Keep men in the village while another company blocks the road past the obelisk. Watch the Cairo road behind you.'},
+      {...take('Break out to Bilbeis','road','upper'),seconds:10,choice:true,labels:['Cairo road','Vizier’s camp'],brief:'Ride back to cut off the column bound for Cairo or carry the fight on to the vizier’s camp.'},
+    ]
+  },
   choose(
     [
       ['west', 'Patients first'],

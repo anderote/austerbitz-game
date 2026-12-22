@@ -1,3 +1,4 @@
+import { Embabeh, Matariya } from './desert-command';
 import { Nile } from './nile';
 import { IslandDefence } from './island-defence';
 import { BeachDefence, Peninsula } from './shore-command';
@@ -29,6 +30,8 @@ export interface FieldAction {
 
 export function fieldAction(o: FieldOrders): FieldAction | undefined {
   switch (o.script.engagement) {
+    case 'squares': return new Embabeh(o);
+    case 'pincer': return new Matariya(o);
     case 'flotilla':
       return new Nile(o);
     case 'standards':

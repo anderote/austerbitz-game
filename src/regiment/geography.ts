@@ -300,7 +300,7 @@ for (const stage of grandBook) {
           put('fort', x, bank, 7.6, 5.3, 7.7);
           break;
         case 'p':
-          put('pyramid', x, bank, 11, 11, 15.6);
+          if (!local.study?.places?.some(p=>p[3]==='pyramid')) put('pyramid', x, bank, 11, 11, 15.6);
           break;
       }
     }

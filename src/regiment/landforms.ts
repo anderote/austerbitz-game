@@ -1,3 +1,4 @@
+import { studyOf } from './battlefields';
 import { along as traceX } from './district';
 import type { Country } from './geography';
 import type { Point } from './world';
@@ -141,9 +142,10 @@ export function landscapeSampler(stage: MarchStage, land: Country, id: number, p
 // Parcels are staggered within broad strips and some remain common pasture.
 export function farmland(stage: MarchStage, id: number) {
   const form = stage.field?.type ?? roadForms[id];
-  const width = form === 'Farms' ? 26 : form === 'Plain' ? 56 : form === 'Village' ? 21 : 37;
+  const irrigated = studyOf(stage.field)?.watered;
+  const width = irrigated ? 24 : form === 'Farms' ? 26 : form === 'Plain' ? 56 : form === 'Village' ? 21 : 37;
   const rate =
-    stage.name === 'Valmy'
+    irrigated ? (form==='Desert'?69:81) : stage.name === 'Valmy'
       ? 39
       : stage.name === 'Wagram'
         ? 90
@@ -175,11 +177,18 @@ export function farmland(stage: MarchStage, id: number) {
     const v = (z - tilt * x + zOffset + Math.sin(x * 0.039 + id) * 2.4) / depth;
     const row = Math.floor(v);
     if ((v - row) * depth < 1.5) return 0;
-    const u =
-      (x + tilt * z + xOffset + Math.sin(z * 0.065 + row) * 1.5 + row * 15.27) /
-      (width * (0.84 + (row % 6) * 0.071));
+    const breadth = width * (0.84 + (row % 6) * 0.071);
+    const u = (x + tilt * z + xOffset + Math.sin(z * 0.065 + row) * 1.5 + row * 15.27) / breadth;
     const col = Math.floor(u);
     if ((u - col) * width < 1.7) return 0;
+    if (irrigated) {
+      // Keep an entire plot on one side of the cultivated margin. Test
+      // its centre in the parcel grid before cutting paths and ditches.
+      const a = (col + .5) * breadth - xOffset - row * 15.27;
+      const b = (row + .5) * depth - zOffset;
+      const cx = (a - tilt*b)/(1+tilt*tilt);
+      if (cx>traceX(irrigated,b+tilt*cx)) return 0;
+    }
     let hash = Math.imul(row * 811 + col * 233 + id * 17, 0x45d9f3b);
     hash = Math.imul(hash ^ (hash >>> 16), 0x45d9f3b);
     if ((hash >>> 4) % 100 >= rate) return 0;

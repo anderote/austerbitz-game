@@ -13,7 +13,7 @@ import type { Weather } from './world';
 export type Site = [x: number, z: number];
 export type Trace = Site[];
 export type Place = 'farm' | 'hamlet' | 'church' | 'wood' | 'orchard' | 'earthwork' |
-  'tower' | 'granary' | 'mill' | 'ruin' | 'fort' | 'rock' | 'grove' | 'garden' | 'post' | 'cathedral' | 'graveyard' | 'lift' | 'mosque' | 'obelisk' | 'cistern';
+  'tower' | 'granary' | 'mill' | 'ruin' | 'fort' | 'rock' | 'grove' | 'garden' | 'post' | 'cathedral' | 'graveyard' | 'lift' | 'mosque' | 'obelisk' | 'cistern' | 'pyramid';
 export type Tactic = 'screen' | 'columns' | 'envelop' | 'ambush' | 'counter' | 'overlap' | 'barrage';
 export type Disposition = 'arc' | 'left' | 'right' | 'column' | 'wings' | 'bridgehead' | 'steps' | 'line';
 export type Study = {
@@ -139,13 +139,6 @@ export const battlefields: Partial<Record<string, Study>> = {
     tactic:'ambush',formation:'column',pressure:'CLCR',depth:66,
     route:[[16,80],[1,-10],[-21,-60],[20,-101],[23,-137],[-21,-174],[-26,-225],[18,-286],[12,-350],[-8,-434]],
     places:[['Hospice road',-35,-63,'church'],['Rock gate',44,-124,'rock']],
-  },
-  'The Pyramids': {
-    note:'The Nile side is broken by Embabeh and its gardens. The palms on the open right can conceal horsemen.',
-    tactic:'envelop',formation:'left',pressure:'RRCL',width:60,
-    lanes:[[[-209,-131],[-81,-84],[-23,-74],[75,-95],[201,-128]]],
-    places:[['Embabeh',-89,-74,'hamlet'],['River gardens',-67,-53,'grove'],['Palm belt',68,-59,'grove'],['Mamluk works',-42,-86,'earthwork']],
-    relief:[[75,-120,137,80,1.25,.2],[-99,-75,56,141,-.75]],
   },
   Marengo: {
     note:'The Fontanone runs in front of the farm courts. Back down the road towards San Giuliano to meet the relief.',

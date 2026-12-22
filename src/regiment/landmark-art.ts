@@ -185,15 +185,18 @@ export function pyramid(a: Sculpt, f: Feature) {
   const courses = 23;
   const pitch = h / courses;
   a.box(0, -0.95, 0, 2 * w, 2, 2 * d, 0xad693d);
-  for (let i = 0; i < courses - 5; i++) {
+  // At Giza only Khafre has a large surviving cap of pale casing.
+  const capped = !f.variant || f.variant === 2;
+  for (let i = 0; i < (capped ? courses - 5 : courses); i++) {
     const span = w * (1 - i / courses);
-    const color = [0xd5944a, 0xe3b36d, 0xd9a058, 0xe2a454, 0xd39951][i % 5];
+    const color = f.variant===3 && i<6 ? [0x955741,0xb26c51,0xad5b43][i%3] :
+      [0xd5944a, 0xe3b36d, 0xd9a058, 0xe2a454, 0xd39951][i % 5];
     a.cone(0, pitch * i, 0, span * Math.SQRT2, (span - 0.25) * Math.SQRT2, pitch, 4, color, quarter / 2);
     // A few raised facing stones per course. Use face quads rather than
     // building thousands of individually boxed stones.
     for (let j = 0; j < 4; j++)
       a.local(0, pitch * i, 0, j * quarter, () => {
-        const n = Math.ceil(span / 0.92);
+        const n = Math.min(17, Math.ceil(span / 0.92));
         const step = ((span - 0.44) * 2) / n;
         for (let k = 0; k < n; k++) {
           const x = (k - n / 2) * step + 0.06;
@@ -212,6 +215,7 @@ export function pyramid(a: Sculpt, f: Feature) {
         }
       });
   }
+  if (!capped) return;
   const cap = (w * 5) / courses;
   a.cone(0, 18 * pitch, 0, cap * Math.SQRT2, 0, 5 * pitch, 4, 0xffe8b4, quarter / 2);
   a.cone(0, 18 * pitch, 0, cap * Math.SQRT2 + 0.09, cap * Math.SQRT2 - 0.16, 0.18, 4, 0xeac080, quarter / 2);

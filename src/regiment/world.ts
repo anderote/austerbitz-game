@@ -326,7 +326,7 @@ export function fieldPlot(
     onLake(x, z, map) ||
     (land?.coast && land.coast.distance(x,z)<8) ||
     land?.season === 'ash' ||
-    (land?.season === 'desert' && (!land.district?.study?.watered || x>along(land.district.study.watered,z))) ||
+    (land?.season === 'desert' && !land.district?.study?.watered) ||
     Math.abs(x - lane) < 3.65 ||
     Math.abs(x - side) < 2.5
   )
