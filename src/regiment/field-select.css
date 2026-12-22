@@ -386,6 +386,48 @@
   }
   #front .battle-choice #front-links {
     overflow: auto;
-    grid-template-rows: auto minmax(400px, 1fr);
+    grid-template-rows: auto minmax(260px, 1fr);
+  }
+  #front .battle-choice #front-note, #front .battle-choice .practice-head small {
+    display:none;
+  }
+  #front .battle-choice .practice-leaf {
+    grid-template-rows: 56px minmax(0, 1fr);
+  }
+  #front .battle-choice .practice-head button {
+    padding-block: 1px;
+  }
+}
+
+@media (max-width: 670px) and (max-height: 500px) {
+  #front .battle-choice .title-bar { display: none; }
+  #front .battle-choice .practice-head button { min-height: 27px; }
+}
+
+#front .practice-launch #exercise-force {
+  align-self: center;
+  min-width: 0;
+  max-width: 32%;
+  padding: 6px 3px;
+  border: 2px solid #514634;
+  color: #162638;
+  background: #f3dfaf;
+  font: inherit;
+  cursor: pointer;
+}
+#front .practice-launch #exercise-force[hidden] {
+  display: none;
+}
+@media (max-width: 670px) {
+  #front .practice-launch:has(#exercise-force:not([hidden])) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  #front .practice-launch:has(#exercise-force:not([hidden])) > div {
+    grid-column: 1 / -1;
+  }
+  #front .practice-launch:has(#exercise-force:not([hidden])) :is(#exercise-force, #enter-field) {
+    max-width: 100%;
+    font-size: 15px;
   }
 }

@@ -89,7 +89,7 @@ assign(
   ),
 );
 export const attachmentPrice = 4;
-const majorFields = new Set(['Austerlitz', 'Jena', 'Eylau', 'Borodino', 'Waterloo']);
+export const majorFields = new Set(['Austerlitz', 'Jena', 'Eylau', 'Borodino', 'Waterloo']);
 assign('Elchingen|Lützen', posting('Sector command', 0, 0, 0, 7, 1,
   'Seven companies fight in the centre with one optional attachment. Allied regiments cover the wings.'));
 const grandBattle = posting(

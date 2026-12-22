@@ -1,8 +1,9 @@
 // Runs in an isolated browser tab. This deliberately overloads a quiet Seven
 // Nights field, so time here is simulated time, not minutes spent playing.
+import { fullArmy } from '../src/regiment/army-exercise';
 import { Battle } from '../src/regiment/battle';
 import { Table } from '../src/regiment/view';
-import { newMarch, oldForts, enlist, recruit, validate } from '../src/regiment/regiment';
+import { newMarch, oldForts, enlist, validate } from '../src/regiment/regiment';
 import { continental } from '../src/regiment/itinerary';
 import { deployLine } from '../src/regiment/deployment';
 import { fieldIndex } from '../src/regiment/world';
@@ -94,16 +95,7 @@ export function largeCamp() {
 // Use the actual Jena order of battle. Six simulation ticks between draws
 // can fill the footprint buffer more than once before the GPU sees it.
 export async function grandBattle() {
-  const c = newMarch(44, 'regular', true, 'europe');
-  c.baggage.rank.billets = 50;
-  c.stores = 90000;
-  for (let i = c.companies.length; i < 50; i++)
-    if (enlist(c, 'line') !== i) throw Error('Cannot raise regiment');
-  for (let i = 0; i < 50; i++) recruit(c, i, 40);
-  if (!validate(c)) throw Error('Invalid reinforced camp');
-  c.night = continental.fields.findIndex((f) => f.name === 'Jena') + 1;
-  c.works = oldForts(fieldIndex(c));
-  if (!deployLine(c)) throw Error('Cannot deploy the army');
+  const c = fullArmy(continental.fields.findIndex((f) => f.name === 'Jena') + 1, 'regular');
   const b = new Battle(c);
   table.change(b);
   table.home();

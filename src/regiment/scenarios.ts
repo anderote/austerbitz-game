@@ -1,4 +1,5 @@
 import { continental } from './itinerary';
+import { fullArmy } from './army-exercise';
 import { practicePage } from './practice-roll';
 import { fits } from './quartermaster';
 import { deployLine } from './deployment';
@@ -48,6 +49,12 @@ export function waterloo(): Campaign {
 
 // Reuse the real campaign field, force limits and orders in an isolated drill.
 export function practiceField(hash: string) {
+  const army = hash.match(/^(#battle-.+)-(army|imperial)$/);
+  if (army) {
+    const day = practicePage.get(army[1])?.field.id;
+    if (day !== undefined) return fullArmy(day + 1, army[2] === 'army' ? 'regular' : 'imperial');
+    return;
+  }
   const choice = practicePage.get(hash);
   if (!choice) return;
   const { field, slug } = choice;

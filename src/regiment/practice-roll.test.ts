@@ -24,6 +24,25 @@ describe('Independent exercises', () => {
       expect(b.begin(), hash).toBe(true);
     }
   }, 45000);
+  it('offers the five grand battles at full strength without replacing ordinary drills', () => {
+    for (const slug of ['borodino', 'waterloo', 'jena', 'austerlitz', 'eylau']) {
+      const base = '#battle-' + slug;
+      const original = practiceField(base)!;
+      const standard = practiceField(base + '-army')!;
+      const imperial = practiceField(base + '-imperial')!;
+      expect(original.companies.length).toBeLessThan(standard.companies.length);
+      const b = new Battle(standard);
+      expect(stageOf(standard)?.name).toBe(stageOf(original)?.name);
+      expect(standard.roster).toHaveLength(6144);
+      expect(b.party?.ids).toHaveLength(24);
+      expect(b.reinforcements).toHaveLength(26);
+      expect(imperial.difficulty).toBe('imperial');
+      expect(new Battle(imperial).plan.total).toBeGreaterThanOrEqual(b.plan.total);
+      expect(b.begin()).toBe(true);
+    }
+    expect(practiceField('#battle-acre-army')).toBeUndefined();
+    expect(practiceField('#battle-fake-imperial')).toBeUndefined();
+  }, 15000);
   it('loans torches to a fresh army without carrying changes into the next drill', () => {
     const a = practiceField('#battle-mdina')!;
     for (const n of [0, 2]) {

@@ -12,7 +12,7 @@ Between battles, walk the camp, review the troops, promote veterans and decide w
 
 After each march the campaign map opens over camp. The tricolour follows your route for 12 seconds. **Historical context** describes the ground, the people involved and what followed. Choose **Read on** to turn the page or **Full page** for a larger view. **Esc** returns to the map. Changing orders preserves your place. Reopen the account at any visited stop on the campaign map. The [accounts](docs/regiment/dispatches/README.md) work offline. Their source links open online. At 17 stops in the Grand Campaign, choose which of two assignments to take. Use **Choose orders** in camp to change your mind before deploying. On other days, **March route** reopens the map of your last march.
 
-Open **Battles** to try twelve [campaign operations](docs/BATTLE-DESIGN.md), including the breakout at Bailén, the two-stage march at Auerstedt, a moving column, timed relief and a standard raid. Practice leaves your campaign untouched.
+Open **Battles** to try any of the 180 [campaign fields](docs/BATTLE-DESIGN.md). Search by battle, year or place. Check the field plan, orders and history before deploying. To take command of 50 companies at Austerlitz, Jena, Eylau, Borodino or Waterloo, select **Grand battles · full armies** and choose Regular or Imperial. The strength preview counts all waves. Practice leaves your campaign untouched.
 
 ## Headquarters
 
@@ -117,7 +117,7 @@ Vite opens `/regiment.html`. Add `#grand` to open the campaign map or `#editor` 
 npm run build
 ```
 
-Open **dist/Austerbitz.html** directly in a browser. The single file contains the game, graphics, fonts and 17 instrumental tracks. Open **dist/regiment-preview/atlas.html** to explore the field plans and alternate endings without touching a save.
+Open **dist/Austerbitz.html** directly in a browser. The single file contains the game, graphics, fonts and 30 instrumental tracks. Open **dist/regiment-preview/atlas.html** to explore the field plans and alternate endings without touching a save.
 
 ## Change the game
 
@@ -126,7 +126,7 @@ The [progression study](docs/progression/README.md) maps camp services, company 
 - Start in the [campaign editor](https://www.deep-tech-week.com/games/austerbitz#editor) to experiment with terrain and orders.
 - For a custom campaign, see the [atlas guide](docs/regiment/README.md) and the [scenario files](src/regiment/scenarios).
 - The [game entry point](src/regiment/main.ts) connects the interface to the [battle simulation](src/regiment/battle.ts) and [campaign state](src/regiment/regiment.ts).
-- The [orchestra notes](scripts/regiment-score/README.md) cover the arrangements, source melodies, sample credits and optional music build. Press **Shift + M** to choose a piece or **Follow the campaign**. The 25-piece score draws on different playlists for the title, map, camp, deployment, battle, Egypt, the Dead March, the report and the retreat.
+- The [orchestra notes](scripts/regiment-score/README.md) cover the arrangements, source melodies, sample credits and optional music build. Press **Shift + M** to choose a piece or **Follow the campaign**. The 30-piece score draws on different playlists for the title, map, camp, deployment, battle, Egypt, the Dead March, the report and the retreat.
 
 ## Verify a build
 
