@@ -190,11 +190,11 @@ export function selectBattle(host: HTMLElement, foot: HTMLElement, path: string)
       });
     }
   }
-  function reveal(button:HTMLElement) {
-      const rect = button.getBoundingClientRect(),
-        box = list.getBoundingClientRect();
-      if (rect.top < box.top) list.scrollTop += rect.top - box.top;
-      else if (rect.bottom > box.bottom) list.scrollTop += rect.bottom - box.bottom;
+  function reveal(button: HTMLElement) {
+    const rect = button.getBoundingClientRect(),
+      box = list.getBoundingClientRect();
+    if (rect.top < box.top) list.scrollTop += rect.top - box.top;
+    else if (rect.bottom > box.bottom) list.scrollTop += rect.bottom - box.bottom;
   }
   const selectRow = (page: Page | undefined, focus = false) => {
     for (const button of list.querySelectorAll<HTMLButtonElement>('button[aria-pressed="true"]')) {
@@ -292,9 +292,9 @@ export function selectBattle(host: HTMLElement, foot: HTMLElement, path: string)
     } else if (d.plan) selectRow(visible.find((r) => r.slug === d.plan));
   };
   filter(selection?.slug);
-  const watcher = new ResizeObserver(()=>{
-    const button=list.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
-    if(button)reveal(button);
+  const watcher = new ResizeObserver(() => {
+    const button = list.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    if (button) reveal(button);
   });
   watcher.observe(list);
   return () => {

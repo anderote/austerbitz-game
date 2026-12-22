@@ -3832,7 +3832,9 @@ export class Battle {
           }
         }
     }
-    const p = t.target;
+    const ship = crew && t.unit.shoreBattery && !this.ceasefire && (!t.target || dist2(z,t.target)>18**2)
+      ? this.orders?.actionPlan?.fleet?.rangeOn(z, radius) : undefined;
+    const p = ship ?? t.target;
     if (!p) return t.shot > 0;
     if (dist2(z, p) < 4.4) {
       t.target = undefined;
@@ -3951,7 +3953,10 @@ export class Battle {
     if (hole) this.splitIce(hole);
     const wet = hole || this.ice?.open(x, z) || water(x, z, this.map);
     this.effects.push({ kind: wet ? 'splash' : 'burst', x, z, size });
-    if (wet) return;
+    if (wet) {
+      this.orders?.actionPlan?.fleet?.hit(shot,size,shot.power,!!shot.picket || shot.wing!==undefined);
+      return;
+    }
     this.clearBlast(shot, size);
     if (!this.ceasefire || shot.feral || shot.cursed) this.bearers.burst(shot, size, shot.power);
     if (!shot.undead && !shot.picket && shot.wing===undefined) this.duty?.shell(shot,size,shot.power);
@@ -5220,7 +5225,10 @@ export class Battle {
       angle,
       size: radius,
     });
-    if (wet) return false;
+    if (wet) {
+      if(!shot.deflected && this.orders?.actionPlan?.fleet?.hit(shot,radius,shot.power*ball.energy,true))mark();
+      return false;
+    }
     if (!this.ceasefire && (!shot.deflected || incendiary))
       this.rivalCamp?.bombard(this, shot, radius, shot.power * ball.energy * (burst ? 7.2 : 5.5));
     if (incendiary) {
@@ -6340,7 +6348,7 @@ export class Battle {
         !!mission,
         this.issue.issued,
         this.hospital?.returned ?? 0,
-        (this.orders?.complete ? this.orders.pension : 0) +
+        (this.orders?.complete ? this.orders.pension + 4 * (this.orders.actionPlan?.fleet?.return?.saved ?? 0) : 0) +
           (this.duty?.supplies ?? 0) +
           4 * (this.blight?.report.sealed ?? 0) +
           (this.command ? 6 * (this.command.report.allied - this.command.report.paid) : 0),

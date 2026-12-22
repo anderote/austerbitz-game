@@ -355,6 +355,18 @@ export class Field {
         }
         ctx.restore();
       }
+      if (b.orders.actionPlan?.fleet) for (const boat of b.orders.actionPlan.fleet.boats) {
+        if(!boat.hull || boat.passed || Math.abs(boat.x)>range)continue;
+        ctx.save();
+        ctx.translate(boat.x,boat.z);
+        ctx.rotate(-boat.yaw);
+        ctx.fillStyle=boat.enemy?'#ef5d4a':'#a4eaff';
+        ctx.fillRect(-6,-2.4,12,4.8);
+        ctx.strokeStyle='#1a2030';
+        ctx.lineWidth=1.6;
+        ctx.strokeRect(-6,-2.4,12,4.8);
+        ctx.restore();
+      }
       const intercept = b.orders.step?.action === 'intercept';
       const [lead, exit] = b.orders.marks;
       if (intercept && lead && exit) {
@@ -1740,6 +1752,11 @@ export class Field {
           this.stroke(points, g.tactical ? '#ffcb86d9' : '#ffce8659', 1, [], g.tactical ? '#ffac5033' : '#ffac5016');
           if (g.tactical) this.circle(m, hearing, '#ffb08e82', [3,5]);
         }
+      }
+      if (dispatch.actionPlan?.fleet) for (const boat of dispatch.actionPlan.fleet.boats) {
+        if (!boat.hull || boat.passed || Math.abs(boat.x)>arena(b.map).right)continue;
+        const tint=boat.enemy?'#ffb29a':'#a8f1ff';
+        this.caption(this.view.screen(boat.x,boat.z,7.2), boat.name + ' · ' + boat.hull + '%',tint,'#102b40ec');
       }
       const march = dispatch.march;
       if (march?.response && g.tactical) {

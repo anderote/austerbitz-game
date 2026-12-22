@@ -155,7 +155,7 @@ export function surface(map: number) {
       const ridged = plot ? Math.abs((((row + 150) * 1.38) % 1) - 0.5) : 0;
       const groundCover = plot
         ? clamp(
-            (landscape(map) === 1 ? 0.95 : 0.65) +
+            (sand && local?.study?.watered ? 1.05 : landscape(map) === 1 ? 0.95 : 0.65) +
               (wide - 0.52) * 0.42 -
               (patch - 0.42) * 0.72 +
               medium * 0.23 -

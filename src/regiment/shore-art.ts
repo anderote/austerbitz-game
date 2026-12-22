@@ -41,7 +41,7 @@ export function seaColour(p: Pen, coast: Coast, extent: number, map: number) {
     const quay = s.bay.quay;
     if (!quay) {
       coastline(p, s, extent);
-      stroke(p, 15, '#d5bb7969');
+      stroke(p, 15, s.bay.silt ? '#70813c' : '#d5bb7969');
       stroke(p, 10, '#dfc995a6');
       stroke(p, 5, '#eed5a1');
       for (let i = 0; i < 910; i++) {
@@ -52,7 +52,7 @@ export function seaColour(p: Pen, coast: Coast, extent: number, map: number) {
       }
     }
     sea(p, s, extent);
-    p.fillStyle = '#286c82';
+    p.fillStyle = s.bay.silt ? '#426864' : '#286c82';
     p.fill();
     p.clip();
     coastline(p, s, extent);
@@ -64,7 +64,7 @@ export function seaColour(p: Pen, coast: Coast, extent: number, map: number) {
       [14, '#51aeb1'],
       [6, '#7cc6b9'],
     ] as const)
-      stroke(p, n, c);
+      stroke(p, n, s.bay.silt ? (n>40 ? '#517d73' : n>10 ? '#759680' : '#acb481') : c);
     for (let i = 0; i < 10500; i++) {
       const z = extent * (random() * 2 - 1);
       const d = (extent - s.width(z)) * random();
@@ -72,7 +72,7 @@ export function seaColour(p: Pen, coast: Coast, extent: number, map: number) {
       const x = s.at(z, d);
       p.fillRect(x, z, 0.31 + random() ** 2 * 2.1, 0.12 + random() * 0.22);
     }
-    if (!quay)
+    if (!quay && !s.bay.silt)
       for (let i = 0; i < 3; i++) {
         p.beginPath();
         for (let z = s.from; z < s.to; z += 0.33) {

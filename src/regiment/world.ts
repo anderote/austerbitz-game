@@ -326,7 +326,7 @@ export function fieldPlot(
     onLake(x, z, map) ||
     (land?.coast && land.coast.distance(x,z)<8) ||
     land?.season === 'ash' ||
-    land?.season === 'desert' ||
+    (land?.season === 'desert' && (!land.district?.study?.watered || x>along(land.district.study.watered,z))) ||
     Math.abs(x - lane) < 3.65 ||
     Math.abs(x - side) < 2.5
   )
@@ -737,6 +737,8 @@ export function wingPosts(map: number) {
   const setup = allStages[map - mapOffset]?.design;
   if (setup) return Array.from({ length: setup.allies }, (_, i) => 101 + 43 * i).flatMap((x) => [-x, x]);
   const field = allStages[map - mapOffset]?.field;
+  const assigned = studyOf(field)?.allies;
+  if (assigned) return [...assigned];
   // A built-up district is a detached assignment. In broken or coastal
   // country a single neighbouring brigade covers just one of your flanks.
   if (field && ['Town', 'City', 'Marsh'].includes(field.type)) return [];

@@ -1,3 +1,4 @@
+import { studyOf } from './battlefields';
 import { mountedScreen } from './russian-columns';
 import type { Axis } from './battle-tactics';
 import { scene } from './road';
@@ -22,6 +23,7 @@ export type Detachment = {
   axis?: Axis;
   post?: Point;
   avenue?: Point;
+  shoreBattery?: boolean;
   drill?: EnemyLine;
   level?: number;
   rival?: Rival;
@@ -105,8 +107,8 @@ export const troopName = (p: Trooper) =>
 // Count mounted companies without allocating the full formation for a report.
 export function horseCompanies(day: number, wave: number, total: number, pitched = false, map?: number) {
   const field = map == null ? undefined : scene(map);
-  const screen = field?.name === 'Waterloo' && wave === 1 ? (total >= 940 ? 3 : total >= 520 ? 2 : 1)
-    : field?.field?.chapter === 'russia' ? mountedScreen(field.name, wave) : 0;
+  const screen = studyOf(field)?.mounted?.[wave-1] ?? (field?.name === 'Waterloo' && wave === 1 ? (total >= 940 ? 3 : total >= 520 ? 2 : 1)
+    : field?.field?.chapter === 'russia' ? mountedScreen(field.name, wave) : 0);
   const line = (pitched && total >= 720) || (day >= 2 && wave > 1 && total >= 300)
     ? Math.min(3, Math.ceil(total / 1200)) : 0;
   // Leave enough foot soldiers for an officer, a flag and a file escort.

@@ -143,7 +143,7 @@ function palette(f: Dispatch, region: Region, winter: boolean, ash: boolean) {
           : harvest
             ? [0x425828, 0x738135, 0x9d9b41]
             : [0x335b31, 0x537a36, 0x8aa145];
-  const crops = winter
+  const crops = sand ? [[99,142,49],[153,107,62],[163,154,54],[76,130,55]] : winter
     ? [
         [183, 189, 173],
         [175, 166, 150],

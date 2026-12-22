@@ -193,6 +193,16 @@ export function verges(a: Sculpt, map: number, plan: District, ao: Shade, trees:
       if (clear(x, z)) reeds(x, z, 8);
     }
   }
+  if (sand && coast) for(const bank of coast.shores) if(bank.bay.silt){
+    for(let z=bank.from;z<bank.to;z+=1.53+rng()*1.7){
+      const X=bank.at(z,-.79-rng()*1.82);
+      if(Math.abs(X)<right && z<1 && z>front+6) reeds(X,z,13);
+      for(let n=0;n<2;n++){
+        const x=bank.at(z,-3.93-rng()*14);
+        if(clear(x,z)&&rng()<.36)tree(x,z,5.43+rng()*3.72);
+      }
+    }
+  }
   if (scene(map)?.name === 'The Pyramids') {
     // Date groves reach the village from irrigated strips beside the river.
     for (const [cx, cz] of [

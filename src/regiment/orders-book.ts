@@ -302,10 +302,14 @@ const book: DispatchOrders[] = [
       {...link('Keep the column supplied','seat','west',22),labels:['Entry','Cistern'],brief:'Hold the entry and the cistern together until both companies form on the beach.'},
     ],
   },
-  patrol(
-    stand('Secure the landing', 'orchard'),
-    carts('Escort the Nile flotilla', 'orchard', 4, 'right', 'gate'),
-  ),
+  {
+    engagement:'flotilla',victory:true,
+    path:[
+      {...stand('Silence the river battery','orchard',6),labels:['Lower guns'], brief:'Two French launches are coming upriver on your left. Clear the crews before the boats reach the bend.'},
+      {...take('Cover the bend','upper','gate'),choice:true,labels:['Upper guns','Village road'],seconds:9,brief:'Take the upper battery to protect the boats or cut the cavalry off at the village. Choose one.'},
+      {...stand('Hold the landing','line',17),labels:['Landing stage'],brief:'Keep the landing open until the surviving boats are through. Losing both means fighting out every wave.'},
+    ],
+  },
   breakout('Seize either track', 'Regroup on the desert road'),
   patrol(
     take('Secure the well', 'gate'),

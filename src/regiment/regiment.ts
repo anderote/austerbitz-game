@@ -1582,6 +1582,8 @@ export function validate(c: Campaign): boolean {
               r.orders.carts <= passage.carts &&
               r.orders.saved + r.orders.lost + r.orders.crossing.patients <=
                 passage.people + passage.patients)) &&
+          (r.orders.boats === undefined || (!!r.orders.boats && whole(r.orders.boats.saved) && whole(r.orders.boats.total) &&
+            r.orders.boats.saved <= r.orders.boats.total && r.orders.boats.total <= 32)) &&
           (r.orders.homes === undefined || whole(r.orders.homes)) &&
           (r.orders.choice === undefined || (!!r.orders.choice &&
             ['market','signal','horses'].includes(r.orders.choice.prompt) && typeof r.orders.choice.first === 'boolean')) &&

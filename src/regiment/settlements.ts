@@ -7,6 +7,7 @@ import type { Trace } from './battlefields';
 // The front of the building can face either axis. Its world-space collision
 // rectangle is transposed too. All urban plots are checked against the road.
 export type Finish =
+  | 'lift' | 'mosque' | 'obelisk' | 'cistern'
   | 'curtain' | 'bastion' | 'archLeft' | 'archRight' | 'duomo' | 'palace'
   | 'cottage'
   | 'cloister'
@@ -70,7 +71,7 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
     gap = 1.75,
   ) {
     const kind =
-      finish === 'curtain' || finish === 'bastion' || finish === 'archLeft' || finish === 'archRight' ||
+      finish === 'lift' || finish === 'obelisk' || finish === 'cistern' || finish === 'curtain' || finish === 'bastion' || finish === 'archLeft' || finish === 'archRight' ||
       finish === 'derrick' || finish === 'sluice' || finish === 'pier' || finish === 'bank' || finish === 'gatehouse' || finish === 'fountain' ||
       finish === 'rampart' || finish === 'watchtower' || finish === 'palisade'
         ? 'wall'
@@ -88,7 +89,7 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
       face,
       variant: Math.floor(roll() * 256),
     };
-    if (finish==='sluice') return !routes.some((t)=>intersects(q,t,2.1)) && place(q,gap);
+    if (finish==='sluice' || finish==='lift') return !routes.some((t)=>intersects(q,t,2.1)) && place(q,gap);
     return (finish === 'pier' || finish === 'bank' || !street(q)) && place(q, gap);
   }
   // Named landmarks take precedence over ordinary houses. Shift the
@@ -278,7 +279,7 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
   }
   const plots = study?.places?.slice() ?? [];
   const priority = (kind: string) =>
-    kind === 'cathedral' || kind === 'graveyard' || kind === 'church' || kind === 'tower' || kind === 'granary'
+    kind === 'lift' || kind === 'mosque' || kind === 'obelisk' || kind === 'cistern' || kind === 'cathedral' || kind === 'graveyard' || kind === 'church' || kind === 'tower' || kind === 'granary'
       ? 0
       : kind === 'hamlet' || kind === 'farm'
         ? 2
@@ -291,6 +292,18 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
         break;
       case 'hamlet':
         hamlet(x, z);
+        break;
+      case 'lift':
+        nearby(x,z,(u,v)=>building(u,v,'lift',1.69,2.72,4.2,0,.6));
+        break;
+      case 'mosque':
+        nearby(x,z,(u,v)=>building(u,v,'mosque',5.32,4.36,12.2,0,.6));
+        break;
+      case 'obelisk':
+        nearby(x,z,(u,v)=>building(u,v,'obelisk',1.85,1.85,18,0,.4));
+        break;
+      case 'cistern':
+        nearby(x,z,(u,v)=>building(u,v,'cistern',2.43,2.43,2.9,0,.4));
         break;
       case 'cathedral':
         nearby(x, z, (u,v) => building(u, v, 'cathedral', 5.66, 4.92, 17.8, 0, .4));

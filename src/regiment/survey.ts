@@ -272,6 +272,10 @@ export function surveyPoint(s: Survey, p: Point) {
   const finish = feature?.finish;
   const description = finish
     ? {
+        lift: 'Shaduf · Irrigation lift',
+        mosque: 'Mosque',
+        cistern: 'Village well',
+        obelisk: 'Obelisk',
         curtain:'Stone curtain wall',
         archLeft:'Gate pier',
         archRight:'Gate pier',

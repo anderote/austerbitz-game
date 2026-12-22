@@ -1,6 +1,7 @@
 // Field types describe what actually wins a battle. Dispatches choose the places,
 // clock and sequence, so the same terrain can serve either side of a siege.
 export const engagements = {
+  flotilla: ['River squadron','Get at least one launch past the Ottoman gunboat. Storm the shore batteries or bring your field guns within range of the river. Form square if the horsemen wheel behind you.'],
   holdout: [
     'Timed defence',
     'Hold the marked ground through alternating attacks and lulls. The clock runs while your troops control the ring. Complete both holds to win.',
@@ -62,6 +63,7 @@ export type Engagement = keyof typeof engagements;
 
 // Stable dispatch names, independent of the date a field appears on an itinerary.
 export const practiceFields = [
+  ['shubra-khit','Shubra Khit','flag'],
   ['st-pauls','St Paul’s Bay','flag'],
   ['madliena','Madliena Heights','shako'],
   ['mdina','Mdina','people'],

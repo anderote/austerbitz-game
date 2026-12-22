@@ -31,6 +31,12 @@ const hours: Partial<Record<string, Watch>> = {
   Ligny: [7.3, 13.44, 350],
   Waterloo: [5.54, 13.24, 430],
   'Kehl landing': [-2.7, 2.81, 326],
+  'Shubra Khit': [1.02, 7.73, 258],
+  'El Arish': [-2.78, 3.57, 268],
+  'Mount Tabor': [1.2, 7.14, 216],
+  Acre: [11.72, 14.7, 221],
+  Heliopolis: [-.67, 6.91, 241],
+  'Alexandria evacuation': [8.43, 12.95, 288],
   'The Pyramids': [9.13, 12.3, 366],
 };
 const generic: Watch[] = [

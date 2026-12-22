@@ -76,6 +76,7 @@ export function fieldReturns(c: Campaign, r: AfterAction, practice: boolean) {
   if (o?.carts || o?.crossing) orders.push(['Wagons', o.carts]);
   if (o?.crossing)
     orders.push(['Crossing held', o.crossing.seconds + ' s'], ['Patients', o.crossing.patients]);
+  if (o?.boats) orders.push(['Boats through', o.boats.saved + ' / ' + o.boats.total]);
   if (o?.homes != null) orders.push(['Roofs saved', o.homes]);
   if (o?.survivors) orders.push(['Mustered', o.survivors.mustered + ' / ' + o.survivors.started]);
   if (o?.lost) orders.push(['Escort losses', o.lost]);

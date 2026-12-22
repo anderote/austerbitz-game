@@ -1,3 +1,4 @@
+import { Nile } from './nile';
 import { IslandDefence } from './island-defence';
 import { BeachDefence, Peninsula } from './shore-command';
 import { IcePatrol, Roadstead } from './winter-river';
@@ -10,6 +11,8 @@ import type { ForwardLines } from './forward-lines';
 import { dist2 } from './world';
 
 export interface FieldAction {
+  readonly fleet?:import('./gunboats').Squadron;
+  readonly delay?:string;
   readonly batteries?: number;
   assigned?(unit: Detachment): boolean;
   reinforce?(lines: ForwardLines): void;
@@ -26,6 +29,8 @@ export interface FieldAction {
 
 export function fieldAction(o: FieldOrders): FieldAction | undefined {
   switch (o.script.engagement) {
+    case 'flotilla':
+      return new Nile(o);
     case 'standards':
     case 'beacons':
     case 'council':

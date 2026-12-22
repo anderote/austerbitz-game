@@ -79,7 +79,7 @@ export function launch(
 export function countershot(
   map: number,
   owner: Point & { face: number; lift?: number },
-  target: Man | Mob,
+  target: Man | Mob | Point,
   power: number,
   precision: number,
   rng: () => number,

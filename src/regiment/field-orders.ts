@@ -36,6 +36,7 @@ export type OrdersReport = {
   imperial?: Commitment;
   choice?: FieldDecision;
   homes?: number;
+  boats?: {saved:number;total:number};
   survivors?: { mustered: number; started: number };
   crossing?: Evacuation;
   given: number;
@@ -349,6 +350,7 @@ export class FieldOrders {
     const s = this.step;
     if (this.failed) return 'Hold the field to win';
     if (!s) return this.canExtract ? 'End battle or stay and fight' : 'Orders fulfilled · Repel the enemy';
+    if (this.time>=s.seconds && this.actionPlan?.delay)return this.actionPlan.delay;
     if (this.lastBoat && this.time >= s.seconds)
       return 'Cover the last boats · ' + Math.max(0,Math.ceil(this.lastBoat.due-this.b.time)) + ' s';
     if (this.script.engagement === 'holdout') {
@@ -927,8 +929,8 @@ export class FieldOrders {
     }
     if (s.prompt === 'signal' && held && this.decision && !this.detachment.size) this.detachment.add(this.marks[0].guard);
     if (s.action==='bucket')this.chain?.pour(this.time/s.seconds);
-    if (this.time >= s.seconds && !this.decision && !this.lastBoat &&
-        (!this.relief?.landing || held)) this.finishStep();
+    if (this.time >= s.seconds && !this.decision && !this.lastBoat && !this.actionPlan?.delay &&
+        (!this.relief?.landing && !this.actionPlan?.fleet || held)) this.finishStep();
   }
   respond(agree: boolean) {
     if (!this.enabled || this.b.state !== 'fight' || !this.decision) return false;
@@ -987,6 +989,7 @@ export class FieldOrders {
   update(dt: number) {
     if (this.enabled) {
       this.movements?.update();
+      this.actionPlan?.fleet?.update();
       if (this.actionPlan && this.b.time >= this.planAt) {
         this.planAt = this.b.time + 0.25;
         this.actionPlan.update();
@@ -1080,6 +1083,7 @@ export class FieldOrders {
       imperial: this.imperial?.report,
       choice: this.choice,
       homes: this.chain?.standing,
+      boats: this.actionPlan?.fleet?.return,
       survivors: this.script.engagement === 'escape' ? { mustered: this.survivors, started: this.brought } : undefined,
       given: this.count,
       met: this.failed ? Math.min(this.index, this.count - 1) : this.index,

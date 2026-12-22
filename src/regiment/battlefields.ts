@@ -1,3 +1,4 @@
+import { easternFields } from './eastern-fields';
 import { malteseFields } from './maltese-fields';
 import { mediterranean } from './mediterranean';
 import { lowCountries } from './low-countries';
@@ -12,7 +13,7 @@ import type { Weather } from './world';
 export type Site = [x: number, z: number];
 export type Trace = Site[];
 export type Place = 'farm' | 'hamlet' | 'church' | 'wood' | 'orchard' | 'earthwork' |
-  'tower' | 'granary' | 'mill' | 'ruin' | 'fort' | 'rock' | 'grove' | 'garden' | 'post' | 'cathedral' | 'graveyard';
+  'tower' | 'granary' | 'mill' | 'ruin' | 'fort' | 'rock' | 'grove' | 'garden' | 'post' | 'cathedral' | 'graveyard' | 'lift' | 'mosque' | 'obelisk' | 'cistern';
 export type Tactic = 'screen' | 'columns' | 'envelop' | 'ambush' | 'counter' | 'overlap' | 'barrage';
 export type Disposition = 'arc' | 'left' | 'right' | 'column' | 'wings' | 'bridgehead' | 'steps' | 'line';
 export type Study = {
@@ -29,6 +30,7 @@ export type Study = {
   ships?: [x: number, z: number, scale: number, direction: 1 | -1][];
   riverZ?: number; // centre of a deeper floodplain
   streams?: Trace[];
+  watered?: Trace; // eastern edge of irrigated or cultivated land, from rear to front
   places?: [name: string, x: number, z: number, kind: Place][];
   // x, z, half width, half depth, rise, shear, optional flat summit fraction
   relief?: [number, number, number, number, number, number?, number?][];
@@ -44,6 +46,8 @@ export type Study = {
   strength?: number[];
   waves?: number;
   battery?: number;
+  mounted?: number[]; // squadrons by wave
+  allies?: number[]; // neighbouring brigades by frontage, clear of deep water
   // A built-up ward within a predominantly open field. Each row is
   // centred on a frontage, with a pavement or a court between the rows.
   terraces?: [x:number,z:number,doors:number,face:number][];
@@ -56,6 +60,7 @@ export type Study = {
 export const battlefields: Partial<Record<string, Study>> = {
   ...lowCountries,
   ...mediterranean,
+  ...easternFields,
   ...malteseFields,
   Valmy: {
     note: 'The mill and La Lune face one another across a wet hollow. Keep the guns on the shoulder above it.',

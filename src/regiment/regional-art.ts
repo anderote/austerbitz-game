@@ -3,6 +3,7 @@ import { russianLandmark } from './russian-art';
 import type { Feature } from './geography';
 import type { District, Region } from './district';
 import { Sculpt, shade } from './mesh';
+import { easternLandmark } from './eastern-art';
 import { frigate } from './fleet';
 import { desertHouse } from './landmark-art';
 
@@ -242,6 +243,8 @@ export function localHouse(a: Sculpt, f: Feature, plan: District) {
     for(let i=0;i<3;i++)a.box(-3.65+.8*i,3.56,0,.24,.57,1.03,cream);
     return;
   }
+  if (finish === 'lift' || finish === 'mosque' || finish === 'obelisk' || finish === 'cistern')
+    return easternLandmark(a,finish);
   if (finish === 'frigate') return a.local(0,0,0,0,()=>frigate(a),v/100);
   if (finish === 'cathedral' || finish === 'watchtower' || finish === 'rampart' || finish === 'palisade')
     return russianLandmark(a, f, snow);
