@@ -1,3 +1,4 @@
+import { Crowd } from './crowd';
 import { WeatherPattern } from './weather-pattern';
 import { GunPark, gunArm, type Calibre, type Piece } from './gun-park';
 import { award, wardPower } from './baggage';
@@ -284,6 +285,7 @@ export function fallenDress(body: Corpse): FallenDress | undefined {
   return { ci, job, enemyRole, colours, heavy, light, coat, russian };
 }
 export type Mob = Point & {
+  crowdIndex?: number;
   gun?: Calibre;
   gunPost?: Piece;
   former?: Soldier;
@@ -522,10 +524,6 @@ export type Appearance = {
   emerge?: boolean;
   guard?: boolean;
 };
-const CELL = 2;
-const key = (x: number, z: number) => Math.floor(x / CELL) + 256 + (Math.floor(z / CELL) + 256) * 512;
-const neighbours = [-513, -512, -511, -1, 0, 1, 511, 512, 513];
-
 function health(co: Company, man: Soldier, grade: number, merit: number) {
   return (
     arms[co.arm].grit *
@@ -1143,10 +1141,7 @@ export class Battle {
       if (m.health > 0 && !m.troop?.unit.retreat && dist2(at, m) < r * r && ++n >= 20) break;
     return n;
   }
-  // Two-metre crowd grid, one-based indices. Reuse it every tick without
-  // allocating a map and thousands of arrays for the moving front.
-  private readonly cells = new Uint16Array(512 * 320);
-  private readonly following: number[] = [];
+  private readonly crowd = new Crowd();
   private readonly horde = new Horde();
   combatNoise(at: Point) {
     this.horde.signal(at, this.time, false, true);
@@ -2966,10 +2961,8 @@ export class Battle {
     }
   }
   private withdrawing = new WeakMap<Mob, { nav: Navigation; revision: number; path: Point[] }>();
-  private *localMobs(z: Point) {
-    const id = key(z.x, z.z);
-    for (const offset of neighbours)
-      for (let i = this.cells[id + offset]; i; i = this.following[i - 1]) yield this.mobs[i - 1];
+  private localMobs(z: Point) {
+    return this.crowd.near(z, this.mobs);
   }
   private escape(z: Mob, dt: number) {
     const bounds = arena(this.map);
@@ -3428,6 +3421,7 @@ export class Battle {
       angle: impact ?? direction ?? p?.face,
     });
     if (z.health > 0) return;
+    this.crowd.remove(z, this.mobs);
     const crew = !!z.gun;
     this.guns.drop(z);
     if (!submerged) {
@@ -3927,11 +3921,10 @@ export class Battle {
 
   private updateMobs(dt: number) {
     const bounds = arena(this.map);
-    const { mobs, men, c, cells } = this;
+    const { mobs, men, c, crowd } = this;
     const blockers: (Man | Mob)[] = [];
     for (const [w, gate] of this.gates) updateGate(w, gate, dt, men, mobs, this.allies);
-    cells.fill(0);
-    const { leaders, defences, following: next } = this;
+    const { leaders, defences } = this;
     if ((this.clock & 3) === 0) this.horde.update(this.time);
     if (this.clock % 24 === 0) this.horde.muster(this, this.clock);
     this.livingEnemies.length = 0;
@@ -3942,11 +3935,9 @@ export class Battle {
     leaders.clear();
     defences.clear();
     for (const w of c.works) if (w.kind !== 'beacon' && w.life > 0) defences.add(w, 15);
+    crowd.index(mobs, strains);
     for (let i = mobs.length - 1; i >= 0; i--) {
-      const z = mobs[i],
-        id = key(z.x, z.z);
-      next[i] = cells[id];
-      cells[id] = i + 1;
+      const z = mobs[i];
       // Allow a step of movement beyond the marshal's 12.05 m aura.
       if (z.kind === 'captain' || z.kind === 'marshal') leaders.add(z, 15);
     }
@@ -3973,6 +3964,7 @@ export class Battle {
       const st = strains[z.kind];
       if (z.troop?.unit.retreat) {
         this.escape(z, dt);
+        crowd.moved(z);
         continue;
       }
       if (this.surface.peak) {
@@ -3993,7 +3985,10 @@ export class Battle {
           }
       if (!blocked && z.pressure) z.pressure = undefined;
       if (!blocked && rear) blocked = strike(this, z, dt * st.power * 8.2 * this.damage);
-      if (z.health <= 0) continue;
+      if (z.health <= 0) {
+        crowd.moved(z);
+        continue;
+      }
       z.frenzy = false;
       const officers = !z.troop && leaders.at(z);
       if (officers)
@@ -4216,9 +4211,6 @@ export class Battle {
       const prevX = z.x,
         prevZ = z.z;
       if (!blocked && !aiming && !rest) {
-        const id = key(z.x, z.z);
-        let sx = 0,
-          sz = 0;
         // Read the lanes one shoulder ahead while doing normal separation.
         const flow =
           !z.troop &&
@@ -4231,39 +4223,8 @@ export class Battle {
         const invSpeed = flow ? 1 / Math.sqrt(dx * dx + dz * dz) : 0;
         const fx = dx * invSpeed,
           fz = dz * invSpeed;
-        let ahead = 0,
-          side = 0;
-        for (const offset of neighbours) {
-          for (let k = cells[id + offset]; k; k = next[k - 1]) {
-            const o = mobs[k - 1];
-            if (o === z) continue;
-            const ax = prevX - o.x,
-              az = prevZ - o.z;
-            const d = ax * ax + az * az;
-            if (o.health <= 0) continue;
-            if (flow && !o.troop && d < 3.61) {
-              const front = -ax * fx - az * fz,
-                lateral = ax * fz - az * fx;
-              if (front > 0.18 && Math.abs(lateral) < 1.33) {
-                const load = (1.95 - front) * (o.contact ? 1.6 : 1);
-                ahead += load * Math.max(0, 1 - Math.abs(lateral));
-                side += load * lateral;
-              }
-            }
-            if (o.contact && d < 4 && !!z.troop === !!o.troop) blockers.push(o);
-            if (d === 0 && !z.troop && !o.troop) {
-              sx += z.id < o.id ? -1 : 1;
-              continue;
-            }
-            if (d > 1.7 || d <= 0) continue;
-            const len = Math.sqrt(d);
-            const push = ((0.46 * (st.scale + strains[o.kind].scale) - len) * 8) / len;
-            if (push > 0) {
-              sx += ax * push;
-              sz += az * push;
-            }
-          }
-        }
+        crowd.sample(z, mobs, flow, fx, fz, blockers);
+        const { pushX: sx, pushZ: sz, ahead, side } = crowd;
         if (flow) {
           const bend = Math.min(1, ahead) * (z.kind === 'runner' ? 1.15 : 0.61);
           const desired =
@@ -4393,6 +4354,7 @@ export class Battle {
           this.cooldown = 5;
         }
       }
+      crowd.moved(z);
     }
   }
   private release(p: Man) {

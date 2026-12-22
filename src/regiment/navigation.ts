@@ -48,7 +48,7 @@ function gridFor(bounds: ReturnType<typeof arena>) {
   const centre = (i: number) => ({ x: ((i % cols) - ox) * 0.5, z: (Math.floor(i / cols) - oz) * 0.5 });
   const steps = [1, -1, cols, -cols, cols + 1, cols - 1, 1 - cols, -cols - 1];
 
-  return { cols, size, cell, centre, steps };
+  return { cols, size, cell, centre, steps, rows, ox, oz };
 }
 export class Navigation {
   private readonly grid: ReturnType<typeof gridFor>;
@@ -132,16 +132,20 @@ export class Navigation {
   // A temporary route overlay uses exactly the same collision and corner
   // checks as formations. It never alters the field for other units.
   avoiding(centres: readonly Point[], radius: number, reuse?: Uint8Array, extend = false) {
-    const { size, cell } = this.grid;
+    const { cols, rows, size, ox, oz } = this.grid;
     const blocked = reuse?.length === size ? reuse : new Uint8Array(size);
-    if (!extend || !reuse) blocked.set(this.blocked);
+    if (!extend || blocked !== reuse) blocked.set(this.blocked);
     const r = Math.ceil(radius * 2);
-    for (let j = -r; j <= r; j++) {
-      const span = Math.sqrt(r * r - j * j) * 0.5;
-      for (const p of centres) {
-        const z = p.z + j * 0.5;
-        const left = cell(p.x - span, z);
-        const right = cell(p.x + span, z);
+    const spans = Array.from({length:r+1},(_,j) => Math.sqrt(r*r-j*j));
+    // Work down each circle in contiguous scanlines. Indexing the endpoints
+    // via two independent world queries dominates triage on crowded fields.
+    for (const p of centres) {
+      const x = p.x * 2, z = Math.round(p.z * 2) + oz;
+      for (let j=-r; j<=r; j++) {
+        const span = spans[Math.abs(j)];
+        const row = clamp(z + j, 1, rows - 2) * cols;
+        const left = row + clamp(Math.round(x-span)+ox, 1, cols-2);
+        const right = row + clamp(Math.round(x+span)+ox, 1, cols-2);
         blocked.fill(1, left, right + 1);
       }
     }

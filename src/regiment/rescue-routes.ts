@@ -8,6 +8,7 @@ import { dist2, type Point } from './world';
 // Which errands are still worth the risk? Count live undead, never the
 // friendly ranks or opposing regulars. Share the last survey between both
 // medical services, scattered packs and colour guards.
+const living = (m: Mob) => m.health > 0;
 export class RescueRoutes {
   private grid = new Spatial<Mob>();
   private flames: Point[] = [];
@@ -16,6 +17,9 @@ export class RescueRoutes {
   private count = -1;
   private wide?: Uint8Array;
   private close?: Uint8Array;
+  private refreshClose = true;
+  private refreshWide = true;
+  private dense: Mob[] = [];
   private terrain?: Navigation;
   private revision = -1;
   private dirty = true;
@@ -38,14 +42,7 @@ export class RescueRoutes {
   swarmed(p: Point) {
     this.refresh();
     if (this.undead.length < 5) return false;
-    let close = 0,
-      crowd = 0;
-    for (const m of this.grid.near(p, 14)) {
-      if (m.health <= 0) continue;
-      const d = dist2(m, p);
-      if ((d < 9 ** 2 && ++close >= 5) || (d < 14 ** 2 && ++crowd >= 10)) return true;
-    }
-    return false;
+    return this.grid.crowded(p, 9, 5, 14, 10, living);
   }
 
   exposed(a: Point, to: Point) {
@@ -63,11 +60,11 @@ export class RescueRoutes {
     if (this.flames.length) nav.avoiding(this.flames, 3.4, mask, true);
     for (const t of this.b.pyres.buildings.burning.keys()) {
       // A litter extends past its centre. Mark the full burning perimeter.
-      const { w,d } = size(t);
+      const { w, d } = size(t);
       for (const side of [-1, 1]) {
         const edge: Point[] = [];
-        for(let x=-w; x<=w; x+=2) edge.push(pointAt(t, x, side*d));
-        for(let z=-d; z<=d; z+=2) edge.push(pointAt(t, side*w, z));
+        for (let x = -w; x <= w; x += 2) edge.push(pointAt(t, x, side * d));
+        for (let z = -d; z <= d; z += 2) edge.push(pointAt(t, side * w, z));
         nav.avoiding(edge, 2.6, mask, true);
       }
     }
@@ -78,17 +75,26 @@ export class RescueRoutes {
     if (this.dirty || nav !== this.terrain || nav.revision !== this.revision) {
       this.revision = nav.revision;
       this.terrain = nav;
-      this.wide = nav.avoiding(this.undead, 8.5, this.wide);
-      this.avoidFire(nav, this.wide);
-      this.close = undefined;
+      this.refreshWide = this.refreshClose = true;
       this.dirty = false;
     }
-    if (!narrow) return this.wide;
-    if (!this.close) {
-      const dense = this.undead.filter((p) => this.swarmed(p));
-      this.close = nav.avoiding(this.undead, 3.25);
+    if (!narrow) {
+      if (this.refreshWide) {
+        this.wide = nav.avoiding(this.undead, 8.5, this.wide);
+        this.avoidFire(nav, this.wide);
+        this.refreshWide = false;
+      }
+      return this.wide;
+    }
+    if (this.refreshClose || !this.close) {
+      this.refreshClose = false;
+      // Paint either the close or the wide circle once for each threat.
+      this.dense.length = 0;
+      const sparse: Mob[] = [];
+      for (const p of this.undead) (this.swarmed(p) ? this.dense : sparse).push(p);
+      this.close = nav.avoiding(sparse, 3.25, this.close);
       this.avoidFire(nav, this.close);
-      if (dense.length) nav.avoiding(dense, 9, this.close, true);
+      if (this.dense.length) nav.avoiding(this.dense, 9, this.close, true);
     }
     return this.close;
   }

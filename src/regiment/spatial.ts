@@ -3,7 +3,7 @@ import type { Point } from './world';
 
 // A radius query is only the broad phase. The caller still checks distance,
 // cover and body size. Reuse cells, and consume the result before the next
-// query on this grid. The largest battlefield is 640 metres wide.
+// query on this grid. Leave room for wide fields and their flanks.
 const step = 8,
   stride = 128;
 const cell = (v: number) => Math.floor(v / step);
@@ -23,6 +23,7 @@ export class Spatial<T extends Point> {
   private maxZ = -Infinity;
   update(actors: readonly T[], extra?: readonly T[]) {
     this.cachedLeft = NaN;
+    this.result.length = 0;
     for (const bucket of this.active) bucket.length = 0;
     this.active.length = 0;
     let left = Infinity,
@@ -78,6 +79,39 @@ export class Spatial<T extends Point> {
     }
     out.length = n;
     return out;
+  }
+  // A threat test needs five matches, even if there are thousands in range.
+  // Start in the caller's own cell. Do not copy every member of every cell or
+  // invalidate a broad-phase list already in use by a different caller.
+  crowded(
+    p: Point,
+    close: number,
+    minClose: number,
+    wide: number,
+    minWide: number,
+    live: (body: T) => boolean,
+  ) {
+    const x0 = cell(p.x),
+      z0 = cell(p.z),
+      n = Math.ceil(wide / step);
+    let a = 0,
+      b = 0;
+    for (let r = 0; r <= n; r++) {
+      for (let z = z0 - r; z <= z0 + r; z++) {
+        const stride = Math.abs(z - z0) === r ? 1 : r * 2;
+        for (let x = x0 - r; x <= x0 + r; x += stride) {
+          const list = this.cells[key(x, z)];
+          if (!list) continue;
+          for (let i = 0; i < list.length; i++) {
+            const q = list[i];
+            const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
+            if (d >= wide * wide || !live(q)) continue;
+            if ((d < close * close && ++a >= minClose) || ++b >= minWide) return true;
+          }
+        }
+      }
+    }
+    return false;
   }
   near(p: Point, radius: number) {
     return this.query(p.x - radius, p.z - radius, p.x + radius, p.z + radius);
