@@ -42,7 +42,7 @@ export function orderRibbon(g: Session) {
   const unrest = haunt?.unrest;
   const drift = unrest?.wave;
   const offered = unrest?.offeredNow;
-  const truce = g.b.ceasefire;
+  const truce = !!unrest?.truce;
   const fever = g.b.hasCamp ? (haunt?.unwell.size ?? 0) : 0;
   const info = details ? field?.sign : '';
   const incoming = g.b.reinforcements;

@@ -69,6 +69,31 @@ it('requires danger to both sides, clears active targets, then lets each army sh
   expect(b.orders?.pact).toBeUndefined();
 });
 
+it('honours the Mozhaisk terms until the last Russian has left, including later waves', () => {
+  const b = field(5), o = b.orders!;
+  expect(o.step?.action).toBe('accord');
+  garrison(b, o.sites.line);
+  const blue = b.men[0], red = b.mobs[0];
+  red.troop!.unit.number = 4; // This formation withdraws instead of volunteering.
+  blue.target = blue.pursuit = red;
+  red.troop!.target = blue;
+  o.time = o.step!.seconds;
+  expect(o.respond(true)).toBe(true);
+  expect(blue.target).toBeUndefined();
+  expect(blue.pursuit).toBeUndefined();
+  expect(red.troop!.target).toBeUndefined();
+  expect(b.ceasefire).toBe(true);
+  expect(b.mark(0, red)).toBe(false);
+  b['clock'] = Math.round(58 / STEP);
+  garrison(b, o.sites.upper);
+  b.step(0.4);
+  expect(b.ceasefire).toBe(true);
+  expect(b.blight!.unrest.truce).toBe(false);
+  expect(b.mobs.some((m) => m.troop && m.health > 0 && m.troop.unit.retreat)).toBe(true);
+  expect(b.hostiles.near(o.sites.upper, 15).some((m) => m.troop)).toBe(false);
+  expect(o.threat(o.sites.upper, 14)).toBe(0);
+});
+
 it('does not turn a refusal, a silence or a one-sided attack into an alliance', () => {
   const a = field(),
     da = siege(a);

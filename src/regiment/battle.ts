@@ -1464,6 +1464,9 @@ export class Battle {
       this.message('Terms refused · The escorts stay with the train', true);
       return;
     }
+    // A negotiated corridor lasts for the rest of this action. Revoke
+    // pursuit and any shot ordered while the envoy was still on his way.
+    this.ceaseFire();
     const available = this.mobs.filter((m) => m.troop && m.health > 0 && !m.troop.unit.retreat);
     const volunteers = available.filter(
       (m) =>
@@ -1505,7 +1508,7 @@ export class Battle {
     return this.securedUntil ? Math.max(0, Math.ceil((this.securedUntil - this.clock) * STEP)) : 0;
   }
   get ceasefire() {
-    return !!this.blight?.unrest.truce;
+    return !!this.orders?.pact || !!this.blight?.unrest.truce;
   }
   ceaseFire() {
     // Clear both sides' old orders once. The fighting continues and the

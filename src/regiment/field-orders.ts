@@ -676,7 +676,7 @@ export class FieldOrders {
   threat(at: Point, r: number) {
     let n = 0;
     for (const m of this.sentry.near(at, r)) {
-      if (m.health > 0 && !m.troop?.unit.retreat && dist2(m, at) < r * r && ++n === 20) break;
+      if (m.health > 0 && !(m.troop && this.b.ceasefire) && !m.troop?.unit.retreat && dist2(m, at) < r * r && ++n === 20) break;
     }
     return n;
   }
@@ -700,7 +700,7 @@ export class FieldOrders {
     // the task. Only an assigned regiment can take possession of the post.
     const radius = this.march || this.rallying ? 11 : 5;
     for (const m of this.sentry.near(mark, radius)) {
-      if (m.health <= 0 || m.troop?.unit.retreat || dist2(m, mark) >= radius * radius) continue;
+      if (m.health <= 0 || (m.troop && this.b.ceasefire) || m.troop?.unit.retreat || dist2(m, mark) >= radius * radius) continue;
       hostile++;
       if (m.troop?.unit.drill?.mark === mark && ++occupiers === 5) break;
     }
