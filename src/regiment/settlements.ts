@@ -340,7 +340,12 @@ export function settle(stage: MarchStage, land: District, place: (f: Feature, ga
         });
         break;
       case 'mill':
-        place({ kind: 'mill', x, z, w: 3.9, d: 3.3, height: 10 });
+        // The blades can overhang the street. The base must leave a lane
+        // for the gunners and the baggage train at Krippendorf.
+        nearby(x, z, (u, v) => {
+          const mill: Feature = { kind: 'mill', x: u, z: v, w: 3.9, d: 3.3, height: 10 };
+          return !routes.some(t => intersects(mill, t, 2.15)) && place(mill);
+        });
         break;
       case 'granary':
         nearby(x, z, (u, v) => building(u, v, 'granary', 6.1, 3.8, 9.8));
