@@ -1,3 +1,4 @@
+import { rounds } from './camp-rounds';
 import { campHint, paradeHint, projectHint } from './camp-hints';
 import { combatReadout } from './ledger';
 import {
@@ -635,6 +636,15 @@ export function showCamp(g: Session, keep: boolean) {
       );
     })
     .join('');
+  const stops = g.tour && g.campRound !== undefined ? rounds(c) : undefined;
+  const stop = stops?.[g.campRound ?? 0];
+  const round = stop
+    ? `<aside class="camp-stop" aria-label="Camp rounds">
+     <div><b>${safe(stop.name)}</b><span>${(g.campRound ?? 0) + 1} / ${stops!.length}</span></div>
+     <p>${safe(stop.detail)}</p>
+     <nav>${button('tour:back', '', '‹ Back')}${stop.link ? button(stop.link[0], '', stop.link[1]) : ''}${button('tour:forward', '', 'Next ›')}</nav>
+    </aside>`
+    : '';
   const look = (key: string, mark: string, label: string, tip: string) =>
     button(
       'tour:' + key,
@@ -733,10 +743,10 @@ export function showCamp(g: Session, keep: boolean) {
   holder.innerHTML = `<section class="camp-office ${g.tour ? 'tour' : ''} ${g.onFoot ? 'on-foot' : ''}" role="dialog" aria-modal="true" aria-label="Army camp">
  ${campTitle(g)}
  <div class="camp-body" id="camp-body"><div class="camp-picture">
- <div class="camp-paint" id="camp-art" role="region" aria-label="Camp of ${safe(c.name)}">${pins}
+ <div class="camp-paint${stop?' on-rounds':''}" id="camp-art" role="region" aria-label="Camp of ${safe(c.name)}">${pins}
  ${button('review-ground', 'line', '<span>Parade</span>', paradeHint, 'camp-place parade-pin')}
  <div class="project-marker" hidden></div>
- <nav class="camp-camera">${look('map', 'eye', g.tour ? 'Manage' : 'Explore', 'Show the whole camp')}${look('walk', 'people', g.onFoot ? 'Overhead' : 'Walk', 'Walk through camp with WASD · Drag to look')}${look('night', 'sun', '', 'Change the time of day')}</nav>
+ <nav class="camp-camera">${look('map', 'eye', g.tour ? 'Manage' : 'Explore', 'Show the whole camp')}${look('walk', 'people', g.onFoot ? 'Overhead' : 'Walk', 'Walk through camp with WASD · Drag to look')}${look('night', 'sun', '', 'Change the time of day')}${stop?look('home','','End rounds','Close the tour and return to the camp overview'):look('rounds','scout','Rounds','Visit the people and buildings of the camp')}</nav>${round}
  <nav class="camp-lens">${look('left', 'reset', '', 'Turn left · Q')}${look('right', 'reset', '', 'Turn right · E')}${look('out', 'minus', '', 'Zoom out')}${look('in', 'plus', '', 'Zoom in')}${look('home', 'scout', '', 'Return to overview · Home')}</nav>
  <div class="camp-hint"></div><div class="camp-hover" role="tooltip" hidden></div></div>
  <div class="camp-caption">${c.guard ? button('guard-roll', 'crown', march?.guard ? (march.guard > 0 ? march.guard + ' veterans return · Inspect the Guard' : -march.guard + ' veterans enter the Guard · Inspect roll') : c.guard.returnDay ? 'Imperial Guard · View veterans' : 'Veterans on Guard service · View roll', 'Open the Guard roll and inspect individual service', 'guard-link') : safe(subtitle)}</div>

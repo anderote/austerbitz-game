@@ -1,3 +1,5 @@
+import { campScenes, laundry } from './camp-scenes';
+import { infirmaryStage, rollCall } from './camp-rounds';
 import { campRanks } from './baggage';
 // One camp plan serves the terrain painter, construction, the animated parties
 // and the picking surface. The army pitches on a level terrace above the valley.
@@ -325,8 +327,9 @@ export const cots = Array.from(
   { length: 6 },
   (_, i) => [10.6 + (i % 3) * 3.85, i < 3 ? -4.63 : -0.76] as const,
 );
-export const campsKey = (b: Battle) =>
-  JSON.stringify([
+export const campsKey = (b: Battle) => {
+  const losses = rollCall(b.c);
+  return JSON.stringify([
     b.map,
     b.c.night,
     campScale(b.c).tentCount,
@@ -337,8 +340,12 @@ export const campsKey = (b: Battle) =>
     b.towers.map(t=>[t.floors,t.sentries,!!t.life]),
     b.c.baggage?.condition,
     b.c.baggage?.isolation,
+    infirmaryStage(b.c),
+    losses.markers,
+    Boolean(losses.recent),
     b.c.livery,
   ]);
+};
 function fallen(a: Sculpt, x: number, z: number) {
   for (let i = 0; i < 23; i++)
     a.box(
@@ -465,7 +472,8 @@ export const expansionSites = (c: Campaign) => {
       return { project, index, x, z };
     }),
   );
-  return { tents, buildings };
+  const losses = rollCall(c);
+  return { tents, buildings, ward: standing(c, 'ward'), memorial: !!losses.dead, burial: !!losses.recent };
 };
 function campProject(a: Sculpt, b: Battle, k: Project, i: number, stripe: number, snow: boolean) {
   switch (k) {
@@ -544,11 +552,7 @@ function campProject(a: Sculpt, b: Battle, k: Project, i: number, stripe: number
         for (const z of [-1.32, 1.32]) a.box(x, 1.23, z, 0.14, 2.46, 0.14, oak);
       break;
     case 'laundry':
-      for (const x of [-1.8, 1.8]) a.box(x, 1.19, 0, 0.12, 2.38, 0.12, wood);
-      a.box(0, 2.2, 0, 3.7, 0.05, 0.05, oak);
-      for (const x of [-1.2, 0, 1.2])
-        a.box(x, 1.56, 0, 0.99, 1.31, 0.08, x === 0 ? 0xb6cede : linen, 0, 0.1);
-      barrel(a, 1, 1);
+      laundry(a, stripe);
       break;
     case 'dispensary':
       tent(a, 0x486957, false, snow);
@@ -913,6 +917,7 @@ export function campPieces(b: Battle) {
     const f = i * Math.PI * 0.5 + 0.37;
     a.box(2.1 * Math.sin(f), 0.246, 6.6 + 2.1 * Math.cos(f), 2.02, 0.472, 0.53, wood, 0, 0, f);
   }
+  campScenes(a, c, stripe);
   gate(a, b);
   return a.geometry();
 }

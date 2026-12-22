@@ -259,6 +259,7 @@ function main() {
     dismissTraining(g);
     g.post = undefined;
     if (g.panel === 'base' && !name) {
+      g.campRound = undefined;
       g.onFoot = g.tour = false;
       g.campPost = undefined;
     }
@@ -309,6 +310,7 @@ function main() {
   // An explicit field command exits the whole camp stack. Closing a book normally
   // still returns to the place where it was opened.
   const showField = () => {
+    g.campRound = undefined;
     g.fromCamp = g.tour = g.onFoot = false;
     g.campPost = undefined;
     g.camp = false;
@@ -587,6 +589,10 @@ function main() {
     }
     if (g.panel === 'posting' && g.partyBack && (key === 'close' || key === 'escape'))
       return open(g.partyBack, true);
+    if (g.panel === 'memorial' && g.memorialFromCamp && (key === 'close' || key === 'escape')) {
+      g.memorialFromCamp = false;
+      return open('base');
+    }
     if (
       g.campReview &&
       (g.panel === 'memorial' || g.panel === 'transfer') &&
@@ -771,6 +777,13 @@ function main() {
       'report',
     ];
     if (pages.includes(key)) {
+      if (key === 'memorial') {
+        g.memorialFromCamp = g.panel === 'base';
+        if (g.memorialFromCamp) {
+          g.memorialSearch = '';
+          g.memorialPage = 0;
+        }
+      }
       if (key === 'journal') {
         g.journalFrom =
           g.panel === 'report'
@@ -2249,6 +2262,7 @@ function main() {
         if (!p || g.panel !== 'base') return;
         const k = stationFor(p);
         const walk = g.onFoot;
+        g.campRound = undefined;
         g.campPost = p;
         g.onFoot = g.tour = false;
         village.visit(p, walk);
@@ -2349,6 +2363,7 @@ function main() {
       case 'research-desk':
         if (g.panel !== 'base' && !g.campReview) return;
         if (g.panel !== 'base') open('base');
+        g.campRound = undefined;
         g.onFoot = g.tour = false;
         return action('camp-tab:research');
       case 'research-branch':
@@ -2749,7 +2764,8 @@ function main() {
   let paradeTime = 0,
     lastParade = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let hudClock = 0;
+  let hudClock = 0,
+    campIdle = 0;
   function frame(now: number) {
     const dt = remembered ? Math.min(0.12, (now - remembered) / 1000) : 0;
     remembered = now;
@@ -2819,13 +2835,20 @@ function main() {
         requestAnimationFrame(frame);
         return;
       }
+      if (village.resting(g) && dt + campIdle < 0.032) {
+        campIdle += dt;
+        requestAnimationFrame(frame);
+        return;
+      }
       village.pixelArt = g.prefs.pixelArt;
       if (g.campReview) village.review(g, dt);
-      else village.paint(g, dt);
+      else village.paint(g, Math.min(0.12, dt + campIdle));
+      campIdle = 0;
       dirty = !g.arrival;
       requestAnimationFrame(frame);
       return;
     }
+    campIdle = 0;
     if (!g.fromCamp) village.hide(g.b.state === 'deploy' && g.routeAvailable ? g.b : undefined);
     // Keep the 3D view still behind open books. Repaint on a change or resize.
     if (g.panel && (!g.fighting || g.paused) && !dirty && shaking <= 0) {

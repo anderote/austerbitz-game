@@ -714,7 +714,7 @@ body:has(.camp-office) :is(#overlay, #hud, #restore, #station, #training, #quick
     padding: 1px 4px;
     font-size: 16px;
   }
-  .camp-camera button:not(:last-child) .icon {
+  .camp-camera button:not([data-action="tour:night"]) .icon {
     display: none;
   }
   .camp-hint {
@@ -1816,4 +1816,38 @@ body:has(.camp-office) :is(#overlay, #hud, #restore, #station, #training, #quick
   line-height: 1.1;
   text-align: left;
   white-space: normal;
+}
+
+/* The stops sit beside the scene, leaving space to select seated men. */
+.camp-office .camp-stop {
+  position: absolute;
+  z-index: 4;
+  left: 15px;
+  bottom: 15px;
+  width: min(338px, 37%);
+  color: #f9efcd;
+  background: #132a40f2;
+  padding: 10px 12px 11px;
+  border: 2px solid #b2996e;
+  outline: 2px solid #241d23;
+  box-shadow: 3px 4px #1f141a70;
+}
+.camp-stop>div, .camp-stop nav {display:flex; align-items:center; justify-content:space-between; gap:5px}
+.camp-stop>div {color:#ffcd6b; font-size:24px; line-height:1}
+.camp-stop>div span {font-size:17px;white-space:nowrap}
+.camp-stop p {font-size:19px;line-height:1.07;margin:6px 0 10px; color:#f9efcd}
+.camp-office .camp-stop nav button {font-size:17px;min-height:28px;padding:3px 7px;flex:1 0 auto}
+.camp-office .camp-stop nav button:last-child {background:#ffd47e}
+.camp-office .on-rounds :is(.camp-place,.camp-hint,.project-marker) {display:none}
+@container (width<560px) {
+  .camp-office .camp-camera button[data-action="tour:rounds"] .icon {display:none}
+  .camp-office .camp-lens {top:38px}
+  .camp-office .camp-stop {width:auto;max-width:352px;right:8px;left:8px;bottom:8px;padding:6px 7px}
+  .camp-stop p {font-size:16px;margin:3px 0 5px}
+  .camp-stop>div {font-size:20px}
+}
+@media (max-height:510px) and (min-width:561px) {
+  .camp-office .camp-stop {width:245px;bottom:7px;left:7px;padding:5px}
+  .camp-stop p {font-size:16px;margin:3px 0}
+  .camp-office .camp-stop nav button {padding:2px 4px; font-size:15px}
 }

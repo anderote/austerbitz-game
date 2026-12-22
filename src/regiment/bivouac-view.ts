@@ -1,3 +1,4 @@
+import { rounds, cardSeat, greenBaize, quietPlot, washStand } from './camp-rounds';
 import { visualRank } from './baggage';
 import { campHint, paradeHint, projectHint } from './camp-hints';
 import { Paint } from './orchard/pigment';
@@ -61,7 +62,13 @@ const obstacles = [
 ];
 export function footway(x: number, z: number, park?: ReturnType<typeof expansionSites>) {
   if (Math.abs(x) > 60 || z < -43 || z > 45) return false;
+  if (Math.abs(x - greenBaize.x) < 1.44 && Math.abs(z - greenBaize.z) < 1.45) return false;
   if (park) {
+    if (park.ward && Math.abs(x - washStand.x) < 1.65 && Math.abs(z - washStand.z) < 1.5) return false;
+    if (park.memorial && Math.abs(x - quietPlot.x) < 2.94 && z > quietPlot.z - 6.17 && z < quietPlot.z + 1.54)
+      return false;
+    if (park.burial && Math.abs(x - quietPlot.x + 0.6) < 1.24 && Math.abs(z - quietPlot.z - 2.68) < 0.78)
+      return false;
     for (const [px, pz] of park.tents) if (Math.abs(px - x) < 1.92 && Math.abs(pz - z) < 1.88) return false;
     for (const { x: px, z: pz, project } of park.buildings) {
       const fence = project === 'walls';
@@ -211,6 +218,30 @@ export class CampView {
     life.dispose();
   }
   command(g: Session, key: string) {
+    if (key === 'rounds' || key === 'forward' || key === 'back') {
+      const stops = rounds(g.c);
+      if (!stops.length) return;
+      const next =
+        key === 'rounds'
+          ? 0
+          : ((g.campRound ?? 0) + stops.length + (key === 'forward' ? 1 : -1)) % stops.length;
+      g.campRound = next;
+      g.tour = true;
+      g.onFoot = false;
+      g.campPost = undefined;
+      this.selected = undefined;
+      this.addition = undefined;
+      this.point = undefined;
+      const { x, z, yaw, pitch, zoom } = stops[next];
+      this.want = { x, z, yaw, pitch, zoom };
+      // Cut between distant yards, then settle gently into each scene.
+      this.eye = {
+        ...this.want,
+        zoom: matchMedia('(prefers-reduced-motion: reduce)').matches ? zoom : zoom * 0.91,
+      };
+      return;
+    }
+    if (key === 'home' || key === 'walk' || key === 'map') g.campRound = undefined;
     if (key === 'home') {
       this.addition = undefined;
       this.want = { ...def };
@@ -293,7 +324,18 @@ export class CampView {
     if (!p) return;
     if (g.onFoot && Math.hypot(p.x - this.eye.x, p.z - this.eye.z) > 13) return;
     if (this.eye.zoom > 2 || g.onFoot) {
-      for (const [i, m] of this.rig!.life.members.entries()) {
+      const { members, players } = this.rig!.life;
+      for (const [i, m] of players.entries()) {
+        const s = cardSeat(i),
+          q = this.screen(s.x, 1.17, s.z);
+        if (
+          q.show &&
+          Math.hypot(q.x - x + this.rect.left, q.y - y + this.rect.top) <
+            clamp((this.rect.width / this.span) * 0.52, 14, 42)
+        )
+          return 'person:' + m.id;
+      }
+      for (const [i, m] of members.entries()) {
         const s = seatAt(i),
           q = this.screen(s.x, 1.05, s.z);
         if (
@@ -304,6 +346,13 @@ export class CampView {
           return 'person:' + m.id;
       }
     }
+    if (
+      this.park?.memorial &&
+      Math.abs(p.x - quietPlot.x) < 2.8 &&
+      p.z > quietPlot.z - 5.9 &&
+      p.z < quietPlot.z + 1.41
+    )
+      return 'memorial';
     for (const site of this.park?.buildings ?? []) {
       if (Math.abs(p.x - site.x) < 2.06 && Math.abs(p.z - site.z) < 1.87)
         return 'inspect-yard:' + site.project + '-' + site.index;
@@ -539,7 +588,7 @@ export class CampView {
       } else {
         if (info.dataset.key !== hover) {
           info.dataset.key = hover;
-          info.textContent = hover === 'review' ? paradeHint :
+          info.textContent = hover === 'memorial' ? 'Visit the roll of honour' : hover === 'review' ? paradeHint :
             hover.startsWith('inspect-yard:') ? projectHint(g.c, hover.split(':')[1].split('-')[0] as Project)
               : campHint(g.c, hover.slice(8) as CampPost);
         }
@@ -594,9 +643,11 @@ export class CampView {
     const hint = el.querySelector<HTMLElement>('.camp-hint');
     if (hint) {
       const n = hover?.startsWith('person:') ? Number(hover.slice(7)) : 0;
-      const m = n ? this.rig?.life.members.find((s) => s.id === n) : undefined;
+      const m = n
+        ? (this.rig?.life.members.find((s) => s.id === n) ?? this.rig?.life.players.find((s) => s.id === n))
+        : undefined;
       const key = hover?.startsWith('inspect:') ? (hover.slice(8) as CampPost) : undefined;
-      const text = hover?.startsWith('inspect-yard:')
+      const text = hover==='memorial'?'Read the roll of honour':hover?.startsWith('inspect-yard:')
         ? 'Visit ' + improvements[hover.split(':')[1].split('-')[0] as Project].name
         : hover === 'review'
           ? 'Review the regiment'
@@ -701,6 +752,15 @@ export class CampView {
     rig.paint.sunlight(this.clock, this.ortho.right * 2);
     this.renderRect(rig, rect);
   }
+  // A small inset next to the ledger can play at half rate while the
+  // camera is stationary. Input, travel and full-screen tours stay live.
+  resting(g: Session) {
+    if (g.tour || g.arrival || g.campReview || this.pointers.size || this.keys.size ||
+        this.lastBattle !== g.b || !this.visible?.isConnected || this.pixelArt !== g.prefs.pixelArt ||
+        Math.abs(this.night - Number(g.lampLight)) > 0.003) return false;
+    const a = this.eye, b = this.want;
+    return Math.abs(a.x-b.x)+Math.abs(a.z-b.z)+Math.abs(a.zoom-b.zoom)+Math.abs(a.yaw-b.yaw)+Math.abs(a.pitch-b.pitch)<0.001;
+  }
   paint(g: Session, dt: number) {
     const host = document.getElementById('camp-art');
     if (!host) return;
@@ -715,6 +775,7 @@ export class CampView {
       this.labelsAt='';
       this.bind(host);
     }
+    this.draw.info.reset();
     this.travel(g, dt, rig.life);
     this.setCamera(rig, g.b, g.onFoot, rect);
     rig.life.update(g.b, this.clock, false, g.reviewCompany);

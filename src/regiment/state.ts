@@ -356,6 +356,7 @@ export class Session {
   campTab: CampTab = 'train';
   attache = 0;
   studyBranch = 0;
+  campRound?: number;
   campPost?: import('./camp-model').CampPost;
   tour = false;
   onFoot = false;
@@ -427,6 +428,7 @@ export class Session {
       ),
     );
   }
+  memorialFromCamp = false;
   memorialSearch = '';
   memorialPage = 0;
   person = 0;

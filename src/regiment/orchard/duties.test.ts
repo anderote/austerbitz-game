@@ -3,7 +3,7 @@ import { Joint } from './figures';
 import { dutyFigure, dutyFrames, dutyTable } from './duties';
 
 describe('Camp duties', () => {
-  for (const job of ['veteran', 'smith', 'surgeon', 'cook'] as const) {
+  for (const job of ['veteran', 'smith', 'surgeon', 'cook', 'cards', 'groom', 'washer', 'burial'] as const) {
     it('animates the ' + job + ' with the field skeleton and planted feet', () => {
       const mesh = dutyFigure(job);
       const tags = new Set(mesh.getAttribute('tag').array);

@@ -1,3 +1,4 @@
+import { cardParty, cardSeat, mess, quietPlot, rollCall, washStand } from './camp-rounds';
 import { campRanks } from './baggage';
 import * as T from 'three';
 import type { Light } from './light';
@@ -37,18 +38,7 @@ export function alongLoop(distance: number) {
   }
   return { x: 7.3, z: 11.5 };
 }
-export function mess(c: Campaign) {
-  const veterans = c.roster
-    .filter((m) => !m.fallen && m.returnDay <= c.night)
-    .sort((a, b) => b.xp - a.xp || b.kills - a.kills || a.id - b.id);
-  const picked: Soldier[] = [];
-  for (const m of veterans)
-    if (!picked.some((p) => p.company === m.company)) {
-      picked.push(m);
-      if (picked.length === 8) break;
-    }
-  return picked;
-}
+export { mess } from './camp-rounds';
 export function seatAt(i: number) {
   const f = Math.floor(i * 0.5) * Math.PI * 0.5 + 0.37,
     x = 2.1 * Math.sin(f),
@@ -79,6 +69,7 @@ const cast = {
 } as const satisfies Record<string, Figure>;
 type Actor = keyof typeof cap;
 type Person = keyof typeof cast | Duty;
+const onDuty = (k: Person): k is Duty => Object.hasOwn(duties, k);
 const rad = Math.PI;
 const ease = (x: number) => 0.5 - 0.5 * Math.cos(Math.PI * clamp(x, 0, 1));
 const pulse = (s: number) => Math.sin(s) * 0.5 + 0.5;
@@ -100,6 +91,8 @@ export class CampLife {
   private rgb = new T.Color();
   walker?: { x: number; z: number; face: number; step: number; pace: number };
   members: Soldier[] = [];
+  players: Soldier[] = [];
+  private roll?: ReturnType<typeof rollCall>;
   private battle?: Battle;
   private trophies: ReturnType<typeof banners> = [];
   private actors = new Map<string, Cast>();
@@ -263,6 +256,8 @@ export class CampLife {
       this.battle = b;
       this.trophies = banners(c);
       this.members = mess(c);
+      this.players = cardParty(c, this.members);
+      this.roll = rollCall(c);
     }
     for (const g of this.sets) g.geo.instanceCount = 0;
     this.ground.count = this.flicker.count = this.smoke.count = 0;
@@ -282,7 +277,7 @@ export class CampLife {
       size = 1,
     ) => {
       if (!this.inside(x,y,z)) return;
-      if (kit === 'cook' || kit === 'smith' || kit === 'surgeon' || kit === 'veteran') {
+      if (onDuty(kit)) {
         let batch = this.actors.get(kit);
         if (!batch) {
           batch = new Cast(this.paint, duties[kit], 20, 'near', kit);
@@ -316,6 +311,26 @@ export class CampLife {
     if (this.walker) {
       const w = this.walker;
       human('officer', w.x, w.z, w.face, w.step, w.pace, 0, 0, coat, gold, 1.044);
+    }
+    const roll = this.roll!;
+    if (!parade) {
+      for (let i = 0; i < this.players.length; i++) {
+        const { x, z, face } = cardSeat(i);
+        const play = (t * 0.54 + 4 - i) % 4;
+        const deal = play < 1 ? ease(Math.min(play * 3, (1 - play) * 2.5)) : 0;
+        human('cards', x, z, face + 0.065 * Math.sin(t * 1.9 + i), t, 0, deal);
+      }
+      if (standing(c, 'ward')) {
+        human('washer', washStand.x - 0.33, washStand.z + 1.16, 0, t, 0, pulse(t * 3.89));
+      }
+      if (roll.markers > 0) {
+        const { x, z } = quietPlot;
+        human('officer', x + 1.02, z + 2.13, -0.53, t);
+        if (roll.recent) {
+          human('burial', x - 1.53, z + 1.38, 0.03, t, 0, pulse(t * 2.86));
+          for (const side of [-1, 1]) human('tall', x - 0.64 + side * 1.39, z + 3.57, 0, t);
+        }
+      }
     }
     // The quartermaster, map staff and trophies at the pavilion.
     this.groups.eagle.put(-0.18, 3.66, -8.57, 0, t, 0, 0, 1.56, coat, gold);
@@ -394,12 +409,19 @@ export class CampLife {
     for (let i = 0; i < 7; i++) {
       const x = 11.16 + (i % 4) * 2.65,
         z = 5.39 + Math.floor(i / 4) * 3.02;
-      human(i % 3 ? 'horse' : 'grey', x, z, i * 0.76 + 0.17 * Math.sin(t + i), t * 0.76 + 0.8 * i, 0.084);
+      human(
+        i % 3 ? 'horse' : 'grey',
+        x,
+        z,
+        i === 6 ? 0 : i * 0.76 + 0.17 * Math.sin(t + i),
+        t * 0.76 + 0.8 * i,
+        0.084,
+      );
     }
-    human('marcher', 19.11, 8.18, -1.64);
+    human('groom', 17.51, 8.05, -Math.PI / 2, t, 0, pulse(t * 3.415));
 
     if (standing(c, 'ward')) {
-      const beds = Math.min(cots.length, 1 + r.beds);
+      const beds = Math.min(cots.length, 1 + r.beds, roll.wounded);
       for (let i = 0; i < beds; i++) {
         const [x, z] = cots[i];
         this.groups.patient.put(x, -0.154, z, 0, 0, 0, 0, 1, coat, trim);
@@ -409,11 +431,13 @@ export class CampLife {
         if (i < beds) human('surgeon', x - 0.87, z - 0.38, rad * 0.5, t + i, 0, pulse(t * 3.11 + i));
         else human('medic', 11.78 + i * 1.37, -1.06, rad * 0.33, 0, 0, pulse(t + i), 0, linen, red);
       }
+      if (roll.wounded > beds) {
       const leg = ((t * 0.088) % 1) * 2;
       const z = -8.1 + 6.33 * ease(leg > 1 ? 2 - leg : leg);
       const f = leg < 1 ? rad : 0;
       for (const s of [-1, 1]) human('medic', 16.36, z + s * 1.31, f, t * 5.43, 0.82, 0, 0, linen, red);
       this.groups[leg < 1 ? 'stretcher' : 'patient'].put(16.36, 0, z, f, t * 5.43, 0.82, 0, 1, coat, trim);
+      }
       for (let i = 0; i < r.bearers; i++)
         human('medic', 9.47 + i * 1.04, -6.94, rad, t, 0.031, 0, 0, linen, red);
     }
@@ -495,8 +519,10 @@ export class CampLife {
           case 'dispensary':
             human('surgeon', x - 1.64, z + 1.62, rad / 2, t, 0, work);
             break;
-          case 'water':
           case 'laundry':
+            human('washer', x - 0.37, z + 1.25, 0, t, 0, pulse(t * 3.59 + i));
+            break;
+          case 'water':
             human('medic', x - 0.8, z + 0.92, 0, t, 0, work, 0, linen, red);
             break;
         }
