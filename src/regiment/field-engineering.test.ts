@@ -95,6 +95,53 @@ describe('Physical changes in the field', () => {
     slower.engineering.work(1, 14, false);
     expect(slower.engineering.closed).toBe(2);
   });
+  it('uses the right bridge once and only once, including saves with the old east redoubt', () => {
+    for (const b of [fight(12), new Battle(berezina())]) {
+      if (b.state === 'deploy') b.begin();
+      for (const lane of [0, 1]) b.engineering.work(lane, 30, true);
+      for (let k = 0; k < 6; k++) {
+        const lake = b.ice!.sheets[k % 2];
+        b.crackAt({ x: lake.x + Math.floor(k / 2) * 3.4 - 3.4, z: lake.z + 1.6 * (k % 2) - 0.7 }, 3.1);
+      }
+      const q = b.orders!.crossing!;
+      q.lit = true;
+      q.clock = 68;
+      for (const p of q.parties.filter((p) => !p.delay)) {
+        const deck = b.engineering.trestle(p.lane)!;
+        p.released = true;
+        expect(q.status).not.toContain('68/68');
+        let count = 0;
+        for (let tick = 0; !p.done && tick < 600; tick++) {
+          const before = p.z;
+          p.advance(b.roads, 0.25);
+          if (Math.abs(p.z - deck.z) < 1) expect(Math.abs(p.x - deck.x)).toBeLessThan(deck.width / 2);
+          if (before < deck.z && p.z >= deck.z) count++;
+        }
+        expect(count).toBe(1);
+        expect(p.done).toBe(true);
+        expect(p.distance).toBeLessThan(402);
+      }
+    }
+  });
+  it('feeds the two roads at intervals while the trestles are under construction', () => {
+    const b = new Battle(berezina());
+    b.begin();
+    const q = b.orders!.crossing!;
+    q.lit = true;
+    for (let i = 0; i < 72; i++) {
+      b.time += 0.125;
+      q.update(b.orders!, 0.125);
+    }
+    for (const lane of [0, 1]) {
+      const column = q.parties.filter((p) => p.lane === lane && p.present);
+      expect(column.length).toBeGreaterThanOrEqual(3);
+      expect(column[0].z).toBeGreaterThan(b.roads.bounds.front + 25);
+      for (let i = 1; i < column.length; i++) {
+        expect(Math.sqrt(dist2(column[i], column[i - 1]))).toBeGreaterThan(lane ? 6 : 10);
+      }
+    }
+    expect(b.engineering.closed).toBeGreaterThan(0);
+  });
   it('leaves a diversion around a shattered span and reopens it with covering troops', () => {
     const b = fight(7),
       e = b.engineering;

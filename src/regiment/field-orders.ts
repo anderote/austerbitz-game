@@ -85,7 +85,7 @@ export const orderText: Record<Instruction['action'], string> = {
     passage.foot.toLocaleString('en-US') +
     ' marchers and ' +
     passage.wagons +
-    ' wagons across. Keep the approaches clear for the wounded.',
+    ' wagons across. Keep both lanes open until the last party passes. Send a screen beyond the ice.',
   accord: 'Send a company to the truce post, then choose whether to accept the terms.',
   bell: 'Send a company to the ferry, then ring the bell after the ledger arrives.',
 };
@@ -242,6 +242,12 @@ export class FieldOrders {
   get counterOrder() {
     const { wave, plan } = this.b;
     if (!this.enabled || this.failed || !wave || wave >= plan.waveCounts.length || this.movements?.sleeping) return;
+    // The final train determines the moment to pull back. The pursuit
+    // continues on its own timetable even when both bridges hold.
+    if (this.crossing && wave > 1) return;
+    // Dorogobuzh has one covering force. Cutting its road buys time
+    // to hold the village before the next normal wave.
+    if (this.script.engagement === 'pursuit' && wave > 1) return;
     switch (this.script.engagement) {
       case 'holdout':
       case 'sectors':

@@ -391,8 +391,9 @@ const russianStages: MarchStage[] = [
     width: 2.72,
     forts: [0, 1],
     hills: [
-      [-21, -8, 'West Bastion'],
-      [22, -8, 'East Bastion'],
+      // Leave a clear landing beyond both trestles.
+      [-17, -8, 'West Bastion'],
+      [16, -8, 'East Bastion'],
       [-45, -41, 'Star Hill'],
       [6, -42, 'The Crown'],
       [47, -8, 'The Last Rise'],

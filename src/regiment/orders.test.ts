@@ -149,6 +149,24 @@ describe('Headquarters', () => {
     q.carts = 12;
     expect(q.kept).toBe(true);
   });
+  it('releases the rear guard for the Zembin road as soon as the last file is clear', () => {
+    const b = new Battle(berezina()), o = b.orders!, q = o.crossing!;
+    b.begin();
+    b.step(0.25);
+    q.lit = true;
+    q.clock = 68;
+    for (const p of q.parties) p.done = true;
+    q.rescued = 1440;
+    q.carts = 12;
+    o.update(0.1);
+    expect(o.waiting).toBe(false);
+    expect(o.step?.action).toBe('retire');
+    expect(o.marks[0].name).toBe('Zembin road');
+    expect(o.marks[0].x).toBeCloseTo(q.outlets[0].x, 0);
+    expect(o.marks[0].z).toBeGreaterThan(14);
+    b.wave = 2;
+    expect(o.counterOrder).toBeUndefined();
+  });
   it('dispatches the named pair to different bridgeheads together and keeps previously assigned troops in place', () => {
     const b = new Battle(berezina()),
       o = b.orders!;

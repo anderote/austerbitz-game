@@ -167,7 +167,7 @@ export const russianFields: Record<string, Study> = {
     note:'Engineers have two trestle bridges to lay at Studianka. Foot traffic starts first. Keep a reserve near the heavy crossing for repairs and bring the rear guard off last.',
     tactic:'envelop',formation:'bridgehead',pressure:'LRCL',wings:[-35,-1,33],width:24,depth:14,
     route:[[2,67],[-1,-22],[-1,-49],[2,-116],[-16,-198],[15,-339]],
-    branches:[[[-35,48],[-35,-39],[-14,-90],[-59,-162],[-109,-322]],[[33,52],[33,-41],[27,-87],[46,-147],[100,-333]]],
+    branches:[[[-35,48],[-35,-45],[-28,-84],[-42,-119],[-59,-162],[-109,-322]],[[33,52],[33,-41],[27,-87],[46,-147],[100,-333]]],
     lanes:[[[-35,-47],[-35,-12],[-24,16],[-26,54]],[[33,-47],[33,-12],[23,18],[25,54]],
       [[-290,-158],[-213,-154],[-167,-124],[-104,-97],[-42,-84],[-13,-92],[27,-87],[159,-109],[218,-140],[286,-147]]],
     streams:[[[-265,6],[-205,-4],[-114,-4],[-70,11],[-5,19],[92,2],[160,9],[265,4]]],
@@ -175,6 +175,6 @@ export const russianFields: Record<string, Study> = {
       ['Eastern heights',-24,-112,'earthwork'],['',-107,-77,'wood'],['',-82,-139,'wood'],['',58,-147,'wood'],['',116,-118,'wood'],
       ['',-5,-171,'hamlet'],['Zembin road',-29,16,'post']],
     relief:[[-26,-113,142,71,3.03,.13,.09],[58,-165,93,96,1.2],[-92,-53,48,45,.88]],
-    orders:{road:[1,1]},
+    orders:{road:[-25,20]},
   }
 };

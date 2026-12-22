@@ -308,7 +308,6 @@ export const russianOrders: DispatchOrders[] = [
         at: ['road'],
         labels: ['Zembin road'],
         seconds: 9,
-        wave: 3,
       },
     ],
   },

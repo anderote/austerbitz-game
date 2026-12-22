@@ -22,7 +22,7 @@ const forces: Record<string, Contact> = {
   Yelnya: { living: [0.4, 0.19], strength: [0.2, 0.38, 0.49] },
   Krasny: { living: [0.4, 0.43, 0.17, 0.12], strength: [0.55, 0.68, 0.76], mounted: [2, 1], guns: [2, 2] },
   Orsha: { living: [0.16, 0.12], strength: [0.45, 0.52, 0.64], mounted: [1, 1] },
-  Berezina: { living: [0.21, 0.18, 0.12, 0.05], strength: [0.42, 0.6, 0.76], guns: [2, 0, 2] },
+  Berezina: { living: [0.21, 0.18, 0.12, 0.05], strength: [0.29, 0.33, 0.61, 0.76], guns: [2, 0, 2] },
 };
 
 export const expeditionForce = (name: string): Contact | undefined => forces[name];
